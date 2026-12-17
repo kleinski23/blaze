@@ -370,8 +370,7 @@ fn cloth(run: f32, y: f32, reach: f32, rise: f32, belly: f32, ripple: f32, phase
     let h = ((y - 0.22 * t) / rise).clamp(0.0, 1.0);
     let held = (PI * h).sin();
     let free = held * ((PI * t).sin() + 0.7 * t * t);
-    let waves =
-        (7.0 * t + 3.0 * h - phase).sin() + 0.4 * (13.0 * t - 5.0 * h - 1.7 * phase).sin();
+    let waves = (7.0 * t + 3.0 * h - phase).sin() + 0.4 * (13.0 * t - 5.0 * h - 1.7 * phase).sin();
     belly * held * (PI * t).sin() + ripple * free * waves
 }
 
@@ -514,7 +513,10 @@ mod tests {
         for held in [at(0.0, 1.5, 1.0), at(1.0, 0.0, 1.0), at(1.0, 3.3, 1.0)] {
             assert!(held.abs() < 1e-4, "{held}");
         }
-        assert!((at(1.0, 1.5, 0.0) - at(1.0, 1.5, 2.0)).abs() > 0.02);
+        let ripples: Vec<f32> = (0..8).map(|i| at(1.0, 1.5, i as f32)).collect();
+        let spread = ripples.iter().copied().fold(f32::MIN, f32::max)
+            - ripples.iter().copied().fold(f32::MAX, f32::min);
+        assert!(spread > 0.1, "{spread}");
     }
 
     #[test]

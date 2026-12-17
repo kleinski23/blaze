@@ -123,7 +123,16 @@ pub(crate) fn hold_up(
         let rank = SPECIES[catch.species].rarity as u32;
         let best = if catch.first || catch.record { 16 } else { 0 };
         let count = 10 + rank * 8 + best;
-        spray(&mut commands, &flecks, &flecks.gold, to, count, 2.6, 1.3, 0.06);
+        spray(
+            &mut commands,
+            &flecks,
+            &flecks.gold,
+            to,
+            count,
+            2.6,
+            1.3,
+            0.06,
+        );
     }
     // It flaps as it settles.
     let flap = (age * 16.0).sin() * 0.25 * (1.0 - age / SHOWN);

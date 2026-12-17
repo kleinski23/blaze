@@ -339,15 +339,11 @@ pub(crate) fn strike_pose(
         Some(entity)
     };
     // The back first, so the arms turn from where it has carried them.
-    let turns: Vec<_> = [
-        ("Spine", pose.x),
-        ("RightArm", pose.y),
-        ("LeftArm", pose.y),
-    ]
-    .into_iter()
-    .filter(|_| hauling)
-    .filter_map(|(name, angle)| Some((bone(name)?, angle)))
-    .collect();
+    let turns: Vec<_> = [("Spine", pose.x), ("RightArm", pose.y), ("LeftArm", pose.y)]
+        .into_iter()
+        .filter(|_| hauling)
+        .filter_map(|(name, angle)| Some((bone(name)?, angle)))
+        .collect();
     let aims: Vec<_> = aims
         .into_iter()
         .filter_map(|((name, child, way), weight)| Some((bone(name)?, bone(child)?, way, weight)))
