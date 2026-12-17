@@ -68,13 +68,23 @@ impl Water {
 pub(super) fn by_water(position: Vec2) -> bool {
     position.x >= coast(position.y) - BANK
         || near_pond(position)
+        || crate::world::sculpt::rock(position)
         || position.distance(dock_at()) < 1.42
+}
+
+/// On boulders stacked well out from the coast.
+fn far_rock(at: Vec2) -> bool {
+    crate::world::sculpt::rock(at) && at.x > coast(at.y) + 6.0
 }
 
 /// The water a line would land in: all of it can be fished.
 pub(super) fn water_at(position: Vec2, sailing: bool) -> Option<Water> {
     if !sailing {
-        return by_water(position).then_some(Water::Shore);
+        return by_water(position).then_some(if super::tideflat::far_out(position) || far_rock(position) {
+            Water::Coastal
+        } else {
+            Water::Shore
+        });
     }
     Some(match position.distance(dock_at()) {
         out if out < OFFSHORE_FROM => Water::Coastal,
@@ -579,7 +589,9 @@ impl Farm {
                         cast.power,
                         rain,
                         self.hidden_water,
-                        !cast.sailing && super::port::far_out(cast.from),
+                        !cast.sailing && (super::port::far_out(cast.from)
+                            || super::tideflat::far_out(cast.from)
+                            || far_rock(cast.from)),
                         roll(now, 2),
                     );
                     let grams = species::weigh(&SPECIES[index], roll(now, 3));

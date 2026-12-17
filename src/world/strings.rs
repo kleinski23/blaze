@@ -71,6 +71,20 @@ fn filament(pane: LinearRgba) -> Color {
     Color::linear_rgb(lit.x, lit.y, lit.z)
 }
 
+/// The series lights of Christmas, as shares of the warm filament.
+const SERIES: [Vec3; 4] = [
+    Vec3::new(1.15, 0.22, 0.2),
+    Vec3::new(0.25, 0.95, 0.4),
+    Vec3::new(1.0, 1.0, 0.7),
+    Vec3::new(0.25, 0.6, 2.4),
+];
+
+/// The colour of one bulb in the series.
+fn tinted(filament: Color, tint: Vec3) -> Color {
+    let lit = filament.to_linear();
+    Color::linear_rgb(lit.red * tint.x, lit.green * tint.y, lit.blue * tint.z)
+}
+
 fn lamp(lumens: f32, range: f32, at: Vec3) -> impl Bundle {
     (
         Strung,
@@ -92,37 +106,46 @@ pub(crate) fn string_lights(
     farm: Res<Farm>,
     embers: Option<Res<Embers>>,
     hung: Query<Entity, With<Strung>>,
-    mut shown: Local<Option<Vec<(Vec3, Vec3)>>>,
-    mut glass: Local<Option<Handle<StandardMaterial>>>,
+    mut shown: Local<Option<(Vec<(Vec3, Vec3)>, bool)>>,
+    mut glass: Local<Vec<Handle<StandardMaterial>>>,
 ) {
     let Some(embers) = embers else {
         return;
     };
     let pane = materials.get(&embers.glass).map(|pane| pane.base_color);
     let lit = filament(pane.unwrap_or(Color::BLACK).to_linear());
-    let glass = glass
-        .get_or_insert_with(|| {
+    // The plain warm bulb first, then the colours of the Christmas series.
+    let tints = std::iter::once(Vec3::ONE).chain(SERIES);
+    if glass.is_empty() {
+        glass.extend(tints.clone().map(|tint| {
             materials.add(StandardMaterial {
-                base_color: lit,
+                base_color: tinted(lit, tint),
                 unlit: true,
                 ..default()
             })
-        })
-        .clone();
-    // Only as it changes: taking a material mutably uploads it again.
-    if materials
-        .get(&glass)
-        .is_some_and(|bulbs| bulbs.base_color != lit)
-        && let Some(mut bulbs) = materials.get_mut(&glass)
-    {
-        bulbs.base_color = lit;
+        }));
     }
-    // Restrung only as the farm changes.
-    if !farm.is_changed() && shown.is_some() {
+    // Only as it changes: taking a material mutably uploads it again.
+    for (bulbs, tint) in glass.iter().zip(tints) {
+        let lit = tinted(lit, tint);
+        if materials
+            .get(bulbs)
+            .is_some_and(|bulbs| bulbs.base_color != lit)
+            && let Some(mut bulbs) = materials.get_mut(bulbs)
+        {
+            bulbs.base_color = lit;
+        }
+    }
+    // Restrung only as the farm or the season changes.
+    let winter = crate::weather::winter();
+    if !farm.is_changed() && shown.as_ref().is_some_and(|(_, season)| *season == winter) {
         return;
     }
     let poles: Vec<(Vec3, Vec3)> = farm.light_poles().collect();
-    if shown.as_ref() == Some(&poles) {
+    if shown
+        .as_ref()
+        .is_some_and(|(hung, season)| *hung == poles && *season == winter)
+    {
         return;
     }
     for entity in &hung {
@@ -134,6 +157,7 @@ pub(crate) fn string_lights(
     let wire = meshes.add(Cylinder::new(0.012, 1.0).mesh().resolution(6));
     let hemp = materials.add(Color::srgb(0.25, 0.15, 0.07));
     let tops: Vec<Vec3> = poles.iter().map(|&(top, _)| top).collect();
+    let mut bulbs = 0;
     for (a, b) in links(&tops) {
         let (a, b) = (tops[a], tops[b]);
         let steps = (a.distance(b) / 0.39).ceil().max(1.0) as usize;
@@ -157,7 +181,7 @@ pub(crate) fn string_lights(
                 commands.spawn((
                     Strung,
                     Mesh3d(globe.clone()),
-                    MeshMaterial3d(glass.clone()),
+                    MeshMaterial3d(glass[if winter { 1 + bulbs % SERIES.len() } else { 0 }].clone()),
                     Transform::from_translation(next - Vec3::Y * 0.1)
                         .with_scale(Vec3::new(1.0, 1.22, 1.0)),
                     NotShadowCaster,
@@ -169,6 +193,7 @@ pub(crate) fn string_lights(
                     Transform::from_translation(next - Vec3::Y * 0.012),
                     NotShadowCaster,
                 ));
+                bulbs += 1;
             }
             last = next;
         }
@@ -187,7 +212,7 @@ pub(crate) fn string_lights(
             NoFrustumCulling,
         ));
     }
-    *shown = Some(poles);
+    *shown = Some((poles, winter));
 }
 
 #[cfg(test)]

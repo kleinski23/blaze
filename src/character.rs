@@ -382,6 +382,7 @@ pub(crate) fn move_player(
     time: Res<Time>,
     farm: Option<Res<crate::farm::Farm>>,
     custom: Option<Res<crate::custom_world::Custom>>,
+    snow: Option<Res<crate::world::Snowpack>>,
     mut players: Query<(&mut Transform, &mut Player)>,
 ) {
     if farm
@@ -456,6 +457,9 @@ pub(crate) fn move_player(
             } else {
                 WALK_SPEED
             };
+            // Deep snow drags at the ankles until it has been trodden down.
+            let ahead = (old_position + direction * 0.3).xz();
+            let pace = pace * snow.as_ref().map_or(1.0, |snow| snow.pace(ahead));
             // Get up before setting off.
             let pace = pace * (1.0 + player.haste) * (1.0 - player.sit_blend);
             // Ease into an ordered spot so the farmer does not overshoot it.

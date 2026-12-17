@@ -14,6 +14,8 @@ import bevy_pbr::render::{
 @group(3) @binding(4) var<uniform> window: vec4<f32>;
 /// Piles and rocks in the sea: xy where, z how wide. Matches `SURF` in `port.rs`.
 @group(3) @binding(5) var<uniform> posts: array<vec4<f32>, 32>;
+/// Lanterns over the sea: xyz where, w one if there. Matches `LAMPS` in `shore.rs`.
+@group(3) @binding(6) var<uniform> lamps: array<vec4<f32>, 6>;
 
 struct Vertex {
     @builtin(instance_index) instance_index: u32,
@@ -206,6 +208,29 @@ fn off_island(p: vec2<f32>) -> f32 {
     return near;
 }
 
+/// The lanterns in the water: a warm pool about each, and its broken reflection drawn
+/// toward the camera, both shaken by the surface.
+fn lamplight(p: vec2<f32>, level: f32, slope: vec2<f32>, eye: vec3<f32>) -> vec3<f32> {
+    let toward = normalize(eye.xz);
+    let across = vec2<f32>(-toward.y, toward.x);
+    var light = 0.0;
+    for (var i = 0; i < 6; i += 1) {
+        let lamp = lamps[i];
+        let out = p - lamp.xz;
+        if lamp.w > 0.0 && dot(out, out) < 36.0 {
+            let pool = max(1.0 - length(out + slope * 0.6) / 3.4, 0.0);
+            // Where a mirror would show the lantern.
+            let image = out - eye.xz * ((lamp.y - level) / max(eye.y, 0.2)) + slope * 1.6;
+            let along = dot(image, toward);
+            let wide = dot(image, across);
+            let streak = max(1.0 - abs(wide) / 0.45, 0.0) * max(1.0 - abs(along) / 2.4, 0.0);
+            let torn = 0.3 + 0.7 * smoothstep(0.35, 0.65, noise(vec2<f32>(along * 4.0 - globals.time * 0.9, wide * 2.0 + f32(i) * 9.0)));
+            light += pool * pool * 0.24 + streak * torn * 0.8;
+        }
+    }
+    return vec3<f32>(1.0, 0.50, 0.14) * light;
+}
+
 @fragment
 fn fragment(in: Water) -> @location(0) vec4<f32> {
     let t = globals.time;
@@ -319,5 +344,11 @@ fn fragment(in: Water) -> @location(0) vec4<f32> {
     let tint = clamp(day / max(max(day.r, max(day.g, day.b)), 0.001), vec3<f32>(0.0), vec3<f32>(1.0));
     let strength = clamp(dot(day, vec3<f32>(0.30, 0.55, 0.15)) / 8.0, 0.32, 1.05);
     // Water keeps its own hue: the hour only warms or cools it.
-    return vec4<f32>(color * mix(vec3<f32>(1.0), tint, 0.14) * strength, alpha);
+    // Lantern light comes up as the day goes.
+    let dusk = 1.0 - smoothstep(0.34, 0.75, strength);
+    var lit = color * mix(vec3<f32>(1.0), tint, 0.14) * strength;
+    if dusk > 0.0 {
+        lit += lamplight(p, in.world.y, slope, eye) * dusk * (1.0 - foam * 0.5);
+    }
+    return vec4<f32>(lit, alpha);
 }

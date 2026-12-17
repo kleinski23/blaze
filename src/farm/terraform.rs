@@ -19,15 +19,17 @@ pub(super) enum Shape {
     Level,
     Water,
     Mountain,
+    Boulder,
 }
 
 impl Shape {
-    pub(super) const ALL: [Self; 5] = [
+    pub(super) const ALL: [Self; 6] = [
         Self::Raise,
         Self::Lower,
         Self::Level,
         Self::Water,
         Self::Mountain,
+        Self::Boulder,
     ];
 
     pub(super) fn name(self) -> &'static str {
@@ -37,6 +39,7 @@ impl Shape {
             Self::Level => "Level ground",
             Self::Water => "Water",
             Self::Mountain => "Mountain",
+            Self::Boulder => "Boulders",
         }
     }
 
@@ -47,6 +50,7 @@ impl Shape {
             Self::Level => "land-level",
             Self::Water => "land-water",
             Self::Mountain => "land-mountain",
+            Self::Boulder => "land-boulder",
         }
     }
 }
@@ -82,15 +86,22 @@ impl Farm {
             Shape::Level => level.filter(|&level| level != sculpt::WATER),
             Shape::Water => (!sea).then_some(sculpt::WATER),
             Shape::Mountain => Some(MASSIF[0]),
+            // Only ever stacks, so a drag across boulders leaves them standing.
+            Shape::Boulder => Some(0),
         }
     }
 
     /// Whether the ground at `cell` may be moved with the farmer at `farmer`: nothing may
     /// stand on it or beside it.
     pub(super) fn shapeable(&self, cell: IVec2, farmer: Vec2) -> bool {
+        // Ground under a boulder is left be until it is lifted.
+        !self.sculpt.rock(cell) && self.shapeable_within(cell, farmer, EAST)
+    }
+
+    fn shapeable_within(&self, cell: IVec2, farmer: Vec2, east: f32) -> bool {
         let middle = PLOT_ORIGIN + hex::center(cell);
         let land = middle.x >= LAND_MIN.x + 1.0
-            && middle.x <= EAST
+            && middle.x <= east
             && middle.y >= LAND_MIN.z + 1.0
             && middle.y <= LAND_MAX.z - 1.0;
         let clear = std::iter::once(Vec2::ZERO)
@@ -116,6 +127,7 @@ impl Farm {
                     && !super::on_quay(at)
                     && !super::port::on_deck(at)
                     && !super::marina::on_deck(at)
+                    && !super::tideflat::on_rock(at)
                     && (at - shop::site()).abs().cmpgt(Vec2::new(1.35, 1.1)).any()
             });
         land && clear
@@ -153,6 +165,10 @@ impl Farm {
         level: Option<i8>,
         farmer: Vec2,
     ) {
+        if shape == Shape::Boulder {
+            self.stack_boulder(cell, farmer);
+            return;
+        }
         // The hex pressed goes first: a refused stroke leaves its surrounds alone.
         self.shape_tile(cell, level, farmer);
         if self.sculpt.level(cell) != level {
@@ -204,9 +220,39 @@ impl Farm {
         self.message = message;
     }
 
+    /// Whether a boulder may go on `cell`, or be lifted from it: in open or dug water.
+    pub(super) fn boulderable(&self, cell: IVec2, farmer: Vec2) -> bool {
+        let wet = match self.sculpt.level(cell) {
+            Some(level) => level == sculpt::WATER,
+            None => at_sea(cell),
+        };
+        wet && !by_the_piers(PLOT_ORIGIN + hex::center(cell))
+            && self.shapeable_within(cell, farmer, LAND_MAX.x - 1.0)
+    }
+
+    fn stack_boulder(&mut self, cell: IVec2, farmer: Vec2) {
+        if self.sculpt.rock(cell) {
+        } else if !self.boulderable(cell, farmer) {
+            self.message = "Boulders go in open water.";
+        } else if self.sculpt.set_rock(cell, true) {
+            self.message = "";
+        } else {
+            self.message = "No more land can be shaped.";
+        }
+    }
+
     pub(crate) fn sculpt(&self) -> &sculpt::Sculpt {
         &self.sculpt
     }
+}
+
+/// How much open water boulders leave round the fishing port and the marina.
+const PIER_CLEAR: f32 = 3.5;
+
+pub(super) fn by_the_piers(at: Vec2) -> bool {
+    super::port::slabs()
+        .chain(super::marina::slabs())
+        .any(|(middle, half)| ((at - middle).abs() - half).max(Vec2::ZERO).length() < PIER_CLEAR)
 }
 
 #[cfg(test)]
@@ -251,5 +297,24 @@ mod tests {
         let farmer = PLOT_ORIGIN + hex::center(inland);
         farm.shape_stroke(Shape::Mountain, inland, Some(MASSIF[0]), farmer);
         assert!(farm.sculpt.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod boulder_stroke_tests {
+    use super::*;
+
+    #[test]
+    fn a_drag_over_boulders_leaves_no_holes_and_they_can_be_removed() {
+        let mut farm = Farm::default();
+        let away = Vec2::ZERO;
+        let cell = hex::cell_at(Vec2::new(24.0, -12.0) - PLOT_ORIGIN);
+        for _ in 0..2 {
+            let level = farm.stroke_level(Shape::Boulder, cell);
+            farm.shape_stroke(Shape::Boulder, cell, level, away);
+            assert!(farm.sculpt.rock(cell));
+        }
+        farm.take_down(cell, false);
+        assert!(!farm.sculpt.rock(cell));
     }
 }

@@ -19,6 +19,7 @@ const MARGIN: f32 = 0.25;
 /// Where the piles stand along each stretch.
 const PILES: [&[f32]; 3] = [&[1.6, 3.4, 5.2], &[7.15, 9.0, 10.85], &[11.2, 13.6, 15.95]];
 const PILE: f32 = 0.36;
+const ROPE: [Color; 2] = [Color::srgb(0.96, 0.83, 0.54), Color::srgb(0.84, 0.66, 0.38)];
 /// The far side carries the rope on tall posts; the near side stays low so nothing hides the deck.
 const TALL: f32 = 0.66;
 const LOW: f32 = 0.16;
@@ -119,7 +120,7 @@ fn post_lamp(at: Vec2) -> Vec3 {
 
 /// Every lamp about the port, and how wide a halo suits it.
 pub(super) fn lamp_heads() -> impl Iterator<Item = (Vec3, f32)> {
-    LAMPS.map(|at| (post_lamp(at), 1.3)).into_iter()
+    LAMPS.map(|at| (post_lamp(at), 1.8)).into_iter()
 }
 
 pub(super) fn dress(art: &mut Visuals, commands: &mut Commands, assets: &AssetServer) {
@@ -297,26 +298,9 @@ fn line(
 
 /// Piles with cross braces under the deck, and the rope slung along the far side.
 fn posts(art: &mut Visuals, commands: &mut Commands) {
-    let timber = Color::srgb(0.31, 0.19, 0.11);
-    let cap = Color::srgb(0.70, 0.51, 0.31);
-    let weed = Color::srgb(0.13, 0.19, 0.12);
     let brace = Color::srgb(0.22, 0.13, 0.08);
-    let rope = [Color::srgb(0.96, 0.83, 0.54), Color::srgb(0.84, 0.66, 0.38)];
-    // Out at sea they reach below the deepest trough.
-    const FOOT: f32 = -1.25;
     for (at, top) in piles() {
-        for (y, tall, wide, color) in [
-            ((top + FOOT) * 0.5, top - FOOT, PILE, timber),
-            // Dark and green where the tide wets it.
-            (-0.47, 0.2, PILE + 0.015, weed),
-            (top + 0.035, 0.08, PILE + 0.09, cap),
-            (top + 0.095, 0.05, PILE - 0.08, cap),
-            (top - 0.07, 0.035, PILE + 0.045, rope[0]),
-            (top - 0.115, 0.035, PILE + 0.045, rope[1]),
-        ] {
-            let piece = Piece::new(Shape::Cylinder, (at.x, y, at.y), (wide, tall, wide), color);
-            art.spawn(commands, None, piece);
-        }
+        pile(art, commands, at, top);
     }
     for ((_, _, wide), along) in stretches().zip(PILES) {
         for side in [-1.0, 1.0] {
@@ -336,42 +320,71 @@ fn posts(art: &mut Visuals, commands: &mut Commands) {
             }
         }
     }
-    // Two heavy lines of rope from post to post, twisted light and dark.
     let far: Vec<Vec2> = piles()
         .filter(|&(_, top)| top == TALL)
         .map(|(at, _)| at)
         .collect();
-    for pair in far.windows(2) {
+    rope(art, commands, &far);
+    for at in [far[4], far[7]] {
+        ring_buoy(art, commands, at);
+    }
+}
+
+/// A pile with its cap and lashing, its head `top` above the deck.
+pub(super) fn pile(art: &mut Visuals, commands: &mut Commands, at: Vec2, top: f32) {
+    let timber = Color::srgb(0.31, 0.19, 0.11);
+    let cap = Color::srgb(0.70, 0.51, 0.31);
+    let weed = Color::srgb(0.13, 0.19, 0.12);
+    // Out at sea they reach below the deepest trough.
+    const FOOT: f32 = -1.25;
+    for (y, tall, wide, color) in [
+        ((top + FOOT) * 0.5, top - FOOT, PILE, timber),
+        // Dark and green where the tide wets it.
+        (-0.47, 0.2, PILE + 0.015, weed),
+        (top + 0.035, 0.08, PILE + 0.09, cap),
+        (top + 0.095, 0.05, PILE - 0.08, cap),
+        (top - 0.07, 0.035, PILE + 0.045, ROPE[0]),
+        (top - 0.115, 0.035, PILE + 0.045, ROPE[1]),
+    ] {
+        let piece = Piece::new(Shape::Cylinder, (at.x, y, at.y), (wide, tall, wide), color);
+        art.spawn(commands, None, piece);
+    }
+}
+
+/// Two heavy lines of rope from post to post, twisted light and dark.
+pub(super) fn rope(art: &mut Visuals, commands: &mut Commands, along: &[Vec2]) {
+    for pair in along.windows(2) {
         for (height, sag) in [(TALL - 0.09, 0.17), (TALL - 0.38, 0.11)] {
             let [from, to] = [pair[0], pair[1]].map(|at| Vec3::new(at.x, height, at.y));
             let at = |t: f32| from.lerp(to, t) - Vec3::Y * sag * (t * PI).sin();
             for i in 0..8 {
                 let (a, b) = (at(i as f32 / 8.0), at((i + 1) as f32 / 8.0));
-                line(art, commands, a, b, 0.046, rope[i % 2]);
+                line(art, commands, a, b, 0.046, ROPE[i % 2]);
             }
         }
     }
-    // Ring buoys hung on two of the posts.
-    for at in [far[4], far[7]] {
-        for i in 0..16 {
-            let turn = i as f32 * PI / 8.0;
-            let red = (i / 2) % 2 == 0;
-            let piece = Piece::new(
-                Shape::Round,
-                (
-                    at.x + 0.17 * turn.cos(),
-                    0.33 + 0.17 * turn.sin(),
-                    at.y + 0.21,
-                ),
-                (0.1, 0.1, 0.08),
-                if red {
-                    Color::srgb(0.71, 0.24, 0.17)
-                } else {
-                    Color::srgb(0.95, 0.91, 0.80)
-                },
-            );
-            art.spawn(commands, None, piece);
-        }
+}
+
+/// A red and white ring hung on the post at `at`.
+pub(super) fn ring_buoy(art: &mut Visuals, commands: &mut Commands, at: Vec2) {
+    for i in 0..16 {
+        let turn = i as f32 * PI / 8.0;
+        let red = (i / 2) % 2 == 0;
+        let piece = Piece::new(
+            Shape::Round,
+            (
+                at.x + 0.17 * turn.cos(),
+                0.33 + 0.17 * turn.sin(),
+                at.y + 0.21,
+            ),
+            (0.1, 0.1, 0.08),
+            if red {
+                Color::srgb(0.71, 0.24, 0.17)
+            } else {
+                Color::srgb(0.95, 0.91, 0.80)
+            },
+        );
+        art.spawn(commands, None, piece);
     }
 }
 
@@ -395,8 +408,8 @@ fn beach(art: &mut Visuals, commands: &mut Commands, assets: &AssetServer) {
     for i in 0..44 {
         let k = i as f32;
         let z = -17.0 + k * 0.9 + 0.3 * (k * 2.1).sin();
-        // The boardwalk lands here.
-        if (z - ROOT.y).abs() < 1.5 {
+        // The boardwalks land here.
+        if (z - ROOT.y).abs() < 1.5 || (z - super::marina::ROOT.y).abs() < 1.5 {
             continue;
         }
         let edge = coast(z);

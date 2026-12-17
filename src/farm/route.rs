@@ -37,6 +37,7 @@ struct Walls {
     decor: Vec<(Vec2, f32)>,
     /// Where the movable buildings stand.
     sites: Sites,
+    low_tide: bool,
 }
 
 impl Farm {
@@ -45,6 +46,7 @@ impl Farm {
             girths: vec![0.0; self.plots.len()],
             decor: self.yard.blockers(),
             sites: self.sites,
+            low_tide: self.low_tide,
             ..default()
         };
         walls.decor.extend(self.fence_spans());
@@ -143,9 +145,11 @@ fn open(walls: &Walls, at: Vec2) -> bool {
         && (at.x <= coast(at.y) - 0.2
             || super::port::on_deck(at)
             || super::marina::on_deck(at)
+            || walls.low_tide && super::tideflat::on_rock(at)
             || super::on_quay(at)
+            || crate::world::sculpt::rock(at)
             || crate::world::sculpt::dry(at) > 0.6)
-        && !crate::world::sculpt::wet(at)
+        && (!crate::world::sculpt::wet(at) || crate::world::sculpt::rock(at))
         && built()
             .iter()
             .all(|(center, radius)| at.distance(*center) >= *radius)

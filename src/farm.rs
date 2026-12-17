@@ -17,6 +17,10 @@ pub(crate) use builder::preview as preview_build;
 pub(crate) use catch::fish_hud;
 pub(crate) use catch::hold_up;
 pub(crate) use fishing::Move;
+pub(crate) use marina::untie;
+pub(crate) use shorefill::shorefill;
+pub(crate) use tideflat::tide;
+pub(crate) use shore::bank;
 mod catalogue;
 mod catch;
 mod cooking;
@@ -55,6 +59,7 @@ mod reef_life;
 mod relocate;
 mod reward;
 pub(crate) mod road;
+mod rockshelf;
 mod route;
 mod soil;
 mod solid;
@@ -95,6 +100,8 @@ pub(crate) use terrace::build_terrace;
 mod marina;
 mod ripples;
 mod shore;
+mod shorefill;
+mod tideflat;
 pub(crate) mod signs;
 mod skills;
 mod undersea;
@@ -700,8 +707,12 @@ pub(crate) struct Farm {
     errand: Option<Command>,
     sailing: bool,
     fleet: boats::Fleet,
+    /// The marina slip the boat in use came from, and the dock's own hull.
+    slip: Option<(usize, usize)>,
     boat_preview: Option<boats::Preview>,
     dive: Option<Dive>,
+    /// The tide is out and the reef flat stands dry.
+    low_tide: bool,
     message: &'static str,
     save_problem: &'static str,
 }
@@ -791,8 +802,10 @@ impl Default for Farm {
             errand: None,
             sailing: false,
             fleet: default(),
+            slip: None,
             boat_preview: None,
             dive: None,
+            low_tide: true,
             message: "",
             save_problem: "",
         }
@@ -1203,7 +1216,9 @@ impl Farm {
             return self.keep_indoors(from, to);
         }
         let to = if self.sailing {
-            let free = |at: &Vec3| !solid::hull_stops(horizontal(from), horizontal(*at));
+            let free = |at: &Vec3| !solid::hull_stops(horizontal(from), horizontal(*at))
+                && !(self.low_tide && tideflat::grounds(horizontal(from), horizontal(*at)))
+                && !(sculpt::rock(horizontal(*at)) && !sculpt::rock(horizontal(from)));
             // Glance off along whichever way round stays open, losing way the sharper the turn.
             let step = to - from;
             [0.0f32, 0.5, -0.5, 1.0, -1.0, 1.35, -1.35]
@@ -1262,6 +1277,8 @@ impl Farm {
             on_quay(horizontal(at))
                 || port::on_deck(horizontal(at))
                 || marina::on_deck(horizontal(at))
+                || self.low_tide && tideflat::on_rock(horizontal(at))
+                || sculpt::rock(horizontal(at))
         };
         if self.sailing || inland(to) || deck(to) {
             to
@@ -2721,25 +2738,38 @@ pub(crate) fn interact(
             }
         }
         Command::Sail => {
-            let shore = !farm.sailing && location.distance(dock_at()) < 1.25;
-            let mooring = farm.sailing && location.distance(horizontal(moored())) < 0.92;
-            if shore || mooring {
+            // The dock and the marina slip both take the boat out and in.
+            let dock = !farm.sailing && location.distance(dock_at()) < 1.25;
+            let slip = marina::slip_near(location, marina::boarding).filter(|_| !farm.sailing);
+            let home = farm.sailing && location.distance(horizontal(moored())) < 0.92;
+            let berth = marina::slip_near(location, marina::berth).filter(|_| farm.sailing);
+            let shore = dock || slip.is_some();
+            if shore || home || berth.is_some() {
                 farm.sailing = shore;
                 farm.cast = None;
                 transform.translation = if shore {
                     transform.rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
-                    moored()
+                    if let Some(slip) = slip {
+                        farm.take_slip(slip);
+                        let at = marina::berth(slip);
+                        Vec3::new(at.x, moored().y, at.y)
+                    } else {
+                        moored()
+                    }
                 } else {
-                    Vec3::new(dock_at().x, 0.0, dock_at().y)
+                    farm.leave_slip();
+                    let ashore = berth.map_or_else(dock_at, marina::boarding);
+                    Vec3::new(ashore.x, 0.0, ashore.y)
                 };
                 player.stop();
                 farm.message = if shore { "" } else { "Boat moored." };
             } else {
-                farm.message = "Move beside the dock to board or moor the boat.";
+                farm.message = "Move beside the dock or marina slip to board or moor.";
             }
         }
     }
 }
+
 
 #[cfg(test)]
 mod tests {
@@ -2944,6 +2974,23 @@ mod tests {
         assert_eq!(press(KeyCode::KeyB), (1, true));
         assert_eq!(press(KeyCode::KeyU), (1, true));
         assert_eq!(press(KeyCode::KeyB), (1, false));
+    }
+
+    #[test]
+    fn each_marina_boat_can_be_taken_out_and_brought_back() {
+        for (slip, hull) in [2, 0, 3].into_iter().enumerate() {
+            let mut app = farm_at(marina::boarding(slip));
+            let mut press = || {
+                let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+                keys.reset_all();
+                keys.press(KeyCode::KeyB);
+                app.update();
+                let farm = app.world().resource::<Farm>();
+                (farm.fleet.selected, farm.sailing, farm.home_fleet().selected)
+            };
+            assert_eq!(press(), (hull, true, 1), "slip {slip}");
+            assert_eq!(press(), (1, false, 1), "slip {slip}");
+        }
     }
 
     #[test]

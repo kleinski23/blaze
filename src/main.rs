@@ -47,6 +47,7 @@ fn main() {
         MaterialPlugin::<farm::Water>::default(),
         MaterialPlugin::<grain::Painted>::default(),
         MaterialPlugin::<world::Meadow>::default(),
+        MaterialPlugin::<world::SnowCover>::default(),
         MaterialPlugin::<world::Fire>::default(),
     ))
     .add_plugins((
@@ -108,6 +109,7 @@ fn main() {
     )
     .init_resource::<farm::Ripples>()
     .init_resource::<farm::Burst>()
+    .init_resource::<world::Snowpack>()
     .add_systems(
         Update,
         farm::cheat
@@ -235,6 +237,9 @@ fn main() {
                 farm::trim_sails,
                 farm::rig_cloth,
                 farm::billow,
+                farm::untie,
+                farm::tide,
+                farm::shorefill,
             )
                 .chain(),
             farm::decorate_boat,
@@ -279,7 +284,7 @@ fn main() {
     app.add_systems(Update, farm::swim.in_set(YardSystems));
     app.add_systems(
         Update,
-        (world::tend, world::stir)
+        (world::tend, world::stir, world::snow)
             .after(farm::burst)
             .in_set(YardSystems),
     );

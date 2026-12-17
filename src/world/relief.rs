@@ -156,6 +156,8 @@ pub(super) fn on_bridge(at: Vec2) -> bool {
 pub(crate) fn footing(at: Vec2) -> f32 {
     if crate::farm::on_quay(at) {
         0.17
+    } else if super::sculpt::rock(at) {
+        0.0
     } else if on_bridge(at) {
         DECK
     } else {
@@ -166,7 +168,7 @@ pub(crate) fn footing(at: Vec2) -> f32 {
 /// Whether the ground is too steep to stand on: cliffs, ravine walls and the bridge's sides.
 pub(crate) fn steep(at: Vec2) -> bool {
     const REACH: f32 = 0.15;
-    if at.x > -8.0 && !super::sculpt::near(at) {
+    if super::sculpt::rock(at) || at.x > -8.0 && !super::sculpt::near(at) {
         return false;
     }
     let here = footing(at);

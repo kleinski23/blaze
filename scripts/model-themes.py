@@ -30,7 +30,8 @@ def dress():
 
 def winter():
     """Paints for the holiday set."""
-    global snow, fir, gold, cane_red, coal
+    global snow, fir, gold, cane_red, coal, parol
+    parol = [glow(f"Parol {i}", colour, 1.1) for i, colour in enumerate(("FF5A4A", "FFD15C", "5FD17A"))]
     snow = tones("Snow", "EEF4F8", "E2ECF4", "F8FBFC")
     fir = tones("Fir", "2F5D45", "3A6E4E", "28503D")
     gold = material("Gilt", "E5B23E", 0.35)
@@ -687,6 +688,119 @@ def winter_fire(k):
         k.blob((math.cos(a) * 0.56, 0.02, math.sin(a) * 0.56), (r, 0.06, r), snow[0], 2, 0.1)
 
 
+def star(k, at, size, kind=0):
+    """A parol: a lit five-point star in a bamboo ring, with its two tails."""
+    x, y, z = at
+    def point(angle, far):
+        return (x + math.cos(angle) * far, y + math.sin(angle) * far, z)
+    outline = []
+    for i in range(5):
+        a = math.pi / 2 + math.tau * i / 5
+        k.path([(x, y, z), point(a, size)], [size * 0.27, size * 0.02], parol[kind % 3], 6)
+        outline += [point(a, size), point(a + math.pi / 5, size * 0.42)]
+    for a, b in zip(outline, outline[1:] + outline[:1]):
+        k.rod(a, b, size * 0.035, gold, 5)
+    ring = [point(math.tau * i / 16, size * 1.06) for i in range(17)]
+    k.path(ring, [size * 0.03] * len(ring), bamboo_of(k), 5)
+    k.blob((x, y, z + size * 0.2), (size * 0.2, size * 0.2, size * 0.1), parol[(kind + 1) % 3], 2, 0)
+    for side in (-1, 1):
+        tail = (x + side * size * 0.62, y - size * 0.86, z)
+        k.blob(tail, (size * 0.09,) * 3, gold, 1, 0)
+        for i in range(5):
+            k.rod(tail, (tail[0] + (i - 2) * size * 0.05, tail[1] - size * 0.45, z), size * 0.014,
+                  parol[(kind + i) % 3], 4)
+
+
+def bamboo_of(k):
+    return k.plank
+
+
+def parol_post(k):
+    """A bamboo post with a parol hung from its arm."""
+    k.lathe((0, 0, 0), [(0, 0.17), (0.08, 0.15), (0.1, 0.06)], k.timber[0], 10)
+    k.rod((0, 0.05, 0), (0, 2.0, 0), 0.042, k.plank, 8)
+    for y in (0.5, 1.0, 1.5, 2.0):
+        k.lathe((0, y - 0.015, 0), [(0, 0.052), (0.03, 0.052)], k.timber[1], 8)
+    k.rod((0, 1.96, 0), (0.42, 1.96, 0), 0.028, k.plank, 6)
+    k.rod((0, 1.68, 0), (0.24, 1.96, 0), 0.018, k.plank, 5)
+    k.rod((0.4, 1.96, 0), (0.4, 1.78, 0), 0.008, rope_of(k), 4)
+    star(k, (0.4, 1.46, 0), 0.3)
+    drift(k, 0.25, 7)
+
+
+def rope_of(k):
+    return k.timber[2]
+
+
+def parol_arch(k):
+    """2 by 1: a garlanded arch hung with three parols, walked through along Z."""
+    for x in (-0.8, 0.8):
+        k.lathe((x, 0, 0), [(0, 0.14), (0.1, 0.12), (0.12, 0.05)], k.timber[0], 10)
+        k.rod((x, 0.05, 0), (x, 2.1, 0), 0.05, k.plank, 8)
+    k.rod((-0.86, 2.1, 0), (0.86, 2.1, 0), 0.045, k.plank, 8)
+    garland(k, (-0.8, 2.14, 0.04), (0.8, 2.14, 0.04), 0.12)
+    for i, (x, drop, size) in enumerate(((-0.45, 1.72, 0.19), (0.0, 1.66, 0.25), (0.45, 1.72, 0.19))):
+        k.rod((x, 2.08, 0), (x, drop + size, 0), 0.007, rope_of(k), 4)
+        star(k, (x, drop, 0), size, i)
+    drift(k, 0.95, 10)
+
+
+def christmas_lantern(k):
+    """A great candle lantern in a wreath of fir."""
+    for i in range(16):
+        a = math.tau * i / 16
+        bush(k, (math.cos(a) * 0.3, 0.07, math.sin(a) * 0.3), (0.11, 0.07, 0.11), 18, fir)
+        if i % 4 == 0:
+            k.blob((math.cos(a) * 0.34, 0.14, math.sin(a) * 0.34), (0.045,) * 3, cane_red, 1, 0)
+    lantern(k, (0, 0.46, 0), 3.0)
+    k.blob((0, 0.84, 0.05), (0.09, 0.05, 0.05), cane_red, 1, 0)
+    for side in (-1, 1):
+        k.block((side * 0.11, 0.82, 0.05), (0.14, 0.06, 0.03), cane_red, 0.01, roll=side * 0.5)
+    drift(k, 0.44, 9)
+
+
+def series_pole(k):
+    """A candy-striped pole with a lantern; the game strings its coloured lights."""
+    k.lathe((0, 0, 0), [(0, 0.2), (0.1, 0.17), (0.13, 0.07)], k.stone, 12)
+    candy_post(k, 0, 0, 2.5, 0.055)
+    k.blob((0, 2.56, 0), (0.09,) * 3, gold, 2, 0)
+    k.rod((0, 2.02, 0), (0.3, 2.02, 0), 0.02, k.iron, 6)
+    lantern(k, (0.3, 1.82, 0), 1.3)
+    for side in (-1, 1):
+        bush(k, (side * 0.08, 2.1, 0.06), (0.1, 0.06, 0.05), 22, fir)
+    k.blob((0, 2.1, 0.11), (0.045, 0.045, 0.035), cane_red, 1, 0)
+    drift(k, 0.28, 7)
+
+
+def gift_tower(k):
+    """Presents stacked high, a gilt star on top."""
+    y = 0.0
+    for i, size in enumerate((0.5, 0.4, 0.31, 0.23, 0.16)):
+        present(k, ((i % 2) * 0.04 - 0.02, y, 0), size, i)
+        y += size
+    star_at = (0.0, y + 0.13, 0)
+    for i in range(5):
+        a = math.pi / 2 + math.tau * i / 5
+        k.path([star_at, (math.cos(a) * 0.13, star_at[1] + math.sin(a) * 0.13, 0)], [0.04, 0.003], gold, 5)
+    present(k, (0.36, 0, 0.2), 0.17, 1)
+    present(k, (-0.34, 0, 0.24), 0.13, 2)
+    drift(k, 0.45, 9)
+
+
+def santa_sack(k):
+    """A brimming sack of presents, tied back."""
+    cloth = material("Sack red", "9E2F2B", 0.8)
+    k.blob((0, 0.3, 0), (0.34, 0.32, 0.3), cloth, 3, 0.07)
+    k.blob((0.02, 0.56, 0), (0.24, 0.16, 0.22), cloth, 2, 0.08)
+    k.lathe((0.02, 0.63, 0), [(0, 0.22), (0.05, 0.23)], gold, 14)
+    present(k, (-0.06, 0.62, 0.03), 0.19, 1)
+    present(k, (0.13, 0.64, -0.05), 0.15, 2)
+    candy_post(k, 0.02, -0.11, 0.98, 0.022)
+    present(k, (0.4, 0, 0.14), 0.2, 0)
+    present(k, (-0.4, 0, 0.16), 0.14, 2)
+    drift(k, 0.45, 8)
+
+
 PIECES = (
     iron_fence_span, ranch_fence_span, stone_wall, stone_wall_span, brick_wall, brick_wall_span,
     bamboo_fence, bamboo_fence_span, rope_fence, rope_fence_span,
@@ -696,4 +810,5 @@ PIECES = (
     holiday_fence, holiday_fence_span, wreath_gate, holiday_tree, gift_stack, snowman, sleigh,
     reindeer, cocoa_stand, candy_lamp,
     holiday_bench, sled_bench, cosy_chair, holiday_swing, winter_fire,
+    parol_post, parol_arch, christmas_lantern, series_pole, gift_tower, santa_sack,
 )

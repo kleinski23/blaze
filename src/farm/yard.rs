@@ -31,7 +31,12 @@ const JOINERS: [(&str, &str); 9] = [
     ("holiday-fence", "holiday-fence-span"),
 ];
 /// The themed sets, in the order the build bar shows them.
-const THEMED: [&str; 21] = [
+const THEMED: [&str; 26] = [
+    "parol-post",
+    "christmas-lantern",
+    "series-pole",
+    "gift-tower",
+    "santa-sack",
     "stone-lantern",
     "water-basin",
     "zen-rocks",
@@ -135,7 +140,7 @@ const fn tier(key: &'static str, model: &'static str, name: &'static str, scale:
 }
 
 #[rustfmt::skip]
-pub(super) const CATALOG: [Entry; 194] = [
+pub(super) const CATALOG: [Entry; 200] = [
     e("apple-tree", "apple-tree", "Apple tree", 1.17, 1, 1, 3.4),
     e("pear-tree", "pear-tree", "Pear tree", 1.17, 1, 1, 3.4),
     e("fruit-apple", "apple-tree", "Fruiting apple", 1.3, 1, 1, 3.4),
@@ -329,16 +334,39 @@ pub(super) const CATALOG: [Entry; 194] = [
     e("cosy-chair", "yard/cosy-chair", "Cosy armchair", 1.0, 1, 1, 1.2),
     e("holiday-swing", "yard/holiday-swing", "Holiday swing", 1.0, 2, 1, 2.0),
     lit("winter-fire", "yard/winter-fire", "Winter fire", 1.0, 1, 1, 0.7, 0.45, 3.8),
+    lit("parol-post", "yard/parol-post", "Parol post", 1.0, 1, 1, 2.1, 1.46, 4.5),
+    arch("parol-arch", "yard/parol-arch", "Parol arch", 2.3, 0.8, Some((1.66, 4.5))),
+    lit("christmas-lantern", "yard/christmas-lantern", "Christmas lantern", 1.0, 1, 1, 0.9, 0.46, 3.5),
+    lit("series-pole", "yard/series-pole", "Series light pole", 1.0, 1, 1, 2.65, 1.82, 4.0),
+    e("gift-tower", "yard/gift-tower", "Gift tower", 1.0, 1, 1, 1.9),
+    e("santa-sack", "yard/santa-sack", "Santa sack", 1.0, 1, 1, 1.0),
     tier("lab", "upgrades/lab", "Breeding lab", 0.8, 2, 1, 1.6, None, 0.0),
 ];
 
 /// Each light pole by key: how high the fairy lights tie on, and where its lantern hangs.
-const POLES: [(&str, f32, Vec3); 5] = [
+const POLES: [(&str, f32, Vec3); 6] = [
+    ("series-pole", 2.45, Vec3::new(0.3, 1.82, 0.0)),
     ("pole-rope", 2.45, Vec3::new(0.19, 1.75, 0.0)),
     ("pole-birch", 2.6, Vec3::new(0.0, 1.95, 0.0)),
     ("pole-hook", 2.3, Vec3::new(0.44, 2.0, 0.0)),
     ("pole-paper", 2.7, Vec3::new(0.36, 2.0, 0.0)),
     ("pole-bunting", 2.8, Vec3::new(-0.18, 1.6, 0.0)),
+];
+
+/// Lanterns whose glow shows: where each hangs on its piece, and how wide its halo. They
+/// burn low by day and take over at night, as the fairy lights do. A light pole has its own.
+const HALOES: [(&str, Vec3, f32); 11] = [
+    ("lamp-post", Vec3::new(0.0, 1.95, 0.36), 1.3),
+    ("leaf-lantern", Vec3::new(0.0, 1.6, 0.0), 0.9),
+    ("camp-lantern", Vec3::new(0.0, 0.42, 0.0), 0.8),
+    ("stone-lantern", Vec3::new(0.0, 0.84, 0.0), 0.9),
+    ("tiki-torch", Vec3::new(0.0, 1.55, 0.0), 1.0),
+    ("jack-lanterns", Vec3::new(0.0, 0.3, 0.1), 0.9),
+    ("cocoa-stand", Vec3::new(0.0, 1.5, 0.1), 1.0),
+    ("candy-lamp", Vec3::new(0.4, 1.34, 0.0), 1.2),
+    ("parol-post", Vec3::new(0.4, 1.46, 0.05), 1.3),
+    ("parol-arch", Vec3::new(0.0, 1.66, 0.05), 1.9),
+    ("christmas-lantern", Vec3::new(0.0, 0.46, 0.0), 1.2),
 ];
 
 /// Where the camp's pieces stand at first: from the fire, and turned by sixths.
@@ -1155,7 +1183,9 @@ impl Yard {
         let off = Vec2::new(f32::from(piece.nudge[0]), f32::from(piece.nudge[1])) / 100.0;
         // A house is two wide circles rather than every hex of its lot, which paths
         // would otherwise measure one by one. An arch is its two posts.
-        let through = piece.item.entry().through;
+        let entry = piece.item.entry();
+        // A gate across a way is its two posts, like an arch.
+        let through = entry.through.max(entry.span);
         let pair = if piece.item.is_building() {
             Some((0.45, 1.6))
         } else {
@@ -1756,6 +1786,7 @@ pub(crate) fn show(
     mut ghosts: Query<(Entity, &Ghost, &mut Transform, &mut Visibility)>,
     mut arms: Query<(&ChildOf, &Arm, &mut Visibility), Without<Ghost>>,
     mut shown: Local<Shown>,
+    embers: Option<Res<crate::world::Embers>>,
 ) {
     // Pieces stand on the shaped land, which a loaded farm may not have shown yet.
     crate::world::sculpt::show(farm.sculpt());
@@ -1808,22 +1839,40 @@ pub(crate) fn show(
                     .entity(entity)
                     .insert(crate::world::Sway::tree(foot, at.x * 1.7 + at.y));
             }
-            if let Some((up, range)) = piece.item.entry().glow {
+            // A light pole's lantern and halo come with its strings.
+            if let Some((up, range)) = piece.item.entry().glow
+                && piece.item.pole().is_none()
+            {
                 let centre = piece.centre();
-                commands.spawn((
-                    YardLight(piece),
-                    PointLight {
-                        color: Color::srgb(1.0, 0.78, 0.5),
-                        intensity: range * 2600.0,
-                        range,
-                        ..default()
-                    },
-                    Transform::from_xyz(
-                        centre.x,
-                        up + crate::world::relief::lift(centre.x, centre.y),
-                        centre.y,
-                    ),
-                ));
+                let lift = crate::world::relief::lift(centre.x, centre.y);
+                let halo = HALOES
+                    .iter()
+                    .find(|(key, ..)| *key == piece.item.entry().key);
+                if let Some(&(_, hangs, width)) = halo {
+                    let at = piece.transform().transform_point(hangs);
+                    commands.spawn((
+                        YardLight(piece),
+                        crate::world::lantern(),
+                        Transform::from_translation(at),
+                    ));
+                    if let Some(embers) = &embers {
+                        commands.spawn((
+                            YardLight(piece),
+                            crate::world::halo(&mut meshes, embers, at, width),
+                        ));
+                    }
+                } else {
+                    commands.spawn((
+                        YardLight(piece),
+                        PointLight {
+                            color: Color::srgb(1.0, 0.78, 0.5),
+                            intensity: range * 2600.0,
+                            range,
+                            ..default()
+                        },
+                        Transform::from_xyz(centre.x, up + lift, centre.y),
+                    ));
+                }
             }
         }
     }
@@ -2409,5 +2458,22 @@ mod tests {
         assert!(!near_site(plot));
         // It is camp ground, so a new tree may not be planted over the house plot.
         assert!(!Yard::clear_for_tree(plot, &farm.sites));
+    }
+}
+
+#[cfg(test)]
+mod port_move_tests {
+    use super::*;
+
+    #[test]
+    fn a_gate_at_the_old_boardwalk_follows_the_port() {
+        let item = Item::named("town-gate").unwrap();
+        let old = cell_of(gate_at() - Vec2::X * super::super::shore::GAIN);
+        let mut yard = Yard::default();
+        yard.0.clear();
+        yard.add(Piece::new(item, old, 3));
+        yard.move_gate();
+        let gate = yard.pieces().next().unwrap();
+        assert_eq!(IVec2::new(gate.col, gate.row), cell_of(gate_at()));
     }
 }

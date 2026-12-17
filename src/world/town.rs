@@ -177,6 +177,9 @@ struct Placed {
     y: f32,
 }
 
+/// How far past the bank the dock's walkway stands.
+const DOCK_OUT: f32 = 1.8;
+
 fn one() -> f32 {
     1.0
 }
@@ -213,11 +216,29 @@ fn parse(text: &str) -> Result<Town, String> {
     if let Some(i) = file.paths.iter().position(|path| path.len() < 2) {
         return Err(format!("paths[{i}]: a path needs two points"));
     }
+    // The pier always stands at the water's edge: a town saved before the shore moved
+    // would leave it, and the boats with it, inland.
+    let mut structures = file.structures;
+    let mut paths = file.paths;
+    let [was, z] = structures.dock;
+    let shore = ((crate::farm::bank(z) + DOCK_OUT) * 10.0).round() / 10.0;
+    if (shore - was).abs() > 0.5 {
+        structures.dock[0] = shore;
+        // The way to it follows.
+        for path in &mut paths {
+            if let Some(&(x, y)) = path.last()
+                && (y - z).abs() < 0.6
+                && (was - 4.0..was).contains(&x)
+            {
+                path.push((x + shore - was, z));
+            }
+        }
+    }
     Ok(Town {
         trees: file.trees,
-        paths: file.paths,
+        paths,
         lanterns: file.lanterns,
-        structures: file.structures,
+        structures,
         fountain: Vec2::from(file.fountain.at),
         fountain_sign: if file.fountain.sign.is_empty() {
             "town/fountain".into()
@@ -421,6 +442,14 @@ pub(crate) fn relocate(key: &str, at: Vec2) -> Option<()> {
         let _ = session.set_item("orchard-resume", "1");
     }
     window.location().reload().ok()
+}
+
+#[test]
+fn an_inland_dock_is_carried_back_to_the_shore() {
+    let old = moved(EMBEDDED, "dock", Vec2::new(6.9, -25.0)).unwrap();
+    let dock = parse(&old).unwrap().structures.dock;
+    assert_eq!(dock, parse(EMBEDDED).unwrap().structures.dock);
+    assert!(dock[0] > crate::farm::bank(dock[1]));
 }
 
 #[test]

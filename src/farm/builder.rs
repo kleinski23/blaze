@@ -610,6 +610,7 @@ impl Farm {
                 }
                 Choice::Clear => self.built_on(cell),
                 Choice::Tile(_) => self.paintable(cell),
+                Choice::Shape(Shape::Boulder) => self.boulderable(cell, farmer),
                 Choice::Shape(_) => self.shapeable(cell, farmer),
                 Choice::Pipe => self.pipes.takes(cell) || self.pipes.has(cell),
                 Choice::PipeLift => self.pipes.has(cell),
@@ -647,6 +648,7 @@ impl Farm {
             || self.paint.on(cell).is_some()
             || self.road_on(cell).is_some()
             || self.sculpt.level(cell).is_some()
+            || self.sculpt.rock(cell)
             || bed_at(cell).is_some_and(|bed| self.dug(bed))
     }
 
@@ -702,6 +704,10 @@ impl Farm {
         } else if self.paint.on(cell).is_some() {
             self.remember();
             self.paint.clear(cell);
+            self.message = "Removed.";
+        } else if self.sculpt.rock(cell) {
+            self.remember();
+            self.sculpt.set_rock(cell, false);
             self.message = "Removed.";
         } else if self.sculpt.level(cell).is_some() {
             self.remember();
@@ -1101,7 +1107,10 @@ impl Farm {
                     self.remember();
                     self.lift_pipe(cell);
                 }
-            } else if self.paint.on(cell).is_some() || self.sculpt.level(cell).is_some() {
+            } else if self.paint.on(cell).is_some()
+                || self.sculpt.level(cell).is_some()
+                || self.sculpt.rock(cell)
+            {
                 self.take_down(cell, false);
             }
             return;

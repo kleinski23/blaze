@@ -224,6 +224,7 @@ pieces |= {
     "land-raise": land([(1.0, SOIL)], 1.0, arrow=1),
     "land-lower": land([(1.0, SOIL)], 1.0, arrow=-1),
     "land-level": land([(1.0, SOIL)], 1.0),
+    "land-boulder": land([(1.0, (0.16, 0.46, 0.62)), (0.7, ROCK), (0.45, ROCK)], 0),
     "land-water": land([(1.0, SOIL), (0.8, (0.16, 0.46, 0.62))], 0),
     "land-mountain": land([(1.0, SOIL), (0.74, ROCK), (0.5, ROCK), (0.28, (0.86, 0.87, 0.88))], 0),
 }

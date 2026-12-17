@@ -15,7 +15,6 @@ const FADE: f32 = 120.0;
 
 /// The minute of the day on the HUD clock, in ten-minute steps: the golden hours run
 /// from 6 AM to 5 PM, sunset lands on 8 PM, and night creeps on until the day is ended.
-#[cfg(any(target_arch = "wasm32", test))]
 fn clock_minutes(since_morning: f32) -> u32 {
     let minutes = if since_morning <= GOLDEN {
         360.0 + since_morning / GOLDEN * 660.0
@@ -25,6 +24,11 @@ fn clock_minutes(since_morning: f32) -> u32 {
         1200.0 + (since_morning - GOLDEN - FADE) * 1.5
     };
     (minutes.clamp(360.0, 1439.0) as u32) / 10 * 10
+}
+
+/// The minute of the day the sky and HUD clock show.
+pub(crate) fn minutes(since_morning: f32) -> u32 {
+    held_time().map_or_else(|| clock_minutes(since_morning), |(minutes, _)| minutes)
 }
 
 /// Which painted sky sits in the clock.
@@ -257,6 +261,17 @@ pub(crate) fn lantern() -> (Glow, PointLight) {
 pub(crate) struct Embers {
     pub(super) fire: Handle<Fire>,
     pub(super) glass: Handle<StandardMaterial>,
+}
+
+/// The soft bloom about a lantern at `at`, `width` across.
+pub(crate) fn halo(meshes: &mut Assets<Mesh>, embers: &Embers, at: Vec3, width: f32) -> impl Bundle {
+    (
+        Mesh3d(meshes.add(fire::haloes(std::iter::once((at, width))))),
+        MeshMaterial3d(embers.fire.clone()),
+        Transform::default(),
+        NotShadowCaster,
+        NoFrustumCulling,
+    )
 }
 
 /// Lamp glass: dim amber by day, glowing once the light goes.
