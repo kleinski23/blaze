@@ -1818,6 +1818,14 @@ pub(crate) struct Shown {
 // A Bevy system takes each thing it touches as an argument.
 #[allow(clippy::too_many_arguments)]
 impl Farm {
+    /// Where the koi ponds lie.
+    pub(crate) fn yard_ponds(&self) -> impl Iterator<Item = Vec2> + '_ {
+        self.yard
+            .pieces()
+            .filter(|piece| piece.item.entry().key == "koi-pond")
+            .map(Piece::centre)
+    }
+
     pub(crate) fn light_poles(&self) -> impl Iterator<Item = Pole> + '_ {
         self.yard.poles()
     }

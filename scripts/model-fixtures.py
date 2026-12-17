@@ -14,7 +14,7 @@ from pathlib import Path
 
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 here = Path(__file__)
 base = runpy.run_path(str(here.with_name("model-buildings.py")))
@@ -102,15 +102,28 @@ def surfaced(family):
 
 
 def export(clump, name, folder):
-    """The gathered faces as one mesh: grain laid along each face's longest edge."""
-    mesh = bpy.data.meshes.new(name)
+    """The still faces as one mesh, each moving part as another, to one file."""
+    made = {}
+    total = laid(clump, name, name, (0, 0, 0), made)
+    for i, (label, pivot, part) in enumerate(getattr(clump, "parts", [])):
+        total += laid(part, label, f"{name}-{i}", pivot, made)
+    (assets / folder).mkdir(exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=str(assets / folder / f"{name}.glb"), export_format="GLB")
+    print("triangles", name, total)
+
+
+def laid(clump, name, mesh_name, pivot, made):
+    """One object about `pivot`: grain laid along each face's longest edge."""
+    mesh = bpy.data.meshes.new(mesh_name)
     mesh.from_pydata(clump.points, [], [list(f) for f in clump.faces])
     paint = mesh.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
     uv = mesh.uv_layers.new()
-    made, used = {}, []
-    for poly, slot in zip(mesh.polygons, clump.slots):
+    used = []
+    uvs = getattr(clump, "uvs", {})
+    for index, (poly, slot) in enumerate(zip(mesh.polygons, clump.slots)):
         mat = clump.mats[slot]
-        lit = mat.name.startswith("Lit")
+        # Lamps and water keep their own material: the game tells them apart by name.
+        lit = mat.name.startswith(("Lit", "Water"))
         family = None if lit else FAMILY.get(mat.name.split()[0], "plain")
         if not lit:
             mat_out = made.get(family) or made.setdefault(family, surfaced(family))
@@ -126,15 +139,20 @@ def export(clump, name, folder):
         across = poly.normal.cross(along)
         scale = 5.5 if family == "cell" else 1.7
         colour = (1.0, 1.0, 1.0, 1.0) if lit else tuple(mat.diffuse_color)
-        for loop, corner in zip(poly.loop_indices, corners):
+        for n, (loop, corner) in enumerate(zip(poly.loop_indices, corners)):
             paint.data[loop].color = colour
-            uv.data[loop].uv = (corner.dot(along) * scale, corner.dot(across) * scale)
+            if index in uvs:
+                # glTF counts v from the top; flip it so the game reads it as written.
+                u, v = uvs[index][n]
+                uv.data[loop].uv = (u, 1 - v)
+            else:
+                uv.data[loop].uv = (corner.dot(along) * scale, corner.dot(across) * scale)
+    mesh.transform(Matrix.Translation(-P(*pivot)))
     piece = bpy.data.objects.new(name, mesh)
+    piece.location = P(*pivot)
     bpy.context.scene.collection.objects.link(piece)
-    (assets / folder).mkdir(exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=str(assets / folder / f"{name}.glb"), export_format="GLB")
     mesh.calc_loop_triangles()
-    print("triangles", name, len(mesh.loop_triangles))
+    return len(mesh.loop_triangles)
 
 
 # Shared parts.
@@ -596,11 +614,12 @@ TOWER = (water_tower_2, water_tower_3)
 GARDEN = runpy.run_path(str(here.with_name("model-garden.py")), init_globals={
     "math": math, "Vector": Vector, "material": material, "glow": glow, "P": P,
     "leaf": leaf, "bush": bush, "vine": vine, "lantern": lantern,
-})["PIECES"]
+})
 # Fence, wall and gate styles and the themed pieces, lent the same helpers.
 THEME = runpy.run_path(str(here.with_name("model-themes.py")), init_globals={
     "math": math, "Vector": Vector, "material": material, "glow": glow, "P": P,
     "leaf": leaf, "bush": bush, "vine": vine, "lantern": lantern, "arc": arc,
+    **{name: GARDEN[name] for name in ("pool", "splash", "stream")},
 })
 THEMES = THEME["PIECES"]
 STRUCTURES = (cedar_post, cedar_rail, solar_lantern, solar_battery, led_light, led_light_off, water_pipe)
@@ -608,7 +627,7 @@ OUTDOORS = (farm_gate, iron_gate, moon_gate, stone_arch, vine_pergola, hedge_arc
 HEDGES = (hedge_1x1, hedge_span, hedge_1x2, hedge_1x3, hedge_1x5)
 
 wanted = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-for seed, build in enumerate(STRUCTURES + OUTDOORS + TOWER + GARDEN + HEDGES + THEMES):
+for seed, build in enumerate(STRUCTURES + OUTDOORS + TOWER + GARDEN["PIECES"] + HEDGES + THEMES):
     name = build.__name__.replace("_", "-")
     if wanted and name not in wanted:
         continue
