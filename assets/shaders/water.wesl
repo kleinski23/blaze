@@ -13,9 +13,12 @@ import bevy_pbr::render::{
 /// xy: the map's corner in the world. z: its width, zero until there is a map.
 @group(3) @binding(4) var<uniform> window: vec4<f32>;
 /// Piles and rocks in the sea: xy where, z how wide. Matches `SURF` in `port.rs`.
-@group(3) @binding(5) var<uniform> posts: array<vec4<f32>, 32>;
-/// Lanterns over the sea: xyz where, w one if there. Matches `LAMPS` in `shore.rs`.
-@group(3) @binding(6) var<uniform> lamps: array<vec4<f32>, 6>;
+// Posts and lamps share a binding: the browser allows only so many per shader.
+struct Fixed {
+    posts: array<vec4<f32>, 32>,
+    lamps: array<vec4<f32>, 6>,
+}
+@group(3) @binding(5) var<uniform> fixed_things: Fixed;
 
 struct Vertex {
     @builtin(instance_index) instance_index: u32,
@@ -140,7 +143,7 @@ fn breakers(p: vec2<f32>) -> f32 {
     let torn = lace(p * 4.5 + vec2<f32>(globals.time * 0.25, -globals.time * 0.15));
     var foam = 0.0;
     for (var i = 0; i < 32; i += 1) {
-        let post = posts[i];
+        let post = fixed_things.posts[i];
         if post.z == 0.0 {
             continue;
         }
@@ -215,7 +218,7 @@ fn lamplight(p: vec2<f32>, level: f32, slope: vec2<f32>, eye: vec3<f32>) -> vec3
     let across = vec2<f32>(-toward.y, toward.x);
     var light = 0.0;
     for (var i = 0; i < 6; i += 1) {
-        let lamp = lamps[i];
+        let lamp = fixed_things.lamps[i];
         let out = p - lamp.xz;
         if lamp.w > 0.0 && dot(out, out) < 36.0 {
             let pool = max(1.0 - length(out + slope * 0.6) / 3.4, 0.0);
