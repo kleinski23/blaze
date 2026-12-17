@@ -1,0 +1,2183 @@
+//! Build mode. A piece stays in hand, its ghost follows the pointer, and letting go of a
+//! press puts it down. Dragging a fence lays a straight run of it.
+
+use bevy::{input::mouse::AccumulatedMouseScroll, prelude::*};
+
+use super::pipes;
+use super::sites::Site;
+use super::{
+    BASE_BEDS, Command, FIELD_BEDS, Farm, Kit, PLOT_ORIGIN, Tile, bed_at, bed_top, build, hex,
+    horizontal, plot_cell, plot_center, pointer, raised, relocate,
+    road::{self, Road},
+    terraform::Shape,
+    yard,
+};
+use super::{LEGACY_BEDS, Plot, boons};
+use crate::world::town;
+use std::sync::LazyLock;
+
+/// What is in hand while building.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Choice {
+    Kit(Kit),
+    Decor(yard::Item),
+    Tile(Tile),
+    Shape(Shape),
+    /// A length of water pipe, laid under the ground.
+    Pipe,
+    /// The trash, held while working on the pipes.
+    PipeLift,
+    /// Takes down whatever is pressed.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    Clear,
+    /// The arrow: takes hold of any decoration or building to move, turn or put it away.
+    Select,
+}
+
+impl Choice {
+    /// The `index`th piece of the build bar: the structures, the decorations, then the
+    /// ground tiles.
+    pub(super) fn at(index: usize) -> Option<Self> {
+        match Kit::ALL.get(index) {
+            Some(kit) => Some(Self::Kit(*kit)),
+            None => {
+                let index = index - Kit::ALL.len();
+                yard::Item::at(index).map(Self::Decor).or_else(|| {
+                    let tile = index.checked_sub(yard::CATALOG.len())?;
+                    Tile::ALL.get(tile).copied().map(Self::Tile).or_else(|| {
+                        let shape = tile.checked_sub(Tile::ALL.len())?;
+                        Shape::ALL
+                            .get(shape)
+                            .copied()
+                            .map(Self::Shape)
+                            .or_else(|| (shape == Shape::ALL.len()).then_some(Self::Pipe))
+                    })
+                })
+            }
+        }
+    }
+
+    fn index(self) -> Option<usize> {
+        match self {
+            Self::Kit(kit) => Kit::ALL.iter().position(|other| *other == kit),
+            Self::Decor(item) => Some(Kit::ALL.len() + item.index()),
+            Self::Tile(tile) => {
+                let after = Kit::ALL.len() + yard::CATALOG.len();
+                Tile::ALL
+                    .iter()
+                    .position(|other| *other == tile)
+                    .map(|at| after + at)
+            }
+            Self::Shape(shape) => {
+                let after = Kit::ALL.len() + yard::CATALOG.len() + Tile::ALL.len();
+                Shape::ALL
+                    .iter()
+                    .position(|other| *other == shape)
+                    .map(|at| after + at)
+            }
+            Self::Pipe => {
+                Some(Kit::ALL.len() + yard::CATALOG.len() + Tile::ALL.len() + Shape::ALL.len())
+            }
+            Self::PipeLift | Self::Clear | Self::Select => None,
+        }
+    }
+
+    pub(super) fn pipes(self) -> bool {
+        matches!(self, Self::Pipe | Self::PipeLift)
+    }
+
+    pub(super) fn label(self) -> String {
+        match self {
+            Self::Kit(kit) => kit.label(),
+            Self::Decor(item) => item.entry().name.to_owned(),
+            Self::Tile(tile) => tile.name().to_owned(),
+            Self::Shape(shape) => shape.name().to_owned(),
+            Self::Pipe => "Water pipe".to_owned(),
+            Self::PipeLift => "Remove pipe".to_owned(),
+            Self::Clear => "Remove".to_owned(),
+            Self::Select => "Select".to_owned(),
+        }
+    }
+
+    /// The piece's picture in `assets/farm/ui/build`.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    pub(super) fn picture(self) -> &'static str {
+        match self {
+            Self::Kit(Kit::Fence) => "cedar-fence",
+            Self::Kit(Kit::Lantern) => "solar-lantern",
+            Self::Kit(Kit::Battery) => "solar-battery",
+            Self::Kit(Kit::Led) => "led-light",
+            Self::Kit(Kit::Greenhouse) => "greenhouse",
+            Self::Decor(item) => item.entry().key,
+            Self::Tile(tile) => tile.picture(),
+            Self::Shape(shape) => shape.picture(),
+            Self::Pipe => "water-pipe",
+            Self::PipeLift | Self::Clear | Self::Select => "",
+        }
+    }
+
+    fn joins(self) -> bool {
+        match self {
+            Self::Kit(kit) => kit == Kit::Fence,
+            Self::Decor(item) => item.joins(),
+            Self::Tile(_) | Self::Shape(_) | Self::Pipe => false,
+            Self::PipeLift | Self::Clear | Self::Select => false,
+        }
+    }
+}
+
+/// A road being drawn: a first press sets `from`, a second ends it, a third lays it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Draft {
+    from: Option<IVec2>,
+    /// The end, or where the next press would start before there is a `from`.
+    to: Option<IVec2>,
+    /// Whether the end is set and the pointer now bends the road.
+    ended: bool,
+    sweep: i16,
+    /// Fine tuning from the wheel and turn buttons, on top of the pointer's bend.
+    nudge: i16,
+}
+
+impl Draft {
+    fn road(self, tile: Tile) -> Option<Road> {
+        let to = self.to?;
+        Some(Road {
+            tile,
+            from: self.from.unwrap_or(to),
+            to,
+            sweep: (self.sweep + self.nudge).clamp(-180, 180),
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Build {
+    pub(super) choice: Choice,
+    pub(super) turn: u8,
+    /// Set while ground is laid as roads rather than brushed on.
+    road: Option<Draft>,
+    /// The hex a press began on.
+    pub(super) anchor: Option<IVec2>,
+    /// The level a land stroke brings every hex it crosses to.
+    level: Option<i8>,
+    /// The hex under the pointer.
+    pub(super) hover: Option<IVec2>,
+    /// Where the pipe being stretched out from starts.
+    pub(super) from: Option<IVec2>,
+    /// With the arrow in hand: the decoration, or the building, under the pointer.
+    target: Option<yard::Piece>,
+    site: Option<Site>,
+    /// The town thing under the pointer, an index into [`PLACES`].
+    town: Option<usize>,
+    /// The farm building in hand, an index into [`PLACES`].
+    carry: Option<usize>,
+    /// With the arrow in hand: the planter bed pointed at, or clicked and so held.
+    planter: Option<usize>,
+    held: bool,
+}
+
+impl Build {
+    fn new(choice: Choice) -> Self {
+        Self {
+            choice,
+            turn: 0,
+            road: None,
+            anchor: None,
+            level: None,
+            hover: None,
+            from: None,
+            target: None,
+            site: None,
+            town: None,
+            carry: None,
+            planter: None,
+            held: false,
+        }
+    }
+
+    /// The hexes letting go now would build on.
+    fn plan(self) -> Vec<IVec2> {
+        if self.road.is_some() {
+            return Vec::new();
+        }
+        if let Some(index) = self.carry {
+            return self
+                .hover
+                .map_or_else(Vec::new, |cell| relocate::footprint(&PLACES[index], cell));
+        }
+        if self.choice == Choice::Select {
+            if let Some(bed) = self.planter {
+                return vec![plot_cell(bed)];
+            }
+            return match (self.target, self.hover) {
+                (Some(piece), _) => piece.cells().collect(),
+                (None, Some(cell)) if self.site.is_some() || self.town.is_some() => vec![cell],
+                _ => Vec::new(),
+            };
+        }
+        match (self.hover, self.anchor) {
+            (Some(to), Some(from)) if self.choice.joins() => hex::line(from, to),
+            (Some(to), _) => vec![to],
+            (None, _) => Vec::new(),
+        }
+    }
+}
+
+static PLACES: LazyLock<Vec<town::Place>> = LazyLock::new(town::places);
+/// How many changes the undo button can walk back.
+const UNDOS: usize = 32;
+
+/// The nearest town thing along the pointer's line.
+fn town_under(ray: Ray3d) -> Option<(f32, usize)> {
+    PLACES
+        .iter()
+        .enumerate()
+        .filter_map(|(index, place)| {
+            let near = pointer::entry(ray, place.at, place.half, place.height)?;
+            Some((near, index))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+}
+
+/// Where a ray comes down on the ground.
+fn ground_point(ray: Ray3d) -> Option<Vec2> {
+    use crate::world::sculpt;
+    let flat = ray.intersect_plane(Vec3::ZERO, InfinitePlane3d::new(Vec3::Y))?;
+    // Walk down the line from above the highest ground to where it first goes under.
+    let top = f32::from(sculpt::HIGHEST) * sculpt::STEP;
+    let from = (flat - top / -ray.direction.y).max(0.0);
+    let far = (0..)
+        .map(|step| from + step as f32 * 0.08)
+        .take_while(|far| *far < flat)
+        .find(|far| {
+            let at = ray.get_point(*far);
+            at.y <= sculpt::blend(horizontal(at), 0.0)
+        })
+        .unwrap_or(flat);
+    Some(horizontal(ray.get_point(far)))
+}
+
+impl Farm {
+    pub(super) fn toggle_build(&mut self) {
+        self.halt();
+        self.building = match self.building {
+            Some(_) => None,
+            None => Some(Build::new(Choice::Kit(Kit::Fence))),
+        };
+        self.message = "";
+    }
+
+    /// Opens the build bar on the outdoor catalogue, the way the page's Build button does.
+    /// Pressing it again, or the bar's Done button, finishes building.
+    pub(super) fn toggle_build_decor(&mut self) {
+        if self
+            .building
+            .is_some_and(|build| build.choice != Choice::Clear)
+        {
+            self.building = None;
+            self.message = "";
+            return;
+        }
+        self.choose(Choice::Select);
+    }
+
+    /// Back to the arrow once a piece or building taken hold of has been dealt with.
+    pub(super) fn resume_select(&mut self) {
+        if std::mem::take(&mut self.reselect) {
+            self.yard_mode = false;
+            self.building = Some(Build::new(Choice::Select));
+            self.message = "";
+        }
+    }
+
+    /// Keeps the grounds as they are, so the next change can be undone.
+    pub(super) fn remember(&mut self) {
+        if self.past.len() == UNDOS {
+            self.past.remove(0);
+        }
+        self.past.push((
+            self.kept_yard(),
+            self.sites,
+            self.paint.clone(),
+            self.sculpt.clone(),
+            self.pipes.run.clone(),
+            None,
+        ));
+    }
+
+    /// Walks back the last placing, moving or removing of a decoration or building.
+    pub(super) fn undo(&mut self) {
+        let Some((yard, sites, paint, sculpt, run, bed)) = self.past.pop() else {
+            self.message = "Nothing to undo.";
+            return;
+        };
+        // Undo trades coins back the same way, so removing and undoing pays for itself.
+        let (standing, before) = (self.kept_yard().value(), yard.value());
+        let Some(coins) = self
+            .market
+            .coins
+            .saturating_add(standing)
+            .checked_sub(before)
+        else {
+            self.past.push((yard, sites, paint, sculpt, run, bed));
+            self.message = "Sell produce to earn more coins.";
+            return;
+        };
+        self.market.coins = coins;
+        self.yard_held = None;
+        self.site_held = None;
+        self.yard = yard;
+        self.sites = sites;
+        self.paint = paint;
+        self.sculpt = sculpt;
+        self.pipes.run = run;
+        if let Some((bed, plot)) = bed {
+            self.plots[bed] = plot;
+            if raised(bed) {
+                self.planters_gone &= !(1 << (bed - FIELD_BEDS));
+            }
+        }
+        self.message = "";
+        self.resume_select();
+    }
+
+    /// What the page shows for the town thing under the arrow.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    fn hovered_place(&self) -> Option<&'static town::Place> {
+        PLACES.get(self.building?.town?)
+    }
+
+    /// The arrow's frame: hover what is under the pointer, press to take hold of it, and
+    /// right-click to put a decoration away.
+    fn select_input(
+        &mut self,
+        mut build: Build,
+        keys: &ButtonInput<KeyCode>,
+        command: Option<Command>,
+        pointer: Pointer,
+        farmer: Vec2,
+    ) {
+        if let Some(index) = build.carry {
+            self.carry_input(build, index, keys, command, pointer, farmer);
+            return;
+        }
+        if keys.just_pressed(KeyCode::Escape) || matches!(command, Some(Command::Cancel)) {
+            self.toggle_build();
+            return;
+        }
+        build.hover = pointer.cell.or(build.hover);
+        // A planter clicked stays held, wherever the pointer goes, until it is let go.
+        if build.held
+            && let Some(bed) = build.planter
+        {
+            let again = pointer.pressed
+                && pointer
+                    .ray
+                    .and_then(|ray| self.planter_under(ray))
+                    .is_some_and(|(_, at)| at == bed);
+            if again
+                || pointer.remove
+                || keys.any_just_pressed([KeyCode::Delete, KeyCode::Backspace])
+            {
+                self.remove_planter(bed);
+            } else if !pointer.pressed {
+                return;
+            } else {
+                self.message = "";
+            }
+            build.planter = None;
+            build.held = false;
+            self.building = Some(build);
+            return;
+        }
+        let planter = pointer.ray.and_then(|ray| self.planter_under(ray));
+        // Whatever stands nearest wins, so a roof is not looked through to a tree behind it.
+        let decor = pointer.ray.and_then(|ray| self.yard.under_at(ray));
+        let site = pointer.ray.and_then(|ray| self.site_under_at(ray));
+        let town = pointer.ray.and_then(town_under);
+        let nearest = [
+            decor.map(|a| a.0),
+            site.map(|a| a.0),
+            town.map(|a| a.0),
+            planter.map(|a| a.0),
+        ]
+        .into_iter()
+        .flatten()
+        .fold(f32::INFINITY, f32::min);
+        build.target = decor.filter(|a| a.0 == nearest).map(|a| a.1);
+        build.site = site
+            .filter(|a| a.0 == nearest && build.target.is_none())
+            .map(|a| a.1);
+        build.town = town
+            .filter(|a| a.0 == nearest && build.target.is_none() && build.site.is_none())
+            .map(|a| a.1);
+        build.planter = planter.filter(|a| a.0 == nearest).map(|a| a.1);
+        if let Some(bed) = build.planter {
+            build.target = None;
+            build.site = None;
+            build.town = None;
+            if pointer.remove {
+                self.remove_planter(bed);
+                build.planter = None;
+            } else if pointer.pressed {
+                build.held = true;
+                self.message = "Planter bed selected. Click it again or press Delete to remove it.";
+            }
+        }
+        if keys.just_pressed(KeyCode::KeyC) || matches!(command, Some(Command::Copy)) {
+            if let Some(piece) = build.target {
+                self.choose(Choice::Decor(piece.item));
+                if let Some(held) = &mut self.building {
+                    held.turn = piece.turn();
+                }
+                return;
+            }
+            self.message = "Point at a decoration to copy it.";
+        }
+        // A farm building is picked up here; the rest of the town opens in the Town editor.
+        if pointer.pressed
+            && let Some(index) = build.town
+            && PLACES[index].key.is_some()
+        {
+            build.carry = Some(index);
+            self.message = "Click where it should go. The game reloads to build it there.";
+        } else if pointer.pressed
+            && let Some(index) = build.town
+        {
+            let turn = self.town_pick.map_or(0, |(_, turn)| turn.wrapping_add(1));
+            self.town_pick = Some((index, turn));
+        }
+        if pointer.pressed && (build.target.is_some() || build.site.is_some()) {
+            self.reselect = true;
+            self.building = None;
+            self.yard_mode = true;
+            if let Some(piece) = build.target {
+                self.yard_pick_up(piece, pointer.finger);
+            } else if let Some(site) = build.site {
+                self.pick_up_site(site, pointer.finger);
+            }
+            return;
+        }
+        if pointer.remove
+            && let Some(piece) = build.target
+        {
+            self.remember();
+            self.scrap(piece);
+            self.message = "Removed.";
+            build.target = None;
+        }
+        if self.building != Some(build) {
+            self.building = Some(build);
+        }
+    }
+
+    /// A farm building in hand: its ground follows the pointer until a press sets it down.
+    fn carry_input(
+        &mut self,
+        mut build: Build,
+        index: usize,
+        keys: &ButtonInput<KeyCode>,
+        command: Option<Command>,
+        pointer: Pointer,
+        farmer: Vec2,
+    ) {
+        build.hover = pointer.cell.or(build.hover);
+        if keys.just_pressed(KeyCode::Escape)
+            || pointer.remove
+            || matches!(command, Some(Command::Cancel))
+        {
+            build.carry = None;
+            self.message = "";
+        } else if pointer.pressed
+            && let Some(cell) = build.hover
+        {
+            if self.can_stand(&PLACES, index, cell, farmer) {
+                build.carry = None;
+                self.moving = Some((index, relocate::landing(&PLACES[index], cell)));
+                self.message = "Moving it…";
+            } else {
+                self.message = "It does not fit there.";
+            }
+        }
+        if self.building != Some(build) {
+            self.building = Some(build);
+        }
+    }
+
+    /// The temporary Remove button: holds the take-down tool in hand until pressed again.
+    /// Coming from another piece, it only swaps the tool in hand.
+    pub(super) fn toggle_remove_mode(&mut self) {
+        self.halt();
+        if self
+            .building
+            .is_some_and(|build| build.choice == Choice::Clear)
+        {
+            self.building = None;
+            self.message = "";
+            return;
+        }
+        let turn = self.building.map_or(0, |build| build.turn);
+        self.building = Some(Build {
+            turn,
+            ..Build::new(Choice::Clear)
+        });
+        self.message = "Click a decoration to remove it. Right-click removes as well.";
+    }
+
+    /// Swaps between brushing ground on and drawing it as roads.
+    pub(super) fn toggle_road(&mut self) {
+        let Some(build) = self.building else {
+            return;
+        };
+        let choice = match build.choice {
+            Choice::Tile(_) => build.choice,
+            _ => Choice::Tile(Tile::Cobble),
+        };
+        let road = build.road.is_none().then(Draft::default);
+        self.choose(choice);
+        if let Some(build) = &mut self.building {
+            build.road = road;
+        }
+        self.message = if road.is_some() {
+            "Click where the road starts."
+        } else {
+            ""
+        };
+    }
+
+    pub(super) fn choose(&mut self, choice: Choice) {
+        self.halt();
+        // Over the pipes the trash lifts pipe, and pressed again goes back to laying it.
+        let choice = match (self.building.map(|build| build.choice), choice) {
+            (Some(Choice::Pipe), Choice::Clear) => Choice::PipeLift,
+            (Some(Choice::PipeLift), Choice::Clear) => Choice::Pipe,
+            _ => choice,
+        };
+        let turn = self.building.map_or(0, |build| build.turn);
+        // A change of surface keeps the road being drawn.
+        let road = self
+            .building
+            .and_then(|build| build.road)
+            .filter(|_| matches!(choice, Choice::Tile(_)));
+        self.building = Some(Build {
+            turn,
+            road,
+            ..Build::new(choice)
+        });
+        self.message = if choice == Choice::Pipe && self.pipes.connected().is_empty() {
+            "Start the pipe on the gold ground by the water tower."
+        } else {
+            ""
+        };
+    }
+
+    /// Which of `cells` can take what is in hand, with the farmer at `farmer`. A run stops
+    /// where the coins do.
+    fn fitting(&self, build: Build, cells: &[IVec2], farmer: Vec2) -> Vec<bool> {
+        if let Some((index, at)) = build.carry.zip(build.hover) {
+            return vec![self.can_stand(&PLACES, index, at, farmer); cells.len()];
+        }
+        let mut coins = self.market.coins;
+        cells
+            .iter()
+            .map(|&cell| match build.choice {
+                Choice::Kit(kit) => {
+                    let clear = bed_at(cell).is_some_and(|bed| {
+                        self.has_bed(bed)
+                            && !raised(bed)
+                            && self.plots[bed].vacant()
+                            && farmer.distance(plot_center(bed)) >= 0.54
+                    });
+                    match coins.checked_sub(kit.price()).filter(|_| clear) {
+                        Some(left) => {
+                            coins = left;
+                            true
+                        }
+                        None => false,
+                    }
+                }
+                Choice::Decor(item) => {
+                    let piece = yard::Piece::new(item, cell, build.turn);
+                    let fits = self.yard.can_place(piece, &self.sites, farmer);
+                    match coins.checked_sub(self.yard.cost(piece)).filter(|_| fits) {
+                        Some(left) => {
+                            coins = left;
+                            true
+                        }
+                        None => false,
+                    }
+                }
+                Choice::Clear => self.built_on(cell),
+                Choice::Tile(_) => self.paintable(cell),
+                Choice::Shape(_) => self.shapeable(cell, farmer),
+                Choice::Pipe => self.pipes.takes(cell) || self.pipes.has(cell),
+                Choice::PipeLift => self.pipes.has(cell),
+                Choice::Select => true,
+            })
+            .collect()
+    }
+
+    /// The planter bed a pointer along `ray` is on, and how far along it.
+    fn planter_under(&self, ray: Ray3d) -> Option<(f32, usize)> {
+        (FIELD_BEDS..BASE_BEDS)
+            .filter(|&bed| self.has_bed(bed))
+            .filter_map(|bed| {
+                let near = pointer::entry(ray, plot_center(bed), Vec2::splat(0.42), bed_top(bed))?;
+                Some((near, bed))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
+    /// Takes a planter bed down with whatever grows in it. Undo brings both back.
+    fn remove_planter(&mut self, bed: usize) {
+        self.remember();
+        if let Some(entry) = self.past.last_mut() {
+            entry.5 = Some((bed, self.plots[bed]));
+        }
+        self.plots[bed] = Plot::default();
+        self.planters_gone |= 1 << (bed - FIELD_BEDS);
+        self.message = "Planter bed removed. Undo brings it back.";
+    }
+
+    fn built_on(&self, cell: IVec2) -> bool {
+        bed_at(cell).is_some_and(|bed| raised(bed) && self.has_bed(bed))
+            || bed_at(cell).is_some_and(|bed| self.plots[bed].fixture.is_some())
+            || self.yard.on(cell).is_some()
+            || self.paint.on(cell).is_some()
+            || self.road_on(cell).is_some()
+            || self.sculpt.level(cell).is_some()
+            || bed_at(cell).is_some_and(|bed| self.dug(bed))
+    }
+
+    /// Whether `bed` shows soil or a crop that build mode can turn back to grass.
+    fn dug(&self, bed: usize) -> bool {
+        let plot = self.plots[bed];
+        self.has_bed(bed)
+            && !raised(bed)
+            && plot.obstacle.is_none()
+            && plot.fixture.is_none()
+            && !plot.irrigator
+            && plot.cover.is_none()
+            && (plot.tilled || (bed < LEGACY_BEDS && !plot.bare))
+    }
+
+    /// Turns a bed back to grass. A drag passes over crops, so that only a click pulls one.
+    fn level_bed(&mut self, bed: usize, dragged: bool) {
+        if dragged && self.plots[bed].crop.is_some() {
+            return;
+        }
+        let before = self.plots[bed];
+        self.remember();
+        if let Some(entry) = self.past.last_mut() {
+            entry.5 = Some((bed, before));
+        }
+        self.plots[bed] = Plot {
+            bare: true,
+            ..Plot::default()
+        };
+        self.message = "Bed removed. Undo brings it back.";
+    }
+
+    fn road_on(&self, cell: IVec2) -> Option<usize> {
+        self.paint.road_at(PLOT_ORIGIN + hex::center(cell))
+    }
+
+    pub(super) fn take_down(&mut self, cell: IVec2, dragged: bool) {
+        if let Some(bed) = bed_at(cell)
+            && let Some(kit) = self.plots[bed].fixture
+        {
+            self.target = bed;
+            self.lift_fixture(kit);
+        } else if let Some(bed) = bed_at(cell).filter(|&bed| raised(bed) && self.has_bed(bed)) {
+            self.remove_planter(bed);
+        } else if let Some(piece) = self.yard.on(cell) {
+            self.remember();
+            self.scrap(piece);
+            self.message = "Removed.";
+        } else if let Some(road) = self.road_on(cell) {
+            self.remember();
+            self.paint.remove_road(road);
+            self.message = "Removed.";
+        } else if self.paint.on(cell).is_some() {
+            self.remember();
+            self.paint.clear(cell);
+            self.message = "Removed.";
+        } else if self.sculpt.level(cell).is_some() {
+            self.remember();
+            self.sculpt.set(cell, None);
+            self.message = "Removed.";
+        } else if let Some(bed) = bed_at(cell).filter(|bed| self.dug(*bed)) {
+            self.level_bed(bed, dragged);
+        }
+    }
+
+    /// Whether what is in hand would replace a lower tier under the pointer.
+    fn upgrading(&self, build: Build) -> bool {
+        let Choice::Decor(item) = build.choice else {
+            return false;
+        };
+        build.hover.is_some_and(|cell| {
+            let piece = yard::Piece::new(item, cell, build.turn);
+            self.yard.upgraded(piece).is_some()
+        })
+    }
+
+    /// Builds what is in hand on every hex of the plan that can take it.
+    fn put_down(&mut self, farmer: Vec2) {
+        let Some(build) = self.building else {
+            return;
+        };
+        let plan = build.plan();
+        let dragged = plan.len() > 1;
+        for cell in plan {
+            match build.choice {
+                Choice::Kit(kit) => {
+                    if let Some(bed) = bed_at(cell).filter(|bed| self.has_bed(*bed)) {
+                        self.build(bed, kit, farmer);
+                    } else {
+                        self.message = "Structures go on the field.";
+                    }
+                }
+                Choice::Decor(item) => {
+                    let piece = yard::Piece::new(item, cell, build.turn);
+                    if self.yard.can_place(piece, &self.sites, farmer) {
+                        let Some(coins) = self.market.coins.checked_sub(self.yard.cost(piece))
+                        else {
+                            self.message = "Sell produce to earn more coins.";
+                            continue;
+                        };
+                        self.market.coins = coins;
+                        self.remember();
+                        if let Some(old) = self.yard.upgraded(piece) {
+                            self.yard.remove(old);
+                        }
+                        self.yard.add(piece);
+                        self.message = boons::of(item.entry().key).map_or("", |(.., note)| note);
+                    } else {
+                        self.message = "It does not fit there.";
+                    }
+                }
+                Choice::Clear => self.take_down(cell, dragged),
+                Choice::Tile(tile) => self.paint_tile(cell, tile),
+                Choice::Shape(shape) => {
+                    let level = self.stroke_level(shape, cell);
+                    self.shape_stroke(shape, cell, level, farmer);
+                }
+                Choice::Pipe => self.lay_pipe(cell),
+                Choice::PipeLift => {
+                    self.lift_pipe(cell);
+                }
+                Choice::Select => (),
+            }
+        }
+    }
+
+    /// The keys, wheel, pointer and fingers of build mode, for one frame.
+    pub(super) fn build_input(
+        &mut self,
+        command: Option<Command>,
+        keys: &ButtonInput<KeyCode>,
+        pointer: Pointer,
+        farmer: Vec2,
+    ) {
+        let Some(mut build) = self.building else {
+            return;
+        };
+        let held = |a, b| keys.pressed(a) || keys.pressed(b);
+        let ctrl = held(KeyCode::ControlLeft, KeyCode::ControlRight)
+            || held(KeyCode::SuperLeft, KeyCode::SuperRight);
+        if matches!(command, Some(Command::UpgradeTower)) {
+            self.upgrade_tower();
+            return;
+        }
+        if matches!(command, Some(Command::Undo)) || (ctrl && keys.just_pressed(KeyCode::KeyZ)) {
+            self.undo();
+            return;
+        }
+        let step = match command {
+            Some(Command::Step(by)) => by,
+            _ if keys.just_pressed(KeyCode::BracketLeft) => -1,
+            _ if keys.just_pressed(KeyCode::BracketRight) => 1,
+            _ => 0,
+        };
+        if step != 0 {
+            let count =
+                (Kit::ALL.len() + yard::CATALOG.len() + Tile::ALL.len() + Shape::ALL.len() + 1)
+                    as isize;
+            let from = build.choice.index().unwrap_or_default() as isize;
+            if let Some(choice) = Choice::at((from + step).rem_euclid(count) as usize) {
+                self.choose(choice);
+            }
+            return;
+        }
+        if build.choice == Choice::Select {
+            self.select_input(build, keys, command, pointer, farmer);
+            return;
+        }
+        let back = held(KeyCode::ShiftLeft, KeyCode::ShiftRight);
+        let turn = if matches!(command, Some(Command::RotateBack))
+            || (back && keys.just_pressed(KeyCode::KeyR))
+        {
+            -1
+        } else if matches!(command, Some(Command::Rotate)) || keys.just_pressed(KeyCode::KeyR) {
+            1
+        } else {
+            pointer.wheel
+        };
+        build.turn = (i32::from(build.turn) + turn).rem_euclid(6) as u8;
+        build.hover = pointer.cell.or(build.hover);
+        if let (Choice::Tile(tile), Some(draft)) = (build.choice, build.road) {
+            let free = held(KeyCode::ShiftLeft, KeyCode::ShiftRight);
+            let cancel =
+                keys.just_pressed(KeyCode::Escape) || matches!(command, Some(Command::Cancel));
+            let press = pointer.pressed
+                || keys.just_pressed(KeyCode::KeyE)
+                || keys.just_pressed(KeyCode::Enter);
+            if cancel || pointer.remove {
+                self.road_back(build, draft, cancel, pointer);
+            } else {
+                self.road_step(build, draft, tile, turn, free, press, pointer.at);
+            }
+            return;
+        }
+        if build.choice == Choice::Pipe {
+            self.pipe_input(build, keys, command, pointer);
+            return;
+        }
+        if matches!(
+            build.choice,
+            Choice::Tile(_) | Choice::Shape(_) | Choice::PipeLift
+        ) {
+            self.brush_input(build, keys, command, pointer, farmer);
+            return;
+        }
+        if build.choice == Choice::Clear
+            && (pointer.pressed || pointer.remove)
+            && let Some((_, bed)) = pointer.ray.and_then(|ray| self.planter_under(ray))
+        {
+            self.remove_planter(bed);
+            return;
+        }
+        // A click on a tree or decoration, anywhere up its height, takes hold of it.
+        // Fences are left alone, so a run can be dragged on from one.
+        if (pointer.pressed || pointer.remove)
+            && build.anchor.is_none()
+            && let Some(piece) = pointer.ray.and_then(|ray| self.yard.under(ray))
+            && !piece.joins()
+            // A higher tier in hand is set over the lower one rather than taking hold of it.
+            && !(pointer.pressed && self.upgrading(build))
+        {
+            if pointer.remove || build.choice == Choice::Clear {
+                self.remember();
+                self.scrap(piece);
+                self.message = "Removed.";
+            } else {
+                self.building = None;
+                self.yard_mode = true;
+                self.yard_pick_up(piece, pointer.finger);
+            }
+            return;
+        }
+        if pointer.pressed {
+            build.anchor = pointer.cell;
+        }
+        let cancel = keys.just_pressed(KeyCode::Escape) || matches!(command, Some(Command::Cancel));
+        if cancel || pointer.remove {
+            // Either one first lets go of a run being dragged out.
+            if build.anchor.take().is_some() {
+                self.building = Some(build);
+            } else if cancel {
+                self.toggle_build();
+            } else if let Some(cell) = build.hover {
+                self.building = Some(build);
+                self.take_down(cell, false);
+            }
+            return;
+        }
+        let by_key = keys.just_pressed(KeyCode::KeyE) || keys.just_pressed(KeyCode::Enter);
+        if by_key {
+            build.hover = build
+                .hover
+                .or(Some(hex::cell_at(plot_center(self.target) - PLOT_ORIGIN)));
+        }
+        let place = by_key || (pointer.released && build.anchor.is_some());
+        // Written only on a change, so a still pointer leaves the farm untouched.
+        if self.building != Some(build) {
+            self.building = Some(build);
+        }
+        if place {
+            self.put_down(farmer);
+            build.anchor = None;
+            self.building = Some(build);
+        }
+    }
+}
+
+impl Farm {
+    /// Escape or a right-click takes back one press. With nothing drawn, a right-click
+    /// removes what is under it and Escape finishes building.
+    fn road_back(&mut self, mut build: Build, mut draft: Draft, cancel: bool, pointer: Pointer) {
+        if draft.ended {
+            draft = Draft {
+                from: draft.from,
+                to: draft.to,
+                ..default()
+            };
+            self.message = "Click where it ends.";
+        } else if draft.from.is_some() {
+            draft = Draft::default();
+            self.message = "Click where the road starts.";
+        } else if cancel {
+            self.toggle_build();
+            return;
+        } else if let Some(index) = pointer.at.and_then(|at| self.paint.road_at(at)) {
+            self.remember();
+            self.paint.remove_road(index);
+            self.message = "Removed.";
+        } else if let Some(cell) = build.hover
+            && self.paint.on(cell).is_some()
+        {
+            self.take_down(cell, false);
+        }
+        build.road = Some(draft);
+        self.building = Some(build);
+    }
+
+    /// The pointer moves the end or the bend of the road, and a press settles it.
+    // Each argument is one input of the frame.
+    #[allow(clippy::too_many_arguments)]
+    fn road_step(
+        &mut self,
+        mut build: Build,
+        mut draft: Draft,
+        tile: Tile,
+        turn: i32,
+        free: bool,
+        press: bool,
+        at: Option<Vec2>,
+    ) {
+        if draft.ended {
+            draft.nudge = (draft.nudge + 5 * turn as i16).clamp(-180, 180);
+        }
+        if let Some(at) = at {
+            let from = draft.from.map(road::point);
+            if let Some((from, to)) = from.zip(draft.to.filter(|_| draft.ended)) {
+                draft.sweep = road::bend(from, road::point(to), at, free);
+            } else {
+                let roads = self.paint.roads();
+                draft.to = Some(road::stored(match from {
+                    Some(from) => road::end(from, at, roads, free),
+                    None => road::start(at, roads, free),
+                }));
+            }
+        }
+        if press && let Some(to) = draft.to {
+            if draft.from.is_none() {
+                draft.from = Some(to);
+                self.message = "Click where it ends.";
+            } else if !draft.ended {
+                if draft.from != Some(to) {
+                    draft.ended = true;
+                    self.message = "Move to bend it, then click to lay it.";
+                }
+            } else if let Some(road) = draft.road(tile) {
+                if !self.road_fits(road) {
+                    self.message = "Roads go on level land with no bed in use.";
+                } else {
+                    self.remember();
+                    if self.paint.add_road(road) {
+                        // The next one carries on from this end.
+                        draft = Draft {
+                            from: Some(to),
+                            to: Some(to),
+                            ..default()
+                        };
+                        self.message = "Click to carry on, or right-click to stop.";
+                    } else {
+                        self.past.pop();
+                        self.message = "No more roads can be laid.";
+                    }
+                }
+            }
+        }
+        build.road = Some(draft);
+        if self.building != Some(build) {
+            self.building = Some(build);
+        }
+    }
+
+    /// A ground or land brush in hand works on every hex a press is dragged over,
+    /// and one undo takes back the whole stroke.
+    /// Pipe is stretched: click where it starts, move, and click again to lay the run, which
+    /// then carries on from there. A drag lays one run.
+    fn pipe_input(
+        &mut self,
+        mut build: Build,
+        keys: &ButtonInput<KeyCode>,
+        command: Option<Command>,
+        pointer: Pointer,
+    ) {
+        let cancel = keys.just_pressed(KeyCode::Escape) || matches!(command, Some(Command::Cancel));
+        if cancel || pointer.remove {
+            // Either one first lets go of the run being stretched.
+            if build.from.take().or(build.anchor.take()).is_some() {
+                build.anchor = None;
+                self.message = "";
+            } else if cancel {
+                self.toggle_build();
+                return;
+            } else if let Some(cell) = build.hover.filter(|cell| self.pipes.has(*cell)) {
+                self.remember();
+                self.lift_pipe(cell);
+            }
+            self.building = Some(build);
+            return;
+        }
+        let by_key = keys.just_pressed(KeyCode::KeyE) || keys.just_pressed(KeyCode::Enter);
+        if pointer.pressed || by_key {
+            build.anchor = build.hover;
+        }
+        if (pointer.released || by_key)
+            && let Some((pressed, at)) = build.anchor.take().zip(build.hover)
+        {
+            match build.from {
+                // The same hex again ends the run.
+                Some(from) if from == at => {
+                    build.from = None;
+                    self.message = "";
+                }
+                Some(from) => {
+                    self.lay_run(from, at);
+                    build.from = Some(at);
+                }
+                None if pressed == at => {
+                    if self.pipes.takes(at) || self.pipes.has(at) {
+                        self.lay_run(at, at);
+                        build.from = Some(at);
+                        self.message = "Click where the pipe goes. Right-click to stop.";
+                    }
+                }
+                None => self.lay_run(pressed, at),
+            }
+        }
+        if self.building != Some(build) {
+            self.building = Some(build);
+        }
+    }
+
+    /// Lays the whole run as one change to undo.
+    fn lay_run(&mut self, from: IVec2, to: IVec2) {
+        self.remember();
+        for cell in pipes::stroke(from, to) {
+            self.lay_pipe(cell);
+        }
+        if self
+            .past
+            .last()
+            .is_some_and(|(.., run, _)| *run == self.pipes.run)
+        {
+            self.past.pop();
+        }
+    }
+
+    fn brush_input(
+        &mut self,
+        mut build: Build,
+        keys: &ButtonInput<KeyCode>,
+        command: Option<Command>,
+        pointer: Pointer,
+        farmer: Vec2,
+    ) {
+        if keys.just_pressed(KeyCode::Escape) || matches!(command, Some(Command::Cancel)) {
+            self.toggle_build();
+            return;
+        }
+        if pointer.remove
+            && let Some(cell) = build.hover
+        {
+            if build.choice.pipes() {
+                if self.pipes.has(cell) {
+                    self.remember();
+                    self.lift_pipe(cell);
+                }
+            } else if self.paint.on(cell).is_some() || self.sculpt.level(cell).is_some() {
+                self.take_down(cell, false);
+            }
+            return;
+        }
+        let by_key = keys.just_pressed(KeyCode::KeyE) || keys.just_pressed(KeyCode::Enter);
+        if pointer.pressed || by_key {
+            build.anchor = build.hover;
+            if let Some(cell) = build.anchor {
+                self.remember();
+                if let Choice::Shape(shape) = build.choice {
+                    build.level = self.stroke_level(shape, cell);
+                }
+            }
+        }
+        let stroke = build.anchor.zip(build.hover);
+        if let Some((from, to)) = stroke {
+            // A quick drag skips hexes between frames, so the whole line is laid.
+            let cells = if build.choice == Choice::PipeLift {
+                pipes::stroke(from, to)
+            } else {
+                hex::line(from, to)
+            };
+            for cell in cells {
+                match build.choice {
+                    Choice::Tile(tile) => self.paint_tile(cell, tile),
+                    Choice::Shape(shape) => self.shape_stroke(shape, cell, build.level, farmer),
+                    Choice::PipeLift => {
+                        self.lift_pipe(cell);
+                    }
+                    _ => {}
+                }
+            }
+            build.anchor = (!pointer.released && !by_key).then_some(to);
+            // A stroke that changed nothing leaves nothing to undo.
+            if build.anchor.is_none()
+                && self
+                    .past
+                    .last()
+                    .is_some_and(|(_, _, paint, sculpt, run, _)| {
+                        *paint == self.paint && *sculpt == self.sculpt && *run == self.pipes.run
+                    })
+            {
+                self.past.pop();
+            }
+        }
+        if self.building != Some(build) {
+            self.building = Some(build);
+        }
+    }
+}
+
+/// What the mouse or a finger did this frame.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Pointer {
+    pub(super) cell: Option<IVec2>,
+    /// The point of the ground under the pointer.
+    pub(super) at: Option<Vec2>,
+    /// The pointer's line into the world, for picking out what stands there.
+    pub(super) ray: Option<Ray3d>,
+    pub(super) pressed: bool,
+    pub(super) released: bool,
+    pub(super) remove: bool,
+    /// Whether a finger is pointing, which confirms where to set down with a button.
+    pub(super) finger: bool,
+    /// Sixths of a turn asked for with the wheel.
+    pub(super) wheel: i32,
+}
+
+impl Pointer {
+    pub(super) fn read(
+        mouse: &ButtonInput<MouseButton>,
+        touches: Option<&Touches>,
+        wheel: Option<&AccumulatedMouseScroll>,
+        window: Option<&Window>,
+        camera: Option<(&Camera, &GlobalTransform)>,
+    ) -> Self {
+        let finger = touches.and_then(|touches| {
+            touches
+                .iter()
+                .next()
+                .or_else(|| touches.iter_just_released().next())
+                .map(|touch| touch.position())
+        });
+        let ray = window
+            .zip(camera)
+            .and_then(|(window, (camera, at))| pointer::ray(window, camera, at, finger));
+        let at = ray.and_then(ground_point);
+        let cell = at.map(|at| hex::cell_at(at - PLOT_ORIGIN));
+        let scroll = wheel.map_or(0.0, |wheel| wheel.delta.y);
+        Self {
+            cell,
+            at,
+            ray,
+            pressed: mouse.just_pressed(MouseButton::Left)
+                || touches.is_some_and(Touches::any_just_pressed),
+            released: mouse.just_released(MouseButton::Left)
+                || touches.is_some_and(Touches::any_just_released),
+            remove: mouse.just_pressed(MouseButton::Right),
+            finger: finger.is_some(),
+            wheel: i32::from(scroll > 0.0) - i32::from(scroll < 0.0),
+        }
+    }
+}
+
+/// One direction's run of rail from a fence, numbered as [`hex::links`] counts them.
+#[derive(Component, Clone, Copy)]
+pub(crate) struct Arm(pub(super) u8);
+
+pub(super) fn arm_shown(arms: u16, direction: u8) -> Visibility {
+    if arms & 1 << direction != 0 {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Ghosts {
+    of: Option<Choice>,
+    models: Vec<Entity>,
+    tiles: Vec<Entity>,
+    paint: Option<(Handle<Mesh>, [Handle<StandardMaterial>; 2])>,
+    /// The ghost of the road being drawn, and what it was last made from.
+    road: Option<(Entity, Handle<Mesh>)>,
+    drawn: Option<(Road, bool)>,
+}
+
+type Spots<'w, 's> = Query<
+    'w,
+    's,
+    (&'static mut Transform, &'static mut Visibility),
+    (Without<Arm>, Without<crate::character::Player>),
+>;
+
+/// Shows what letting go would build: the pieces themselves, on green or red hexes.
+// A Bevy system takes each thing it touches as an argument.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn preview(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    farm: Res<Farm>,
+    players: Query<&Transform, With<crate::character::Player>>,
+    mut spots: Spots,
+    mut tints: Query<&mut MeshMaterial3d<StandardMaterial>>,
+    mut arms: Query<(&ChildOf, &Arm, &mut Visibility)>,
+    mut shown: Local<Ghosts>,
+) {
+    let build = farm.building;
+    let of = build.map(|build| build.choice);
+    if shown.of != of {
+        shown.of = of;
+        for entity in shown.models.drain(..) {
+            commands.entity(entity).despawn();
+        }
+    }
+    let plan = build.map(Build::plan).unwrap_or_default();
+    let farmer = players
+        .single()
+        .map_or(Vec2::ZERO, |player| horizontal(player.translation));
+    let fits = build.map_or_else(Vec::new, |build| farm.fitting(build, &plan, farmer));
+    let (mesh, colors) = shown
+        .paint
+        .get_or_insert_with(|| {
+            // Six sides, turned so a point faces north like the hexes of the ground.
+            let radius = hex::WIDTH / 3f32.sqrt() * 0.94;
+            let mesh = meshes.add(
+                Cylinder::new(radius, 0.004)
+                    .mesh()
+                    .resolution(6)
+                    .build()
+                    .rotated_by(Quat::from_rotation_y(std::f32::consts::FRAC_PI_6)),
+            );
+            let colors = [
+                // Strong enough to read on warm paths under an evening sky.
+                Color::srgba(0.92, 0.08, 0.06, 0.72),
+                Color::srgba(0.62, 1.0, 0.3, 0.7),
+            ]
+            .map(|base_color| {
+                materials.add(StandardMaterial {
+                    base_color,
+                    unlit: true,
+                    alpha_mode: AlphaMode::Blend,
+                    depth_bias: 8.0,
+                    ..default()
+                })
+            });
+            (mesh, colors)
+        })
+        .clone();
+    let ghost = build.and_then(|build| match (build.choice, build.road) {
+        (Choice::Tile(tile), Some(draft)) => draft.road(tile),
+        _ => None,
+    });
+    let ghost = ghost.map(|road| (road, farm.road_fits(road)));
+    if shown.drawn != ghost {
+        shown.drawn = ghost;
+        if let Some((road, fits)) = ghost {
+            let made = ribbon(road);
+            let color = colors[usize::from(fits)].clone();
+            if let Some((entity, handle)) = shown.road.clone() {
+                // The entity holds the handle, so the mesh is there to be replaced.
+                let _ = meshes.insert(handle.id(), made);
+                commands
+                    .entity(entity)
+                    .insert((MeshMaterial3d(color), Visibility::Inherited));
+            } else {
+                let handle = meshes.add(made);
+                let entity = commands.spawn((
+                    Mesh3d(handle.clone()),
+                    MeshMaterial3d(color),
+                    bevy::camera::visibility::NoFrustumCulling,
+                ));
+                shown.road = Some((entity.id(), handle));
+            }
+        } else if let Some((entity, _)) = shown.road {
+            commands.entity(entity).insert(Visibility::Hidden);
+        }
+    }
+    // The pool only grows; a new model shows from the next frame.
+    if let Some(build) = build {
+        while shown.models.len() < plan.len() {
+            let model = match build.choice {
+                Choice::Kit(kit) => build::model(&mut commands, &assets, kit, true, 0),
+                Choice::Decor(item) => {
+                    yard::model(&mut commands, &assets, item, Transform::IDENTITY, 0)
+                }
+                Choice::Tile(_)
+                | Choice::Shape(_)
+                | Choice::Pipe
+                | Choice::PipeLift
+                | Choice::Clear
+                | Choice::Select => break,
+            };
+            commands.entity(model).insert(Visibility::Hidden);
+            shown.models.push(model);
+        }
+    }
+    let mut tiles = shown.tiles.clone().into_iter();
+    for (index, &cell) in plan.iter().enumerate() {
+        let Some(build) = build else { break };
+        let (under, stand) = match build.choice {
+            Choice::Decor(item) => {
+                let piece = yard::Piece::new(item, cell, build.turn);
+                (piece.cells().collect(), piece.transform())
+            }
+            _ => {
+                let at = PLOT_ORIGIN + hex::center(cell);
+                (vec![cell], Transform::from_xyz(at.x, 0.0, at.y))
+            }
+        };
+        for cell in under {
+            let at = PLOT_ORIGIN + hex::center(cell);
+            let y = crate::world::relief::footing(at) + 0.085;
+            let place = Transform::from_xyz(at.x, y, at.y);
+            let color = colors[usize::from(fits[index])].clone();
+            let Some(tile) = tiles.next() else {
+                let tile = commands.spawn((Mesh3d(mesh.clone()), MeshMaterial3d(color), place));
+                shown.tiles.push(tile.id());
+                continue;
+            };
+            if let Ok((mut transform, mut visibility)) = spots.get_mut(tile) {
+                transform.set_if_neq(place);
+                visibility.set_if_neq(Visibility::Inherited);
+            }
+            if let Ok(mut tint) = tints.get_mut(tile)
+                && tint.0 != color
+            {
+                tint.0 = color;
+            }
+        }
+        let Some(&model) = shown.models.get(index) else {
+            continue;
+        };
+        if let Ok((mut transform, mut visibility)) = spots.get_mut(model) {
+            transform.set_if_neq(stand);
+            visibility.set_if_neq(Visibility::Inherited);
+        }
+        if build.choice.joins() {
+            let reach = match build.choice {
+                Choice::Kit(_) => farm.fence_arms(cell, &plan),
+                Choice::Decor(item) => farm.yard.fence_arms(item, cell, build.turn, &plan),
+                _ => 0,
+            };
+            for (parent, arm, mut visible) in &mut arms {
+                if parent.parent() == model {
+                    visible.set_if_neq(arm_shown(reach, arm.0));
+                }
+            }
+        }
+    }
+    let spare = shown.models.iter().skip(plan.len()).copied();
+    for entity in tiles.chain(spare) {
+        if let Ok((_, mut visibility)) = spots.get_mut(entity) {
+            visibility.set_if_neq(Visibility::Hidden);
+        }
+    }
+}
+
+/// The flat strip the road would cover, with round ends.
+fn ribbon(road: Road) -> Mesh {
+    use std::f32::consts::{FRAC_PI_2, PI, TAU};
+    let (mut positions, mut indices) = (Vec::new(), Vec::new());
+    let mut vertex = |at: Vec2| {
+        positions.push([at.x, crate::world::relief::footing(at) + 0.085, at.y]);
+        positions.len() as u32 - 1
+    };
+    let points = road.points();
+    let last = points.len() - 1;
+    let whole = road.length() < 0.01;
+    if !whole {
+        for pair in points.windows(2) {
+            let side = (pair[1] - pair[0]).normalize_or_zero().perp() * road::HALF;
+            let [a, b, c, d] = [
+                pair[0] + side,
+                pair[0] - side,
+                pair[1] + side,
+                pair[1] - side,
+            ]
+            .map(&mut vertex);
+            indices.extend([a, c, b, b, c, d]);
+        }
+    }
+    // Half discs, so the see-through ghost is not doubled over itself.
+    let ends = [
+        (points[0], points[1] - points[0]),
+        (points[last], points[last - 1] - points[last]),
+    ];
+    for (end, inward) in ends.into_iter().take(if whole { 1 } else { 2 }) {
+        let (first, span) = if whole {
+            (0.0, TAU)
+        } else {
+            (inward.to_angle() + FRAC_PI_2, PI)
+        };
+        let hub = vertex(end);
+        let rim: Vec<u32> = (0..=16)
+            .map(|step| {
+                let turn = first + span * step as f32 / 16.0;
+                vertex(end + Vec2::from_angle(turn) * road::HALF)
+            })
+            .collect();
+        for pair in rim.windows(2) {
+            indices.extend([hub, pair[1], pair[0]]);
+        }
+    }
+    let normals = vec![[0.0, 1.0, 0.0]; positions.len()];
+    Mesh::new(
+        bevy::mesh::PrimitiveTopology::TriangleList,
+        bevy::asset::RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+    .with_inserted_indices(bevy::mesh::Indices::U32(indices))
+}
+
+/// The build bar's pieces: command, name, picture, price in coins and which tab holds it.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+fn catalogue() -> Vec<(String, &'static str, &'static str, u32, &'static str)> {
+    (0..)
+        .map_while(Choice::at)
+        .enumerate()
+        .filter_map(|(index, choice)| {
+            let (name, price) = match choice {
+                Choice::Kit(kit) => (kit.name(), kit.price()),
+                Choice::Decor(item) => (item.entry().name, item.price()),
+                Choice::Tile(tile) => (tile.name(), 0),
+                Choice::Shape(shape) => (shape.name(), 0),
+                Choice::Pipe => ("Water pipe", 0),
+                Choice::PipeLift | Choice::Clear | Choice::Select => return None,
+            };
+            if matches!(choice, Choice::Decor(item) if item.retired()) {
+                return None;
+            }
+            let tab = match choice {
+                Choice::Decor(item) if item.of_town() => "town",
+                Choice::Decor(item) if item.of_camp() => "camp",
+                Choice::Decor(item) if item.tier_tab().is_some() => {
+                    item.tier_tab().unwrap_or_default()
+                }
+                Choice::Decor(item) if item.of_fences() => "fences",
+                Choice::Decor(item) if item.themed() => "themes",
+                Choice::Decor(item) if item.of_farm() => "false",
+                Choice::Decor(_) => "true",
+                Choice::Tile(_) => "ground",
+                Choice::Shape(_) => "land",
+                Choice::Pipe => "water",
+                _ => "false",
+            };
+            Some((format!("build-{index}"), name, choice.picture(), price, tab))
+        })
+        .collect()
+}
+
+#[cfg(target_arch = "wasm32")]
+impl Farm {
+    /// Hands the page the build bar once, then keeps it told what is in hand.
+    pub(super) fn build_web(&self, doc: &web_sys::Document) {
+        let Some(panel) = doc.get_element_by_id("farm-builder") else {
+            return;
+        };
+        if !panel.has_attribute("data-catalogue") {
+            let list = catalogue();
+            if let Ok(json) = serde_json::to_string(&list) {
+                let _ = panel.set_attribute("data-catalogue", &json);
+            }
+        }
+        let chosen = self
+            .building
+            .map_or(String::new(), |build| match build.choice.index() {
+                Some(index) => format!("build-{index}"),
+                None if build.choice == Choice::Select => "build-select".to_owned(),
+                None => "build-clear".to_owned(),
+            });
+        if panel.get_attribute("data-chosen").as_deref() != Some(&chosen) {
+            let _ = panel.set_attribute("data-chosen", &chosen);
+        }
+        let road = if self.building.is_some_and(|build| build.road.is_some()) {
+            "true"
+        } else {
+            "false"
+        };
+        if panel.get_attribute("data-road").as_deref() != Some(road) {
+            let _ = panel.set_attribute("data-road", road);
+        }
+        let _ = if self.building.is_some() {
+            panel.remove_attribute("hidden")
+        } else {
+            panel.set_attribute("hidden", "")
+        };
+        if let Some((index, at)) = self.moving
+            && let Some(key) = PLACES.get(index).and_then(|place| place.key)
+        {
+            let _ = town::relocate(key, at);
+        }
+        let place = self.hovered_place();
+        let hover = place.map_or("", |place| place.name.as_str());
+        // Only what cannot be moved here says it opens the editor.
+        let edits = place.is_some_and(|place| place.key.is_none());
+        let _ = panel.toggle_attribute_with_force("data-editor", edits);
+        if panel.get_attribute("data-hover").as_deref() != Some(hover) {
+            let _ = panel.set_attribute("data-hover", hover);
+        }
+        if let Some((index, turn)) = self.town_pick
+            && let Some(place) = PLACES.get(index)
+        {
+            let pick = format!("{},{},{turn}", place.at.x, place.at.y);
+            if panel.get_attribute("data-town").as_deref() != Some(&pick) {
+                let _ = panel.set_attribute("data-town", &pick);
+            }
+        }
+        let (tower, open) = self.tower_offer();
+        if panel.get_attribute("data-tower").as_deref() != Some(&tower) {
+            let _ = panel.set_attribute("data-tower", &tower);
+        }
+        let open = if open { "true" } else { "false" };
+        if panel.get_attribute("data-tower-open").as_deref() != Some(open) {
+            let _ = panel.set_attribute("data-tower-open", open);
+        }
+        let undo = if self.past.is_empty() {
+            "false"
+        } else {
+            "true"
+        };
+        if panel.get_attribute("data-undo").as_deref() != Some(undo) {
+            let _ = panel.set_attribute("data-undo", undo);
+        }
+        let building = self.building.is_some();
+        let removing = self
+            .building
+            .is_some_and(|build| build.choice == Choice::Clear);
+        for (id, pressed) in [
+            ("farm-build-button", building && !removing),
+            ("farm-remove-tool", removing),
+        ] {
+            if let Some(button) = doc.get_element_by_id(id) {
+                let wanted = if pressed { "true" } else { "false" };
+                if button.get_attribute("aria-pressed").as_deref() != Some(wanted) {
+                    let _ = button.set_attribute("aria-pressed", wanted);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn frame(farm: &mut Farm, pointer: Pointer) {
+        farm.build_input(None, &ButtonInput::default(), pointer, Vec2::ZERO);
+    }
+
+    fn at(cell: IVec2) -> Pointer {
+        Pointer {
+            cell: Some(cell),
+            ..default()
+        }
+    }
+
+    #[test]
+    fn the_arrow_takes_hold_of_a_decoration_and_goes_back_in_hand_after() {
+        let mut farm = Farm::default();
+        farm.toggle_build_decor();
+        assert_eq!(farm.building.unwrap().choice, Choice::Select);
+        let piece = farm
+            .yard
+            .pieces()
+            .find(|piece| piece.item.entry().key == "town-gate")
+            .unwrap();
+        let at = piece.posts().next().unwrap();
+        let ray = Ray3d::new(Vec3::new(at.x + 3.0, 1.0, at.y), Dir3::NEG_X);
+        let pointer = Pointer {
+            ray: Some(ray),
+            cell: Some(piece.cells().next().unwrap()),
+            ..default()
+        };
+        frame(&mut farm, pointer);
+        assert_eq!(
+            farm.building.unwrap().target,
+            Some(piece),
+            "hovering picks it out"
+        );
+        frame(
+            &mut farm,
+            Pointer {
+                pressed: true,
+                ..pointer
+            },
+        );
+        assert!(farm.building.is_none() && farm.yard_held.is_some());
+        farm.cancel_yard();
+        farm.resume_select();
+        assert_eq!(farm.building.unwrap().choice, Choice::Select);
+        assert!(!farm.yard_mode);
+    }
+
+    #[test]
+    fn a_removal_can_be_undone_and_a_piece_copied() {
+        let mut farm = Farm::default();
+        farm.toggle_build_decor();
+        let piece = farm
+            .yard
+            .pieces()
+            .find(|piece| piece.item.entry().key == "town-gate")
+            .unwrap();
+        let at = piece.posts().next().unwrap();
+        let pointer = Pointer {
+            ray: Some(Ray3d::new(Vec3::new(at.x + 3.0, 1.0, at.y), Dir3::NEG_X)),
+            ..default()
+        };
+        frame(
+            &mut farm,
+            Pointer {
+                remove: true,
+                ..pointer
+            },
+        );
+        assert!(!farm.yard.pieces().any(|other| other == piece));
+        farm.undo();
+        assert!(farm.yard.pieces().any(|other| other == piece));
+        frame(&mut farm, pointer);
+        let mut keys = ButtonInput::default();
+        keys.press(KeyCode::KeyC);
+        farm.build_input(None, &keys, pointer, Vec2::ZERO);
+        assert_eq!(farm.building.unwrap().choice, Choice::Decor(piece.item));
+    }
+
+    #[test]
+    fn the_arrow_takes_hold_of_town_buildings_and_street_lamps() {
+        let at = crate::world::town::lanterns()[0];
+        let bakery = crate::world::town::buildings()
+            .iter()
+            .find(|b| b.model == "bakery")
+            .unwrap()
+            .at;
+        for (spot, key) in [(Vec2::from(at), "street-lamp"), (bakery, "bakery")] {
+            let mut farm = Farm::default();
+            farm.toggle_build_decor();
+            let pointer = Pointer {
+                ray: Some(Ray3d::new(Vec3::new(spot.x, 10.0, spot.y), Dir3::NEG_Y)),
+                ..default()
+            };
+            frame(&mut farm, pointer);
+            let piece = farm.building.unwrap().target.unwrap();
+            assert_eq!(piece.item.entry().key, key);
+            frame(
+                &mut farm,
+                Pointer {
+                    remove: true,
+                    ..pointer
+                },
+            );
+            assert!(!farm.yard.pieces().any(|other| other == piece));
+            farm.undo();
+            assert!(farm.yard.pieces().any(|other| other == piece));
+        }
+    }
+
+    #[test]
+    fn the_tower_stands_west_of_the_field_on_ground_it_could_be_moved_to() {
+        let index = PLACES
+            .iter()
+            .position(|place| place.key == Some("tower"))
+            .unwrap();
+        let at = PLACES[index].at;
+        let farm = Farm::default();
+        assert!(at.x < PLOT_ORIGIN.x - 18.0 * hex::WIDTH, "west of the beds");
+        let cell = hex::cell_at(at - PLOT_ORIGIN);
+        assert!(farm.can_stand(&PLACES, index, cell, Vec2::new(30.0, 30.0)));
+    }
+
+    #[test]
+    fn a_farm_building_is_picked_up_and_set_down_here() {
+        let index = PLACES
+            .iter()
+            .position(|place| place.key == Some("tower"))
+            .unwrap();
+        let at = PLACES[index].at;
+        let mut farm = Farm::default();
+        farm.toggle_build_decor();
+        let over = Pointer {
+            ray: Some(Ray3d::new(Vec3::new(at.x, 20.0, at.y), Dir3::NEG_Y)),
+            cell: Some(hex::cell_at(at - PLOT_ORIGIN)),
+            ..default()
+        };
+        frame(
+            &mut farm,
+            Pointer {
+                pressed: true,
+                ..over
+            },
+        );
+        assert_eq!(farm.building.unwrap().carry, Some(index));
+        let away = Vec2::new(30.0, 30.0);
+        let free = (-60..60)
+            .flat_map(|y| (-60..40).map(move |x| IVec2::new(x, y)))
+            .find(|cell| farm.can_stand(&PLACES, index, *cell, away))
+            .unwrap();
+        frame(
+            &mut farm,
+            Pointer {
+                pressed: true,
+                ..super::tests::at(free)
+            },
+        );
+        assert_eq!(farm.moving.map(|moving| moving.0), Some(index));
+    }
+
+    #[test]
+    fn a_dragged_pipe_is_unbroken_and_the_trash_lifts_it() {
+        let mut farm = Farm::default();
+        let from = IVec2::new(-9, 14);
+        let to = from + IVec2::new(3, 5);
+        farm.choose(Choice::Pipe);
+        frame(
+            &mut farm,
+            Pointer {
+                pressed: true,
+                ..at(from)
+            },
+        );
+        frame(&mut farm, at(to));
+        frame(
+            &mut farm,
+            Pointer {
+                released: true,
+                ..at(to)
+            },
+        );
+        let laid = farm.pipes.run.len();
+        assert!(farm.pipes.has(from) && farm.pipes.has(to));
+        assert!(laid > 5, "no gaps between the two ends");
+        farm.choose(Choice::Clear);
+        assert_eq!(farm.building.unwrap().choice, Choice::PipeLift);
+        frame(
+            &mut farm,
+            Pointer {
+                pressed: true,
+                ..at(from)
+            },
+        );
+        frame(&mut farm, at(to));
+        frame(
+            &mut farm,
+            Pointer {
+                released: true,
+                ..at(to)
+            },
+        );
+        assert!(farm.pipes.run.is_empty());
+        farm.undo();
+        assert_eq!(farm.pipes.run.len(), laid);
+    }
+
+    #[test]
+    fn pipe_stretches_from_click_to_click_until_clicked_twice() {
+        let mut farm = Farm::default();
+        let click = |farm: &mut Farm, cell| {
+            frame(
+                farm,
+                Pointer {
+                    pressed: true,
+                    ..at(cell)
+                },
+            );
+            frame(
+                farm,
+                Pointer {
+                    released: true,
+                    ..at(cell)
+                },
+            );
+        };
+        let [start, bend, end] = [IVec2::new(-9, 14), IVec2::new(-4, 14), IVec2::new(-4, 20)];
+        farm.choose(Choice::Pipe);
+        click(&mut farm, start);
+        frame(&mut farm, at(bend));
+        assert_eq!(
+            farm.pipes.run.len(),
+            1,
+            "moving only shows where it would go"
+        );
+        click(&mut farm, bend);
+        assert!(farm.pipes.has(bend));
+        click(&mut farm, end);
+        assert!(farm.pipes.has(end));
+        let laid = farm.pipes.run.len();
+        click(&mut farm, end);
+        assert_eq!(farm.building.unwrap().from, None);
+        click(&mut farm, IVec2::new(-9, 20));
+        assert_eq!(
+            farm.pipes.run.len(),
+            laid + 1,
+            "a fresh start, not a continuation"
+        );
+        farm.undo();
+        farm.undo();
+        assert!(!farm.pipes.has(end) && farm.pipes.has(bend));
+    }
+
+    #[test]
+    fn a_dragged_ground_tile_paints_a_stroke_that_undoes_at_once() {
+        let brush = (0..)
+            .map_while(Choice::at)
+            .find(|choice| *choice == Choice::Tile(Tile::Stone))
+            .unwrap();
+        let mut farm = Farm::default();
+        farm.choose(brush);
+        let from = (-60..60)
+            .flat_map(|y| (-60..40).map(move |x| IVec2::new(x, y)))
+            .find(|cell| (0..4).all(|step| farm.paintable(*cell + IVec2::X * step)))
+            .unwrap();
+        let to = from + IVec2::X * 3;
+        frame(
+            &mut farm,
+            Pointer {
+                pressed: true,
+                ..at(from)
+            },
+        );
+        frame(&mut farm, at(to));
+        frame(
+            &mut farm,
+            Pointer {
+                released: true,
+                ..at(to)
+            },
+        );
+        assert_eq!(farm.paint.tiles().count(), 4);
+        frame(
+            &mut farm,
+            Pointer {
+                remove: true,
+                ..at(to)
+            },
+        );
+        assert_eq!(farm.paint.on(to), None);
+        farm.undo();
+        farm.undo();
+        assert!(farm.paint.is_empty());
+    }
+
+    #[test]
+    fn three_presses_lay_a_road_that_undoes_and_can_be_removed() {
+        let mut farm = Farm::default();
+        let open = |cell: &IVec2| {
+            (-1..6).all(|x| (-2..3).all(|y| farm.paintable(*cell + IVec2::new(x, y))))
+        };
+        let cell = (-60..60)
+            .flat_map(|y| (-60..40).map(move |x| IVec2::new(x, y)))
+            .find(open)
+            .unwrap();
+        farm.choose(Choice::Tile(Tile::Brick));
+        farm.toggle_road();
+        let start = PLOT_ORIGIN + hex::center(cell);
+        let press = |at: Vec2| Pointer {
+            at: Some(at),
+            cell: Some(hex::cell_at(at - PLOT_ORIGIN)),
+            pressed: true,
+            ..default()
+        };
+        let remove = |at: Vec2| Pointer {
+            pressed: false,
+            remove: true,
+            ..press(at)
+        };
+        let far = start + Vec2::new(3.0 * hex::WIDTH, 0.0);
+        frame(&mut farm, press(start));
+        frame(&mut farm, press(far));
+        assert!(
+            farm.paint.roads().is_empty(),
+            "the end is bent before it is laid"
+        );
+        frame(&mut farm, press(far));
+        let road = farm.paint.roads()[0];
+        assert_eq!((road.tile, road.sweep), (Tile::Brick, 0));
+        assert_eq!(farm.paint.at((start + far) / 2.0), Some(Tile::Brick));
+        // The first right-click ends the chain, the second takes the road up.
+        frame(&mut farm, remove(start));
+        frame(&mut farm, remove(start));
+        assert!(farm.paint.roads().is_empty());
+        farm.undo();
+        assert_eq!(farm.paint.roads(), [road]);
+        let kept = serde_json::to_string(&farm.paint).unwrap();
+        let read: crate::farm::Painted = serde_json::from_str(&kept).unwrap();
+        assert_eq!(read, farm.paint);
+        farm.undo();
+        assert_eq!(serde_json::to_string(&farm.paint).unwrap(), "[]");
+    }
+
+    #[test]
+    fn the_build_bar_lists_past_the_retired_pieces() {
+        let list = catalogue();
+        // The pipe is offered last, so a list cut short never reaches it.
+        assert_eq!(list.last().map(|piece| piece.4), Some("water"));
+        assert!(list.iter().any(|piece| piece.4 == "camp"));
+    }
+
+    #[test]
+    fn every_piece_has_its_picture() {
+        for choice in (0..).map_while(Choice::at) {
+            let path = format!("assets/farm/ui/build/{}.webp", choice.picture());
+            assert!(std::path::Path::new(&path).is_file(), "{path}");
+        }
+    }
+
+    #[test]
+    fn a_dragged_fence_runs_straight_up_and_stays_in_hand() {
+        let mut farm = Farm::default();
+        farm.market.coins = 20;
+        let from = IVec2::new(-9, 14);
+        let to = from + IVec2::new(0, 6);
+        for bed in [0, 2, 4, 6].map(|row| bed_at(from + IVec2::new(0, row)).unwrap()) {
+            farm.plots[bed] = default();
+        }
+        let bed = |row| bed_at(from + IVec2::new(0, row)).unwrap();
+        farm.toggle_build();
+        frame(
+            &mut farm,
+            Pointer {
+                pressed: true,
+                ..at(from)
+            },
+        );
+        frame(
+            &mut farm,
+            Pointer {
+                released: true,
+                ..at(to)
+            },
+        );
+        for row in [0, 2, 4, 6] {
+            assert_eq!(farm.plots[bed(row)].fixture, Some(Kit::Fence), "{row}");
+        }
+        assert_eq!(farm.market.coins, 12);
+        // North and south, and no rail leans off the line.
+        assert_eq!(
+            farm.fence_arms(from + IVec2::new(0, 2), &[]),
+            1 << 3 | 1 << 9
+        );
+        assert!(farm.building.is_some());
+        frame(
+            &mut farm,
+            Pointer {
+                remove: true,
+                ..at(to)
+            },
+        );
+        assert_eq!(farm.plots[bed(6)].fixture, None);
+        assert_eq!(farm.market.coins, 14);
+    }
+
+    #[test]
+    fn tiered_pieces_cost_coins_that_removal_and_undo_square() {
+        let pick = |key: &str| {
+            yard::CATALOG
+                .iter()
+                .position(|entry| entry.key == key)
+                .and_then(|index| Choice::at(Kit::ALL.len() + index))
+                .unwrap()
+        };
+        let mut farm = Farm::default();
+        farm.yard = yard::Yard::default();
+        let cell = hex::cell_at(Vec2::new(-9.5, -11.5) - PLOT_ORIGIN);
+        let press = Pointer {
+            pressed: true,
+            released: true,
+            ..at(cell)
+        };
+        farm.market.coins = 10;
+        farm.choose(pick("bank-1"));
+        frame(&mut farm, press);
+        assert!(farm.yard.on(cell).is_none(), "too dear");
+        farm.market.coins = 100;
+        frame(&mut farm, at(cell));
+        frame(&mut farm, press);
+        assert_eq!(farm.market.coins, 75);
+        farm.choose(pick("bank-2"));
+        frame(&mut farm, at(cell));
+        frame(&mut farm, press);
+        assert_eq!(farm.market.coins, 45, "an upgrade pays the difference");
+        frame(
+            &mut farm,
+            Pointer {
+                remove: true,
+                ..at(cell)
+            },
+        );
+        assert_eq!(farm.market.coins, 100);
+        farm.undo();
+        assert_eq!(farm.market.coins, 45);
+        farm.undo();
+        farm.undo();
+        assert_eq!(farm.market.coins, 100);
+    }
+
+    #[test]
+    fn a_decoration_places_on_release_and_turns_with_the_wheel() {
+        let mut farm = Farm::default();
+        let cell = hex::cell_at(Vec2::new(-9.5, -11.5) - PLOT_ORIGIN);
+        let bird = yard::CATALOG
+            .iter()
+            .position(|entry| entry.key == "birdbath")
+            .and_then(|index| Choice::at(Kit::ALL.len() + index))
+            .unwrap();
+        farm.choose(bird);
+        frame(
+            &mut farm,
+            Pointer {
+                wheel: -1,
+                ..at(cell)
+            },
+        );
+        assert_eq!(farm.building.unwrap().turn, 5);
+        frame(
+            &mut farm,
+            Pointer {
+                pressed: true,
+                released: true,
+                ..at(cell)
+            },
+        );
+        assert!(farm.yard.on(cell).is_some());
+        assert_eq!(farm.building.unwrap().choice, bird);
+        frame(
+            &mut farm,
+            Pointer {
+                remove: true,
+                ..at(cell)
+            },
+        );
+        assert!(farm.yard.on(cell).is_none());
+    }
+
+    #[test]
+    fn the_build_and_remove_tools_swap_and_put_themselves_away() {
+        let mut farm = Farm::default();
+        // The page's Build button opens with the arrow in hand.
+        farm.toggle_build_decor();
+        assert_eq!(farm.building.unwrap().choice, Choice::Select);
+        // Remove swaps the tool in hand and keeps the build bar up.
+        farm.toggle_remove_mode();
+        assert_eq!(farm.building.unwrap().choice, Choice::Clear);
+        // Build goes back to the arrow rather than ending the session.
+        farm.toggle_build_decor();
+        assert_eq!(farm.building.unwrap().choice, Choice::Select);
+        // Pressed again, each button finishes building.
+        farm.toggle_build_decor();
+        assert!(farm.building.is_none());
+        // Remove opens directly from walking, and closes on a second press.
+        farm.toggle_remove_mode();
+        assert_eq!(farm.building.unwrap().choice, Choice::Clear);
+        farm.toggle_remove_mode();
+        assert!(farm.building.is_none());
+    }
+
+    #[test]
+    fn the_remove_tool_takes_down_a_clicked_decoration_and_stays_in_hand() {
+        let mut farm = Farm::default();
+        let cell = hex::cell_at(Vec2::new(-9.5, -11.5) - PLOT_ORIGIN);
+        let bird = yard::CATALOG
+            .iter()
+            .position(|entry| entry.key == "birdbath")
+            .and_then(|index| Choice::at(Kit::ALL.len() + index))
+            .unwrap();
+        farm.choose(bird);
+        frame(
+            &mut farm,
+            Pointer {
+                pressed: true,
+                released: true,
+                ..at(cell)
+            },
+        );
+        assert!(farm.yard.on(cell).is_some());
+        // Open the temporary Remove tool from a walking state where possible.
+        farm.toggle_build();
+        farm.toggle_remove_mode();
+        frame(
+            &mut farm,
+            Pointer {
+                pressed: true,
+                released: true,
+                ..at(cell)
+            },
+        );
+        assert!(farm.yard.on(cell).is_none());
+        assert_eq!(farm.building.unwrap().choice, Choice::Clear);
+    }
+
+    #[test]
+    fn clicking_a_tree_in_build_mode_takes_hold_of_it_and_right_click_removes_it() {
+        // Halfway up the canopy, seen at the game's slant: the ground behind it is empty.
+        let aim = |farm: &Farm| {
+            let at = farm.yard.fruit_tree(0).unwrap();
+            let from = Vec3::new(3.8, 4.17, 7.08);
+            Ray3d::new(Vec3::new(at.x, 2.2, at.y) + from, Dir3::new(-from).unwrap())
+        };
+        for remove in [false, true] {
+            let mut farm = Farm::default();
+            let trees = farm.yard.blockers().len();
+            farm.toggle_build();
+            let pointer = Pointer {
+                ray: Some(aim(&farm)),
+                pressed: !remove,
+                remove,
+                ..default()
+            };
+            frame(&mut farm, pointer);
+            assert_eq!(farm.yard.blockers().len(), trees - 1);
+            assert_eq!(farm.building.is_some(), remove);
+            assert_eq!(farm.arranging_yard(), !remove);
+        }
+    }
+
+    #[test]
+    fn a_planter_bed_can_be_taken_down_undone_and_put_back_for_nothing() {
+        let mut farm = Farm {
+            planters: 3,
+            ..Farm::default()
+        };
+        let bed = FIELD_BEDS + 1;
+        farm.plots[bed].tilled = true;
+        let grown = farm.plots[bed];
+        let coins = farm.market.coins;
+        farm.remove_planter(bed);
+        assert!(!farm.has_bed(bed) && farm.has_bed(bed - 1) && farm.has_bed(bed + 1));
+        assert!(farm.walkable(plot_center(bed)));
+        farm.undo();
+        assert!(farm.has_bed(bed));
+        assert_eq!(farm.plots[bed], grown);
+        farm.take_down(plot_cell(bed), false);
+        assert!(!farm.has_bed(bed));
+        farm.buy_planter();
+        assert!(farm.has_bed(bed));
+        assert_eq!(farm.market.coins, coins);
+    }
+}

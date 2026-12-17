@@ -1,0 +1,1472 @@
+[
+ {
+  "id": "apple-tree",
+  "name": "Apple tree",
+  "group": "Farm"
+ },
+ {
+  "id": "cape-beacon",
+  "name": "Cape beacon",
+  "group": "Farm"
+ },
+ {
+  "id": "coop-trim",
+  "name": "Coop trim",
+  "group": "Farm"
+ },
+ {
+  "id": "coop-wood",
+  "name": "Coop wood",
+  "group": "Farm"
+ },
+ {
+  "id": "farmhouse",
+  "name": "Farmhouse",
+  "group": "Farm"
+ },
+ {
+  "id": "fixtures/cedar-post",
+  "name": "Cedar post",
+  "group": "Farm"
+ },
+ {
+  "id": "fixtures/cedar-rail",
+  "name": "Cedar rail",
+  "group": "Farm"
+ },
+ {
+  "id": "fixtures/led-light",
+  "name": "Led light",
+  "group": "Farm"
+ },
+ {
+  "id": "fixtures/led-light-off",
+  "name": "Led light off",
+  "group": "Farm"
+ },
+ {
+  "id": "fixtures/solar-battery",
+  "name": "Solar battery",
+  "group": "Farm"
+ },
+ {
+  "id": "fixtures/solar-lantern",
+  "name": "Solar lantern",
+  "group": "Farm"
+ },
+ {
+  "id": "fixtures/water-pipe",
+  "name": "Water pipe",
+  "group": "Farm"
+ },
+ {
+  "id": "flora/berry-bush",
+  "name": "Berry bush",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/blackberry-bush",
+  "name": "Blackberry bush",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/bloom-bush",
+  "name": "Bloom bush",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/bluebell",
+  "name": "Bluebell",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/blueberry-bush",
+  "name": "Blueberry bush",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/boulder",
+  "name": "Boulder",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/buttercup",
+  "name": "Buttercup",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/chanterelles",
+  "name": "Chanterelles",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/daisy",
+  "name": "Daisy",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/fern",
+  "name": "Fern",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/flat-rock",
+  "name": "Flat rock",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/foxglove",
+  "name": "Foxglove",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/lavender",
+  "name": "Lavender",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/morels",
+  "name": "Morels",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/parasols",
+  "name": "Parasols",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/pebbles",
+  "name": "Pebbles",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/poppy",
+  "name": "Poppy",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/porcini",
+  "name": "Porcini",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/raspberry-bush",
+  "name": "Raspberry bush",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/seed-grass",
+  "name": "Seed grass",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/strawberry-patch",
+  "name": "Strawberry patch",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/sunflower",
+  "name": "Sunflower",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/toadstools",
+  "name": "Toadstools",
+  "group": "Flora"
+ },
+ {
+  "id": "flora/tuft",
+  "name": "Tuft",
+  "group": "Flora"
+ },
+ {
+  "id": "lantern-outrigger",
+  "name": "Lantern outrigger",
+  "group": "Boats"
+ },
+ {
+  "id": "luzon-terrace",
+  "name": "Luzon terrace",
+  "group": "Farm"
+ },
+ {
+  "id": "oak-tree",
+  "name": "Oak tree",
+  "group": "Farm"
+ },
+ {
+  "id": "pear-tree",
+  "name": "Pear tree",
+  "group": "Farm"
+ },
+ {
+  "id": "pier",
+  "name": "Pier",
+  "group": "Farm"
+ },
+ {
+  "id": "pine-tree",
+  "name": "Pine tree",
+  "group": "Farm"
+ },
+ {
+  "id": "sailboat",
+  "name": "Sailboat",
+  "group": "Boats"
+ },
+ {
+  "id": "sdf/sdf-boulder-1",
+  "name": "Sdf boulder 1",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-boulder-2",
+  "name": "Sdf boulder 2",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-boulder-3",
+  "name": "Sdf boulder 3",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-boulder-4",
+  "name": "Sdf boulder 4",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-bush-1",
+  "name": "Sdf bush 1",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-bush-2",
+  "name": "Sdf bush 2",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-bush-3",
+  "name": "Sdf bush 3",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-haystack-1",
+  "name": "Sdf haystack 1",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-haystack-2",
+  "name": "Sdf haystack 2",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-hedge-1",
+  "name": "Sdf hedge 1",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-hedge-2",
+  "name": "Sdf hedge 2",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-hedge-3",
+  "name": "Sdf hedge 3",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-mushrooms-1",
+  "name": "Sdf mushrooms 1",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-mushrooms-2",
+  "name": "Sdf mushrooms 2",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-mushrooms-3",
+  "name": "Sdf mushrooms 3",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-slab-1",
+  "name": "Sdf slab 1",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-slab-2",
+  "name": "Sdf slab 2",
+  "group": "SDF props"
+ },
+ {
+  "id": "sdf/sdf-slab-3",
+  "name": "Sdf slab 3",
+  "group": "SDF props"
+ },
+ {
+  "id": "town/bakery",
+  "name": "Bakery",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/boathouse",
+  "name": "Boathouse",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/cabin",
+  "name": "Cabin",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/church",
+  "name": "Church",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/cottage",
+  "name": "Cottage",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/florist",
+  "name": "Florist",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/fountain",
+  "name": "Fountain",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/general-store",
+  "name": "General store",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/goods",
+  "name": "Goods",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/hall",
+  "name": "Hall",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/hospital",
+  "name": "Hospital",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/inn",
+  "name": "Inn",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/mayor",
+  "name": "Mayor",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/museum",
+  "name": "Museum",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/police",
+  "name": "Police",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/pub",
+  "name": "Pub",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/tool-house",
+  "name": "Tool house",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/townhouse",
+  "name": "Townhouse",
+  "group": "Town buildings"
+ },
+ {
+  "id": "upgrades/atrium-1",
+  "name": "Atrium 1",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/atrium-2",
+  "name": "Atrium 2",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/atrium-3",
+  "name": "Atrium 3",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/boat-a1",
+  "name": "Boat a1",
+  "group": "Boats"
+ },
+ {
+  "id": "upgrades/boat-a2",
+  "name": "Boat a2",
+  "group": "Boats"
+ },
+ {
+  "id": "upgrades/boat-a3",
+  "name": "Boat a3",
+  "group": "Boats"
+ },
+ {
+  "id": "upgrades/boat-a4",
+  "name": "Boat a4",
+  "group": "Boats"
+ },
+ {
+  "id": "upgrades/boat-a5",
+  "name": "Boat a5",
+  "group": "Boats"
+ },
+ {
+  "id": "upgrades/boat-a6",
+  "name": "Boat a6",
+  "group": "Boats"
+ },
+ {
+  "id": "upgrades/boat-a7",
+  "name": "Boat a7",
+  "group": "Boats"
+ },
+ {
+  "id": "upgrades/boat-a8",
+  "name": "Boat a8",
+  "group": "Boats"
+ },
+ {
+  "id": "upgrades/boat-a9",
+  "name": "Boat a9",
+  "group": "Boats"
+ },
+ {
+  "id": "upgrades/bow-flags",
+  "name": "Bow flags",
+  "group": "Boats"
+ },
+ {
+  "id": "upgrades/bow-flowers",
+  "name": "Bow flowers",
+  "group": "Boats"
+ },
+ {
+  "id": "upgrades/bow-lantern",
+  "name": "Bow lantern",
+  "group": "Boats"
+ },
+ {
+  "id": "upgrades/bow-lights",
+  "name": "Bow lights",
+  "group": "Boats"
+ },
+ {
+  "id": "upgrades/chapel-1",
+  "name": "Chapel 1",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/chapel-2",
+  "name": "Chapel 2",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/chapel-3",
+  "name": "Chapel 3",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/cloister-1",
+  "name": "Cloister 1",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/cloister-2",
+  "name": "Cloister 2",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/cloister-3",
+  "name": "Cloister 3",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/decor-accents-01",
+  "name": "Shop accents: Sidewalk sign",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-accents-02",
+  "name": "Shop accents: Walnut clock",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-accents-03",
+  "name": "Shop accents: Copper lantern",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-accents-04",
+  "name": "Shop accents: Jar display",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-accents-05",
+  "name": "Shop accents: Garden bench",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-accents-06",
+  "name": "Shop accents: Bistro table",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-accents-07",
+  "name": "Shop accents: Candle tray",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-accents-08",
+  "name": "Shop accents: Books and mug",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-accents-09",
+  "name": "Shop accents: String lights",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-accents-10",
+  "name": "Shop accents: Apple crate",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-flowers-01",
+  "name": "Flowers: Window blooms",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-flowers-02",
+  "name": "Flowers: Rose wreath",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-flowers-03",
+  "name": "Flowers: Wisteria swag",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-flowers-04",
+  "name": "Flowers: Hanging basket",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-flowers-05",
+  "name": "Flowers: Sunflower crate",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-flowers-06",
+  "name": "Flowers: Lilac vase",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-flowers-07",
+  "name": "Flowers: Rose arch",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-flowers-08",
+  "name": "Flowers: Daisy trug",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-flowers-09",
+  "name": "Flowers: Flower trellis",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-flowers-10",
+  "name": "Flowers: Bouquet cart",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-neon-01",
+  "name": "Neon signs: Open neon",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-neon-02",
+  "name": "Neon signs: Grow neon",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-neon-03",
+  "name": "Neon signs: 24 / 7 neon",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-neon-04",
+  "name": "Neon signs: Love neon",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-neon-05",
+  "name": "Neon signs: Leaf neon",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-neon-06",
+  "name": "Neon signs: Bloom neon",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-neon-07",
+  "name": "Neon signs: Sun neon",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-neon-08",
+  "name": "Neon signs: Coffee neon",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-neon-09",
+  "name": "Neon signs: Luna neon",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-neon-10",
+  "name": "Neon signs: Welcome neon",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-poster-01",
+  "name": "Posters: Bloom print",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-poster-02",
+  "name": "Posters: High Tide print",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-poster-03",
+  "name": "Posters: Solstice print",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-poster-04",
+  "name": "Posters: Night Sky print",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-poster-05",
+  "name": "Posters: The Grove print",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-poster-06",
+  "name": "Posters: Citrus print",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-poster-07",
+  "name": "Posters: Peaks print",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-poster-08",
+  "name": "Posters: Orchard print",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-poster-09",
+  "name": "Posters: Moonrise print",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-poster-10",
+  "name": "Posters: Botanica print",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-pots-01",
+  "name": "Pots: Terracotta pot",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-pots-02",
+  "name": "Pots: Cobalt urn",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-pots-03",
+  "name": "Pots: Jade bowl",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-pots-04",
+  "name": "Pots: Barrel cactus",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-pots-05",
+  "name": "Pots: Raised fern",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-pots-06",
+  "name": "Pots: Pampas vase",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-pots-07",
+  "name": "Pots: Stone cactus",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-pots-08",
+  "name": "Pots: Plum bud vase",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-pots-09",
+  "name": "Pots: Brass watering can",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/decor-pots-10",
+  "name": "Pots: Fluted palm",
+  "group": "Decor"
+ },
+ {
+  "id": "upgrades/draft-1",
+  "name": "Draft 1",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/draft-2",
+  "name": "Draft 2",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/draft-3",
+  "name": "Draft 3",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/gate-1",
+  "name": "Gate 1",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/gate-2",
+  "name": "Gate 2",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/gate-3",
+  "name": "Gate 3",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/house-1",
+  "name": "House 1",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/house-2",
+  "name": "House 2",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/house-3",
+  "name": "House 3",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/lumen-1",
+  "name": "Lumen 1",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/lumen-2",
+  "name": "Lumen 2",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/lumen-3",
+  "name": "Lumen 3",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/mill-1",
+  "name": "Mill 1",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/mill-2",
+  "name": "Mill 2",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/mill-3",
+  "name": "Mill 3",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/press-1",
+  "name": "Press 1",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/press-2",
+  "name": "Press 2",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/press-3",
+  "name": "Press 3",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/shop-alpine",
+  "name": "Alpine A-frame",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-apothecary",
+  "name": "Timber apothecary",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-bloom",
+  "name": "Florist with floral garlands",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-bramble",
+  "name": "Mushroom cottage",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-brassworks",
+  "name": "Clockwork distillery",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-bus",
+  "name": "Split-window bus",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-camper",
+  "name": "Camper truck",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-deco",
+  "name": "Art Deco boutique",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-desert",
+  "name": "Desert adobe",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-diner",
+  "name": "Vintage caravan",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-ember",
+  "name": "Cozy log cabin",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-grove",
+  "name": "Living roof",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-harbor",
+  "name": "Boathouse",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-honeybell",
+  "name": "Cozy thatched cottage",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-lantern",
+  "name": "Lantern house",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-lodge",
+  "name": "Two-storey log lodge",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-loft",
+  "name": "Two-storey glass lounge",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-maison",
+  "name": "Two-storey limestone boutique",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-millworks",
+  "name": "Industrial brick mill",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-neon",
+  "name": "Neon storefront",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-observatory",
+  "name": "Copper-domed observatory",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-pavilion",
+  "name": "Round garden pavilion",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-seaside",
+  "name": "Coastal lighthouse",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-snowdrop",
+  "name": "Cozy winter cabin",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-sunset",
+  "name": "Beach sunset bar",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-tiki",
+  "name": "Beach hut",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-treehouse",
+  "name": "Treehouse",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-weave",
+  "name": "Woven tribal house",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-windmill",
+  "name": "Windmill",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/shop-wisteria",
+  "name": "Floral terrace cafÃ©",
+  "group": "Shops"
+ },
+ {
+  "id": "upgrades/tide-1",
+  "name": "Tide 1",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/tide-2",
+  "name": "Tide 2",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/tide-3",
+  "name": "Tide 3",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/water-1",
+  "name": "Water 1",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/water-2",
+  "name": "Water 2",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/water-3",
+  "name": "Water 3",
+  "group": "Structures"
+ },
+ {
+  "id": "wild/ember-marigold",
+  "name": "Ember marigold",
+  "group": "Farm"
+ },
+ {
+  "id": "wild/firecracker",
+  "name": "Firecracker",
+  "group": "Farm"
+ },
+ {
+  "id": "wild/glacier",
+  "name": "Glacier",
+  "group": "Farm"
+ },
+ {
+  "id": "wild/honey-crown",
+  "name": "Honey crown",
+  "group": "Farm"
+ },
+ {
+  "id": "wild/lemon-grove",
+  "name": "Lemon grove",
+  "group": "Farm"
+ },
+ {
+  "id": "wild/midnight-indigo",
+  "name": "Midnight indigo",
+  "group": "Farm"
+ },
+ {
+  "id": "wild/orchid-dusk",
+  "name": "Orchid dusk",
+  "group": "Farm"
+ },
+ {
+  "id": "wild/pale-laurel",
+  "name": "Pale laurel",
+  "group": "Farm"
+ },
+ {
+  "id": "wild/royal-violet",
+  "name": "Royal violet",
+  "group": "Farm"
+ },
+ {
+  "id": "wild/ruby-thistle",
+  "name": "Ruby thistle",
+  "group": "Farm"
+ },
+ {
+  "id": "wild/teal-lantern",
+  "name": "Teal lantern",
+  "group": "Farm"
+ },
+ {
+  "id": "world/driftwood",
+  "name": "Driftwood",
+  "group": "World"
+ },
+ {
+  "id": "world/drying-station",
+  "name": "Drying station",
+  "group": "World"
+ },
+ {
+  "id": "world/greenhouse",
+  "name": "Greenhouse",
+  "group": "World"
+ },
+ {
+  "id": "world/lilies",
+  "name": "Lilies",
+  "group": "World"
+ },
+ {
+  "id": "world/log",
+  "name": "Log",
+  "group": "World"
+ },
+ {
+  "id": "world/nursery-1",
+  "name": "Nursery 1",
+  "group": "World"
+ },
+ {
+  "id": "world/nursery-2",
+  "name": "Nursery 2",
+  "group": "World"
+ },
+ {
+  "id": "world/nursery-3",
+  "name": "Nursery 3",
+  "group": "World"
+ },
+ {
+  "id": "world/reeds",
+  "name": "Reeds",
+  "group": "World"
+ },
+ {
+  "id": "world/sea-rock-a",
+  "name": "Sea rock a",
+  "group": "World"
+ },
+ {
+  "id": "world/sea-rock-b",
+  "name": "Sea rock b",
+  "group": "World"
+ },
+ {
+  "id": "world/stump",
+  "name": "Stump",
+  "group": "World"
+ },
+ {
+  "id": "world/terrace-1",
+  "name": "Terrace 1",
+  "group": "World"
+ },
+ {
+  "id": "world/terrace-2",
+  "name": "Terrace 2",
+  "group": "World"
+ },
+ {
+  "id": "world/terrace-3",
+  "name": "Terrace 3",
+  "group": "World"
+ },
+ {
+  "id": "world/water-tower",
+  "name": "Water tower",
+  "group": "World"
+ },
+ {
+  "id": "world/water-tower-2",
+  "name": "Water tower 2",
+  "group": "World"
+ },
+ {
+  "id": "world/water-tower-3",
+  "name": "Water tower 3",
+  "group": "World"
+ },
+ {
+  "id": "world/weeds",
+  "name": "Weeds",
+  "group": "World"
+ },
+ {
+  "id": "yard/beehive",
+  "name": "Beehive",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/birdbath",
+  "name": "Birdbath",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/birdhouse",
+  "name": "Birdhouse",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/bud-counter",
+  "name": "Bud counter",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/cold-frame",
+  "name": "Cold frame",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/compost-bin",
+  "name": "Compost bin",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/farm-cart",
+  "name": "Farm cart",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/farm-gate",
+  "name": "Farm gate",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/fire-pit",
+  "name": "Fire pit",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/firewood-stack",
+  "name": "Firewood stack",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/flower-bed",
+  "name": "Flower bed",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/garden-arch",
+  "name": "Garden arch",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/garden-door",
+  "name": "Garden door",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/garden-well",
+  "name": "Garden well",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/gazebo",
+  "name": "Gazebo",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/hammock",
+  "name": "Hammock",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/hay-bales",
+  "name": "Hay bales",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/hedge-1x1",
+  "name": "Hedge 1x1",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/hedge-1x2",
+  "name": "Hedge 1x2",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/hedge-1x3",
+  "name": "Hedge 1x3",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/hedge-1x5",
+  "name": "Hedge 1x5",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/hedge-arch",
+  "name": "Hedge arch",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/hedge-ball",
+  "name": "Hedge ball",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/iron-fence",
+  "name": "Iron fence",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/iron-gate",
+  "name": "Iron gate",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/koi-pond",
+  "name": "Koi pond",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/kush-planter",
+  "name": "Kush planter",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/lamp-post",
+  "name": "Lamp post",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/lavender-row",
+  "name": "Lavender row",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/leaf-lantern",
+  "name": "Leaf lantern",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/leaf-sign",
+  "name": "Leaf sign",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/log-bench",
+  "name": "Log bench",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/mailbox",
+  "name": "Mailbox",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/milk-churns",
+  "name": "Milk churns",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/moon-gate",
+  "name": "Moon gate",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/parasol-table",
+  "name": "Parasol table",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/park-bench",
+  "name": "Park bench",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/picket-fence",
+  "name": "Picket fence",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/picket-span",
+  "name": "Picket span",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/picnic-table",
+  "name": "Picnic table",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/planter-box",
+  "name": "Planter box",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/pumpkin-patch",
+  "name": "Pumpkin patch",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/rain-barrel",
+  "name": "Rain barrel",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/ranch-fence",
+  "name": "Ranch fence",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/rose-obelisk",
+  "name": "Rose obelisk",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/scarecrow",
+  "name": "Scarecrow",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/stone-arch",
+  "name": "Stone arch",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/stone-fountain",
+  "name": "Stone fountain",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/sundial",
+  "name": "Sundial",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/swing-bench",
+  "name": "Swing bench",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/toadstools",
+  "name": "Toadstools",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/tool-rack",
+  "name": "Tool rack",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/topiary",
+  "name": "Topiary",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/town-gate",
+  "name": "Town gate",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/tulip-tub",
+  "name": "Tulip tub",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/vine-pergola",
+  "name": "Vine pergola",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/water-trough",
+  "name": "Water trough",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/wheelbarrow",
+  "name": "Wheelbarrow",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/windmill",
+  "name": "Windmill",
+  "group": "Yard"
+ }
+]

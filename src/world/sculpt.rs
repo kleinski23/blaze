@@ -1,0 +1,249 @@
+//! Land raised and dug from build mode, a level to a hex: hills, mountains, water and
+//! islands. Between hex middles the ground runs straight, so one step is a slope to walk
+//! and two are a cliff.
+
+use std::{
+    collections::BTreeMap,
+    sync::{
+        RwLock,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+
+use bevy::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use super::mottle;
+use crate::farm::{PLOT_ORIGIN, hex};
+
+/// The height of one level.
+pub(crate) const STEP: f32 = 0.6;
+pub(crate) const HIGHEST: i8 = 5;
+/// The level of dug ground, under water.
+pub(crate) const WATER: i8 = -1;
+const BED: f32 = -0.75;
+/// As many hexes as one save keeps.
+const MOST: usize = 4000;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "Vec<(i16, i16, i8)>", into = "Vec<(i16, i16, i8)>")]
+pub(crate) struct Sculpt(BTreeMap<(i16, i16), i8>);
+
+impl From<Vec<(i16, i16, i8)>> for Sculpt {
+    fn from(list: Vec<(i16, i16, i8)>) -> Self {
+        Self(
+            list.into_iter()
+                .take(MOST)
+                .map(|(x, y, level)| ((x, y), level.clamp(WATER, HIGHEST)))
+                .collect(),
+        )
+    }
+}
+
+impl From<Sculpt> for Vec<(i16, i16, i8)> {
+    fn from(sculpt: Sculpt) -> Self {
+        sculpt
+            .0
+            .into_iter()
+            .map(|((x, y), level)| (x, y, level))
+            .collect()
+    }
+}
+
+fn key(cell: IVec2) -> (i16, i16) {
+    (cell.x as i16, cell.y as i16)
+}
+
+/// The three hex middles about `at`, and how much each has to say there.
+fn about(at: Vec2) -> [(IVec2, f32); 3] {
+    let from = at - PLOT_ORIGIN;
+    let near = hex::cell_at(from);
+    let middle = hex::center(near);
+    let out = from - middle;
+    let sector = (out.to_angle().rem_euclid(std::f32::consts::TAU) / std::f32::consts::FRAC_PI_3)
+        .floor() as usize
+        % 6;
+    let a = hex::SIDES[sector] * hex::WIDTH;
+    let b = hex::SIDES[(sector + 1) % 6] * hex::WIDTH;
+    let area = a.perp_dot(b);
+    let (u, v) = (out.perp_dot(b) / area, a.perp_dot(out) / area);
+    [
+        (near, 1.0 - u - v),
+        (hex::cell_at(middle + a), u),
+        (hex::cell_at(middle + b), v),
+    ]
+}
+
+impl Sculpt {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub(crate) fn level(&self, cell: IVec2) -> Option<i8> {
+        self.0.get(&key(cell)).copied()
+    }
+
+    /// Sets the hex's level, or gives it back to nature. Says whether there was room.
+    pub(crate) fn set(&mut self, cell: IVec2, level: Option<i8>) -> bool {
+        match level {
+            Some(level) if self.0.len() < MOST || self.0.contains_key(&key(cell)) => {
+                self.0.insert(key(cell), level.clamp(WATER, HIGHEST));
+                true
+            }
+            Some(_) => false,
+            None => {
+                self.0.remove(&key(cell));
+                true
+            }
+        }
+    }
+
+    pub(crate) fn cells(&self) -> impl Iterator<Item = (IVec2, i8)> + '_ {
+        self.0
+            .iter()
+            .map(|(&(x, y), &level)| (IVec2::new(x.into(), y.into()), level))
+    }
+
+    /// The hexes that differ between the two.
+    pub(crate) fn changes<'a>(&'a self, other: &'a Self) -> impl Iterator<Item = IVec2> + 'a {
+        let differs = |from: &'a Self, to: &'a Self| {
+            from.cells()
+                .filter(move |&(cell, level)| to.level(cell) != Some(level))
+                .map(|(cell, _)| cell)
+        };
+        differs(self, other).chain(differs(other, self))
+    }
+
+    /// The height at `at`, given what nature put there.
+    pub(crate) fn blend(&self, at: Vec2, natural: f32) -> f32 {
+        about(at)
+            .into_iter()
+            .map(|(cell, weight)| {
+                weight
+                    * match self.level(cell) {
+                        Some(WATER) => BED,
+                        Some(level) => f32::from(level) * STEP,
+                        None => natural,
+                    }
+            })
+            .sum()
+    }
+
+    /// Whether any hex at or beside the one under `at` was shaped.
+    fn about_here(&self, at: Vec2) -> bool {
+        let near = hex::cell_at(at - PLOT_ORIGIN);
+        let middle = hex::center(near);
+        self.level(near).is_some()
+            || hex::SIDES.into_iter().any(|side| {
+                self.level(hex::cell_at(middle + side * hex::WIDTH))
+                    .is_some()
+            })
+    }
+
+    fn rounded(&self, at: Vec2, natural: f32) -> f32 {
+        const REACH: f32 = 0.26;
+        if !self.about_here(at) {
+            return natural;
+        }
+        let ring = hex::SIDES.map(|side| self.blend(at + side * REACH, natural));
+        let around: f32 = ring.iter().sum();
+        // Level ground stays level: crags are only for slopes.
+        let sloped = ring.iter().fold(f32::MIN, |most, &y| most.max(y))
+            - ring.iter().fold(f32::MAX, |least, &y| least.min(y));
+        let smooth = (self.blend(at, natural) * 2.0 + around) / 8.0;
+        let craggy = ((smooth - 0.9) / 1.2).clamp(0.0, 1.0) * (sloped / 0.2).min(1.0);
+        let grain = mottle(at.x * 2.3, at.y * 2.3) + 0.5 * mottle(at.x * 5.1 + 7.0, at.y * 5.1);
+        smooth + craggy * (grain - 0.75) * 0.4
+    }
+
+    /// How much of the ground at `at` is raised or, for `water`, dug.
+    fn share(&self, at: Vec2, water: bool) -> f32 {
+        about(at)
+            .into_iter()
+            .filter(|(cell, _)| {
+                self.level(*cell)
+                    .is_some_and(|level| (level == WATER) == water)
+            })
+            .map(|(_, weight)| weight)
+            .sum()
+    }
+}
+
+static SHOWN: RwLock<Sculpt> = RwLock::new(Sculpt(BTreeMap::new()));
+/// Spares the untouched farm a lock at every footstep and blade of grass.
+static ANY: AtomicBool = AtomicBool::new(false);
+
+/// Stands the world on `sculpt`.
+pub(crate) fn show(sculpt: &Sculpt) {
+    if let Ok(mut shown) = SHOWN.write()
+        && *shown != *sculpt
+    {
+        shown.clone_from(sculpt);
+        ANY.store(!sculpt.is_empty(), Ordering::Relaxed);
+    }
+}
+
+fn read<T: Copy>(untouched: T, of: impl FnOnce(&Sculpt) -> T) -> T {
+    if !ANY.load(Ordering::Relaxed) {
+        return untouched;
+    }
+    SHOWN.read().map_or(untouched, |shown| of(&shown))
+}
+
+/// The drawn and walked height: the hex blend with its creases rounded off, and crags
+/// on the heights.
+pub(crate) fn blend(at: Vec2, natural: f32) -> f32 {
+    read(natural, |shown| shown.rounded(at, natural))
+}
+
+/// From 0 to 1, how much `at` is land that was raised.
+pub(crate) fn dry(at: Vec2) -> f32 {
+    read(0.0, |shown| shown.share(at, false))
+}
+
+/// From 0 to 1, how much `at` is dug water.
+pub(crate) fn wet_share(at: Vec2) -> f32 {
+    read(0.0, |shown| shown.share(at, true))
+}
+
+/// From 0 to 1, how much `at` is land raised only to the waterline.
+pub(crate) fn beach(at: Vec2) -> f32 {
+    read(0.0, |shown| {
+        about(at)
+            .into_iter()
+            .filter(|(cell, _)| shown.level(*cell) == Some(0))
+            .map(|(_, weight)| weight)
+            .sum()
+    })
+}
+
+/// Whether `at` is in dug water.
+pub(crate) fn wet(at: Vec2) -> bool {
+    read(false, |shown| shown.share(at, true) > 0.45)
+}
+
+/// Whether anything was raised or dug next to `at`.
+pub(crate) fn near(at: Vec2) -> bool {
+    dry(at) > 0.0 || read(false, |shown| shown.share(at, true) > 0.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_step_is_a_slope_between_hex_middles() {
+        let mut sculpt = Sculpt::default();
+        let cell = IVec2::new(2, -3);
+        assert!(sculpt.set(cell, Some(2)));
+        let middle = PLOT_ORIGIN + hex::center(cell);
+        assert!((sculpt.blend(middle, 0.0) - 2.0 * STEP).abs() < 0.001);
+        for side in hex::SIDES {
+            let halfway = middle + side * hex::WIDTH / 2.0;
+            assert!((sculpt.blend(halfway, 0.0) - STEP).abs() < 0.001);
+            assert!(sculpt.blend(middle + side * hex::WIDTH, 0.0).abs() < 0.001);
+        }
+        let text = serde_json::to_string(&sculpt).unwrap();
+        assert_eq!(serde_json::from_str::<Sculpt>(&text).unwrap(), sculpt);
+    }
+}

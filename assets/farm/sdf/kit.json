@@ -1,0 +1,146 @@
+[
+ {
+  "id": "sdf-boulder-1",
+  "model": "sdf/sdf-boulder-1",
+  "name": "Boulder 1",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-boulder-2",
+  "model": "sdf/sdf-boulder-2",
+  "name": "Boulder 2",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-boulder-3",
+  "model": "sdf/sdf-boulder-3",
+  "name": "Boulder 3",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-boulder-4",
+  "model": "sdf/sdf-boulder-4",
+  "name": "Boulder 4",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-slab-1",
+  "model": "sdf/sdf-slab-1",
+  "name": "Flat rock 1",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-slab-2",
+  "model": "sdf/sdf-slab-2",
+  "name": "Flat rock 2",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-slab-3",
+  "model": "sdf/sdf-slab-3",
+  "name": "Flat rock 3",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-haystack-1",
+  "model": "sdf/sdf-haystack-1",
+  "name": "Haystack 1",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-haystack-2",
+  "model": "sdf/sdf-haystack-2",
+  "name": "Haystack 2",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-hedge-1",
+  "model": "sdf/sdf-hedge-1",
+  "name": "Hedge 1",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-hedge-2",
+  "model": "sdf/sdf-hedge-2",
+  "name": "Hedge 2",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-hedge-3",
+  "model": "sdf/sdf-hedge-3",
+  "name": "Hedge 3",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-bush-1",
+  "model": "sdf/sdf-bush-1",
+  "name": "Round bush 1",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-bush-2",
+  "model": "sdf/sdf-bush-2",
+  "name": "Round bush 2",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-bush-3",
+  "model": "sdf/sdf-bush-3",
+  "name": "Round bush 3",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-mushrooms-1",
+  "model": "sdf/sdf-mushrooms-1",
+  "name": "Toadstools 1",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-mushrooms-2",
+  "model": "sdf/sdf-mushrooms-2",
+  "name": "Toadstools 2",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sdf-mushrooms-3",
+  "model": "sdf/sdf-mushrooms-3",
+  "name": "Toadstools 3",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ }
+]

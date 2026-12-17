@@ -1,0 +1,73 @@
+{
+  "source": "scripts/reduce-tripo.py and scripts/fit-town-foliage.py (oak and hedges), scripts/model-nature.py (pine)",
+  "provenance": "User-provided assets/glb/oak tree 3d model.glb and assets/glb/green hedge 3d model.glb, reduced with original UVs and adjusted base colours. Pine generated procedurally.",
+  "units": "metres",
+  "pivot": "ground centre",
+  "export": "One mesh per GLB. Oak and hedges have embedded 1024px base colour textures. The longest hedge instances its mesh twice. Pine uses vertex colours.",
+  "style": "Open oak crown, swept pine boughs, dense evergreen hedges.",
+  "collision": "Existing yard hex placement; hedges reserve every cell in their length. Trees retain the existing trunk collision and canopy clearance.",
+  "models": [
+    {
+      "path": "yard/hedge-1x1.glb",
+      "cells": [
+        1,
+        1
+      ],
+      "height": 0.98,
+      "triangles_drawn": 29448
+    },
+    {
+      "path": "yard/hedge-1x2.glb",
+      "cells": [
+        2,
+        1
+      ],
+      "height": 0.98,
+      "triangles_drawn": 29448
+    },
+    {
+      "path": "yard/hedge-1x3.glb",
+      "cells": [
+        3,
+        1
+      ],
+      "height": 0.98,
+      "triangles_drawn": 29448
+    },
+    {
+      "path": "yard/hedge-1x5.glb",
+      "cells": [
+        5,
+        1
+      ],
+      "height": 0.98,
+      "triangles_drawn": 58896
+    },
+    {
+      "path": "oak-tree.glb",
+      "cells": [
+        1,
+        1
+      ],
+      "height": 3.5,
+      "variants": [
+        "Oak tree",
+        "Young oak"
+      ],
+      "triangles_drawn": 72000
+    },
+    {
+      "path": "pine-tree.glb",
+      "cells": [
+        1,
+        1
+      ],
+      "height": 4.17,
+      "variants": [
+        "Pine tree",
+        "Young pine"
+      ],
+      "triangles_drawn": 26444
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "farm-web",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8053",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "target/web"
+      ],
+      "port": 8053
+    }
+  ]
+}

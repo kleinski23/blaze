@@ -1,0 +1,41 @@
+{
+  "shops": [
+    ["Thyme", "apothecary", "Timber apothecary"],
+    ["Aurelia", "deco", "Art Deco boutique"],
+    ["Kiri", "lantern", "Lantern house"],
+    ["Mesa", "desert", "Desert adobe"],
+    ["Rolling Leaf", "diner", "Vintage caravan"],
+    ["Afterglow", "neon", "Neon storefront"],
+    ["Summit", "alpine", "Alpine A-frame"],
+    ["Orbit", "pavilion", "Round garden pavilion"],
+    ["Foundry", "millworks", "Industrial brick mill"],
+    ["Tidepool", "seaside", "Coastal lighthouse"],
+    ["Ember", "ember", "Cozy log cabin"],
+    ["Bloom", "bloom", "Florist with floral garlands"],
+    ["Honeybell", "honeybell", "Cozy thatched cottage"],
+    ["Snowdrop", "snowdrop", "Cozy winter cabin"],
+    ["Wisteria", "wisteria", "Floral terrace caf\u00c3\u00a9"],
+    ["Harbor", "harbor", "Boathouse"],
+    ["Bramble", "bramble", "Mushroom cottage"],
+    ["Copper", "brassworks", "Clockwork distillery"],
+    ["Grove", "grove", "Living roof"],
+    ["Sunny Side", "bus", "Split-window bus"],
+    ["Nomad", "camper", "Camper truck"],
+    ["Maison Verde", "maison", "Two-storey limestone boutique"],
+    ["Skyline", "loft", "Two-storey glass lounge"],
+    ["Big Pine", "lodge", "Two-storey log lodge"],
+    ["Habi", "weave", "Woven tribal house"],
+    ["Tiki Cove", "tiki", "Beach hut"],
+    ["Sundown", "sunset", "Beach sunset bar"],
+    ["Tailwind", "windmill", "Windmill"],
+    ["Canopy", "treehouse", "Treehouse"],
+    ["Stargazer", "observatory", "Copper-domed observatory"]
+  ],
+  "decor": [
+    ["flowers", "Flowers", "Window blooms", "Rose wreath", "Wisteria swag", "Hanging basket", "Sunflower crate", "Lilac vase", "Rose arch", "Daisy trug", "Flower trellis", "Bouquet cart"],
+    ["pots", "Pots", "Terracotta pot", "Cobalt urn", "Jade bowl", "Barrel cactus", "Raised fern", "Pampas vase", "Stone cactus", "Plum bud vase", "Brass watering can", "Fluted palm"],
+    ["poster", "Posters", "Bloom print", "High Tide print", "Solstice print", "Night Sky print", "The Grove print", "Citrus print", "Peaks print", "Orchard print", "Moonrise print", "Botanica print"],
+    ["neon", "Neon signs", "Open neon", "Grow neon", "24 / 7 neon", "Love neon", "Leaf neon", "Bloom neon", "Sun neon", "Coffee neon", "Luna neon", "Welcome neon"],
+    ["accents", "Shop accents", "Sidewalk sign", "Walnut clock", "Copper lantern", "Jar display", "Garden bench", "Bistro table", "Candle tray", "Books and mug", "String lights", "Apple crate"]
+  ]
+}

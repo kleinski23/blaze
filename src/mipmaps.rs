@@ -1,0 +1,142 @@
+//! Imported textures arrive at full size only, so anything drawn small sparkles as it moves.
+//! This builds the smaller copies the GPU picks from.
+
+use bevy::{
+    image::{ImageFilterMode, ImageSampler, ImageSamplerDescriptor},
+    prelude::*,
+    render::render_resource::{TextureDimension, TextureFormat},
+};
+
+/// The next level down: each texel is the average of the four above it.
+fn halve(pixels: &[u8], width: usize, height: usize, smaller: &mut [u8]) {
+    let (half_width, half_height) = ((width / 2).max(1), (height / 2).max(1));
+    for y in 0..half_height {
+        let top = y * 2 * width * 4;
+        let bottom = (y * 2 + 1).min(height - 1) * width * 4;
+        for x in 0..half_width {
+            let left = x * 2 * 4;
+            let right = (x * 2 + 1).min(width - 1) * 4;
+            let output = (y * half_width + x) * 4;
+            for channel in 0..4 {
+                let sum = u16::from(pixels[top + left + channel])
+                    + u16::from(pixels[top + right + channel])
+                    + u16::from(pixels[bottom + left + channel])
+                    + u16::from(pixels[bottom + right + channel]);
+                smaller[output + channel] = ((sum + 2) / 4) as u8;
+            }
+        }
+    }
+}
+
+fn add_levels(image: &mut Image) {
+    let size = image.texture_descriptor.size;
+    let (mut width, mut height) = (size.width as usize, size.height as usize);
+    let Some(data) = &mut image.data else {
+        return;
+    };
+    let mut length = data.len();
+    let (mut next_width, mut next_height) = (width, height);
+    while next_width > 1 || next_height > 1 {
+        next_width = (next_width / 2).max(1);
+        next_height = (next_height / 2).max(1);
+        length += next_width * next_height * 4;
+    }
+    data.reserve_exact(length - data.len());
+    let mut offset = 0;
+    let mut levels = 1;
+    while width > 1 || height > 1 {
+        let end = data.len();
+        (next_width, next_height) = ((width / 2).max(1), (height / 2).max(1));
+        data.resize(end + next_width * next_height * 4, 0);
+        let (source, target) = data.split_at_mut(end);
+        halve(&source[offset..], width, height, target);
+        offset = end;
+        (width, height) = (next_width, next_height);
+        levels += 1;
+    }
+    image.texture_descriptor.mip_level_count = levels;
+    let wrap = match &image.sampler {
+        ImageSampler::Descriptor(descriptor) => descriptor.clone(),
+        ImageSampler::Default => ImageSamplerDescriptor::default(),
+    };
+    image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+        mag_filter: ImageFilterMode::Linear,
+        min_filter: ImageFilterMode::Linear,
+        mipmap_filter: ImageFilterMode::Linear,
+        anisotropy_clamp: 4,
+        ..wrap
+    });
+}
+
+pub(crate) fn mipmap(
+    mut events: MessageReader<AssetEvent<Image>>,
+    mut images: ResMut<Assets<Image>>,
+) {
+    for event in events.read() {
+        let &AssetEvent::Added { id } = event else {
+            continue;
+        };
+        let wanted = images.get(id).is_some_and(|image| {
+            let descriptor = &image.texture_descriptor;
+            descriptor.mip_level_count == 1
+                && descriptor.dimension == TextureDimension::D2
+                && descriptor.size.depth_or_array_layers == 1
+                && descriptor.size.width.max(descriptor.size.height) > 1
+                && matches!(
+                    descriptor.format,
+                    TextureFormat::Rgba8Unorm | TextureFormat::Rgba8UnormSrgb
+                )
+                && image.data.is_some()
+        });
+        if wanted && let Some(mut image) = images.get_mut(id) {
+            add_levels(&mut image);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_level_uses_the_previous_level() {
+        let mut image = Image::default();
+        image.texture_descriptor.size.width = 4;
+        image.data = Some([[0; 4], [40; 4], [80; 4], [120; 4]].concat());
+        add_levels(&mut image);
+        assert_eq!(image.texture_descriptor.mip_level_count, 3);
+        assert_eq!(
+            &image.data.unwrap()[16..],
+            [[20; 4], [100; 4], [60; 4]].concat()
+        );
+    }
+
+    #[test]
+    fn halving_averages_neighbours() {
+        let pixels = [[0; 4], [100; 4], [200; 4], [100; 4]].concat();
+        let mut target = [0; 4];
+        halve(&pixels, 2, 2, &mut target);
+        assert_eq!(target, [100; 4]);
+        halve(&[8; 4], 1, 1, &mut target);
+        assert_eq!(target, [8; 4]);
+    }
+
+    #[test]
+    fn odd_sizes_and_distinct_channels_keep_the_same_rounding() {
+        let pixels = [
+            [0, 10, 20, 31],
+            [1, 20, 30, 41],
+            [255; 4],
+            [2, 30, 40, 51],
+            [3, 40, 50, 61],
+            [255; 4],
+            [255; 4],
+            [255; 4],
+            [255; 4],
+        ]
+        .concat();
+        let mut target = [0; 4];
+        halve(&pixels, 3, 3, &mut target);
+        assert_eq!(target, [2, 25, 35, 46]);
+    }
+}

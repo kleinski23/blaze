@@ -1,0 +1,28 @@
+{
+  "source": "OpenAI image generation tool",
+  "generated": "2026-12-13",
+  "style_reference": [
+    "web/workspace/concepts/upgrades/decor-flowers-05.png",
+    "web/workspace/concepts/upgrades/house-3.png",
+    "web/workspace/concepts/upgrades/mill-3.png"
+  ],
+  "grid": "8x8",
+  "format": "PNG RGBA",
+  "assets": [
+    "items-food-beverages-atlas.png",
+    "items-herbs-kush-atlas.png",
+    "items-buildings-structures-atlas.png",
+    "items-machines-workshop-atlas.png",
+    "items-tools-fishing-tiers-atlas.png",
+    "items-warehouse-customization-atlas.png",
+    "items-cultivation-production-materials-atlas.png",
+    "items-finished-products-sales-atlas.png",
+    "items-kush-seeds-buds-atlas.png",
+    "items-kush-rarity-variants-atlas.png",
+    "items-legendary-kush-buds-atlas.png",
+    "items-exotic-legendary-seed-pouches-atlas.png",
+    "items-premium-hybrid-buds-atlas.png",
+    "items-indoor-decor-atlas.png",
+    "items-coastal-activity-hud-atlas.png"
+  ]
+}

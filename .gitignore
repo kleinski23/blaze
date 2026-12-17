@@ -1,0 +1,6 @@
+/target/
+node_modules/
+__pycache__/
+.claude/settings.local.json
+.claude/*.lock
+/save-backup.json

@@ -1,0 +1,145 @@
+.composer-dialog {
+  width: min(1120px, calc(100vw - 28px));
+  max-width: none;
+  max-height: min(92dvh, 940px);
+  margin: auto;
+  padding: 0;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 80px #000a;
+  font: inherit;
+  overflow: hidden;
+}
+.composer-dialog[open] { display: flex; flex-direction: column; }
+.composer-dialog::backdrop { background: #050910b8; }
+.composer-dialog p { max-width: none; }
+.composer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  background: var(--raised);
+  border-bottom: 1px solid var(--line);
+}
+.composer-kicker {
+  margin: 0 0 .25rem;
+  color: var(--accent);
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.composer-head h2 { font-size: 1.35rem; letter-spacing: -.03em; }
+.composer-intro { margin: .3rem 0 0; color: var(--muted); font-size: .82rem; max-width: 80ch; }
+.composer-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.composer-form {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  min-width: 0;
+  padding: 1rem 1.25rem;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+}
+.composer-section {
+  min-width: 0;
+  margin: 0;
+  padding: .45rem .85rem 1rem;
+  border: 1px solid var(--line);
+  background: #111a23;
+}
+.composer-section legend {
+  padding: 0 .35rem;
+  color: var(--accent);
+  font-size: .74rem;
+  font-weight: 700;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.composer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem .65rem;
+}
+.composer-dialog label { margin: 0; color: var(--muted); font-size: .78rem; font-weight: 600; }
+.composer-dialog :is(input, select, textarea) { margin-top: .2rem; }
+.composer-dialog textarea { margin-bottom: 0; resize: vertical; }
+.composer-section > label { display: block; margin-top: .65rem; }
+.composer-grid label { margin-top: 0; }
+.composer-save-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: .5rem;
+  margin-top: .65rem;
+}
+.composer-save-row .button { min-height: var(--control-height); }
+.composer-button-row { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .55rem; }
+.composer-note { margin: .35rem 0 0; color: var(--muted); font-size: .77rem; }
+.composer-preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 1rem 1.25rem;
+  overflow-y: auto;
+  background: var(--stage-bg);
+}
+.composer-preview-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .75rem;
+}
+.composer-preview-head h3 { margin: 0; font-size: 1rem; }
+.composer-preview-head p {
+  margin: .25rem 0 0;
+  color: var(--muted);
+  font-size: .78rem;
+  overflow-wrap: anywhere;
+}
+.composer-count {
+  flex: 0 0 auto;
+  padding: .16rem .5rem;
+  color: var(--accent);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: .74rem;
+  white-space: nowrap;
+}
+.composer-dialog .composer-output {
+  flex: 1 1 320px;
+  min-height: 320px;
+  margin-top: .75rem;
+  padding: .75rem .85rem;
+  color: var(--text);
+  background: var(--terminal-bg);
+  line-height: 1.5;
+  resize: none;
+  white-space: pre-wrap;
+}
+.composer-copy-row { display: flex; gap: .5rem; margin-top: .7rem; }
+.composer-status { min-height: 1.4em; margin-top: .45rem; font-size: .8rem; }
+.composer-status[data-tone="error"] { color: #ffb4a8; }
+@media (max-width: 860px) {
+  .composer-dialog { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  .composer-head { padding: .8rem 1rem; }
+  .composer-body { display: block; overflow-y: auto; }
+  .composer-form { overflow: visible; border-right: 0; border-bottom: 1px solid var(--line); padding: .8rem 1rem; }
+  .composer-preview { overflow: visible; padding: .8rem 1rem; }
+  .composer-dialog .composer-output { min-height: 240px; }
+}
+@media (max-width: 520px) {
+  .composer-grid { grid-template-columns: minmax(0, 1fr); }
+  .composer-save-row { grid-template-columns: minmax(0, 1fr); }
+  .composer-save-row .button { width: 100%; }
+}

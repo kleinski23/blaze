@@ -1,0 +1,100 @@
+.structure-board:not([hidden]), #farm-ui .structure-board:not([hidden]) {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  justify-items: stretch;
+  gap: 0;
+  box-sizing: border-box;
+  border: none;
+  padding: 0;
+  background: none;
+  overflow: visible;
+  min-width: 0;
+  color: #392211;
+}
+
+/* Each title uses the full atlas width. Crop at the actual gaps between illustrations. */
+.structure-board .board-title, #farm-ui .structure-board .board-title {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  box-sizing: border-box;
+  width: min(268px, 94%);
+  aspect-ratio: var(--ratio, 4.35);
+  margin: 0;
+  background: url("titles.png") center var(--row) / 100% auto no-repeat;
+  color: #fff1ca;
+  font: bold clamp(15px, 2vw, 17px)/1.1 Georgia, serif;
+  text-shadow: 0 1px 2px #260f05;
+  pointer-events: none;
+}
+.board-title span {
+  position: absolute;
+  inset: var(--baseline, 52%) 10% auto 37%;
+  transform: translateY(-50%);
+  text-align: center;
+  white-space: nowrap;
+}
+[data-board="nursery"] { --row: 1%; --ratio: 3.78; --baseline: 58%; }
+[data-board="shop"] { --row: 22.2%; --baseline: 55%; }
+[data-board="coop"] { --row: 40.6%; --baseline: 56%; }
+[data-board="workshop"] { --row: 58.7%; --baseline: 57%; }
+[data-board="terrace"] { --row: 77%; --baseline: 55%; }
+[data-board="harbor"] { --row: 96.5%; --ratio: 4; }
+
+/* One physical rail width for every paper surface, including compact overlays. */
+.structure-board .board-body,
+#farm-ui :is(.bag-panel [role="tabpanel"], .map-panel, .chat-paper,
+  #farm-settings, #farm-save, #farm-water, #farm-catch) {
+  box-sizing: border-box;
+  border: 7px solid transparent;
+  border-image: url("badge-rails.png") 100 / 13px repeat;
+  border-radius: 14px;
+  background: #fae7bf url("paper.png") center / 320px 320px repeat padding-box;
+  color: #392211;
+  box-shadow: none;
+  scrollbar-width: thin;
+  scrollbar-color: #91623e transparent;
+}
+/* The clock, purse and shortcuts already have their own Sol Luna frames. */
+#farm-ui :is(#close-bag,
+  .endday, .prompts button, #farm-settings button, .keys summary, .bag-panel [role="tab"],
+  .chat-paper header, #chat-form button, .gear button):not(.structure-board *) {
+  border: 7px solid transparent;
+  border-image: url("badge-rails.png") 100 / 13px repeat;
+  border-radius: 13px;
+}
+#farm-ui #shop-design button,
+#farm-ui :is(#close-bag, .gear button) {
+  border: 5px solid transparent;
+  border-image: url("badge-rails.png") 100 / 10px repeat;
+  border-radius: 10px;
+}
+#farm-ui :is(.endday, .prompts button, #farm-settings button):not(.structure-board *) {
+  padding-inline: 10px;
+}
+#farm-ui .bag-panel [role="tab"][aria-selected=true] { box-shadow: inset 0 -3px #efba52; }
+/* The frame stays stationary while the contents scroll underneath the title. */
+.structure-board .board-body {
+  min-height: 0;
+  min-width: 0;
+  margin-top: -30px;
+  padding: 25px 10px 10px;
+  overflow: auto;
+}
+#farm-ui .structure-board:not(#farm-shop) .board-body {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+#farm-ui .structure-board .board-body > h2 { justify-content: center; font-size: 14px; text-align: center; }
+#farm-ui :is(#farm-terrace, #farm-coop, #farm-nursery).structure-board {
+  width: min(100%, 420px);
+}
+#farm-ui #farm-terrace.structure-board { width: min(100%, 330px); }
+@media (max-height: 540px), (max-width: 480px) {
+  .structure-board .board-title, #farm-ui .structure-board .board-title {
+    width: min(218px, 94%);
+    font-size: 15px;
+  }
+  .structure-board .board-body { margin-top: -24px; padding-top: 21px; }
+}

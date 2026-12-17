@@ -1,0 +1,1554 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BevyHorde — Orchard Farm</title>
+  <link rel="icon" href="data:,">
+  <style>
+    body { margin: 0; background: #29383d; color: #fff; font: 1rem system-ui, sans-serif; }
+    main { position: fixed; inset: 0; }
+    #field { position: absolute; inset: 0; }
+    canvas { display: block; }
+    /* The yard fills the screen, so a focus ring only draws a stray line along its edges. */
+    canvas:focus { outline: none; }
+    #status { position: absolute; top: 1rem; left: 1rem; max-width: calc(100% - 2rem); }
+    #farm-ui { position: absolute; inset: 0; pointer-events: none; color: #fff5df; }
+    #farm-ui[hidden] { display: none; }
+    #farm-reward span { display: inline-block;
+      padding: 5px 11px; background: #efd5a4; color: #262b24; border-radius: 5px;
+      font: 700 1.05rem Georgia, serif; animation: reward 1.8s ease-out forwards; }
+    @keyframes reward {
+      0% { opacity: 0; transform: translateY(12px) scale(.6); }
+      14% { opacity: 1; transform: translateY(0) scale(1.12); }
+      24% { transform: translateY(-4px) scale(1); }
+      80% { opacity: 1; }
+      100% { opacity: 0; transform: translateY(-46px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      @keyframes reward { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+    }
+    .sailing-only, .diving-only { display: none; }
+    #farm-ui:has(#farm-water:not([hidden])) .shore-only { display: none !important; }
+    #farm-ui:has(#farm-water:not([hidden])) .sailing-only { display: revert; }
+    #farm-ui[data-diving="true"]:has(#farm-water:not([hidden])) .surface-only { display: none !important; }
+    #farm-ui[data-diving="true"] .diving-only { display: revert; }
+    #farm-settings[hidden] { display: none; }
+    #farm-settings { z-index: 30; max-height: calc(100dvh - 2rem); overflow-y: auto; }
+    #times { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35rem; margin: .7rem 0; padding: 0; border: 0; min-width: 0; }
+    #times legend { margin-bottom: .35rem; padding: 0; }
+    #farm-settings #times label { display: grid; place-items: center; margin: 0; padding: .3rem; min-height: 44px; border: 1px solid #ffffff2b; border-radius: 8px; cursor: pointer; font-size: .85rem; }
+    #times label:has(:checked) { border-color: #d79a55; box-shadow: inset 0 0 0 1px #d79a55; font-weight: 700; }
+    #times label:has(:focus-visible) { outline: 2px solid #d79a55; outline-offset: 2px; }
+    #times input { position: absolute; opacity: 0; pointer-events: none; }
+    #grades { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; margin: .7rem 0; padding: 0; border: 0; min-width: 0; }
+    #grades legend { margin-bottom: .35rem; padding: 0; }
+    #farm-settings #grades label { display: flex; flex-direction: column; gap: .3rem; margin: 0; padding: .4rem; min-height: 44px; border: 1px solid #ffffff2b; border-radius: 8px; cursor: pointer; font-size: .85rem; }
+    #grades label:has(:checked) { border-color: #d79a55; box-shadow: inset 0 0 0 1px #d79a55; }
+    #grades label:has(:focus-visible) { outline: 2px solid #d79a55; outline-offset: 2px; }
+    #grades input { position: absolute; opacity: 0; pointer-events: none; }
+    #grades span { display: flex; height: .8rem; border-radius: 3px; overflow: hidden; }
+    #grades i { flex: 1; }
+    #farm-settings h2 { margin: 0 0 .75rem; font: 700 1.15rem Georgia, serif; }
+    #farm-settings label { display: grid; grid-template-columns: 1fr auto; gap: .45rem; margin: .7rem 0; }
+    #farm-settings input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: #d79a55; }
+    #farm-settings .settings-actions { display: flex; justify-content: flex-end; margin-top: .8rem; }
+    #sign-rename { position: fixed; z-index: 30; top: 18%; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: min(300px, calc(100vw - 24px)); padding: 16px; border: 1px solid #92734e; border-radius: 8px; background: #faeed5; color: #392c20; font: 14px Georgia, serif; box-shadow: 0 4px 18px #0003; }
+    #sign-rename[hidden] { display: none; }
+    #sign-rename label { display: block; margin-bottom: 10px; font-weight: bold; }
+    #sign-rename input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px; border: 1px solid #92734e; border-radius: 4px; background: #fffbf3; color: #392c20; font: 16px Georgia, serif; }
+    #sign-rename div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    #sign-rename button { min-height: 44px; padding: 8px 16px; border: 1px solid #92734e; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+    #sign-rename button[type=submit] { background: #4b6247; color: #fff9ed; border-color: #4b6247; }
+    #sign-rename :focus-visible { outline: 2px solid #536e4d; outline-offset: 2px; }
+    /* Build entry and the temporary remove tool, kept clear of the centred item bar. */
+    #farm-ui #farm-build-tools { position: fixed; z-index: 20; right: var(--gap, 16px); bottom: var(--gap, 16px); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+    #farm-ui #farm-build-tools[hidden] { display: none; }
+    #town-overlay { position: fixed; inset: 0; z-index: 60; background: #101922; }
+    #town-overlay[hidden] { display: none; }
+    #town-overlay iframe { width: 100%; height: 100%; border: 0; }
+    #farm-ui #farm-build-tools button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 13px 0 10px; border: 1px solid #c99a5266; border-radius: 12px; background: #2f2019d9; color: #f6e7c8; font-size: 13px; box-shadow: none; text-shadow: none; pointer-events: auto; cursor: pointer; }
+    #farm-ui #farm-build-tools button:hover { background: #47301fe6; }
+    #farm-ui #farm-build-tools button:focus-visible { outline: 2px solid #ffe3a0; outline-offset: 2px; }
+    /* The build toolbar carries all of these while something is being built or moved. */
+    #farm-ui:has(#farm-builder:not([hidden]), #farm-arrange:not([hidden])) #farm-build-tools { display: none; }
+    #farm-ui #farm-build-tools button svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    #farm-ui #farm-build-tools button .when-on { display: none; }
+    #farm-ui #farm-build-tools button[aria-pressed="true"] .when-on { display: inline; }
+    #farm-ui #farm-build-tools button[aria-pressed="true"] .when-off { display: none; }
+    #farm-ui #farm-build-tools button[aria-pressed="true"] { background: #e3b366; color: #2e190c; }
+    @media (max-width: 1080px) { #farm-ui #farm-build-tools { bottom: calc(var(--gap, 16px) + var(--slot, 64px) + 42px); } }
+    /* Optional frame monitor: a slim, translucent strip at top centre, out of the play area. */
+    #farm-ui #farm-stats { position: fixed; z-index: 22; top: max(10px, var(--gap, 14px)); left: 50%; translate: -50% 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px 11px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 6px 10px 6px 12px; border: 1px solid #c99a5255; border-radius: 12px; background: #180f0bd9; color: #f4e7cc; box-shadow: 0 5px 18px #0007; font: 600 12px/1.2 system-ui, sans-serif; pointer-events: none; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    #farm-ui #farm-stats[hidden] { display: none; }
+    #farm-stats .pulse { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #93d493; box-shadow: 0 0 0 3px #93d49326; }
+    #farm-stats #stats-fps { min-width: 2ch; color: #b6e8a4; font: 700 22px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; text-align: right; }
+    #farm-stats .unit { margin-left: -3px; color: #d7bf96; font-size: 10px; font-weight: 800; letter-spacing: .07em; }
+    #farm-stats .pair { display: grid; gap: 2px; padding-left: 11px; border-left: 1px solid #c99a523d; }
+    #farm-stats .pair small { color: #bda47a; font-size: 9px; font-weight: 800; letter-spacing: .09em; line-height: 1; text-transform: uppercase; }
+    #farm-stats .pair b { color: #f8ebce; font: 700 12px/1.1 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: nowrap; }
+    #farm-stats > kbd { margin-left: 1px; padding: 3px 5px; border: 1px solid #c99a5266; border-radius: 5px; color: #ccb58c; font: 700 9px/1 system-ui, sans-serif; letter-spacing: .03em; opacity: 1; }
+    #farm-stats[data-level="ok"] #stats-fps { color: #f3c56a; }
+    #farm-stats[data-level="ok"] .pulse { background: #f3c56a; box-shadow: 0 0 0 3px #f3c56a26; }
+    #farm-stats[data-level="low"] #stats-fps { color: #ff8c73; }
+    #farm-stats[data-level="low"] .pulse { background: #ff8c73; box-shadow: 0 0 0 3px #ff8c7326; }
+    @media (max-width: 920px) { #farm-ui #farm-stats { gap: 5px 9px; padding: 5px 8px 5px 10px; } #farm-stats > kbd, #farm-stats .pair.canvas { display: none; } }
+    @media (max-width: 700px) { #farm-stats .pair.low { display: none; } #farm-stats #stats-fps { font-size: 18px; } #farm-stats .unit { margin-left: 0; } #farm-ui #farm-stats { gap: 4px 6px; padding: 4px 8px; } }
+  </style>
+  <link rel="stylesheet" href="assets/farm/hud.css?v=catch-7">
+  <link rel="preload" as="image" href="assets/farm/ui/farm-icons.webp" fetchpriority="low">
+</head>
+<body>
+  <main>
+    <div id="field">
+      <canvas id="yard" tabindex="0" aria-label="Orchard Farm. WASD to walk, Shift to run, T to sit, Z to crawl, X to climb the water tower ladder, 1 to 0 select an item in the visible row, E to use what you hold on the selected bed."></canvas>
+      <div id="farm-haze" data-open="false" aria-hidden="true"></div>
+      <div id="farm-glow" aria-hidden="true"></div>
+    </div>
+    <p id="status" role="status">Loading orchard farm…</p>
+    <noscript>Enable JavaScript to play Orchard Farm.</noscript>
+    <section id="farm-ui" aria-label="Farm controls" hidden>
+      <dialog id="daily-report" aria-labelledby="report-title">
+        <h2 id="report-title">Day <span></span> ends</h2>
+        <h3>Daily report</h3>
+        <dl>
+          <dt>Trees picked</dt><dd></dd>
+          <dt>Wild plants gathered</dt><dd></dd>
+          <dt>Fish caught</dt><dd></dd>
+          <dt>Reef finds</dt><dd></dd>
+        </dl>
+        <form>
+          <fieldset>
+            <legend>Choose your reward</legend>
+            <label><input type="radio" name="reward" value="reward-wood" required><i></i>5 wood</label>
+            <label><input type="radio" name="reward" value="reward-stone"><i></i>5 stone</label>
+          </fieldset>
+          <button disabled>Pick</button>
+        </form>
+      </dialog>
+      <div id="farm-speech">
+        <div id="farm-reward" role="status"></div>
+        <section id="farm-catch" role="status" hidden>
+          <span id="catch-rarity"></span>
+          <i id="catch-art" aria-hidden="true"></i>
+          <b id="catch-name"></b>
+          <span id="catch-pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <p><span id="catch-weight"></span><span id="catch-coins"></span></p>
+          <strong id="catch-note"></strong>
+          <small id="catch-tally"></small>
+        </section>
+        <p id="chat-bubble" hidden></p>
+        <p id="farm-message" role="status"></p>
+      </div>
+      <div class="corner">
+        <div class="status">
+          <div id="farm-clock" class="emblem" data-phase="sunrise">
+            <strong id="farm-day">Day 1</strong>
+            <span id="farm-clock-time" role="timer" aria-label="Time of day">6:00 AM</span>
+          </div>
+          <ul class="purse">
+            <li class="coins" title="Coins"><b id="hud-coins" aria-label="Coins">0</b></li>
+            <li class="buds" title="Harvest"><b id="hud-buds" aria-label="Harvest">0</b></li>
+            <li class="water" title="Water in the can"><b id="hud-water" aria-label="Water in the can">0</b></li>
+          </ul>
+        </div>
+        <div class="quick">
+          <details class="bag">
+            <summary aria-label="Backpack" title="Backpack (I)" aria-keyshortcuts="I"></summary>
+            <div class="bag-panel">
+              <button type="button" aria-label="Close backpack" id="close-bag">×</button>
+              <div role="tablist" aria-label="Farmer">
+                <button type="button" role="tab" id="tab-pack" aria-selected="true" aria-controls="pack-page" aria-label="Backpack" title="Backpack"><img src="assets/farm/ui/sol-luna/bag.webp" alt=""></button>
+                <button type="button" role="tab" id="tab-character" aria-selected="false" aria-controls="character-page" tabindex="-1" aria-label="Character" title="Character"><img src="assets/farm/ui/sol-luna/profile.webp" alt=""></button>
+                <button type="button" role="tab" id="tab-skills" aria-selected="false" aria-controls="skills-page" tabindex="-1" aria-label="Skills" title="Skills"><img src="assets/farm/ui/sol-luna/hat.webp" alt=""></button>
+                <button type="button" role="tab" id="tab-quests" aria-selected="false" aria-controls="quests-page" tabindex="-1" aria-label="Quests" title="Quests"><img src="assets/farm/ui/sol-luna/book.webp" alt=""></button>
+              </div>
+              <section role="tabpanel" id="pack-page" aria-labelledby="tab-pack" tabindex="0">
+                <ul id="farm-inventory" aria-label="Backpack contents" data-items=""></ul>
+                <div class="item-use">
+                  <p id="item-name" role="status">Backpack empty</p>
+                  <img id="item-perk" alt="" hidden>
+                  <button type="button" id="item-act" hidden></button>
+                </div>
+              </section>
+              <section role="tabpanel" id="character-page" aria-labelledby="tab-character" tabindex="0" hidden>
+                <div class="farmer-profile">
+                  <strong>Day <span id="stat-day"></span></strong>
+                  <span class="balance"><span class="gold-icon" role="img" aria-label="Gold"></span><span id="stat-coins"></span></span>
+                </div>
+                <dl>
+                  <dt>Stamina</dt><dd id="stat-stamina"></dd>
+                  <dt>Plants growing</dt><dd id="farmer-stats"></dd>
+                  <dt>Beds to water</dt><dd id="stat-thirsty"></dd>
+                  <dt>Largest patch</dt><dd id="stat-patch"></dd>
+                </dl>
+              </section>
+              <section role="tabpanel" id="skills-page" aria-labelledby="tab-skills" tabindex="0" hidden>
+                <div class="skill-row">
+                  <strong>Farming</strong><span id="farm-skill"></span>
+                  <progress id="farm-progress" aria-label="Farming XP" value="0"></progress>
+                </div>
+                <div class="skill-row">
+                  <strong>Fishing</strong><span id="fish-skill"></span>
+                  <progress id="fish-progress" aria-label="Fishing level progress" value="0"></progress>
+                </div>
+                <ul class="gear" aria-label="Tool upgrades">
+                  <li>
+                    <img id="gear-hoe-art" alt="" width="64" height="64">
+                    <span id="gear-hoe-change"></span>
+                    <button type="button" id="gear-hoe-buy" data-action="up-hoe" disabled></button>
+                  </li>
+                  <li>
+                    <img id="gear-can-art" alt="" width="64" height="64">
+                    <span id="gear-can-change"></span>
+                    <button type="button" id="gear-can-buy" data-action="up-can" disabled></button>
+                  </li>
+                  <li>
+                    <img id="gear-basket-art" alt="" width="64" height="64">
+                    <span id="gear-basket-change"></span>
+                    <button type="button" id="gear-basket-buy" data-action="up-basket" disabled></button>
+                  </li>
+                  <li>
+                    <img id="gear-rod-art" alt="" width="64" height="64">
+                    <span id="gear-rod-change"></span>
+                    <button type="button" id="gear-rod-buy" data-action="up-rod" disabled></button>
+                  </li>
+                </ul>
+              </section>
+              <section role="tabpanel" id="quests-page" aria-labelledby="tab-quests" tabindex="0" hidden>
+                <strong id="quest-day"></strong>
+                <p id="active-quest"></p>
+                <div class="wild-head"><strong>Wild strains</strong><span id="wild-count"></span></div>
+                <ul id="wild-log" aria-label="Wild strains found"></ul>
+              </section>
+            </div>
+          </details>
+          <button type="button" id="farm-camera" data-action="camera" aria-keyshortcuts="R" title="View (R)">Close view</button>
+          <button type="button" id="open-chat" aria-keyshortcuts="Enter" aria-label="Chat" title="Chat (Enter)"></button>
+          <button id="farm-dial-switch" type="button" aria-controls="farm-radar" aria-pressed="false" aria-label="Map" title="Map"></button>
+          <button type="button" id="open-settings" aria-label="Settings" aria-controls="farm-settings" title="Settings">
+            <span class="hud-icon hud-icon-settings" aria-hidden="true"></span>
+          </button>
+        </div>
+        <details id="farm-radar" class="chart" hidden>
+          <summary class="radar" aria-label="Radar. Open the trail map" title="Trail map">
+            <svg viewBox="140 100 120 120" aria-hidden="true">
+              <defs>
+                <g id="trail-art">
+                  <path fill="#9bbdb8" d="M233-240h427v720h-428v-292q-8-20 2-47t-1-51 2-48-1-41Z"/>
+                  <path fill="#8f9a62" stroke="#b9a46a" stroke-width="7" d="M460-100a52 52 0 1 0 104 0 52 52 0 1 0-104 0M493 160a65 65 0 1 0 130 0 65 65 0 1 0-130 0M414 388a46 46 0 1 0 92 0 46 46 0 1 0-92 0"/>
+                  <path fill="none" stroke="#9a3b1f" stroke-width="2" stroke-dasharray="5 4" d="M99 180Q140 160 200 154L196 110Q158 64 135 17M196 110L204 2L233-2"/>
+                  <path fill="#b9a46a" d="M70 195h141v119H70ZM70 462h144v62H70Z"/>
+                  <path fill="none" stroke="#9a3b1f" stroke-width="2" d="M223 314v148"/>
+                  <circle fill="#528f91" cx="-99" cy="-22" r="70"/>
+                  <path fill="none" stroke="#9a3b1f" stroke-width="2" d="M195 154L201 171 189 183 180 191M189 183H117L99 178 87 127 82 74M57 36L31 37 5 25-15 4"/>
+                  <g fill="#2c2a24">
+                    <path d="M162 90l7-6 7 6v6h-14ZM210 122l6-6 6 6v7h-12ZM121 141l6-6 6 6v7h-12ZM155 144l5-5 5 5v5h-10ZM126 94l6-5 6 5v6h-12ZM93 175l6-6 6 6v7H93ZM131 4l2-22h5l2 22Z"/>
+                    <circle cx="112" cy="116" r="4"/>
+                  </g>
+                  <path stroke="#6b4a2b" stroke-width="4" d="M224-2h18"/>
+                </g>
+              </defs>
+              <g id="radar-land"><use href="#trail-art"/></g>
+              <circle id="radar-you" r="6" cx="200" cy="160"/>
+            </svg>
+            <span class="north" aria-hidden="true">N</span>
+            <svg class="wind" viewBox="-24 -24 48 48" aria-hidden="true"><path id="radar-wind" d="M0-23 6-13 0-16-6-13Z"/></svg>
+          </summary>
+          <div class="map-panel">
+            <svg viewBox="-180 -240 840 780" role="img" aria-label="Lantern Cape north of the farm, Luzon Terrace west, the pond far north-west, harbour north-east">
+              <use href="#trail-art"/>
+              <g class="names">
+                <text x="72" y="165">Luzon Terrace</text><text x="136" y="258">Farm</text><text x="-120" y="-16">Pond</text><text x="240" y="70">Harbour</text>
+                <text x="146" y="-14">Lantern Cape</text><text x="124" y="500">South Meadow</text><text x="20" y="10">N ↑</text>
+              </g>
+              <circle id="trail-player" cx="0" cy="0" r="10"/>
+            </svg>
+          </div>
+        </details>
+      </div>
+      <details class="journal" open>
+        <summary>Journal</summary>
+        <p id="hud-quest" role="status">Plant a seed</p>
+      </details>
+      <section id="farm-settings" aria-labelledby="settings-heading" hidden>
+        <h2 id="settings-heading">Settings</h2>
+        <label>Music <output id="music-volume-value">30%</output><input id="music-volume" type="range" min="0" max="100" value="30"></label>
+        <label>Master <output id="master-volume-value">80%</output><input id="master-volume" type="range" min="0" max="100" value="80"></label>
+        <label>Video <button id="fullscreen-toggle" type="button">Fullscreen</button></label>
+        <label>Soft surroundings <input id="soft-view" type="checkbox"></label>
+        <label>See-through scenery <input id="see-through" type="checkbox"></label>
+        <label>Winter season <input id="winter" type="checkbox"></label>
+        <fieldset id="times"><legend>Time of day</legend></fieldset>
+        <fieldset id="grades"><legend>Colours</legend></fieldset>
+        <label>Performance monitor <input id="stats-toggle" type="checkbox"></label>
+        <details class="keys">
+          <summary>Keys</summary>
+          <dl>
+            <dt>WASD</dt><dd>Walk, Shift to run</dd>
+            <dt>1 2 3</dt><dd>Hoe, can, basket</dd>
+            <dt>4–0 -</dt><dd>Seeds</dd>
+            <dt>=</dt><dd>Irrigator</dd>
+            <dt>Y</dt><dd>Wildflowers</dd>
+            <dt>J</dt><dd>Hedge</dd>
+            <dt>K</dt><dd>Mulch</dd>
+            <dt>E</dt><dd>Use it on the bed</dd>
+            <dt>E / L</dt><dd>At the work table, open the workshop</dd>
+            <dt>[ ] , .</dt><dd>Previous or next room piece, or farm piece</dd>
+            <dt>R X</dt><dd>Turn a piece, or put it away</dd>
+            <dt>L outdoors</dt><dd>Arrange the farm grounds</dd>
+            <dt>F</dt><dd>Forage and fish. Hold to cast and reel</dd>
+            <dt>Right hold</dt><dd>The wheel, anywhere on land. Long press on touch</dd>
+            <dt>T Z X</dt><dd>Sit, crawl, climb</dd>
+            <dt>B</dt><dd>Board or moor</dd>
+            <dt>Space</dt><dd>Stop the boat, again to anchor</dd>
+            <dt>V</dt><dd>Dive</dd>
+              <dt>N</dt><dd>End the day at the farmhouse door</dd>
+            <dt>M</dt><dd>Shop</dd>
+            <dt>I</dt><dd>Bag</dd>
+            <dt>Enter</dt><dd>Chat</dd>
+            <dt>F3</dt><dd>Show or hide the performance monitor</dd>
+          </dl>
+        </details>
+        <div class="settings-actions"><button id="close-settings" type="button">Close</button></div>
+      </section>
+      <div class="ledger">
+        <aside id="farm-water" aria-label="Sailing directions" hidden>
+          <b id="fish-location"></b>
+          <span id="fish-route"></span>
+        </aside>
+        <p id="farm-save" role="status" hidden></p>
+      </div>
+      <ol id="farm-log" role="log" aria-label="Log"></ol>
+      <details class="farm-chat">
+        <summary>Chat</summary>
+        <section class="chat-paper" aria-label="Farm chat">
+          <header>Chat<button type="button" id="close-chat" aria-label="Close chat">×</button></header>
+          <ol id="chat-log" role="log" aria-label="Messages"></ol>
+          <form id="chat-form">
+            <details><summary aria-label="Emotes" title="Emotes"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 8v3m6-3v3M7 14q5 7 10 0"/></svg></summary><div id="chat-emotes"></div></details>
+            <input placeholder="Message" id="chat-message" aria-label="Message" maxlength="280" autocomplete="off" required>
+            <button type="submit">Send</button>
+          </form>
+        </section>
+      </details>
+      <div class="controls">
+        <div id="farm-tools">
+        <div id="farm-high" role="meter" aria-label="Highness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-perks="">
+          <span class="gauge"></span>
+          <img src="assets/farm/ui/journal/energy.webp" alt="Stamina lasts longer" title="Stamina lasts longer" data-perk="energy">
+          <img src="assets/farm/ui/journal/speed.webp" alt="Faster on foot" title="Faster on foot" data-perk="speed">
+          <img src="assets/farm/ui/journal/sight.webp" alt="Sees further" title="Sees further" data-perk="sight">
+        </div>
+        <div id="farm-stamina" class="shore-only" role="meter" aria-label="Stamina" aria-valuemin="0" aria-valuemax="100" hidden></div>
+        <button type="button" id="fish-game" aria-labelledby="fish-game-state" hidden>
+          <span class="ring" aria-hidden="true"></span>
+          <span class="reel" aria-hidden="true"></span>
+          <strong id="fish-game-state"></strong>
+        </button>
+        <button type="button" id="kitchen-open" class="round" data-action="forage" aria-label="Cook at the fire" title="Cook (F)" aria-keyshortcuts="F" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16M5 10v5a5 5 0 0 0 5 5h4a5 5 0 0 0 5-5v-5M2 12h3m14 0h3M9 6q-1-1.5 0-3m4 3q-1-1.5 0-3"/></svg></button>
+        <section id="farm-kitchen" aria-label="Cook at the fire" hidden>
+          <div class="slots" role="group" aria-label="Fish to cook"></div>
+          <div class="ways">
+            <button type="button" id="cook-grill" class="round" data-action="cook-grill" aria-label="Grill it" title="Grill (E)" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18M5 11a7 6 0 0 0 14 0M8 17l-2 4m10-4 2 4M9 7q-2-2 0-4m4 4q-2-2 0-4"/></svg><kbd>E</kbd></button>
+            <button type="button" id="cook-soup" class="round" data-action="cook-soup" aria-label="Make soup" title="Soup, uses one water (Q)" aria-keyshortcuts="Q"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16M5 10v5a5 5 0 0 0 5 5h4a5 5 0 0 0 5-5v-5M2 12h3m14 0h3M9 6q-1-1.5 0-3m4 3q-1-1.5 0-3"/></svg><kbd>Q</kbd></button>
+            <button type="button" class="round shut" data-action="cook-close" aria-label="Leave the fire" title="Leave (Esc)" aria-keyshortcuts="Escape">&times;</button>
+          </div>
+        </section>
+        <div id="cook-game" hidden>
+          <button type="button" aria-label="Fan the coals: hold" aria-keyshortcuts="Space">
+            <span class="needle" aria-hidden="true"></span>
+            <span class="pan grill" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18M5 11a7 6 0 0 0 14 0M8 17l-2 4m10-4 2 4M9 7q-2-2 0-4m4 4q-2-2 0-4"/></svg></span>
+            <span class="pan soup" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16M5 10v5a5 5 0 0 0 5 5h4a5 5 0 0 0 5-5v-5M2 12h3m14 0h3M9 6q-1-1.5 0-3m4 3q-1-1.5 0-3"/></svg></span>
+            <strong id="cook-state" aria-live="polite"></strong>
+          </button>
+          <button type="button" class="round shut" data-action="cook-close" aria-label="Take it off the fire" title="Take it off (Esc)">&times;</button>
+        </div>
+        <section id="farm-meal" role="status" hidden>
+          <b id="meal-name"></b>
+          <span id="meal-note"></span>
+        </section>
+        <section id="dive-game" aria-label="Reef finds">
+          <span id="reef-0"></span><span id="reef-1"></span><span id="reef-2"></span>
+        </section>
+        <section id="farm-wild" role="status" hidden>
+          <i id="wild-art" aria-hidden="true"></i>
+          <b id="wild-name"></b>
+          <span id="wild-rarity"></span>
+          <span id="wild-gathered"></span>
+          <strong id="wild-note"></strong>
+        </section>
+        <div id="farm-reel" hidden>
+          <label class="wind">Power <meter id="reel-power" min="0" max="100" value="0"></meter></label>
+          <label class="fight">Tension <meter id="reel-tension" min="0" max="100" low="55" high="75" optimum="20" value="0"></meter></label>
+          <label class="fight">Catch <meter id="reel-catch" min="0" max="100" value="0"></meter></label>
+        </div>
+        <p id="farm-bed" class="shore-only" hidden></p>
+        <div class="prompts" role="group" aria-label="What you can do here">
+          <button type="button" class="shore-only" data-action="work" hidden><span id="farm-work-label">Work bed</span> <kbd>E</kbd></button>
+          <button type="button" id="farm-sleep" data-action="sleep" aria-keyshortcuts="N" hidden>End day <kbd>N</kbd></button>
+          <button type="button" id="farm-enter" data-action="enter" aria-keyshortcuts="F" hidden><span id="farm-enter-label">Go inside</span> <kbd>F</kbd></button>
+          <button type="button" id="farm-decorate" data-action="decorate" aria-keyshortcuts="L" hidden><span id="farm-decorate-label">Decorate</span> <kbd>L</kbd></button>
+          <button type="button" data-action="forage" hidden><span id="farm-forage" class="shore-only">Pick fruit</span><span class="diving-only">Collect find</span> <kbd>F</kbd></button>
+          <button type="button" id="farm-climb" class="shore-only" data-action="climb" aria-keyshortcuts="X" hidden>Climb</button>
+          <button id="farm-boat" class="surface-only" type="button" data-action="sail" hidden>Board boat</button>
+          <button id="farm-next-boat" class="shore-only" type="button" data-action="next-boat" aria-keyshortcuts="U" hidden>Next boat <kbd>U</kbd></button>
+          <button id="farm-edit-boat" class="shore-only" type="button" data-action="edit-boat" aria-keyshortcuts="L" hidden>Decorate <kbd>L</kbd></button>
+          <button id="farm-dive" type="button" data-action="dive" hidden>Dive</button>
+          <button type="button" id="visit-shop" class="shore-only" data-action="stand" aria-controls="farm-shop" hidden>Shop <kbd>M</kbd></button>
+        </div>
+        <div id="farm-chill" class="shore-only" role="group" aria-label="Pass the time" hidden>
+          <button type="button" data-action="music" style="--turn: 0deg" aria-label="Music" data-name="Music" aria-keyshortcuts="1"></button>
+          <button type="button" data-action="relax" data-sit style="--turn: 72deg" aria-label="Lie back" data-name="Lie back" aria-keyshortcuts="2"></button>
+          <button type="button" data-action="joint" style="--turn: 144deg" aria-label="Smoke joint" data-name="Smoke joint" aria-keyshortcuts="3"></button>
+          <button type="button" data-action="roll-product" style="--turn: 0deg" aria-label="Roll joint" data-name="Roll joint"></button>
+          <button type="button" data-action="bong" style="--turn: 216deg" aria-label="Smoke bong" data-name="Smoke bong" aria-keyshortcuts="4"></button>
+          <button type="button" data-action="gravity" data-sit style="--turn: 288deg" aria-label="Gravity bong" data-name="Gravity bong" aria-keyshortcuts="5"></button>
+          <span aria-live="polite"></span>
+        </div>
+        <section id="farm-coop" aria-labelledby="coop-heading" hidden>
+          <h2 id="coop-heading">Chicken coop</h2>
+          <div class="prompts">
+            <button id="buy-chicken" type="button" data-action="buy-chicken">Buy chicken</button>
+            <button id="feed-chickens" type="button" data-action="feed-chickens">Feed chickens</button>
+            <button id="collect-eggs" type="button" data-action="collect-eggs">Collect eggs</button>
+          </div>
+        </section>
+        <section id="farm-terrace" aria-labelledby="terrace-heading" hidden>
+          <h2 id="terrace-heading">Terrace</h2>
+          <div class="prompts"><button id="terrace-upgrade" type="button" data-action="terrace-upgrade" aria-keyshortcuts="U">Add a step</button></div>
+        </section>
+        <section id="farm-lab" aria-labelledby="lab-heading" hidden>
+          <h2 id="lab-heading">Breeding lab</h2>
+          <div class="prompts">
+            <button id="lab-mother" type="button" data-action="lab-mother" aria-keyshortcuts="U"></button>
+            <button id="lab-donor" type="button" data-action="lab-donor" aria-keyshortcuts="G"></button>
+            <button id="lab-cross" type="button" data-action="lab-cross" aria-keyshortcuts="F">Cross strains</button>
+          </div>
+        </section>
+        <div id="farm-craft" popover="manual" role="dialog" aria-modal="true" aria-labelledby="craft-step" tabindex="-1" hidden>
+          <div class="bench">
+            <h2 id="craft-step"></h2>
+            <div class="stage" data-stage="crush"><svg class="art" data-art="craft-mortar" viewBox="0 0 120 100" aria-hidden="true"><path d="M22 46h76c0 26-16 40-38 40S22 72 22 46z"/><path d="M40 86h40v8H40z"/><path class="tool" d="M70 8l12 8-20 38-12-7z"/></svg><div class="gauge"><i class="band"></i><i class="mark"></i></div></div>
+            <div class="stage" data-stage="warm" hidden><svg class="art" data-art="craft-flask" viewBox="0 0 120 100" aria-hidden="true"><path d="M48 8h24v26l22 40a10 10 0 0 1-9 15H35a10 10 0 0 1-9-15l22-40z"/><path class="brew" d="M36 62h48l8 16a5 5 0 0 1-4 7H32a5 5 0 0 1-4-7z"/></svg><div class="gauge"><i class="band"></i><i class="mark"></i></div></div>
+            <div class="stage" data-stage="dust" hidden><div class="blooms"><button type="button" class="bloom" data-bloom="0" aria-label="Flower 1"><svg class="art" data-art="craft-bloom" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44V26M24 26C10 30 4 22 6 16c8 0 14 4 18 10zm0 0c14 4 20-4 18-10-8 0-14 4-18 10zm0 0C14 18 16 8 24 4c8 4 10 14 0 22z"/></svg><kbd>1</kbd></button><button type="button" class="bloom" data-bloom="1" aria-label="Flower 2"><svg class="art" data-art="craft-bloom" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44V26M24 26C10 30 4 22 6 16c8 0 14 4 18 10zm0 0c14 4 20-4 18-10-8 0-14 4-18 10zm0 0C14 18 16 8 24 4c8 4 10 14 0 22z"/></svg><kbd>2</kbd></button><button type="button" class="bloom" data-bloom="2" aria-label="Flower 3"><svg class="art" data-art="craft-bloom" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44V26M24 26C10 30 4 22 6 16c8 0 14 4 18 10zm0 0c14 4 20-4 18-10-8 0-14 4-18 10zm0 0C14 18 16 8 24 4c8 4 10 14 0 22z"/></svg><kbd>3</kbd></button><button type="button" class="bloom" data-bloom="3" aria-label="Flower 4"><svg class="art" data-art="craft-bloom" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44V26M24 26C10 30 4 22 6 16c8 0 14 4 18 10zm0 0c14 4 20-4 18-10-8 0-14 4-18 10zm0 0C14 18 16 8 24 4c8 4 10 14 0 22z"/></svg><kbd>4</kbd></button><button type="button" class="bloom" data-bloom="4" aria-label="Flower 5"><svg class="art" data-art="craft-bloom" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44V26M24 26C10 30 4 22 6 16c8 0 14 4 18 10zm0 0c14 4 20-4 18-10-8 0-14 4-18 10zm0 0C14 18 16 8 24 4c8 4 10 14 0 22z"/></svg><kbd>5</kbd></button></div></div>
+            <div class="stage" data-stage="done" hidden><p id="craft-result" aria-live="polite"></p></div>
+            <div class="progress" role="progressbar" aria-label="Step progress"><i></i></div>
+            <button type="button" id="craft-work"></button>
+            <button type="button" id="craft-leave">Abandon</button>
+          </div>
+        </div>
+        <section id="farm-nursery" aria-labelledby="nursery-heading" hidden>
+          <h2 id="nursery-heading">Nursery</h2>
+          <div class="prompts">
+            <button id="nursery-upgrade" type="button" data-action="nursery-upgrade" aria-keyshortcuts="U">Build bigger</button>
+            <button id="nursery-roof" type="button" data-action="nursery-roof" aria-keyshortcuts="C">Roof</button>
+            <button id="nursery-trim" type="button" data-action="nursery-trim" aria-keyshortcuts="G">Frame</button>
+            <button id="nursery-addon-0" type="button" data-action="nursery-addon-0">Flower boxes</button>
+            <button id="nursery-addon-1" type="button" data-action="nursery-addon-1">Lanterns</button>
+            <button id="nursery-addon-2" type="button" data-action="nursery-addon-2">Weathervane</button>
+          </div>
+        </section>
+        <section id="farm-decor" aria-label="Furniture" hidden>
+          <div class="tabs" role="group" aria-label="Kinds"></div>
+          <div class="pieces" role="group" aria-label="Pieces"></div>
+          <div class="hands">
+            <button type="button" data-action="rotate" aria-keyshortcuts="R">Turn <kbd>R</kbd></button>
+            <button type="button" data-action="put-away" aria-keyshortcuts="X">Put away <kbd>X</kbd></button>
+            <button type="button" data-action="set-down" hidden>Place</button>
+          </div>
+        </section>
+        <section id="farm-builder" aria-label="Build" hidden>
+          <div class="hands">
+            <span class="kinds" role="group" aria-label="Kind">
+              <button type="button" data-kind="false" aria-pressed="true">Farm</button>
+              <button type="button" data-kind="true" aria-pressed="false">Garden</button>
+              <button type="button" data-kind="fences" aria-pressed="false">Fences</button>
+              <button type="button" data-kind="themes" aria-pressed="false">Themes</button>
+              <button type="button" data-kind="machines" aria-pressed="false">Machines</button>
+              <button type="button" data-kind="solar" aria-pressed="false">Solar</button>
+              <button type="button" data-kind="halls" aria-pressed="false">Halls</button>
+              <button type="button" data-kind="town" aria-pressed="false">Town</button>
+              <button type="button" data-kind="camp" aria-pressed="false">Camp</button>
+              <button type="button" data-kind="ground" aria-pressed="false">Ground</button>
+              <button type="button" data-kind="land" aria-pressed="false">Land</button>
+              <button type="button" data-kind="water" aria-pressed="false">Water</button>
+            </span>
+            <button type="button" data-action="build-select" aria-label="Select" title="Select" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l13 9-6 1.200-3.400 6.300z"/></svg></button>
+            <button type="button" data-action="build-clear" aria-label="Remove" title="Remove" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+            <button type="button" data-action="build-road" aria-label="Road" title="Road: click start, click end, bend, click. Shift for free angles" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21C4 11 13 13 13 3M11 21c0-6 9-6 9-18"/></svg></button>
+            <button type="button" data-action="up-tower" hidden disabled></button>
+            <span class="rule" aria-hidden="true"></span>
+            <button type="button" data-action="rotate-back" aria-label="Turn left" title="Turn left (Shift+R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.5 9a8 8 0 1 1-.5 4"/></svg></button>
+            <button type="button" data-action="rotate" aria-label="Turn right" title="Turn right (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v5h-5M19.5 9a8 8 0 1 0 .5 4"/></svg></button>
+            <button type="button" data-action="copy" aria-label="Copy" title="Copy (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg></button>
+            <button type="button" data-action="undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10"/></svg></button>
+            <span class="rule" aria-hidden="true"></span>
+            <button type="button" data-town-open aria-label="Town editor" title="Town editor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20V10l4-3 4 3v10M13 20v-6h6v6M8 20v-4h2v4"/></svg></button>
+            <button type="button" data-action="build" aria-label="Done" title="Done (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg></button>
+          </div>
+          <p class="ribbon" aria-live="polite"></p>
+          <div class="slots pieces" role="group" aria-label="Pieces"></div>
+        </section>
+        <section id="farm-arrange" aria-label="Arrange the farm" hidden>
+          <b id="farm-arrange-label">Arrange the farm</b>
+          <div class="hands" id="farm-arrange-actions">
+            <button type="button" data-action="rotate-back" aria-label="Turn left" title="Turn left (Shift+R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.5 9a8 8 0 1 1-.5 4"/></svg></button>
+            <button type="button" data-action="rotate" aria-label="Turn right" title="Turn right (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v5h-5M19.5 9a8 8 0 1 0 .5 4"/></svg></button>
+            <button type="button" data-action="put-away" aria-label="Put back" title="Put back (X)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h9a7 7 0 0 1 0 14h-2"/></svg></button>
+            <button type="button" data-action="yard-place" aria-label="Place" title="Place (E)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg></button>
+            <button type="button" data-action="remove" aria-label="Remove" title="Remove (Delete)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+            <button type="button" data-action="undo" aria-label="Undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10"/></svg></button>
+          </div>
+        </section>
+        <div class="bar shore-only">
+          <span id="hud-tooltip" aria-hidden="true" hidden></span>
+          <div id="hotbar-source" hidden>
+            <button id="tool-0" type="button" data-action="0" data-tool="hoe" aria-pressed="true" aria-label="Hoe" title="Hoe" aria-keyshortcuts="1"><kbd>1</kbd></button>
+            <button id="tool-9" type="button" data-action="9" data-tool="can" aria-pressed="false" aria-label="Watering can" title="Watering can" aria-keyshortcuts="2"><kbd>2</kbd></button>
+            <button id="tool-10" type="button" data-action="10" data-tool="basket" aria-pressed="false" aria-label="Basket" title="Basket" aria-keyshortcuts="3"><kbd>3</kbd></button>
+            <button id="tool-1" type="button" data-action="1" data-strain="0" aria-pressed="false" aria-label="Blue Dream seeds" title="Blue Dream seeds" aria-keyshortcuts="4"><kbd>4</kbd><span class="count" id="seed-count-0"></span></button>
+            <button id="tool-2" type="button" data-action="2" data-strain="1" aria-pressed="false" aria-label="Acapulco Gold seeds" title="Acapulco Gold seeds" aria-keyshortcuts="5"><kbd>5</kbd><span class="count" id="seed-count-1"></span></button>
+            <button id="tool-3" type="button" data-action="3" data-strain="2" aria-pressed="false" aria-label="Purple Haze seeds" title="Purple Haze seeds" aria-keyshortcuts="6"><kbd>6</kbd><span class="count" id="seed-count-2"></span></button>
+            <button id="tool-4" type="button" data-action="4" data-strain="3" aria-pressed="false" aria-label="Sour Diesel seeds" title="Sour Diesel seeds" aria-keyshortcuts="7"><kbd>7</kbd><span class="count" id="seed-count-3"></span></button>
+            <button id="tool-5" type="button" data-action="5" data-strain="4" aria-pressed="false" aria-label="Strawberry Cough seeds" title="Strawberry Cough seeds" aria-keyshortcuts="8"><kbd>8</kbd><span class="count" id="seed-count-4"></span></button>
+            <button id="tool-6" type="button" data-action="6" data-strain="5" aria-pressed="false" aria-label="OG Kush seeds" title="OG Kush seeds" aria-keyshortcuts="9"><kbd>9</kbd><span class="count" id="seed-count-5"></span></button>
+            <button id="tool-7" type="button" data-action="7" data-strain="6" aria-pressed="false" aria-label="Filipino seeds" title="Filipino seeds" aria-keyshortcuts="0"><kbd>0</kbd><span class="count" id="seed-count-6"></span></button>
+            <button id="tool-8" type="button" data-action="8" data-strain="7" aria-pressed="false" aria-label="Hang Krarok seeds" title="Hang Krarok seeds" aria-keyshortcuts="-"><kbd>-</kbd><span class="count" id="seed-count-7"></span></button>
+            <button id="tool-11" type="button" data-action="11" data-tool="irrigator" hidden aria-pressed="false" aria-label="Irrigator" title="Irrigator" aria-keyshortcuts="="><kbd>=</kbd><span class="count" id="irrigator-count"></span></button>
+            <button id="tool-12" type="button" data-action="12" data-tool="mulch" hidden aria-pressed="false" aria-label="Mulch" title="Mulch" aria-keyshortcuts="K"><kbd>K</kbd><span class="count" id="kelp-count"></span></button>
+            <button id="tool-13" type="button" data-action="13" data-tool="flowers" hidden aria-pressed="false" aria-label="Wildflowers" title="Wildflowers" aria-keyshortcuts="Y"><kbd>Y</kbd><span class="count" id="flower-count"></span></button>
+            <button id="tool-14" type="button" data-action="14" data-tool="hedge" hidden aria-pressed="false" aria-label="Hedge" title="Hedge" aria-keyshortcuts="J"><kbd>J</kbd><span class="count" id="hedge-count"></span></button>
+          </div>
+          <div id="seeds" class="slots shore-only" role="group" aria-label="Item in hand"></div>
+          <nav class="hotbar-nav" aria-label="Item rows">
+            <output id="hotbar-row" aria-live="polite" aria-label="Current item row"></output>
+            <button id="hotbar-up" type="button" aria-label="Previous item row" aria-controls="seeds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+            <button id="hotbar-down" type="button" aria-label="Next item row" aria-controls="seeds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+            <button id="hotbar-add" type="button" aria-label="Add item row" aria-controls="seeds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button id="hotbar-remove" type="button" aria-label="Remove item row" aria-controls="seeds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          </nav>
+        </div>
+        <dialog id="hotbar-picker" aria-labelledby="hotbar-picker-label">
+          <form method="dialog">
+            <label id="hotbar-picker-label" for="hotbar-item">Slot item</label>
+            <select id="hotbar-item" name="item"></select>
+            <div><button type="button" id="hotbar-cancel">Cancel</button><button type="submit">Save</button></div>
+          </form>
+        </dialog>
+        <div id="helm" class="sailing-only surface-only" role="group" aria-label="Helm">
+          <button id="wheel" type="button" aria-label="Steer: drag, or hold the left and right arrows" aria-keyshortcuts="A D"><i aria-hidden="true"></i></button>
+          <svg hidden><path id="wind-arrow"/></svg>
+          <button data-action="pilot" aria-label="Sail back to the dock" title="Sail back to the dock"></button>
+          <button data-action="slower" aria-label="Slow down or reverse" aria-keyshortcuts="S">&minus;</button>
+          <span class="pips" aria-hidden="true"><i></i><i></i><i></i></span>
+          <button data-action="faster" aria-label="Increase speed" aria-keyshortcuts="W">+</button>
+          <button data-action="stop" aria-label="Stop, then drop anchor" title="Stop, then drop anchor (Space)" aria-keyshortcuts="Space">&#9875;&#65038;</button>
+        </div>
+        </div>
+        <section id="farm-shop" aria-labelledby="shop-heading" hidden>
+          <div class="shop-top">
+            <h2 id="shop-heading">Shop</h2>
+            <p class="coins">Coins <b id="farm-stock"></b></p>
+            <button id="shop-edit" data-action="design" aria-keyshortcuts="B">Shop display</button>
+            <button type="button" id="shop-close" data-action="stand">Close</button>
+          </div>
+          <div id="shop-customer"></div>
+          <div id="shop-design" hidden>
+            <div class="design-row">
+              <button data-action="category-prev" aria-label="Previous display">‹</button>
+              <strong id="design-category"></strong>
+              <button data-action="category-next" aria-label="Next display">›</button>
+            </div>
+            <div class="design-row">
+              <button data-action="item-prev" aria-label="Previous design">‹</button>
+              <span id="design-item" aria-live="polite"></span>
+              <button data-action="item-next" aria-label="Next design">›</button>
+            </div>
+            <div class="design-actions">
+              <button id="design-store" data-action="store-item">Put away</button>
+              <button id="design-trade" data-action="design-trade" aria-keyshortcuts="T" hidden>Trade 1 shell + 1 sea glass</button>
+              <button id="design-buy" data-action="install"></button>
+            </div>
+          </div>
+          <div id="shop-trade">
+          <button id="next-strain" type="button" data-action="next-strain" aria-keyshortcuts="Q">Next strain</button>
+          <div id="finished-stock" aria-label="Finished products">
+            <article><img src="assets/farm/items/finished-products/r01-c02.png" alt="" width="88" height="88"><h3>Joints <b id="stock-joints">0</b></h3><button id="roll-product" data-action="roll-product">Roll joint</button></article>
+            <article><img src="assets/farm/items/finished-products/r07-c07.png" alt="" width="88" height="88"><h3>Packs <b id="stock-bags">0</b></h3><button id="pack-bag" data-action="pack-bag" aria-keyshortcuts="Z">Pack</button></article>
+            <article><img src="assets/farm/items/finished-products/r01-c03.png" alt="" width="88" height="88"><h3>Jars <b id="stock-jars">0</b></h3><button id="pack-jar" data-action="pack-jar" aria-keyshortcuts="J">Fill jar</button></article>
+          </div>
+          <button id="sell-products" data-action="sell-products">Sell products</button>
+          <div id="shop-supplies">
+          <div class="shop-stock" role="group" aria-label="Buy seeds">
+            <button id="buy-seed-0" type="button" data-action="buy-radish">Blue Dream<span id="seed-price-0"></span></button>
+            <button id="buy-seed-1" type="button" data-action="buy-bean">Acapulco Gold<span id="seed-price-1"></span></button>
+            <button id="buy-seed-2" type="button" data-action="buy-tomato">Purple Haze<span id="seed-price-2"></span></button>
+            <button id="buy-seed-3" type="button" data-action="buy-tide-citrus">Sour Diesel<span id="seed-price-3"></span></button>
+            <button id="buy-seed-4" type="button" data-action="buy-berry-hollow">Strawberry Cough<span id="seed-price-4"></span></button>
+            <button id="buy-seed-5" type="button" data-action="buy-pine-ridge">OG Kush<span id="seed-price-5"></span></button>
+            <button id="buy-seed-6" type="button" data-action="buy-filipino">Filipino<span id="seed-price-6"></span></button>
+            <button id="buy-seed-7" type="button" data-action="buy-hang-krarok">Hang Krarok<span id="seed-price-7"></span></button>
+          </div>
+          <button id="buy-planter" type="button" data-action="buy-planter">Planter bed</button>
+          <button id="buy-irrigator" type="button" data-action="buy-irrigator">Irrigator</button>
+          <button id="buy-flowers" type="button" data-action="buy-flowers" aria-keyshortcuts="F">Wildflowers</button>
+          <button id="buy-hedge" type="button" data-action="buy-hedge" aria-keyshortcuts="H">Hedge</button>
+          <button id="sell-basket" type="button" data-action="sell">Sell basket</button>
+          </div>
+          </div>
+        </section>
+      </div>
+      <div id="farm-build-tools" role="group" aria-label="Build and clean up" hidden>
+        <button id="farm-build-button" type="button" data-action="build-decor" aria-pressed="false" title="Build and decorate the farm grounds">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l7.5-7.5M13.5 4.5l6 6M12 6l6 6-3.5 3.5-6-6zM4 20h2v-2H4z"/></svg>
+          <span class="when-off">Build</span><span class="when-on">Done building</span>
+        </button>
+        <button id="farm-town-button" type="button" title="Move, add and delete buildings, shops, decor, boats and trees in the town">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20V10l4-3 4 3v10M13 20v-6h6v6M8 20v-4h2v4"/></svg>
+          <span>Town editor</span>
+        </button>
+        <button id="farm-remove-tool" type="button" data-action="remove-mode" aria-pressed="false" title="Temporary tool: click a decoration to remove it">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V5h6v2M7 7l1 12h8l1-12M10 11v5M14 11v5"/></svg>
+          <span class="when-off">Remove decor</span><span class="when-on">Done removing</span>
+        </button>
+      </div>
+      <aside id="farm-stats" aria-label="Performance monitor" data-level="good" hidden>
+        <span class="pulse" aria-hidden="true"></span>
+        <b id="stats-fps">–</b><span class="unit">FPS</span>
+        <span class="pair"><small>Frame</small><b id="stats-frame">– ms</b></span>
+        <span class="pair low"><small>1% low</small><b id="stats-low">– fps</b></span>
+        <span class="pair canvas"><small>Canvas</small><b id="stats-resolution">–</b></span>
+        <kbd>F3</kbd>
+      </aside>
+    </section>
+  </main>
+  <form id="sign-rename" role="dialog" aria-labelledby="rename-label" hidden>
+    <label id="rename-label" for="rename-input">Rename sign</label>
+    <input id="rename-input" name="name" maxlength="24" pattern="[ -~]*" autocomplete="off" aria-label="Sign name">
+    <div><button type="button" id="rename-cancel">Cancel</button><button type="submit">Save</button></div>
+  </form>
+  <div id="town-overlay" hidden>
+    <iframe id="town-overlay-frame" title="Town editor"></iframe>
+  </div>
+  <script type="module">
+    const overlay = document.querySelector("#town-overlay");
+    const frame = document.querySelector("#town-overlay-frame");
+    for (const button of document.querySelectorAll("#farm-town-button, [data-town-open]")) {
+      button.addEventListener("click", () => {
+        frame.src = "./workspace/?embed#town";
+        overlay.hidden = false;
+      });
+    }
+    // The editor posts "town-done" when the player goes back; reload so the game builds the new town.
+    addEventListener("message", (event) => {
+      if (event.origin === location.origin && event.data === "town-done") location.reload();
+    });
+  </script>
+  <script type="module">
+    import "./assets/farm/ui/chat.js";
+    import "./assets/farm/ui/banter.js";
+    import { setupHotbar } from "./assets/farm/ui/hotbar.js";
+    const canvas = document.querySelector("#yard");
+    const rename = document.querySelector("#sign-rename");
+    const renameInput = document.querySelector("#rename-input");
+    const finishRename = (result) => {
+      rename.dataset.value = renameInput.value;
+      rename.dataset.result = result;
+      canvas.focus({ preventScroll: true });
+    };
+    new MutationObserver(() => {
+      if (!rename.hidden) {
+        renameInput.maxLength = Number(rename.dataset.max ?? 24);
+        renameInput.value = rename.dataset.name ?? "";
+        renameInput.focus({ preventScroll: true });
+        renameInput.select();
+      }
+    }).observe(rename, { attributes: true, attributeFilter: ["hidden"] });
+    rename.addEventListener("submit", event => { event.preventDefault(); finishRename("save"); });
+    document.querySelector("#rename-cancel").addEventListener("click", () => finishRename("cancel"));
+    rename.addEventListener("keydown", event => {
+      event.stopPropagation();
+      if (event.key === "Escape") { event.preventDefault(); finishRename("cancel"); }
+    });
+    const status = document.querySelector("#status");
+    const controls = document.querySelector("#farm-ui");
+    // The time-off wheel: hold the right button (or long press) on land, release on a choice.
+    const chill = controls.querySelector("#farm-chill");
+    const choices = [...chill.querySelectorAll("button")];
+    controls.append(chill); // Outside the toolbar, whose offset would move a fixed wheel.
+    let wheelAt = null, picked = null, press = null, live = choices;
+    const openWheel = (event, x, y) => {
+      if (getComputedStyle(chill).display === "none") return;
+      const edge = 150;
+      live = choices.filter(button => getComputedStyle(button).display !== "none");
+      live.forEach((button, i) => button.style.setProperty("--turn", `${i * 360 / live.length}deg`));
+      wheelAt = { x: Math.max(edge, Math.min(innerWidth - edge, x)), y: Math.max(edge, Math.min(innerHeight - edge, y)), id: event.pointerId };
+      chill.style.left = `${wheelAt.x}px`;
+      chill.style.top = `${wheelAt.y}px`;
+      chill.dataset.open = "";
+      canvas.setPointerCapture?.(event.pointerId);
+    };
+    const aim = (choice) => {
+      picked = choice;
+      for (const button of choices) button.toggleAttribute("data-picked", button === choice);
+      chill.querySelector("span").textContent = choice ? choice.dataset.name : "";
+    };
+    const closeWheel = () => {
+      clearTimeout(press?.timer);
+      press = wheelAt = null;
+      delete chill.dataset.open;
+      aim(null);
+    };
+    canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+    canvas.addEventListener("pointerdown", (event) => {
+      if (event.button === 2) openWheel(event, event.clientX, event.clientY);
+      else if (event.pointerType === "touch" && !wheelAt) {
+        const { clientX: x, clientY: y } = event;
+        press = { x, y, timer: setTimeout(() => openWheel(event, x, y), 350) };
+      }
+    });
+    addEventListener("pointermove", (event) => {
+      if (!wheelAt) {
+        if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 12) clearTimeout(press.timer);
+        return;
+      }
+      const dx = event.clientX - wheelAt.x, dy = event.clientY - wheelAt.y;
+      const turn = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+      const near = live[Math.round(turn / (360 / live.length)) % live.length];
+      aim(Math.hypot(dx, dy) < 30 || near.disabled ? null : near);
+    });
+    addEventListener("pointerup", () => {
+      const choice = picked;
+      closeWheel();
+      choice?.click();
+    });
+    addEventListener("pointercancel", closeWheel);
+    addEventListener("blur", closeWheel);
+    // Developer mode keeps its own save; the game reads this as it starts.
+    if (new URLSearchParams(location.search).has("dev")) controls.dataset.dev = "";
+    const shop = controls.querySelector("#farm-shop");
+    const designer = shop.querySelector("#shop-design");
+    new MutationObserver(() => {
+      if (!shop.hidden) {
+        shop.querySelector(designer.hidden ? "#shop-edit" : "[data-action=category-next]").focus({ preventScroll: true });
+      }
+    }).observe(designer, { attributes: true, attributeFilter: ["hidden"] });
+    // Draw the eye to the basket and coins whenever they change.
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    for (const id of ["farm-stock"]) {
+      const line = controls.querySelector(`#${id}`);
+      let shown = "";
+      new MutationObserver(() => {
+        if (line.textContent === shown) return;
+        if (shown && !still.matches) {
+          line.animate([{ color: "#ffdea3", translate: "6px 0" }, {}], { duration: 250, easing: "ease-out" });
+        }
+        shown = line.textContent;
+      }).observe(line, { childList: true });
+    }
+    const inventory = controls.querySelector("#farm-inventory");
+    const itemName = controls.querySelector("#item-name");
+    const itemAct = controls.querySelector("#item-act");
+    const itemPerk = controls.querySelector("#item-perk");
+    let inspected;
+    function inspectItem(cell) {
+      inspected = cell?.dataset.name;
+      itemName.textContent = cell?.getAttribute("aria-label") ?? "Backpack empty";
+      const { act, strain, perk } = cell?.dataset ?? {};
+      itemAct.hidden = !act;
+      itemAct.textContent = { roll: "Roll joint", smoke: "Smoke", eat: "Eat" }[act] ?? "";
+      itemAct.dataset.command = act ? `${act}-${strain}` : "";
+      itemPerk.hidden = !perk;
+      if (perk) {
+        const badge = controls.querySelector(`#farm-high [data-perk="${perk}"]`);
+        itemPerk.src = badge.src;
+        itemPerk.alt = itemPerk.title = badge.alt;
+      }
+    }
+    itemAct.addEventListener("click", () => {
+      controls.dataset.command = itemAct.dataset.command;
+      // Close up to watch the farmer light up.
+      if (/^(smoke|eat)-/.test(itemAct.dataset.command)) {
+        controls.querySelector(".bag").open = false;
+        canvas.focus({ preventScroll: true });
+      }
+    });
+    let lastContents;
+    new MutationObserver(() => {
+      if (inventory.dataset.items === lastContents) return;
+      lastContents = inventory.dataset.items;
+      const current = inventory.querySelector(":focus")?.dataset.name;
+      const items = inventory.dataset.items.split("\n").filter(Boolean);
+      inventory.replaceChildren(...items.map(line => {
+        const [sheet, column, row, count, name, perk] = line.split("|");
+        const item = document.createElement("li");
+        const art = document.createElement("i");
+        const generatedSheets = {
+          seeds: ["kush-rarity", 0],
+          pouches: ["kush-rarity", 0],
+          jars: ["finished-products", 0],
+        };
+        const generated = generatedSheets[sheet];
+        const picture = sheet === "meals" ? `ui/meal-${["grill", "soup"][row]}.webp` : { buds: "ui/journal/bud.webp", joints: "items/finished-products/r01-c02.png" }[sheet];
+        if (picture) {
+          art.style.backgroundImage = `url("assets/farm/${picture}")`;
+          art.style.backgroundSize = "contain";
+          art.style.backgroundPosition = "center";
+        } else if (generated) {
+          const [folder, rowOffset] = generated;
+          const sprite = `r${String(Number(row) + rowOffset + 1).padStart(2, "0")}-c${String(Number(column) + 1).padStart(2, "0")}.png`;
+          art.style.backgroundImage = `url("assets/farm/items/${folder}/${sprite}")`;
+          art.style.backgroundSize = "contain";
+          art.style.backgroundPosition = "center";
+        } else {
+          const [across, down] = sheet === "icons" ? [9, 9] : [7, 5];
+          art.style.backgroundImage = `url("assets/farm/${sheet === "icons" ? "ui/farm-icons" : "icons/catch-atlas"}.webp")`;
+          art.style.backgroundSize = `${(across + 1) * 100}% ${(down + 1) * 100}%`;
+          art.style.backgroundPosition = `${column * 100 / across}% ${row * 100 / down}%`;
+        }
+        const total = document.createElement("b");
+        total.textContent = `×${count}`;
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.dataset.name = name;
+        cell.setAttribute("aria-label", name + " ×" + count);
+        // Weed can be rolled and a joint smoked; strains are numbered across the 3-wide art.
+        cell.dataset.act = { buds: "roll", joints: "smoke", meals: "eat" }[sheet] ?? "";
+        // A dish is its fish and whether it went in the pot.
+        cell.dataset.strain = sheet === "meals" ? Number(column) * 2 + Number(row) : Number(row) * 3 + Number(column);
+        cell.dataset.perk = perk;
+        const inspect = () => inspectItem(cell);
+        cell.addEventListener("pointerenter", inspect);
+        cell.addEventListener("focus", inspect);
+        cell.addEventListener("click", inspect);
+        cell.append(art, total);
+        item.append(cell);
+        return item;
+      }));
+      while (inventory.children.length < 32) {
+        const empty = document.createElement("li");
+        empty.setAttribute("aria-hidden", "true");
+        inventory.append(empty);
+      }
+      // Rolling or smoking redraws the backpack; stay on what was chosen.
+      const cells = [...inventory.querySelectorAll("button")];
+      inspectItem(cells.find(cell => cell.dataset.name === inspected) ?? cells[0]);
+      if (current) {
+        (cells.find(cell => cell.dataset.name === current) ?? cells[0] ?? inventory.parentElement).focus();
+      }
+    }).observe(inventory, { attributes: true, attributeFilter: ["data-items"] });
+    controls.dataset.calm = String(matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const reel = controls.querySelector("#farm-reel");
+    const fishGame = controls.querySelector("#fish-game");
+    const fishState = controls.querySelector("#fish-game-state");
+    function paintFishingGame() {
+      fishGame.hidden = reel.hidden;
+      if (reel.hidden) return;
+      const kind = reel.dataset.kind;
+      const tension = Number(controls.querySelector("#reel-tension").value);
+      const progress = Number(controls.querySelector("#reel-catch").value);
+      const power = Number(controls.querySelector("#reel-power").value);
+      const act = reel.dataset.act;
+      const pulling = kind === "reel" && (act === "run" || act === "leap" || tension >= 85);
+      fishGame.dataset.kind = kind;
+      fishGame.dataset.pulling = String(pulling);
+      fishGame.dataset.act = kind === "reel" ? act : "calm";
+      fishGame.dataset.taut = String(kind === "reel" && reel.dataset.taut === "true");
+      fishGame.dataset.holding = String(reel.dataset.holding === "true");
+      const word = reel.dataset.perfect === "true" ? "Perfect"
+        : act === "leap" ? "Let go" : act === "tell" ? "Ready…" : pulling ? "Let go" : "Hold";
+      fishState.textContent = { cast: "Release", wait: "Wait", bite: "Hook", reel: word }[kind];
+      // The ring shows throw power while winding up and line tension once hooked.
+      fishGame.style.setProperty("--fill", (kind === "cast" ? power : kind === "reel" ? tension : 0) / 100);
+      fishGame.style.setProperty("--catch", (kind === "reel" ? progress : 0) / 100);
+    }
+    new MutationObserver(paintFishingGame).observe(reel, { attributes: true, subtree: true, attributeFilter: ["hidden", "data-kind", "data-act", "data-taut", "data-perfect", "data-holding", "value"] });
+
+    paintFishingGame();
+    new MutationObserver(() => {
+      if (!shop.hidden) shop.querySelector(designer.hidden ? "button" : "#design-buy").focus({ preventScroll: true });
+      else if (shop.contains(document.activeElement) || document.activeElement === document.body) {
+        canvas.focus({ preventScroll: true });
+      }
+    }).observe(shop, { attributes: true, attributeFilter: ["hidden"] });
+    shop.addEventListener("keydown", (event) => {
+      if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
+      const designAction = { KeyB: "design", ArrowDown: "category-next", ArrowUp: "category-prev", ArrowRight: "item-next", ArrowLeft: "item-prev", Delete: "store-item", KeyT: "design-trade" }[event.code];
+      if (designAction && (!designer.hidden || event.code === "KeyB")) {
+        event.preventDefault();
+        controls.dataset.command = designAction;
+        return;
+      }
+      const action = { Digit1: "buy-radish", Digit2: "buy-bean", Digit3: "buy-tomato", Digit4: "buy-tide-citrus", Digit5: "buy-berry-hollow", Digit6: "buy-pine-ridge", Digit7: "buy-filipino", Digit8: "buy-hang-krarok", KeyR: "camera", KeyQ: "next-strain", KeyZ: "pack-bag", KeyJ: "pack-jar", KeyX: "sell", KeyP: "buy-planter", KeyO: "buy-irrigator", KeyF: "buy-flowers", KeyH: "buy-hedge", KeyM: "stand", Escape: "stand" }[event.code];
+      if (action) {
+        event.preventDefault();
+        controls.dataset.command = action === "sell" && shop.dataset.supplies !== "true" ? "sell-products" : action;
+      }
+    });
+    canvas.addEventListener("keydown", (event) => {
+      if (event.code.startsWith("Arrow")) event.preventDefault();
+    });
+    const seeds = controls.querySelector("#seeds");
+    setupHotbar(controls, canvas);
+    const bag = controls.querySelector(".bag");
+    const report = controls.querySelector("#daily-report");
+    const rewards = report.querySelector("form");
+    const pick = rewards.querySelector("button");
+    report.addEventListener("cancel", event => event.preventDefault());
+    report.addEventListener("keydown", event => event.stopPropagation());
+    rewards.addEventListener("change", () => { pick.disabled = false; });
+    rewards.addEventListener("submit", event => {
+      event.preventDefault();
+      if (pick.disabled) return;
+      pick.disabled = true;
+      controls.dataset.command = rewards.elements.reward.value;
+    });
+    new MutationObserver(() => {
+      if (!report.dataset.report) {
+        report.close();
+        canvas.focus({ preventScroll: true });
+        return;
+      }
+      if (report.open) return;
+      const values = report.dataset.report.split(",");
+      report.querySelectorAll("h2 span, dd").forEach((cell, i) => { cell.textContent = values[i]; });
+      bag.open = false;
+      rewards.reset();
+      pick.disabled = true;
+      report.showModal();
+    }).observe(report, { attributes: true, attributeFilter: ["data-report"] });
+    const dayLabel = controls.querySelector("#farm-day");
+    const updateQuestDay = () => {
+      controls.querySelector("#quest-day").textContent = dayLabel.textContent;
+    };
+    updateQuestDay();
+    new MutationObserver(updateQuestDay).observe(dayLabel, { childList: true });
+    const bagTabs = [...bag.querySelectorAll('[role="tab"]')];
+    function selectBagTab(selected) {
+      for (const tab of bagTabs) {
+        const active = tab === selected;
+        tab.setAttribute("aria-selected", String(active));
+        tab.tabIndex = active ? 0 : -1;
+        document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
+      }
+      selected.focus({ preventScroll: true });
+    }
+    bagTabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => selectBagTab(tab));
+      tab.addEventListener("keydown", event => {
+        const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: bagTabs.length - 1 }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        event.stopPropagation();
+        selectBagTab(bagTabs[(next + bagTabs.length) % bagTabs.length]);
+      });
+    });
+    bag.addEventListener("toggle", () => {
+      if (bag.open) {
+        settings.hidden = true;
+        selectBagTab(bagTabs[0]);
+      }
+    });
+    bag.querySelector("#close-bag").addEventListener("click", () => {
+      bag.open = false;
+      canvas.focus({ preventScroll: true });
+    });
+    const chat = controls.querySelector(".farm-chat");
+    const settings = controls.querySelector("#farm-settings");
+    const haze = document.querySelector("#farm-haze");
+    const softView = document.querySelector("#soft-view");
+    softView.checked = localStorage.getItem("orchard-soft-view") !== "off";
+    const applySoftView = () => {
+      haze.dataset.off = String(!softView.checked);
+      localStorage.setItem("orchard-soft-view", softView.checked ? "on" : "off");
+    };
+    softView.addEventListener("change", applySoftView);
+    applySoftView();
+    const seeThrough = document.querySelector("#see-through");
+    seeThrough.checked = localStorage.getItem("orchard-see-through") !== "off";
+    const applySeeThrough = () => {
+      document.documentElement.dataset.seeThrough = seeThrough.checked ? "on" : "off";
+      localStorage.setItem("orchard-see-through", seeThrough.checked ? "on" : "off");
+    };
+    seeThrough.addEventListener("change", applySeeThrough);
+    applySeeThrough();
+    const winter = document.querySelector("#winter");
+    winter.checked = localStorage.getItem("orchard-winter") === "on";
+    const applyWinter = () => {
+      document.documentElement.dataset.winter = winter.checked ? "on" : "off";
+      localStorage.setItem("orchard-winter", winter.checked ? "on" : "off");
+    };
+    winter.addEventListener("change", applyWinter);
+    applyWinter();
+    // The first is the game as drawn; the rest match `src/grade.rs`.
+    const palettes = [
+      ["Original", "26331F 5E7A36 C7923F A5482F F3DFA8"],
+      ["Pencil Box", "3C3150 4C8494 9FA381 D35A62 E3D5A8"],
+      ["Dusty Rose", "4A3044 7C7A9E 9DA08A C9707A F2D9D0"],
+      ["Sage Meadow", "2F3F3A 6F9A94 93AD7A C9A06A EEE9C8"],
+      ["Apricot Cream", "5A3A3E 7FA3A8 B3AD72 E39A66 FCE8C4"],
+      ["Lavender Dusk", "3A2F5C 7C86C4 8FA9A0 C58BB5 EFE0F2"],
+      ["Sea Glass", "1F3D4C 4F9DA6 8DBFA6 D8967E E6F2E4"],
+      ["Peach Sorbet", "6A3F55 8FB8CC B7C58A F08F84 FFF0D6"],
+      ["Misty Blue", "2E3A55 7C9FC0 8FA79C C79C8E E4ECF2"],
+      ["Terracotta Clay", "45292C 5E8287 97945F BE6A4C F0D7A8"],
+      ["Plum Twilight", "2A1F3D 5D5A86 6E9488 B0607C E8C9C0"],
+    ];
+    // "Auto" lets the day run; the rest match `times` in `src/world/light.rs`.
+    const times = ["Auto", "Sunrise", "Morning", "Noon", "Afternoon", "Sunset", "Evening", "Night", "Midnight"];
+    const savedTime = Math.max(0, times.indexOf(localStorage.getItem("orchard-time")));
+    const applyTime = index => {
+      document.documentElement.dataset.time = index;
+      localStorage.setItem("orchard-time", times[index]);
+    };
+    times.forEach((name, index) => {
+      const label = document.createElement("label");
+      const radio = Object.assign(document.createElement("input"), { type: "radio", name: "time", checked: index === savedTime });
+      radio.addEventListener("change", () => applyTime(index));
+      label.append(radio, name);
+      document.querySelector("#times").append(label);
+    });
+    applyTime(savedTime);
+    const grades = document.querySelector("#grades");
+    const savedGrade = Number(localStorage.getItem("orchard-grade")) || 0;
+    const applyGrade = index => {
+      document.documentElement.dataset.grade = index;
+      localStorage.setItem("orchard-grade", index);
+    };
+    palettes.forEach(([name, colors], index) => {
+      const label = document.createElement("label");
+      const radio = Object.assign(document.createElement("input"), { type: "radio", name: "grade", checked: index === savedGrade });
+      radio.addEventListener("change", () => applyGrade(index));
+      const swatches = document.createElement("span");
+      swatches.ariaHidden = "true";
+      swatches.append(...colors.split(" ").map(color => Object.assign(document.createElement("i"), { style: `background:#${color}` })));
+      label.append(radio, name, swatches);
+      grades.append(label);
+    });
+    applyGrade(savedGrade < palettes.length ? savedGrade : 0);
+    const stats = controls.querySelector("#farm-stats");
+    document.addEventListener("visibilitychange", () => stats.setAttribute("data-reset", ""));
+    const statsToggle = document.querySelector("#stats-toggle");
+    const statsParam = new URLSearchParams(location.search).get("stats");
+    let showStats = statsParam === null ? localStorage.getItem("orchard-stats") === "on" : statsParam !== "off";
+    const applyStats = () => {
+      stats.hidden = !showStats;
+      stats.setAttribute("data-reset", "");
+      statsToggle.checked = showStats;
+      localStorage.setItem("orchard-stats", showStats ? "on" : "off");
+    };
+    statsToggle.addEventListener("change", () => { showStats = statsToggle.checked; applyStats(); });
+    applyStats();
+    for (const name of ["music", "master"]) {
+      const slider = document.querySelector(`#${name}-volume`);
+      const key = name === "music" ? "orchard-bgm-volume" : `orchard-${name}-volume`;
+      const saved = localStorage.getItem(key);
+      if (saved !== null) slider.value = saved;
+      const update = () => {
+        const value = Number(slider.value);
+        document.querySelector(`#${name}-volume-value`).value = `${value}%`;
+        controls.dataset[`${name}Volume`] = String(value / 100);
+        localStorage.setItem(key, String(value));
+      };
+      slider.addEventListener("input", update);
+      update();
+    }
+    document.querySelector("#open-settings").addEventListener("click", () => {
+      bag.open = chat.open = map.open = false;
+      settings.hidden = !settings.hidden;
+      if (!settings.hidden) settings.querySelector("input").focus();
+    });
+    document.querySelector("#close-settings").addEventListener("click", () => { settings.hidden = true; canvas.focus({ preventScroll: true }); });
+    document.querySelector("#fullscreen-toggle").addEventListener("click", async () => {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    });
+    const map = controls.querySelector(".chart");
+    const dialSwitch = controls.querySelector("#farm-dial-switch");
+    dialSwitch.addEventListener("click", () => {
+      const showRadar = map.hidden;
+      if (!showRadar) map.open = false;
+      map.hidden = !showRadar;
+      dialSwitch.setAttribute("aria-pressed", String(showRadar));
+    });
+    function openChat() {
+      settings.hidden = true;
+      bag.open = false;
+      chat.open = true;
+    }
+    controls.querySelector("#open-chat").addEventListener("click", openChat);
+    document.addEventListener("keydown", event => {
+      if (event.code === "F3" && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        event.preventDefault();
+        showStats = !showStats;
+        applyStats();
+        return;
+      }
+      if (controls.hidden || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+      if (!settings.hidden) {
+        if (event.code === "Escape") settings.querySelector("#close-settings").click();
+        return;
+      }
+      if (event.code === "Escape") {
+        const open = [bag, chat, map].find(panel => panel.open);
+        if (!open) return;
+        open.open = false;
+        canvas.focus({ preventScroll: true });
+      } else if (event.code === "KeyI" && shop.hidden && !event.target.matches("input")) {
+        bag.open = !bag.open;
+        if (!bag.open) canvas.focus({ preventScroll: true });
+      } else if (event.code === "Enter" && shop.hidden && (event.target === canvas || event.target === document.body)) {
+        event.preventDefault();
+        openChat();
+      }
+    });
+    function closeChat() {
+      chat.open = false;
+      canvas.focus({ preventScroll: true });
+    }
+    chat.querySelector("#close-chat").addEventListener("click", closeChat);
+    chat.addEventListener("keydown", event => {
+      if (event.code === "Escape") closeChat();
+    });
+    // Keep the chosen seed in sight where the bar has to scroll.
+    new MutationObserver(records => {
+      const chosen = records.map(record => record.target).find(slot => slot.getAttribute("aria-pressed") === "true");
+      chosen?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      showHeldName();
+    }).observe(seeds, { subtree: true, attributeFilter: ["aria-pressed"] });
+    // The held item's name rides above its slot.
+    const tooltip = controls.querySelector("#hud-tooltip");
+    let tooltipTimer;
+    let namedSlot;
+    let namedItem;
+    function showHeldName() {
+      const slot = seeds.querySelector("[aria-pressed=true]");
+      const item = slot?.getAttribute("aria-label");
+      if (slot === namedSlot && item === namedItem) return;
+      namedSlot = slot;
+      namedItem = item;
+      clearTimeout(tooltipTimer);
+      tooltip.hidden = !slot || !slot.offsetWidth;
+      if (tooltip.hidden) return;
+      name();
+      tooltipTimer = setTimeout(() => { tooltip.hidden = true; }, 2500);
+    }
+    function name() {
+      if (tooltip.hidden) return;
+      const slot = seeds.querySelector("[aria-pressed=true]");
+      if (!slot || !slot.offsetWidth) return;
+      tooltip.textContent = slot.getAttribute("aria-label");
+      const bar = tooltip.parentElement.getBoundingClientRect();
+      const at = slot.getBoundingClientRect();
+      const half = tooltip.offsetWidth / 2;
+      const middle = at.left + at.width / 2 - bar.left;
+      tooltip.style.left = `${Math.min(Math.max(middle, half), Math.max(half, bar.width - half))}px`;
+    }
+    new ResizeObserver(name).observe(seeds);
+    seeds.addEventListener("scroll", name, { passive: true });
+    showHeldName();
+    // The radar turns with the camera and keeps the farmer in its middle.
+    const you = controls.querySelector("#trail-player");
+    const radar = controls.querySelector(".radar svg");
+    const north = controls.querySelector(".north");
+    new MutationObserver(() => {
+      const [x, y] = (you.getAttribute("transform")?.match(/-?\d+/g) ?? [200, 160]).map(Number);
+      radar.setAttribute("viewBox", `${x - 60} ${y - 60} 120 120`);
+      radar.querySelector("#radar-land").setAttribute("transform", `rotate(29 ${x} ${y})`);
+      radar.querySelector("#radar-you").setAttribute("cx", x);
+      radar.querySelector("#radar-you").setAttribute("cy", y);
+    }).observe(you, { attributes: true, attributeFilter: ["transform"] });
+    north.style.setProperty("--turn", "29deg");
+    const wind = controls.querySelector("#wind-arrow");
+    new MutationObserver(() => {
+      controls.querySelector("#radar-wind").setAttribute("transform", wind.getAttribute("transform") ?? "");
+    }).observe(wind, { attributes: true });
+    // Messages pass; a new one starts its own fade.
+    const note = controls.querySelector("#farm-message");
+    let said = "";
+    function replay() {
+      note.hidden = false;
+      note.classList.remove("fade");
+      void note.offsetWidth;
+      note.classList.add("fade");
+    }
+    new MutationObserver(() => {
+      if (note.textContent === said) return;
+      said = note.textContent;
+      replay();
+    }).observe(note, { childList: true });
+    // A faded line gives up its place, so the others sit close to the head.
+    controls.querySelector("#farm-speech").addEventListener("animationend", (event) => {
+      if (event.animationName === "said-out") event.target.hidden = true;
+    });
+    // The same words twice (more wood, more fibre) still show when the backpack changes.
+    let carried;
+    new MutationObserver(() => {
+      if (carried !== undefined && inventory.dataset.items !== carried) replay();
+      carried = inventory.dataset.items;
+    }).observe(inventory, { attributes: true, attributeFilter: ["data-items"] });
+    // A pop-up that already says the message stands in for it.
+    const reward = controls.querySelector("#farm-reward");
+    new MutationObserver(() => {
+      if (reward.textContent === note.textContent) note.hidden = true;
+    }).observe(reward, { childList: true });
+    const builder = controls.querySelector("#farm-builder");
+    const stock = builder.querySelector(".pieces");
+    const ribbon = builder.querySelector(".ribbon");
+    const kinds = [...builder.querySelectorAll("[data-kind]")];
+    const purse = controls.querySelector("#hud-coins");
+    let decorations = "false";
+    let held;
+    // The ribbon names the piece under the pointer, or else the one in hand.
+    function say(piece) {
+      const town = builder.dataset.hover;
+      piece ??= stock.querySelector("[aria-pressed=true]");
+      ribbon.textContent = piece?.getAttribute("aria-label")
+        ?? (held === "build-clear" ? "Remove" : town ? (builder.hasAttribute("data-editor") ? `${town} · opens in Town editor` : town) : "Select");
+    }
+    const road = builder.querySelector("[data-action=build-road]");
+    new MutationObserver(() => road.setAttribute("aria-pressed", builder.dataset.road))
+      .observe(builder, { attributes: true, attributeFilter: ["data-road"] });
+    const tower = builder.querySelector("[data-action=up-tower]");
+    new MutationObserver(() => {
+      tower.textContent = builder.dataset.tower;
+      tower.disabled = builder.dataset.towerOpen !== "true";
+    }).observe(builder, { attributes: true, attributeFilter: ["data-tower", "data-tower-open"] });
+    function showStock() {
+      road.hidden = decorations !== "ground";
+      tower.hidden = decorations !== "water";
+      for (const button of builder.querySelectorAll("[data-action^=rotate], [data-action=copy]")) button.hidden = decorations === "water";
+      for (const tab of kinds) tab.setAttribute("aria-pressed", tab.dataset.kind === decorations);
+      for (const piece of stock.children) {
+        piece.hidden = piece.dataset.decor !== decorations;
+        piece.classList.toggle("dear", Number(piece.dataset.price) > Number(purse.textContent));
+      }
+    }
+    for (const tab of kinds) {
+      tab.addEventListener("click", (event) => {
+        decorations = tab.dataset.kind;
+        showStock();
+        stock.scrollLeft = 0;
+        controls.dataset.command = [...stock.children].find((piece) => !piece.hidden).dataset.action;
+        if (event.detail > 0) canvas.focus({ preventScroll: true });
+      });
+    }
+    const hands = builder.querySelector(".hands");
+    hands.addEventListener("pointerover", (event) => say(event.target.closest("button[data-action]")));
+    hands.addEventListener("pointerleave", () => say());
+    // Buildings and boats belong to the Town editor: it opens on the one that was pressed.
+    new MutationObserver((records) => {
+      if (records.some((record) => record.attributeName === "data-hover")) say();
+      builder.querySelector("[data-action=undo]").disabled = builder.dataset.undo !== "true";
+      const pick = builder.dataset.town;
+      if (pick && records.some((record) => record.attributeName === "data-town")) {
+        document.querySelector("#town-overlay-frame").src = `./workspace/?embed&pick=${pick}#town`;
+        document.querySelector("#town-overlay").hidden = false;
+      }
+    }).observe(builder, { attributes: true, attributeFilter: ["data-hover", "data-undo", "data-town"] });
+    stock.addEventListener("pointerover", (event) => say(event.target.closest("button")));
+    stock.addEventListener("pointerleave", () => say());
+    stock.addEventListener("focusin", (event) => say(event.target));
+    stock.addEventListener("wheel", (event) => {
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      event.preventDefault();
+      stock.scrollLeft += event.deltaY;
+    }, { passive: false });
+    new MutationObserver((records) => {
+      if (records.some((record) => record.attributeName === "data-catalogue")) {
+        stock.replaceChildren(...JSON.parse(builder.dataset.catalogue).map(([action, name, picture, price, decor]) => {
+          const piece = document.createElement("button");
+          piece.type = "button";
+          piece.dataset.action = action;
+          piece.dataset.price = price;
+          piece.dataset.decor = decor;
+          piece.setAttribute("aria-label", price ? `${name} · ${price} coins` : name);
+          const art = document.createElement("img");
+          art.src = `assets/farm/ui/build/${picture}.webp`;
+          art.alt = "";
+          art.draggable = false;
+          piece.append(art);
+          if (price) {
+            const cost = document.createElement("span");
+            cost.className = "count";
+            cost.textContent = price;
+            piece.append(cost);
+          }
+          return piece;
+        }));
+      }
+      // Choosing with [ and ] can cross into the other kind.
+      const chosen = stock.querySelector(`[data-action="${builder.dataset.chosen}"]`);
+      if (chosen && builder.dataset.chosen !== held) decorations = chosen.dataset.decor;
+      held = builder.dataset.chosen;
+      for (const piece of stock.children) piece.setAttribute("aria-pressed", piece === chosen);
+      for (const tool of ["select", "clear"]) builder.querySelector(`[data-action=build-${tool}]`).setAttribute("aria-pressed", held === `build-${tool}`);
+      showStock();
+      chosen?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      say();
+    }).observe(builder, { attributes: true, attributeFilter: ["data-catalogue", "data-chosen"] });
+    new MutationObserver(showStock).observe(purse, { childList: true });
+    const decor = controls.querySelector("#farm-decor");
+    const tabs = decor.querySelector(".tabs");
+    const pieces = decor.querySelector(".pieces");
+    let kind = 2;
+    function showKind() {
+      [...tabs.children].forEach((tab, index) => tab.setAttribute("aria-pressed", index === kind));
+      for (const piece of pieces.children) piece.hidden = Number(piece.dataset.kind) !== kind;
+      pieces.scrollTop = 0;
+    }
+    new MutationObserver((records) => {
+      if (records.some((record) => record.attributeName === "data-catalogue")) {
+        const [names, list] = JSON.parse(decor.dataset.catalogue);
+        const button = (label) => {
+          const made = document.createElement("button");
+          made.type = "button";
+          made.textContent = label;
+          return made;
+        };
+        tabs.replaceChildren(...names.map((name, index) => {
+          const tab = button(name);
+          tab.addEventListener("click", () => { kind = index; showKind(); });
+          return tab;
+        }));
+        pieces.replaceChildren(...list.map(([action, name, group, picture]) => {
+          const piece = button(name);
+          const source = new URL(`assets/farm/ui/build/${picture}.webp`, document.baseURI);
+          piece.style.setProperty("--art", `url("${source.href}")`);
+          piece.dataset.action = action;
+          piece.dataset.kind = group;
+          return piece;
+        }));
+        showKind();
+      }
+      const chosen = (decor.dataset.chosen ?? "").split(" ");
+      for (const piece of pieces.children) {
+        piece.setAttribute("aria-pressed", chosen.includes(piece.dataset.action));
+      }
+    }).observe(decor, { attributes: true, attributeFilter: ["data-catalogue", "data-chosen"] });
+    // Each kind of fish in the basket, as a slot to pick it from.
+    const kitchen = controls.querySelector("#farm-kitchen");
+    const larder = kitchen.querySelector(".slots");
+    let stocked;
+    function paintKitchen() {
+      if (kitchen.dataset.fish !== stocked) {
+        stocked = kitchen.dataset.fish;
+        larder.replaceChildren(...(stocked ?? "").split("|").filter(Boolean).map(line => {
+          const [kind, count, name] = line.split(":");
+          const slot = document.createElement("button");
+          const art = document.createElement("i");
+          const total = document.createElement("b");
+          slot.type = "button";
+          slot.dataset.action = `cook-fish-${kind}`;
+          slot.setAttribute("aria-label", `${name} ×${count}`);
+          slot.title = name;
+          art.style.backgroundPosition = `${kind % 8 * 100 / 7}% ${Math.floor(kind / 8) * 20}%`;
+          total.textContent = count;
+          slot.append(art, total);
+          return slot;
+        }));
+      }
+      for (const slot of larder.children) slot.setAttribute("aria-pressed", slot.dataset.action === `cook-fish-${kitchen.dataset.picked}`);
+      kitchen.querySelector("#cook-soup").setAttribute("aria-disabled", kitchen.dataset.water !== "true");
+    }
+    new MutationObserver(paintKitchen).observe(kitchen, { attributes: true, attributeFilter: ["data-fish", "data-picked", "data-water"] });
+    // Holding the dial fans the coals.
+    const bellows = controls.querySelector("#cook-game > button");
+    bellows.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      bellows.setPointerCapture(event.pointerId);
+      controls.dataset.hold = "";
+    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+      bellows.addEventListener(type, () => delete controls.dataset.hold);
+    }
+    bellows.addEventListener("contextmenu", event => event.preventDefault());
+    // F is held to throw farther and to reel, so its button acts as soon as it is pressed.
+    const forage = controls.querySelector("[data-action=forage]");
+    const helm = controls.querySelector("#helm");
+    const pilot = helm.querySelector("[data-action=pilot]");
+    new MutationObserver(() => pilot.setAttribute("aria-pressed", helm.dataset.pilot))
+      .observe(helm, { attributes: true, attributeFilter: ["data-pilot"] });
+    // Drag round the wheel to steer; letting go eases the rudder back.
+    const wheel = helm.querySelector("#wheel");
+    let grabbed = null;
+    const bearing = event => {
+      const box = wheel.getBoundingClientRect();
+      return Math.atan2(event.clientY - box.y - box.height / 2, event.clientX - box.x - box.width / 2);
+    };
+    const release = () => { grabbed = null; delete helm.dataset.steer; };
+    wheel.addEventListener("pointerdown", event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      wheel.setPointerCapture(event.pointerId);
+      grabbed = bearing(event);
+    });
+    wheel.addEventListener("pointermove", event => {
+      if (grabbed === null) return;
+      const turned = Math.atan2(Math.sin(bearing(event) - grabbed), Math.cos(bearing(event) - grabbed));
+      helm.dataset.steer = Math.max(-1, Math.min(1, -turned / (Math.PI / 3))).toFixed(2);
+    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture", "blur", "keyup"]) wheel.addEventListener(type, release);
+    wheel.addEventListener("keydown", event => {
+      const turn = { ArrowLeft: 1, ArrowRight: -1 }[event.code];
+      if (!turn) return;
+      event.preventDefault();
+      helm.dataset.steer = turn;
+    });
+    // The ring is held just like the Fish button.
+    for (const held of [forage, fishGame]) {
+      held.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        held.setPointerCapture(event.pointerId);
+        controls.dataset.hold = "";
+        controls.dataset.command = "forage";
+      });
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        held.addEventListener(type, () => delete controls.dataset.hold);
+      }
+      held.addEventListener("contextmenu", event => event.preventDefault());
+    }
+    // The breeding bench: crush, warm, dust. Each is worked by hand and scored.
+    const craft = controls.querySelector("#farm-craft");
+    {
+      const work = craft.querySelector("#craft-work"), leave = craft.querySelector("#craft-leave");
+      const blooms = [...craft.querySelectorAll(".bloom")];
+      const bar = craft.querySelector(".progress i");
+      const NAMES = { crush: "Crush the pollen", warm: "Keep it warm", dust: "Dust the open flowers", done: "" };
+      let stage, scores, started, last, held = false, frame = 0;
+      let strikes, heat, inBand, ripe, ripeSince, tries, hits;
+      const gauge = () => craft.querySelector(`[data-stage=${stage}] .gauge`);
+      const enter = next => {
+        stage = next;
+        started = last = performance.now();
+        held = false;
+        for (const part of craft.querySelectorAll(".stage")) part.hidden = part.dataset.stage !== next;
+        craft.querySelector("#craft-step").textContent = NAMES[next];
+        bar.style.width = "0";
+        work.hidden = next === "dust";
+        work.textContent = { crush: "Strike", warm: "Hold to heat", done: "Done" }[next] ?? "";
+        if (next === "crush") strikes = [];
+        if (next === "warm") { heat = 0.2; inBand = 0; }
+        if (next === "dust") { tries = hits = 0; ripe = -1; ripen(); }
+        (work.hidden ? craft : work).focus({ preventScroll: true });
+      };
+      const finish = score => {
+        scores.push(Math.max(0, Math.min(1, score)));
+        if (stage === "crush") enter("warm");
+        else if (stage === "warm") enter("dust");
+        else {
+          const total = Math.round(scores.reduce((a, b) => a + b) / scores.length * 100);
+          enter("done");
+          craft.querySelector("#craft-result").textContent =
+            total < 30 ? `Spoiled · ${total}` : `${total < 60 ? "Fair" : total < 85 ? "Fine" : "Superb"} cross · ${total}`;
+          craft.dataset.score = total;
+        }
+      };
+      function ripen() {
+        for (const bloom of blooms) bloom.removeAttribute("data-ripe");
+        if (tries === 6) return finish(hits / 6);
+        ripe = (ripe + 1 + Math.floor(Math.random() * 4)) % 5;
+        blooms[ripe].setAttribute("data-ripe", "");
+        ripeSince = performance.now();
+        bar.style.width = `${tries / 6 * 100}%`;
+      }
+      const brush = index => {
+        if (stage !== "dust") return;
+        if (index === ripe) hits++;
+        tries++;
+        ripen();
+      };
+      const mark = () => (Math.sin((performance.now() - started) / 260) + 1) / 2;
+      const strike = () => {
+        strikes.push(Math.max(0, 1 - Math.abs(mark() - 0.5) / 0.35));
+        bar.style.width = `${strikes.length / 3 * 100}%`;
+        if (strikes.length === 3) finish(strikes.reduce((a, b) => a + b) / 3);
+      };
+      const tick = now => {
+        const step = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        if (stage === "crush") gauge().style.setProperty("--at", mark());
+        if (stage === "warm") {
+          heat = Math.max(0, Math.min(1, heat + (held ? 0.55 : -0.4) * step));
+          if (heat > 0.45 && heat < 0.75) inBand += step;
+          gauge().style.setProperty("--at", heat);
+          const spent = (now - started) / 6000;
+          bar.style.width = `${Math.min(1, spent) * 100}%`;
+          // A second or so goes to bringing it up, so that much is forgiven.
+          if (spent >= 1) finish(inBand / 4.5);
+        }
+        if (stage === "dust" && now - ripeSince > 1100) { tries++; ripen(); }
+        frame = craft.hidden ? 0 : requestAnimationFrame(tick);
+      };
+      const press = () => {
+        if (stage === "crush") strike();
+        else if (stage === "warm") held = true;
+        else if (stage === "done") controls.dataset.command = `lab-brew-${craft.dataset.score}`;
+      };
+      work.addEventListener("pointerdown", event => { if (stage !== "done") { event.preventDefault(); press(); } });
+      work.addEventListener("click", event => { if (stage === "done") press(); event.stopPropagation(); });
+      for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => held = false);
+      blooms.forEach((bloom, i) => {
+        bloom.addEventListener("pointerdown", event => {
+          event.preventDefault();
+          bloom.releasePointerCapture(event.pointerId);
+          brush(i);
+        });
+        // A finger or button held down sweeps from flower to flower.
+        bloom.addEventListener("pointerenter", event => { if (event.buttons && i === ripe) brush(i); });
+      });
+      leave.addEventListener("click", () => controls.dataset.command = "lab-abandon");
+      craft.addEventListener("keydown", event => {
+        event.stopPropagation();
+        if (event.code === "Escape" && stage !== "done") leave.click();
+        const digit = /^(?:Digit|Numpad)([1-5])$/.exec(event.code);
+        if (digit && !event.repeat) brush(digit[1] - 1);
+        if ((event.code === "Space" || event.code === "Enter") && event.target !== leave) {
+          event.preventDefault();
+          if (!event.repeat) press();
+        }
+      });
+      craft.addEventListener("keyup", event => { if (event.code === "Space" || event.code === "Enter") held = false; });
+      let open = false;
+      new MutationObserver(() => {
+        // The game may set the same value again; only a change starts or ends a craft.
+        if (open !== craft.hidden) return;
+        open = !craft.hidden;
+        // The top layer, so the bar it sits in cannot box it in.
+        craft.togglePopover(open);
+        if (craft.hidden) {
+          cancelAnimationFrame(frame);
+          canvas.focus({ preventScroll: true });
+          return;
+        }
+        scores = [];
+        enter("crush");
+        frame = requestAnimationFrame(tick);
+      }).observe(craft, { attributes: true, attributeFilter: ["hidden"] });
+    }
+    controls.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-action]");
+      if (!button || ((button === forage || button === fishGame) && event.detail > 0)) return;
+      if (settings.contains(button)) settings.hidden = true;
+      controls.dataset.command = button.dataset.action;
+      if (event.detail > 0 && !shop.contains(button) && !button.closest(".bag-panel")) canvas.focus({ preventScroll: true });
+    });
+
+    try {
+      if (!document.createElement("canvas").getContext("webgl2")) {
+        status.textContent = "WebGL 2 is unavailable. Enable graphics acceleration or try another browser.";
+      } else {
+        const { default: start } = await import("./pkg/bevy_horde.js");
+        await start();
+        status.hidden = true;
+      }
+    } catch (error) {
+      console.error(error);
+      status.textContent = "The orchard farm could not load. Reload the page to try again.";
+    }
+  </script>
+</body>
+</html>

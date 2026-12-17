@@ -1,0 +1,3 @@
+- insert:
+    - id: tripo-prompt-helper
+      name: '@local/tripo-prompt-helper'
