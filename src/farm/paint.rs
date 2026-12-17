@@ -27,21 +27,46 @@ pub(crate) enum Tile {
     Cobble,
     Brick,
     Planks,
+    /// Diamond quarry tiles inside a black and cream border.
+    Terracotta,
+    Victorian,
+    /// Brick laid along the way, between granite setts.
+    EdgedBrick,
+    Herringbone,
+    Marble,
+    LogRounds,
+    SteppingStones,
+    Sleepers,
+    Decking,
+    CrazyPaving,
+    Slate,
 }
 
 impl Tile {
-    pub(super) const ALL: [Self; 11] = [
+    /// In the order of the build bar: the ground, then paths from humblest to grandest.
+    pub(crate) const ALL: [Self; 22] = [
         Self::Dirt,
-        Self::Stone,
         Self::Gravel,
+        Self::Sand,
         Self::Grass,
         Self::Meadow,
         Self::Clover,
         Self::LongGrass,
-        Self::Sand,
+        Self::LogRounds,
+        Self::Planks,
+        Self::Sleepers,
+        Self::Decking,
+        Self::SteppingStones,
+        Self::Stone,
+        Self::CrazyPaving,
         Self::Cobble,
         Self::Brick,
-        Self::Planks,
+        Self::Herringbone,
+        Self::EdgedBrick,
+        Self::Slate,
+        Self::Terracotta,
+        Self::Victorian,
+        Self::Marble,
     ];
 
     /// Whether grass still grows on it.
@@ -65,6 +90,17 @@ impl Tile {
             Self::Cobble => "Cobblestone",
             Self::Brick => "Brick",
             Self::Planks => "Boardwalk",
+            Self::Terracotta => "Terracotta, diamond border",
+            Self::Victorian => "Victorian chequer",
+            Self::EdgedBrick => "Sett-edged brick",
+            Self::Herringbone => "Herringbone brick",
+            Self::Marble => "Marble",
+            Self::LogRounds => "Log rounds",
+            Self::SteppingStones => "Stepping stones",
+            Self::Sleepers => "Sleeper path",
+            Self::Decking => "Framed decking",
+            Self::CrazyPaving => "Crazy paving",
+            Self::Slate => "Slate with stone edge",
         }
     }
 
@@ -81,6 +117,17 @@ impl Tile {
             Self::Cobble => "ground-cobble",
             Self::Brick => "ground-brick",
             Self::Planks => "ground-planks",
+            Self::Terracotta => "ground-terracotta",
+            Self::Victorian => "ground-victorian",
+            Self::EdgedBrick => "ground-edged-brick",
+            Self::Herringbone => "ground-herringbone",
+            Self::Marble => "ground-marble",
+            Self::LogRounds => "ground-log-rounds",
+            Self::SteppingStones => "ground-stepping-stones",
+            Self::Sleepers => "ground-sleepers",
+            Self::Decking => "ground-decking",
+            Self::CrazyPaving => "ground-crazy-paving",
+            Self::Slate => "ground-slate",
         }
     }
 }
@@ -170,7 +217,7 @@ impl Painted {
     /// The brushed surface at `at`. Its outline runs through the middles of the hexes' sides,
     /// so a brushed row has straight edges: by each point where three hexes meet, two of
     /// a kind outvote the third.
-    fn surface(&self, at: Vec2) -> Option<Tile> {
+    pub(crate) fn surface(&self, at: Vec2) -> Option<Tile> {
         let at = at - PLOT_ORIGIN;
         let cell = hex::cell_at(at);
         let from = at - hex::center(cell);

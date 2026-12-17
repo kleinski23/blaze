@@ -1478,6 +1478,7 @@ fn catalogue() -> Vec<(String, &'static str, &'static str, u32, &'static str)> {
             }
             let tab = match choice {
                 Choice::Decor(item) if item.of_town() => "town",
+                Choice::Decor(item) if item.of_lights() => "lights",
                 Choice::Decor(item) if item.of_camp() => "camp",
                 Choice::Decor(item) if item.tier_tab().is_some() => {
                     item.tier_tab().unwrap_or_default()
