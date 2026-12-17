@@ -5,8 +5,8 @@ use bevy::{prelude::*, window::PrimaryWindow};
 use super::diving::FLOOR;
 use super::{
     Command, FIELD_BEDS, Farm, Obstacle, PLOT_ORIGIN, Site, bed_top, cape_at, coop, dock_at,
-    farmhouse_at, hex, horizontal, house_at, lighthouse_at, moored, plot_at, plot_center, raised,
-    shop, stand_at, tower_at, work,
+    farmhouse_at, grid, horizontal, house_at, lighthouse_at, moored, plot_at, plot_center, plots,
+    raised, shop, stand_at, tower_at, work,
 };
 use crate::{character::Player, visual::Seat, world::YardCamera};
 
@@ -118,7 +118,7 @@ pub(super) fn entry(ray: Ray3d, center: Vec2, half: Vec2, height: f32) -> Option
 
 /// Ground hexes continue the garden's grid across the farm.
 fn tile(at: Vec2) -> Vec2 {
-    PLOT_ORIGIN + hex::center(hex::cell_at(at - PLOT_ORIGIN))
+    PLOT_ORIGIN + grid::center(grid::cell_at(at - PLOT_ORIGIN))
 }
 
 /// The nearest bench under the pointer, and how far along the ray it is.
@@ -168,7 +168,11 @@ pub(super) fn pick<'a>(
         .into_iter()
         .filter_map(|height| {
             let (distance, at) = level(height)?;
-            let bed = plot_at(at)?;
+            let bed = if height > bed_top(0) {
+                plot_at(at)?
+            } else {
+                plots::bed_under(at)?
+            };
             (farm.has_bed(bed) && raised(bed) == (height > bed_top(0)))
                 .then_some((distance, Pick::Bed(bed)))
         });
@@ -247,32 +251,25 @@ pub(crate) fn spawn_markers(
     };
     let wash = tint(Color::srgba(0.45, 0.86, 0.36, 0.25));
     let bar = meshes.add(Cuboid::new(0.57, 0.012, 0.055));
-    // A six-sided disc, turned so that its points face north and south.
-    let hexagon = meshes.add(
-        Cylinder::new(0.43 * 2.0 / 3f32.sqrt(), 0.006)
-            .mesh()
-            .resolution(6),
-    );
+    let square = meshes.add(Cuboid::new(0.82, 0.006, 0.74));
     for marker in [Marker::Hover, Marker::Goal] {
         commands
             .spawn((marker, Transform::IDENTITY, Visibility::Hidden))
             .with_children(|root| {
-                for side in hex::SIDES {
+                for side in [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y] {
                     let turn = Quat::from_rotation_y(side.x.atan2(side.y));
                     root.spawn((
                         Edge,
                         Mesh3d(bar.clone()),
                         MeshMaterial3d(paint.go.clone()),
-                        Transform::from_translation(turn * Vec3::Z * 0.47).with_rotation(turn),
+                        Transform::from_translation(turn * Vec3::Z * 0.42).with_rotation(turn),
                     ));
                 }
                 if marker == Marker::Goal {
                     root.spawn((
-                        Mesh3d(hexagon.clone()),
+                        Mesh3d(square.clone()),
                         MeshMaterial3d(wash.clone()),
-                        Transform::from_rotation(Quat::from_rotation_y(
-                            std::f32::consts::FRAC_PI_6,
-                        )),
+                        Transform::IDENTITY,
                     ));
                 }
             });
@@ -280,11 +277,11 @@ pub(crate) fn spawn_markers(
     commands.insert_resource(paint);
 }
 
-/// Middle and size of the hex that marks `pick`.
+/// Middle and size of the square that marks `pick`.
 fn frame(farm: &Farm, pick: Pick) -> (Vec3, Vec2) {
     let (at, height, size) = match pick {
         Pick::Bed(bed) => (
-            plot_center(bed),
+            plots::spot(bed),
             bed_top(bed) + if raised(bed) { 0.11 } else { 0.035 },
             Vec2::splat(0.86),
         ),
@@ -396,9 +393,10 @@ impl Farm {
         match pick {
             Pick::Bed(bed) => {
                 self.use_of(bed).is_ok()
-                    && hex::SIDES
-                        .into_iter()
-                        .any(|side| self.walkable(plot_center(bed) + side * work::REACH))
+                    && (0..8).any(|way| {
+                        let off = grid::run(way).normalize() * work::REACH;
+                        self.walkable(plot_center(bed) + off)
+                    })
             }
             Pick::Place(_) | Pick::Bench { .. } => true,
             Pick::Ground(at) => self.walkable(at),

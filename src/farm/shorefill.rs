@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use bevy::prelude::*;
 
-use super::{Farm, PLOT_ORIGIN, coast, hex, rockshelf, shore::WATER_LEVEL};
+use super::{Farm, PLOT_ORIGIN, coast, grid, rockshelf, shore::WATER_LEVEL};
 use crate::{
     visual,
     world::sculpt::{self, Sculpt},
@@ -16,7 +16,7 @@ use crate::{
 pub(crate) struct Fill;
 
 fn water(sculpt: &Sculpt, cell: IVec2) -> bool {
-    let at = PLOT_ORIGIN + hex::center(cell);
+    let at = PLOT_ORIGIN + grid::center(cell);
     match sculpt.level(cell) {
         Some(level) => level == sculpt::WATER,
         None => at.x > coast(at.y) - 0.2,
@@ -31,9 +31,9 @@ fn edges(sculpt: &Sculpt) -> Vec<(Vec2, Vec2, u32)> {
     let dry = |cell| sculpt.rock(cell) || !water(sculpt, cell);
     let shaped = sculpt.cells().map(|(cell, _)| cell).chain(sculpt.rocks());
     for cell in shaped {
-        let middle = PLOT_ORIGIN + hex::center(cell);
-        for side in hex::SIDES {
-            let near = hex::cell_at(middle + side * hex::WIDTH - PLOT_ORIGIN);
+        let middle = PLOT_ORIGIN + grid::center(cell);
+        for side in grid::SIDES {
+            let near = grid::cell_at(middle + side * grid::SIZE - PLOT_ORIGIN);
             if dry(cell) == dry(near) {
                 continue;
             }
@@ -46,7 +46,7 @@ fn edges(sculpt: &Sculpt) -> Vec<(Vec2, Vec2, u32)> {
                 let out = if dry(cell) { side } else { -side };
                 let n = (pair.0.wrapping_mul(73) ^ pair.1.wrapping_mul(151) ^ pair.2 * 31 ^ pair.3)
                     .unsigned_abs();
-                edges.push((middle + side * hex::WIDTH * 0.5, out, n));
+                edges.push((middle + side * grid::SIZE * 0.5, out, n));
             }
         }
     }
@@ -75,7 +75,7 @@ pub(crate) fn shorefill(
     // Stacked boulders grow one shelf between them.
     let footings: Vec<_> = shown
         .rocks()
-        .map(|cell| (PLOT_ORIGIN + hex::center(cell), hex::WIDTH * 0.66))
+        .map(|cell| (PLOT_ORIGIN + grid::center(cell), grid::WIDTH * 0.66))
         .collect();
     rockshelf::spawn(&mut commands, &assets, &mut meshes, &mut materials, root, &footings);
     let mut model = |path: &str, at: Vec3, size: Vec3, turn: f32| {

@@ -148,9 +148,7 @@ pub(crate) fn sync_soil(
     }
     state.resize_with(BEDS, Surface::default);
     for (i, (plot, surface)) in farm.plots.iter().zip(state.iter_mut()).enumerate() {
-        let visible = farm.has_bed(i)
-            && plot.obstacle.is_none()
-            && (plot.tilled || (i < LEGACY_BEDS && !plot.bare));
+        let visible = plots::soiled(&farm, i);
         let color = usize::from(plot.tilled) + usize::from(plot.watered());
         if let Some((entity, old, mulch)) = surface.active {
             if visible && old == color && mulch == plot.mulched {
@@ -162,7 +160,7 @@ pub(crate) fn sync_soil(
         if !visible {
             continue;
         }
-        let at = plot_center(i);
+        let at = plots::spot(i);
         let fit = if raised(i) { 0.82 } else { 1. };
         let (rough, turned) = &soils.patches[i % BASE_BEDS];
         let entity = commands
@@ -193,29 +191,17 @@ pub(crate) fn spawn(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut waters: ResMut<Assets<shore::Water>>,
 ) {
-    commands.spawn((
-        Layer::Grid,
-        Mesh3d(meshes.add(build::grid())),
-        MeshMaterial3d(materials.add(StandardMaterial {
-            base_color: Color::srgba(1., 0.89, 0.59, 0.45),
-            unlit: true,
-            alpha_mode: AlphaMode::Blend,
-            cull_mode: None,
-            ..default()
-        })),
-        bevy::light::NotShadowCaster,
-        Visibility::Hidden,
-    ));
-    let farmland = (0..BEDS)
-        .filter(|i| !raised(*i))
-        .map(|i| (plot_center(i), if i < LEGACY_BEDS { 0.09 } else { 0.06 }));
+    let farmland = build::slabs((0..plots::COUNT).map(plots::middle), plots::HALF, 0.09);
     let lanes = build::lanes();
     let lanes = lanes
         .into_iter()
-        .map(|cell| (PLOT_ORIGIN + hex::center(cell), 0.06));
+        .map(|cell| PLOT_ORIGIN + grid::center(cell));
     for (mesh, color) in [
-        (build::zone(farmland), Color::srgba(0.86, 0.56, 0.22, 0.26)),
-        (build::zone(lanes), Color::srgba(0.30, 0.62, 0.86, 0.38)),
+        (farmland, Color::srgba(0.86, 0.56, 0.22, 0.26)),
+        (
+            build::slabs(lanes, grid::SIZE * 0.47, 0.06),
+            Color::srgba(0.30, 0.62, 0.86, 0.38),
+        ),
     ] {
         commands.spawn((
             Layer::Grid,
@@ -318,21 +304,17 @@ pub(crate) fn spawn(
                 Piece::new(Bevel, at, size, color).turned(turn),
             );
         };
-        // Three boards laid across one another make the six-sided floor.
-        let face = std::f32::consts::FRAC_PI_3;
-        for third in 0..3 {
-            let turn = third as f32 * face;
-            board(turn, (0., 0.28, 0.), (0.82, 0.055, 0.47), wood);
-        }
-        for side in 0..6 {
+        board(0.0, (0., 0.28, 0.), (0.82, 0.055, 0.78), wood);
+        let face = std::f32::consts::FRAC_PI_2;
+        for side in 0..4 {
             let turn = side as f32 * face;
             for (course, color) in [(0.34, wood), (0.417, trim), (0.494, wood)] {
-                board(turn, (0.40, course, 0.0), (0.05, 0.072, 0.46), color);
+                board(turn, (0.40, course, 0.0), (0.05, 0.072, 0.82), color);
             }
             // A post in the corner between this side and the next.
             let corner = turn + face * 0.5;
-            board(corner, (0.462, 0.27, 0.0), (0.085, 0.54, 0.085), wood);
-            board(corner, (0.462, 0.554, 0.0), (0.10, 0.028, 0.10), trim);
+            board(corner, (0.566, 0.27, 0.0), (0.085, 0.54, 0.085), wood);
+            board(corner, (0.566, 0.554, 0.0), (0.10, 0.028, 0.10), trim);
         }
     }
     clearing::scatter(&farm, &assets, &mut commands);

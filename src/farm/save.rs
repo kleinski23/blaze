@@ -34,6 +34,11 @@ struct Snapshot {
     #[serde(default)]
     hedges: u8,
     #[serde(default)]
+    tiers: super::plots::Tiers,
+    /// Saves from before the square grid are fitted to it on loading.
+    #[serde(default)]
+    square_grid: bool,
+    #[serde(default)]
     meadow: Option<usize>,
     #[serde(default)]
     home: super::home::Home,
@@ -165,6 +170,8 @@ impl Snapshot {
             irrigators: farm.irrigators,
             flowers: farm.flowers,
             hedges: farm.hedges,
+            tiers: farm.tiers,
+            square_grid: true,
             meadow: farm.meadow,
             signs: farm.signs.clone(),
             home: farm.kept_home(),
@@ -216,16 +223,21 @@ impl Snapshot {
         farm.irrigators = self.irrigators;
         farm.flowers = self.flowers;
         farm.hedges = self.hedges;
+        farm.tiers = self.tiers;
         farm.meadow = self.meadow;
         farm.signs = self.signs;
         farm.home = self.home;
         farm.yard = self.yard;
+        farm.yard.regrid(!self.square_grid);
         farm.paint = self.paint;
         farm.sculpt = self.sculpt;
         farm.sculpt.retain_rocks(|cell| {
-            !super::terraform::by_the_piers(super::PLOT_ORIGIN + super::hex::center(cell))
+            !super::terraform::by_the_piers(super::PLOT_ORIGIN + super::grid::center(cell))
         });
         farm.pipes = self.pipes.clamped();
+        if !self.square_grid {
+            farm.join_upright_fences();
+        }
         if !self.trees_planted {
             farm.yard.plant();
         }

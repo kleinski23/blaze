@@ -36,6 +36,7 @@ mod diving;
 mod drying;
 mod effects;
 mod fishing;
+pub(crate) mod grid;
 mod habitat;
 pub(crate) mod hex;
 mod high;
@@ -52,6 +53,7 @@ pub(crate) use paint::{Painted, Tile};
 mod pipes;
 pub(crate) use pipes::{show_pipes, tower as water_tower};
 mod planting;
+mod plots;
 mod pointer;
 pub(crate) mod pond;
 pub(crate) mod port;
@@ -82,6 +84,7 @@ mod sailing;
 pub(crate) use high::come_down;
 use leisure::Leisure;
 pub(crate) use leisure::Spell;
+pub(crate) use plots::show as show_plots;
 pub(crate) use sailing::{Helm, billow, calm, identify_rigging, rig_cloth, trim_sails};
 pub(crate) use scenery::{Rider, sync_soil};
 pub(crate) use smoke::{
@@ -308,8 +311,8 @@ pub(crate) fn in_field(at: Vec2) -> bool {
     [(CORNER, SIDE), (MEADOW_CORNER, MEADOW_ROWS)]
         .into_iter()
         .any(|(corner, rows)| {
-            let offset = at - PLOT_ORIGIN - hex::center(corner);
-            let span = Vec2::new(23.5 * hex::WIDTH, (rows - 1) as f32 * hex::ROW);
+            let offset = at - PLOT_ORIGIN - grid::center(corner);
+            let span = Vec2::new(23.5 * grid::WIDTH, (rows - 1) as f32 * grid::ROW);
             offset.min_element() >= -1.5 && (span - offset).min_element() >= -1.5
         })
 }
@@ -624,6 +627,7 @@ pub(crate) struct Farm {
         Sculpt,
         pipes::Run,
         Option<(usize, Plot)>,
+        plots::Tiers,
     )>,
     /// Land raised and dug from build mode.
     sculpt: Sculpt,
@@ -641,6 +645,8 @@ pub(crate) struct Farm {
     can: u8,
     /// Irrigators bought and not standing in a bed.
     irrigators: u8,
+    /// How far each field plot has been upgraded.
+    tiers: plots::Tiers,
     /// Wildflowers and hedges bought and not yet planted.
     flowers: u8,
     hedges: u8,
@@ -753,6 +759,7 @@ impl Default for Farm {
             finish: [0, 1],
             flowers: 0,
             hedges: 0,
+            tiers: default(),
             meadow: None,
             can: CAN,
             irrigators: 0,
@@ -908,7 +915,7 @@ impl Farm {
         let (mut message, crop) = plot.action(tool);
         // The hoe takes the ground back from a tile laid on it.
         if !tilled && plot.tilled {
-            let cell = hex::cell_at(plot_center(self.target) - PLOT_ORIGIN);
+            let cell = grid::cell_at(plot_center(self.target) - PLOT_ORIGIN);
             self.paint.clear(cell);
         }
         if let Some(crop) = crop {
@@ -1237,7 +1244,7 @@ impl Farm {
                 near < reach && near < distance(horizontal(from) - center)
             };
             // Slide along whatever is in the way instead of sticking to it.
-            let local = bed_at(hex::cell_at(horizontal(to) - PLOT_ORIGIN));
+            let local = bed_at(grid::cell_at(horizontal(to) - PLOT_ORIGIN));
             let walls = local
                 .into_iter()
                 .flat_map(|bed| std::iter::once(bed).chain(neighbours(bed)));
@@ -1264,12 +1271,17 @@ impl Farm {
                         .any(|(center, radius)| gets_in(|d| d.length(), *center, *radius, *at))
                     && !walls
                         .clone()
-                        .any(|wall| gets_in(hex::reach, wall, THICKET, *at))
+                        .any(|wall| gets_in(grid::reach, wall, THICKET, *at))
             };
             // Along either axis, or along whichever slanted face of a hex is in the way.
             let step = horizontal(to - from);
-            let mut slides = [Vec2::X, Vec2::Y, hex::SIDES[1].perp(), hex::SIDES[2].perp()]
-                .map(|along| along * step.dot(along));
+            let mut slides = [
+                Vec2::X,
+                Vec2::Y,
+                grid::run(1).normalize(),
+                grid::run(3).normalize(),
+            ]
+            .map(|along| along * step.dot(along));
             // The one that gets furthest is tried first.
             slides.sort_by(|a, b| b.length_squared().total_cmp(&a.length_squared()));
             std::iter::once(to)
@@ -1389,23 +1401,12 @@ fn plot_center(index: usize) -> Vec2 {
     let cell = plot_cell(index);
     // A walking gap separates the planters from the dug ground.
     let gap = if raised(index) { -0.15 } else { 0.0 };
-    PLOT_ORIGIN + hex::center(cell) + Vec2::new(gap, 0.0)
+    PLOT_ORIGIN + grid::center(cell) + Vec2::new(gap, 0.0)
 }
 
 /// The beds touching `bed`.
 fn neighbours(bed: usize) -> impl Iterator<Item = usize> + Clone {
-    let cell = plot_cell(bed);
-    let east = cell.y.rem_euclid(2);
-    [
-        (-1, 0),
-        (1, 0),
-        (east - 1, -1),
-        (east, -1),
-        (east - 1, 1),
-        (east, 1),
-    ]
-    .into_iter()
-    .filter_map(move |(x, y)| bed_at(cell + IVec2::new(x, y)))
+    grid::around(plot_cell(bed)).into_iter().filter_map(bed_at)
 }
 
 /// How high a bed's soil stands.
@@ -1419,20 +1420,20 @@ fn bed_top(index: usize) -> f32 {
 }
 
 pub(crate) fn plot_at(point: Vec2) -> Option<usize> {
-    let bed = bed_at(hex::cell_at(point - PLOT_ORIGIN))?;
+    let bed = bed_at(grid::cell_at(point - PLOT_ORIGIN))?;
     std::iter::once(bed)
         .chain(neighbours(bed).filter(|i| raised(*i)))
-        .find(|index| hex::reach(point - plot_center(*index)) <= BED_HALF)
+        .find(|index| grid::reach(point - plot_center(*index)) <= BED_HALF)
 }
 
 /// Signed distance in metres from nearby worked soil, including the field's outer edge.
 pub(crate) fn worked_edge(point: Vec2, worked: impl Fn(usize) -> bool) -> f32 {
-    let cell = hex::cell_at(point - PLOT_ORIGIN);
+    let cell = grid::cell_at(point - PLOT_ORIGIN);
     std::iter::once(cell)
-        .chain((0..6).map(|side| hex::beside(cell, side)))
+        .chain(grid::around(cell))
         .filter_map(bed_at)
         .filter(|&bed| worked(bed))
-        .map(|bed| hex::reach(point - plot_center(bed)) - BED_HALF)
+        .map(|bed| grid::reach(point - plot_center(bed)) - BED_HALF)
         .fold(f32::INFINITY, f32::min)
 }
 
@@ -3268,14 +3269,14 @@ mod tests {
     }
 
     #[test]
-    fn an_irrigator_waters_the_hexes_around_it_until_lifted() {
+    fn an_irrigator_waters_the_cells_around_it_until_lifted() {
         let mut farm = Farm {
             irrigators: 1,
             tool: Tool::index(Tool::Irrigator),
             ..default()
         };
         let beside: Vec<_> = neighbours(4).collect();
-        assert_eq!(beside.len(), 6);
+        assert_eq!(beside.len(), 8);
         farm.plots[beside[0]] = Plot {
             tilled: true,
             ..default()

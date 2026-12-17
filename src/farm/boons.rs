@@ -27,114 +27,114 @@ fn of_tier(family: &str, tier: u8) -> Option<(u8, u8, &'static str)> {
     let at = usize::from(tier - 1);
     Some(match family {
         "water" => [
-            (WATER, 2, "Waters beds within 2 hexes each morning."),
-            (WATER, 3, "Waters beds within 3 hexes each morning."),
-            (WATER, 4, "Waters beds within 4 hexes each morning."),
+            (WATER, 2, "Waters beds within 2 tiles each morning."),
+            (WATER, 3, "Waters beds within 3 tiles each morning."),
+            (WATER, 4, "Waters beds within 4 tiles each morning."),
         ][at],
         "tide" => [
-            (WATER, 3, "Waters beds within 3 hexes each morning."),
-            (WATER, 5, "Waters beds within 5 hexes each morning."),
-            (WATER, 7, "Waters beds within 7 hexes each morning."),
+            (WATER, 3, "Waters beds within 3 tiles each morning."),
+            (WATER, 5, "Waters beds within 5 tiles each morning."),
+            (WATER, 7, "Waters beds within 7 tiles each morning."),
         ][at],
         "mill" => [
-            (WATER, 4, "Waters beds within 4 hexes each morning."),
-            (WATER, 6, "Waters beds within 6 hexes each morning."),
-            (WATER, 8, "Waters beds within 8 hexes each morning."),
+            (WATER, 4, "Waters beds within 4 tiles each morning."),
+            (WATER, 6, "Waters beds within 6 tiles each morning."),
+            (WATER, 8, "Waters beds within 8 tiles each morning."),
         ][at],
         "lumen" | "press" => [
-            (PREMIUM, 2, "Crops within 2 hexes sell for more."),
-            (PREMIUM, 3, "Crops within 3 hexes sell for more."),
-            (PREMIUM, 4, "Crops within 4 hexes sell for more."),
+            (PREMIUM, 2, "Crops within 2 tiles sell for more."),
+            (PREMIUM, 3, "Crops within 3 tiles sell for more."),
+            (PREMIUM, 4, "Crops within 4 tiles sell for more."),
         ][at],
         "draft" => [
-            (YIELD, 2, "Crops within 2 hexes ripen with one more plant."),
-            (YIELD, 3, "Crops within 3 hexes ripen with one more plant."),
-            (YIELD, 4, "Crops within 4 hexes ripen with one more plant."),
+            (YIELD, 2, "Crops within 2 tiles ripen with one more plant."),
+            (YIELD, 3, "Crops within 3 tiles ripen with one more plant."),
+            (YIELD, 4, "Crops within 4 tiles ripen with one more plant."),
         ][at],
         // Panels and banks look after no bed themselves: they carry power.
         "array" => [
-            (0, 3, "Powers lamps, pumps and fans within 3 hexes."),
-            (0, 4, "Powers lamps, pumps and fans within 4 hexes."),
-            (0, 6, "Powers lamps, pumps and fans within 6 hexes."),
+            (0, 3, "Powers lamps, pumps and fans within 3 tiles."),
+            (0, 4, "Powers lamps, pumps and fans within 4 tiles."),
+            (0, 6, "Powers lamps, pumps and fans within 6 tiles."),
         ][at],
         "bank" => [
-            (0, 2, "Carries solar power 2 hexes further."),
-            (0, 4, "Carries solar power 4 hexes further."),
-            (0, 6, "Carries solar power 6 hexes further."),
+            (0, 2, "Carries solar power 2 tiles further."),
+            (0, 4, "Carries solar power 4 tiles further."),
+            (0, 6, "Carries solar power 6 tiles further."),
         ][at],
         "sunpump" => [
-            (WATER, 3, "Waters beds within 3 hexes each morning."),
-            (WATER, 5, "Waters beds within 5 hexes each morning."),
-            (WATER, 7, "Waters beds within 7 hexes each morning."),
+            (WATER, 3, "Waters beds within 3 tiles each morning."),
+            (WATER, 5, "Waters beds within 5 tiles each morning."),
+            (WATER, 7, "Waters beds within 7 tiles each morning."),
         ][at],
         "sundryer" => [
-            (PREMIUM, 3, "Crops within 3 hexes sell for more."),
-            (PREMIUM, 4, "Crops within 4 hexes sell for more."),
-            (PREMIUM, 5, "Crops within 5 hexes sell for more."),
+            (PREMIUM, 3, "Crops within 3 tiles sell for more."),
+            (PREMIUM, 4, "Crops within 4 tiles sell for more."),
+            (PREMIUM, 5, "Crops within 5 tiles sell for more."),
         ][at],
         "house" => [
-            (DAMP, 2, "Beds within 2 hexes dry half as fast."),
+            (DAMP, 2, "Beds within 2 tiles dry half as fast."),
             (
                 DAMP | SHELTER,
                 3,
-                "Beds within 3 hexes stay damp and sheltered.",
+                "Beds within 3 tiles stay damp and sheltered.",
             ),
             (
                 DAMP | SHELTER | YIELD,
                 3,
-                "Beds within 3 hexes stay damp and yield more.",
+                "Beds within 3 tiles stay damp and yield more.",
             ),
         ][at],
         "atrium" => [
-            (YIELD, 2, "Crops within 2 hexes ripen with one more plant."),
+            (YIELD, 2, "Crops within 2 tiles ripen with one more plant."),
             (
                 YIELD | DAMP,
                 3,
-                "Beds within 3 hexes stay damp and yield more.",
+                "Beds within 3 tiles stay damp and yield more.",
             ),
             (
                 YIELD | DAMP | PREMIUM,
                 4,
-                "Beds within 4 hexes stay damp, yield and sell more.",
+                "Beds within 4 tiles stay damp, yield and sell more.",
             ),
         ][at],
         "cloister" => [
             (
                 SHELTER | DAMP,
                 2,
-                "Beds within 2 hexes stay damp and sheltered.",
+                "Beds within 2 tiles stay damp and sheltered.",
             ),
             (
                 SHELTER | DAMP,
                 3,
-                "Beds within 3 hexes stay damp and sheltered.",
+                "Beds within 3 tiles stay damp and sheltered.",
             ),
             (
                 SHELTER | DAMP,
                 4,
-                "Beds within 4 hexes stay damp and sheltered.",
+                "Beds within 4 tiles stay damp and sheltered.",
             ),
         ][at],
         _ => return None,
     })
 }
 
-/// What a structure of the yard does, how many hexes from itself, and how to say so.
+/// What a structure of the yard does, how many tiles from itself, and how to say so.
 pub(super) fn of(key: &str) -> Option<(u8, u8, &'static str)> {
     if let Some((family, tier)) = tiered(key) {
         return of_tier(family, tier);
     }
     Some(match key {
-        "rain-barrel" | "water-trough" => (WATER, 3, "Waters beds within 3 hexes each morning."),
-        "windmill" => (WATER, 6, "Waters beds within 6 hexes each morning."),
+        "rain-barrel" | "water-trough" => (WATER, 3, "Waters beds within 3 tiles each morning."),
+        "windmill" => (WATER, 6, "Waters beds within 6 tiles each morning."),
         "hay-bales" | "cold-frame" | "wheelbarrow" => {
-            (DAMP, 3, "Beds within 3 hexes dry half as fast.")
+            (DAMP, 3, "Beds within 3 tiles dry half as fast.")
         }
         "beehive" | "compost-bin" | "pumpkin-patch" | "tool-rack" => {
-            (YIELD, 3, "Crops within 3 hexes ripen with one more plant.")
+            (YIELD, 3, "Crops within 3 tiles ripen with one more plant.")
         }
         "scarecrow" | "birdhouse" | "milk-churns" | "farm-cart" | "firewood-stack" => {
-            (PREMIUM, 3, "Crops within 3 hexes sell for more.")
+            (PREMIUM, 3, "Crops within 3 tiles sell for more.")
         }
         _ => return None,
     })
@@ -143,14 +143,14 @@ pub(super) fn of(key: &str) -> Option<(u8, u8, &'static str)> {
 /// How much further a lamp, pump or fan reaches on solar power.
 const BOOST: u8 = 2;
 
-/// Every hex within `reach` steps of `cells`.
+/// Every tile within `reach` steps of `cells`.
 fn around(cells: Vec<IVec2>, reach: u8) -> HashSet<IVec2> {
     let mut seen: HashSet<IVec2> = cells.iter().copied().collect();
     let mut edge = cells;
     for _ in 0..reach {
         edge = edge
             .into_iter()
-            .flat_map(|cell| (0..6).map(move |side| hex::beside(cell, side)))
+            .flat_map(|cell| grid::around(cell).into_iter())
             .filter(|cell| seen.insert(*cell))
             .collect();
     }
@@ -158,7 +158,7 @@ fn around(cells: Vec<IVec2>, reach: u8) -> HashSet<IVec2> {
 }
 
 impl Farm {
-    /// The hexes solar power reaches: around every array, and on through the battery
+    /// The tiles solar power reaches: around every array, and on through the battery
     /// banks that stand in it.
     pub(super) fn solar_cells(&self) -> HashSet<IVec2> {
         let mut power = HashSet::new();
@@ -216,6 +216,15 @@ impl Farm {
                 Some(build::Kit::Fence) => spread(vec![plot_cell(bed)], 1, SHELTER),
                 Some(build::Kit::Lantern) => spread(vec![plot_cell(bed)], 1, PREMIUM),
                 _ => (),
+            }
+        }
+        for plot in 0..plots::COUNT {
+            let gives = [DAMP, WATER, YIELD]
+                .into_iter()
+                .take(self.tiers.get(plot).into());
+            let gives = gives.fold(0, |all, boon| all | boon);
+            for bed in plots::beds(plot) {
+                boons[bed] |= gives;
             }
         }
         boons

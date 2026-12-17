@@ -33,3 +33,9 @@ Every picture drawn as inline SVG in `web/index.html` is a stand-in. Replace the
 | Arrange bar | Turn left and right, put back, place, remove, undo | `#farm-arrange` |
 | Hotbar | Previous row, next row, add row, remove row | `hotbar-up`, `hotbar-down`, `hotbar-add`, `hotbar-remove` |
 | Town editor | Edit, town, delete | the last three SVGs in the file |
+
+## Build bar pictures
+
+| Picture | Find by |
+|---|---|
+| Plot upgrade (script-drawn stand-in) | `assets/farm/ui/build/plot-upgrade.webp` |
