@@ -2,7 +2,13 @@
 //! built on but never cleared, so it parts around the farmer and makes way for whatever is
 //! dug, set down or paved.
 
+mod snow;
+mod tracks;
+
 use std::collections::HashSet;
+
+pub(crate) use snow::{SnowCover, snow};
+pub(crate) use tracks::Snowpack;
 
 use bevy::{
     asset::RenderAssetUsages,

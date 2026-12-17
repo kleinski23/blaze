@@ -105,24 +105,36 @@ pub(crate) fn float(time: Res<Time>, mut floating: Query<&mut Transform, With<Fl
 /// How far the whole waterfront has been carried out to sea, for more ground behind it.
 pub(super) const GAIN: f32 = 8.0;
 
+/// The run of the coast before its small wander: nearly straight, with long easy swells.
+pub(crate) fn bank(z: f32) -> f32 {
+    let swell: f32 = [(-8.0, 14.0, 0.8), (16.0, 10.0, 0.5), (37.0, 12.0, 0.8)]
+        .into_iter()
+        .map(|(middle, half, out): (f32, f32, f32)| {
+            let t = ((z - middle).abs() / half).min(1.0);
+            out * (0.5 + 0.5 * (t * std::f32::consts::PI).cos())
+        })
+        .sum();
+    5.12 + GAIN + swell
+}
+
 /// Where the land ends, as an x coordinate along the coast.
 pub(crate) fn coast(z: f32) -> f32 {
     let wander = 0.24 * (z * 0.83 + 0.4).sin() + 0.11 * (z * 2.17 + 1.3).sin();
     // Straighten beside the dock so the planks keep their footing.
-    // Rounded headlands push out into the water, clear of the harbour.
-    let headland: f32 = [
-        (-7.0, 6.0, 3.5),
-        (-6.0, 8.0, 1.9),
-        (15.0, 9.0, 2.4),
-        (37.0, 9.0, 1.7),
-    ]
-    .into_iter()
-    .map(|(middle, half, out): (f32, f32, f32)| {
-        let t = ((z - middle).abs() / half).min(1.0);
-        out * (0.5 + 0.5 * (t * std::f32::consts::PI).cos())
+    bank(z) + wander * (((z - dock_at().y).abs() - 0.6) / 1.4).clamp(0.0, 1.0)
+}
+
+/// The pier's lamps and the marina's. Matches `water.wesl`.
+const LAMPS: usize = 6;
+
+/// Where each lantern over the sea hangs.
+fn sea_lamps() -> [Vec4; LAMPS] {
+    let mut heads = super::port::lamp_heads().chain(super::marina::lamp_heads());
+    std::array::from_fn(|_| {
+        heads
+            .next()
+            .map_or(Vec4::ZERO, |(at, _)| at.extend(1.0))
     })
-    .sum();
-    5.12 + GAIN + headland + wander * (((z - dock_at().y).abs() - 0.6) / 1.4).clamp(0.0, 1.0)
 }
 
 #[derive(Asset, TypePath, AsBindGroup, Clone, Default)]
@@ -141,6 +153,9 @@ pub(crate) struct Water {
     /// Piles and rocks to foam against: x, z and radius.
     #[uniform(5)]
     pub(super) posts: [Vec4; super::port::SURF],
+    /// The lanterns over the sea, to be mirrored in it.
+    #[uniform(6)]
+    pub(super) lamps: [Vec4; LAMPS],
 }
 
 impl Material for Water {
@@ -175,6 +190,7 @@ pub(super) fn water(
             Mesh3d(meshes.add(surface())),
             MeshMaterial3d(materials.add(Water {
                 posts: super::port::surf(),
+                lamps: sea_lamps(),
                 ..default()
             })),
         ))

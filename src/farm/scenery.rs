@@ -243,6 +243,7 @@ pub(crate) fn spawn(
     stand(&mut art, &mut commands);
     coop_scene::spawn(&mut commands, &assets, &mut art);
     bunches(&mut art, &mut commands);
+    tideflat::dress(&mut commands, &assets, &mut meshes, &mut materials);
     let wood = Color::srgb(0.36, 0.23, 0.15);
     let trim = Color::srgb(0.64, 0.43, 0.25);
     let leaf = Color::srgb(0.31, 0.50, 0.23);
@@ -1396,7 +1397,9 @@ fn update_web(
         ),
         (
             "farm-boat",
-            !farm.sailing && position.distance(dock_at()) >= 1.25,
+            !farm.sailing
+                && position.distance(dock_at()) >= 1.25
+                && marina::slip_near(position, marina::boarding).is_none(),
         ),
         (
             "farm-next-boat",

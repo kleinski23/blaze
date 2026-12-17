@@ -13,9 +13,11 @@ pub(crate) mod town;
 
 use crate::farm::{Movable, Painted, Site, Sites};
 pub(crate) use fire::Fire;
-pub(crate) use grass::{Meadow, soak, stir, tend};
+pub(crate) use light::{Embers, halo};
+pub(crate) use grass::{Meadow, SnowCover, Snowpack, snow, soak, stir, tend};
 pub(crate) use life::{Sway, flutter, hop, rustle, wildlife};
 pub(crate) use light::{
+    minutes,
     CAMP_OAK, FirePit, GRILL_AT, Glow, POT_AT, StreetLamp, camp_covers, campfire_at, fire_pits,
     hour, in_camp, lantern, street_lamps,
 };

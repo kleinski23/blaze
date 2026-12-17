@@ -1,6 +1,6 @@
 # Snow: falling, piling up, walked through and ploughed
 
-Status: phase 1 (the look) is built; phases 2 to 5 are not.
+Status: phases 1 (look), 2 (depth) and 3 (walking) are built. Phase 4 (shovel and plough) was dropped as not needed; phase 5 is not built.
 
 ## What the player gets
 
@@ -69,7 +69,7 @@ Crops and the economy stay as they are (see Decisions).
 
 ### Footprints
 
-- Stamp at each foot plant, taken from the walk cycle (`gait_phase`), oriented along the heading, alternating left and right.
+- Stamp every stride of ground covered, oriented along the heading, alternating left and right.
 - Deep snow also drags a shallow trough between the prints.
 - Animals and visitors can stamp the same way later.
 
@@ -84,7 +84,7 @@ Crops and the economy stay as they are (see Decisions).
 Each one ships on its own.
 
 1. **Look.** Season switch, snowfall, winter sky and light, whitened ground, roads and grass, rain does not water in winter. No interaction.
-2. **Depth.** The grid, raised snow mesh, gradual piling up, melting when the season is switched off.
+2. **Depth.** Raised snow sheet, gradual piling up, melting when the season is switched off. One depth for the whole map; the per-cell grid arrives with footprints in phase 3, which is the first thing to need it.
 3. **Walking.** Footprints, trails, packed tracks on roads, refilling, slight slow-down.
 4. **Clearing.** Shovel, then plough and banks, saved cleared areas.
 5. **Everything else.** Snow on trees, roofs, fences and props, ice on water edges, then snowballs or building a snowman.

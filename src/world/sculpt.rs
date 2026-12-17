@@ -3,7 +3,7 @@
 //! and two are a cliff.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{
         RwLock,
         atomic::{AtomicBool, Ordering},
@@ -27,25 +27,36 @@ const MOST: usize = 4000;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "Vec<(i16, i16, i8)>", into = "Vec<(i16, i16, i8)>")]
-pub(crate) struct Sculpt(BTreeMap<(i16, i16), i8>);
+pub(crate) struct Sculpt {
+    levels: BTreeMap<(i16, i16), i8>,
+    /// Hexes with a boulder stacked in the water.
+    rocks: BTreeSet<(i16, i16)>,
+}
+
+/// How a boulder is written among the levels, so older saves read as they did.
+const ROCK: i8 = -2;
 
 impl From<Vec<(i16, i16, i8)>> for Sculpt {
     fn from(list: Vec<(i16, i16, i8)>) -> Self {
-        Self(
-            list.into_iter()
-                .take(MOST)
-                .map(|(x, y, level)| ((x, y), level.clamp(WATER, HIGHEST)))
-                .collect(),
-        )
+        let mut sculpt = Self::default();
+        for (x, y, level) in list.into_iter().take(MOST) {
+            if level == ROCK {
+                sculpt.rocks.insert((x, y));
+            } else {
+                sculpt.levels.insert((x, y), level.clamp(WATER, HIGHEST));
+            }
+        }
+        sculpt
     }
 }
 
 impl From<Sculpt> for Vec<(i16, i16, i8)> {
     fn from(sculpt: Sculpt) -> Self {
         sculpt
-            .0
+            .levels
             .into_iter()
             .map(|((x, y), level)| (x, y, level))
+            .chain(sculpt.rocks.into_iter().map(|(x, y)| (x, y, ROCK)))
             .collect()
     }
 }
@@ -76,30 +87,59 @@ fn about(at: Vec2) -> [(IVec2, f32); 3] {
 
 impl Sculpt {
     pub(crate) fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.levels.is_empty() && self.rocks.is_empty()
+    }
+
+    pub(crate) fn rock(&self, cell: IVec2) -> bool {
+        self.rocks.contains(&key(cell))
+    }
+
+    pub(crate) fn rocks(&self) -> impl Iterator<Item = IVec2> + '_ {
+        self.rocks
+            .iter()
+            .map(|&(x, y)| IVec2::new(x.into(), y.into()))
+    }
+
+    /// Stacks or lifts the boulder on a hex. Says whether there was room.
+    /// Takes down every boulder that `keep` turns away.
+    pub(crate) fn retain_rocks(&mut self, keep: impl Fn(IVec2) -> bool) {
+        self.rocks
+            .retain(|&(x, y)| keep(IVec2::new(x.into(), y.into())));
+    }
+
+    pub(crate) fn set_rock(&mut self, cell: IVec2, stacked: bool) -> bool {
+        if !stacked {
+            self.rocks.remove(&key(cell));
+        } else if self.levels.len() + self.rocks.len() < MOST {
+            self.rocks.insert(key(cell));
+        } else {
+            return false;
+        }
+        true
     }
 
     pub(crate) fn level(&self, cell: IVec2) -> Option<i8> {
-        self.0.get(&key(cell)).copied()
+        self.levels.get(&key(cell)).copied()
     }
 
     /// Sets the hex's level, or gives it back to nature. Says whether there was room.
     pub(crate) fn set(&mut self, cell: IVec2, level: Option<i8>) -> bool {
         match level {
-            Some(level) if self.0.len() < MOST || self.0.contains_key(&key(cell)) => {
-                self.0.insert(key(cell), level.clamp(WATER, HIGHEST));
+            Some(level) if self.levels.len() + self.rocks.len() < MOST
+                || self.levels.contains_key(&key(cell)) => {
+                self.levels.insert(key(cell), level.clamp(WATER, HIGHEST));
                 true
             }
             Some(_) => false,
             None => {
-                self.0.remove(&key(cell));
+                self.levels.remove(&key(cell));
                 true
             }
         }
     }
 
     pub(crate) fn cells(&self) -> impl Iterator<Item = (IVec2, i8)> + '_ {
-        self.0
+        self.levels
             .iter()
             .map(|(&(x, y), &level)| (IVec2::new(x.into(), y.into()), level))
     }
@@ -169,7 +209,10 @@ impl Sculpt {
     }
 }
 
-static SHOWN: RwLock<Sculpt> = RwLock::new(Sculpt(BTreeMap::new()));
+static SHOWN: RwLock<Sculpt> = RwLock::new(Sculpt {
+    levels: BTreeMap::new(),
+    rocks: BTreeSet::new(),
+});
 /// Spares the untouched farm a lock at every footstep and blade of grass.
 static ANY: AtomicBool = AtomicBool::new(false);
 
@@ -217,6 +260,11 @@ pub(crate) fn beach(at: Vec2) -> f32 {
     })
 }
 
+/// Whether `at` is on a stacked boulder.
+pub(crate) fn rock(at: Vec2) -> bool {
+    read(false, |shown| shown.rock(hex::cell_at(at - PLOT_ORIGIN)))
+}
+
 /// Whether `at` is in dug water.
 pub(crate) fn wet(at: Vec2) -> bool {
     read(false, |shown| shown.share(at, true) > 0.45)
@@ -245,5 +293,22 @@ mod tests {
         }
         let text = serde_json::to_string(&sculpt).unwrap();
         assert_eq!(serde_json::from_str::<Sculpt>(&text).unwrap(), sculpt);
+    }
+}
+
+#[cfg(test)]
+mod boulder_tests {
+    use super::*;
+
+    #[test]
+    fn boulders_are_saved_beside_the_levels() {
+        let mut sculpt = Sculpt::default();
+        let cell = IVec2::new(20, 3);
+        sculpt.set(cell, Some(WATER));
+        assert!(sculpt.set_rock(cell, true));
+        let list: Vec<(i16, i16, i8)> = sculpt.clone().into();
+        assert_eq!(Sculpt::from(list), sculpt);
+        sculpt.set_rock(cell, false);
+        assert!(!sculpt.rock(cell));
     }
 }

@@ -188,7 +188,7 @@ impl Snapshot {
             fish: farm.fish,
             market: Some(farm.market),
             shop: farm.shop,
-            fleet: farm.fleet,
+            fleet: farm.home_fleet(),
             waters: Some(farm.waters),
             finds: Some(farm.finds),
             wild: farm.wild,
@@ -222,6 +222,9 @@ impl Snapshot {
         farm.yard = self.yard;
         farm.paint = self.paint;
         farm.sculpt = self.sculpt;
+        farm.sculpt.retain_rocks(|cell| {
+            !super::terraform::by_the_piers(super::PLOT_ORIGIN + super::hex::center(cell))
+        });
         farm.pipes = self.pipes.clamped();
         if !self.trees_planted {
             farm.yard.plant();
