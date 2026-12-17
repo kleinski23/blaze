@@ -154,7 +154,7 @@ pub(crate) struct Water {
     #[uniform(5)]
     pub(super) posts: [Vec4; super::port::SURF],
     /// The lanterns over the sea, to be mirrored in it.
-    #[uniform(6)]
+    #[uniform(5)]
     pub(super) lamps: [Vec4; LAMPS],
 }
 
