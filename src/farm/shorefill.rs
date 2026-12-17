@@ -28,8 +28,8 @@ fn water(sculpt: &Sculpt, cell: IVec2) -> bool {
 fn edges(sculpt: &Sculpt) -> Vec<(Vec2, Vec2, u32)> {
     let mut seen = BTreeSet::new();
     let mut edges = Vec::new();
-    let dry = |cell| sculpt.rock(cell) || !water(sculpt, cell);
-    let shaped = sculpt.cells().map(|(cell, _)| cell).chain(sculpt.rocks());
+    let dry = |cell| super::SHOAL && sculpt.rock(cell) || !water(sculpt, cell);
+    let shaped = sculpt.cells().map(|(cell, _)| cell).chain(sculpt.rocks().filter(|_| super::SHOAL));
     for cell in shaped {
         let middle = PLOT_ORIGIN + grid::center(cell);
         for side in grid::SIDES {
@@ -75,6 +75,7 @@ pub(crate) fn shorefill(
     // Stacked boulders grow one shelf between them.
     let footings: Vec<_> = shown
         .rocks()
+        .filter(|_| super::SHOAL)
         .map(|cell| (PLOT_ORIGIN + grid::center(cell), grid::WIDTH * 0.66))
         .collect();
     rockshelf::spawn(&mut commands, &assets, &mut meshes, &mut materials, root, &footings);

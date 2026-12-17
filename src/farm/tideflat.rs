@@ -50,6 +50,15 @@ pub(super) fn low_at(minutes: u32) -> bool {
     (360..720).contains(&minutes) || (1020..1320).contains(&minutes)
 }
 
+/// Every seventh day the sun is eclipsed from noon to two, and the sea draws back.
+pub(crate) fn eclipse(day: u32, minutes: u32) -> bool {
+    day.is_multiple_of(7) && (720..840).contains(&minutes)
+}
+
+fn low(day: u32, minutes: u32) -> bool {
+    low_at(minutes) || eclipse(day, minutes)
+}
+
 fn rocks() -> impl Iterator<Item = (Vec2, f32)> {
     ROCKS
         .into_iter()
@@ -58,7 +67,7 @@ fn rocks() -> impl Iterator<Item = (Vec2, f32)> {
 
 /// Whether `at` is on top of the rocks, whatever the tide.
 pub(super) fn on_rock(at: Vec2) -> bool {
-    rocks().any(|(middle, reach)| at.distance(middle) <= reach - MARGIN)
+    super::SHOAL && rocks().any(|(middle, reach)| at.distance(middle) <= reach - MARGIN)
 }
 
 /// Out over deeper water.
@@ -69,7 +78,7 @@ pub(super) fn far_out(at: Vec2) -> bool {
 /// Whether a hull moving `from` there `to` here runs onto the dry rocks.
 pub(super) fn grounds(from: Vec2, to: Vec2) -> bool {
     let hull = |at: Vec2| rocks().any(|(middle, reach)| at.distance(middle) < reach + 0.6);
-    hull(to) && !hull(from)
+    super::SHOAL && hull(to) && !hull(from)
 }
 
 /// The whole flat, which rises and sinks as one.
@@ -82,6 +91,9 @@ pub(super) fn dress(
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
 ) {
+    if !super::SHOAL {
+        return;
+    }
     let flat = commands
         .spawn((Flat, Transform::default(), Visibility::Inherited))
         .id();
@@ -121,6 +133,7 @@ pub(crate) fn tide(
     time: Res<Time>,
     mut farm: ResMut<Farm>,
     mut morning: Local<Option<(u32, f32)>>,
+    mut eclipsed: Local<bool>,
     mut flats: Query<(&mut Transform, &mut Visibility), With<Flat>>,
     mut players: Query<&mut Transform, (With<crate::character::Player>, Without<Flat>)>,
 ) {
@@ -134,12 +147,19 @@ pub(crate) fn tide(
         }
     };
     let minutes = crate::world::minutes(now - start);
-    let low = low_at(minutes);
+    let low = low(day, minutes);
+    let dark = eclipse(day, minutes);
+    if dark != *eclipsed {
+        *eclipsed = dark;
+        if dark {
+            farm.message = "The sun goes dark. The sea draws back.";
+        }
+    }
     if farm.low_tide != low {
         farm.low_tide = low;
     }
     // A half hour's warning before the sea comes back.
-    let turning = low && !low_at(minutes + 30);
+    let turning = low && !self::low(day, minutes + 30);
     if !farm.sailing {
         for mut player in &mut players {
             let at = Vec2::new(player.translation.x, player.translation.z);
@@ -176,6 +196,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_sun_is_eclipsed_on_every_seventh_day_after_noon() {
+        assert!(eclipse(7, 720) && eclipse(14, 830) && low(7, 800));
+        assert!(!eclipse(6, 720) && !eclipse(7, 840) && !low(6, 800));
+    }
+
+    #[test]
+    #[ignore = "the shoal is hidden"]
     fn the_reef_is_walked_and_fished_only_at_low_tide() {
         let mut farm = Farm::default();
         let shore = ROOT - Vec2::X;

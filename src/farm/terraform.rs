@@ -23,13 +23,13 @@ pub(super) enum Shape {
 }
 
 impl Shape {
-    pub(super) const ALL: [Self; 6] = [
+    /// `Boulder` is left out while the shoal is hidden.
+    pub(super) const ALL: [Self; 5] = [
         Self::Raise,
         Self::Lower,
         Self::Level,
         Self::Water,
         Self::Mountain,
-        Self::Boulder,
     ];
 
     pub(super) fn name(self) -> &'static str {
