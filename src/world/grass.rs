@@ -87,7 +87,12 @@ pub(crate) struct Cleared {
     painted: Painted,
     sites: Sites,
     beds: HashSet<usize>,
+    /// The middles of the yard's ponds, which lie too low for grass to stay out of sight.
+    ponds: Vec<Vec2>,
 }
+
+/// From a yard pond's middle to the outside of its stones.
+const POND_RIM: f32 = 0.95;
 
 struct Field<'a> {
     ground: Ground,
@@ -122,6 +127,7 @@ impl<'a> Field<'a> {
             // A ragged edge where the turf gives way to the beach.
             || past_coast(at.x, at.y) - 6.0 * sculpt::dry(at) > -0.95 + (mottle(at.x * 2.3, at.y * 2.3) - 0.5) * 0.5
             || farm::pond::within(at) > -0.12
+            || self.cleared.ponds.iter().any(|pond| at.distance(*pond) < POND_RIM)
             // Bare sand on a dug shore and on a new beach.
             || sculpt::wet_share(at) > 0.12
             || (past_coast(at.x, at.y) > -0.6 && sculpt::beach(at) > 0.45)
@@ -464,6 +470,13 @@ fn changed_chunks(old: &Cleared, new: &Cleared) -> Vec<Vec2> {
             .map(|&bed| farm::bed_middle(bed))
             .map(|at| (at - 1.0, at + 1.0)),
     );
+    areas.extend(
+        old.ponds
+            .iter()
+            .filter(|pond| !new.ponds.contains(pond))
+            .chain(new.ponds.iter().filter(|pond| !old.ponds.contains(pond)))
+            .map(|&at| (at - POND_RIM, at + POND_RIM)),
+    );
     corners()
         .filter(|&corner| {
             // The sampling grid uses floats and can round past the nominal chunk edge.
@@ -498,6 +511,7 @@ pub(crate) fn tend(
         painted: farm.painted().clone(),
         sites: *farm.sites(),
         beds: farm.groomed_beds().collect(),
+        ponds: farm.yard_ponds().collect(),
     };
     let (dirty, material): (Vec<Vec2>, _) = match drawn.as_ref() {
         None => (
@@ -687,6 +701,10 @@ mod tests {
         let bed = (0..)
             .find(|&bed| field(&cleared).growth(farm::bed_middle(bed)) > 0.0)
             .unwrap();
+        let pond = Vec2::new(-8.0, 24.0);
+        cleared.ponds.push(pond);
+        assert_eq!(field(&cleared).growth(pond + Vec2::X * 0.8), 0.0);
+        assert!(!changed_chunks(&Cleared::default(), &cleared).is_empty());
         cleared.beds.insert(bed);
         assert_eq!(field(&cleared).growth(farm::bed_middle(bed)), 0.0);
         for side in farm::hex::SIDES {

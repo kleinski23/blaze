@@ -346,6 +346,7 @@ pub(crate) fn snow(
             painted: farm.painted().clone(),
             sites: *farm.sites(),
             beds: farm.groomed_beds().collect(),
+            ponds: farm.yard_ponds().collect(),
         };
         let dirty = match &lying.drawn {
             None => corners().collect(),

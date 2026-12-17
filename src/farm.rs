@@ -91,6 +91,7 @@ mod lounge;
 mod shop;
 mod sites;
 mod smoke;
+mod yard_water;
 pub(crate) use boats::{decorate_boat, identify_finishes, paint_boat};
 pub(crate) use lounge::{MIDDLE as LOUNGE, REACH as LOUNGE_REACH, build_lounge};
 pub(crate) use nursery::{build_nursery, dress_nursery, identify_nursery};
@@ -132,6 +133,7 @@ pub(crate) use work::Acting;
 pub(crate) use yard::catalog_model;
 pub(crate) use yard::show as show_yard;
 pub(crate) use yard::{Pole, Strand};
+pub(crate) use yard_water::{YardWater, animate as animate_decor, pour as pour_water};
 
 /// Moving scenery, which a grain fixed in the world would slide across.
 #[derive(Component, Default)]

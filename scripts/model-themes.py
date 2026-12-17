@@ -12,7 +12,7 @@ def tones(name, *colors):
 def dress():
     """The pieces' own paints, made afresh: each build starts from an empty file."""
     winter()
-    global paper, flame, grin, brick, bamboo, thatch, rope, moss, lacquer, sand, water, pumpkin, canvas
+    global paper, flame, grin, brick, bamboo, thatch, rope, moss, lacquer, sand, pumpkin, canvas
     paper = glow("Lit paper", "FFCB7A", 0.7)
     flame = glow("Lit flame", "FF9A2E", 1.8)
     grin = glow("Lit grin", "FFB43C", 1.5)
@@ -23,7 +23,6 @@ def dress():
     moss = tones("Ivy moss", "5F7A36", "718C3E")
     lacquer = material("Vermilion", "C2432B", 0.5)
     sand = material("Raked sand", "D9CCA6")
-    water = material("Still water", "3F6E78", 0.15)
     pumpkin = tones("Pumpkin", "D9781F", "E58A26", "C4661A")
     canvas = tones("Canvas", "2F7F86", "EDE0C0", "D1603D")
 
@@ -232,10 +231,11 @@ def stone_lantern(k):
 def water_basin(k):
     """A low stone basin with a bamboo spout running into it."""
     k.lathe((0.08, 0, 0), [(0, 0.24), (0.1, 0.31), (0.28, 0.3), (0.3, 0.24)], k.stone, 10)
-    k.lathe((0.08, 0.27, 0), [(0, 0.23), (0.015, 0.23)], water, 16)
+    pool(k, (0.08, 0.303, 0), 0.235)
     cane(k, -0.34, -0.1, 0.66, 0.045)
     k.rod((-0.34, 0.56, -0.1), (-0.02, 0.47, -0.02), 0.028, bamboo[2], 7)
-    k.rod((-0.02, 0.45, -0.02), (0.02, 0.29, 0.0), 0.009, water, 5)
+    stream(k, (-0.02, 0.47, -0.02), (0.01, 0.43, -0.01), (0.03, 0.307, 0.0), 0.014)
+    splash(k, (0.03, 0.308, 0.0), 0.12)
     k.rod((-0.1, 0.33, 0.16), (0.34, 0.33, 0.06), 0.016, bamboo[0], 6)
     k.blob((0.34, 0.34, 0.06), (0.055, 0.04, 0.055), bamboo[1], 1, 0)
     for x, z, r in ((0.34, 0.26, 0.11), (-0.22, 0.26, 0.08), (0.36, -0.24, 0.09)):
