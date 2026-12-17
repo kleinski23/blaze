@@ -787,7 +787,7 @@
 #catch-art::before { content:""; position:absolute; z-index:-1; left:50%; top:50%; width:220px; aspect-ratio:1; translate:-50% -50%; pointer-events:none; background:repeating-conic-gradient(color-mix(in srgb,var(--tier) 38%,transparent) 0 9deg,transparent 0 30deg); mask:radial-gradient(closest-side,#000 25%,#0000); animation:turn 14s linear infinite, stamp .5s .15s ease-out; }
 @keyframes turn { to { rotate:1turn; } }
 /* The key that puts it away, once it can. */
-#farm-catch::after { content:"F"; position:absolute; bottom:14px; padding:0 7px; font-size:12px; font-weight:700; line-height:18px; border:1px solid currentColor; border-bottom-width:3px; border-radius:4px; animation:rise .2s 1.6s ease-out both; }
+#farm-catch::after { content:"F"; position:absolute; bottom:10px; padding:0 8px; font-size:13px; font-weight:700; line-height:20px; background:var(--paper); border:1px solid currentColor; border-bottom-width:3px; border-radius:4px; animation:rise .2s 1.6s ease-out both; }
 main:has(#farm-catch:not([hidden])) #yard { animation:thump .35s ease-out; }
 @keyframes thump { 40% { scale:1.025; } }
 #catch-name { font-size:23px; line-height:1.15; animation:rise .3s .4s ease-out both; }
