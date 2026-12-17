@@ -5,13 +5,99 @@
 the footprints in `src/farm/yard.rs`.
 """
 
+from contextlib import contextmanager
+
 
 def paint(name, colour, rough=0.8):
     return material(name, colour, rough)
 
 
-def water():
-    return paint("Pond water", "4FA8C4", 0.12)
+# Water keeps a material of its own, which the game swaps for `yard_water.wesl`. Parts named
+# "Motion ..." are moved by `src/farm/yard_water.rs`.
+
+
+def liquid(kind):
+    colour = {"pool": "4FA8C4", "deep": "23707F", "splash": "DDF2F4", "stream": "A9DCE6"}[kind]
+    return paint("Water " + kind, colour, 0.12)
+
+
+def wet(k, corners, uvs, mat):
+    k.c.__dict__.setdefault("uvs", {})[len(k.c.faces)] = uvs
+    k.c.face([P(*v) for v in corners], mat)
+
+
+@contextmanager
+def part(k, name, pivot):
+    """Faces made inside become an object of their own, turning about `pivot`."""
+    whole, k.c = k.c, type(k.c)()
+    yield
+    whole.__dict__.setdefault("parts", []).append((name, pivot, k.c))
+    k.c = whole
+
+
+def pool(k, centre, radius, kind="pool", sides=24):
+    """A round water surface; uv.x runs from the middle (0) to the rim (1)."""
+    x, y, z = centre
+    mat = liquid(kind)
+
+    def at(i, r):
+        a = math.tau * i / sides
+        return (x + math.cos(a) * radius * r, y, z + math.sin(a) * radius * r)
+
+    for low, high in ((0.0, 0.55), (0.55, 0.82), (0.82, 1.0)):
+        for i in range(sides):
+            corners = [at(i, low), at(i + 1, low), at(i + 1, high), at(i, high)]
+            uvs = [(low, 0), (low, 0), (high, 0), (high, 0)]
+            if not low:
+                corners, uvs = corners[1:], uvs[1:]
+            wet(k, corners, uvs, mat)
+
+
+def channel(k, centre, half_x, half_z):
+    """A rectangular water surface, its uv.x as for `pool`."""
+    cx, y, cz = centre
+    mat = liquid("pool")
+    xs = [-1, -0.85, -0.5, 0, 0.5, 0.85, 1]
+    zs = [-1, -0.6, 0, 0.6, 1]
+    for u0, u1 in zip(xs, xs[1:]):
+        for v0, v1 in zip(zs, zs[1:]):
+            loop = ((u0, v0), (u1, v0), (u1, v1), (u0, v1))
+            wet(k, [(cx + u * half_x, y, cz + v * half_z) for u, v in loop],
+                [(max(abs(u), abs(v)), 0) for u, v in loop], mat)
+
+
+def splash(k, centre, radius, sides=16):
+    """Rings spreading where water lands; uv is the offset from the middle."""
+    x, y, z = centre
+    mat = liquid("splash")
+    for i in range(sides):
+        a, b = math.tau * i / sides, math.tau * (i + 1) / sides
+        uvs = [(0, 0), (math.cos(a), math.sin(a)), (math.cos(b), math.sin(b))]
+        wet(k, [(x + u * radius, y, z + v * radius) for u, v in uvs], uvs, mat)
+
+
+def stream(k, start, over, end, radius, sides=6, steps=10):
+    """Falling water from `start` through `over` to `end`; uv.x is metres along it."""
+    mat = liquid("stream")
+    a, m, b = Vector(start), Vector(over), Vector(end)
+    bend = m * 2 - (a + b) / 2
+    path = [a.lerp(bend, t).lerp(bend.lerp(b, t), t) for t in (i / steps for i in range(steps + 1))]
+    rings, run = [], [0.0]
+    for i, at in enumerate(path):
+        ahead = (path[min(i + 1, steps)] - path[max(i - 1, 0)]).normalized()
+        side = ahead.orthogonal().normalized() if not i else (side - ahead * side.dot(ahead)).normalized()
+        other = ahead.cross(side)
+        thick = radius * (1 + 0.5 * i / steps)
+        rings.append([at + (side * math.cos(t) + other * math.sin(t)) * thick
+                      for t in (math.tau * n / sides for n in range(sides))])
+        if i:
+            run.append(run[-1] + (at - path[i - 1]).length)
+    for i in range(steps):
+        for n in range(sides):
+            j = (n + 1) % sides
+            u, v, w = n / sides, (n + 1) / sides, run[i + 1]
+            wet(k, [rings[i][n], rings[i][j], rings[i + 1][j], rings[i + 1][n]],
+                [(run[i], u), (run[i], v), (w, v), (w, u)], mat)
 
 
 def soil():
@@ -205,8 +291,16 @@ def scarecrow(k):
 def birdbath(k):
     k.lathe((0, 0, 0), [(0, 0.26), (0.07, 0.25), (0.09, 0.19), (0.16, 0.13), (0.3, 0.09), (0.58, 0.075),
                         (0.66, 0.11), (0.7, 0.16), (0.79, 0.37), (0.85, 0.39), (0.86, 0.34)], k.stone[1], 18)
-    k.lathe((0, 0.82, 0), [(0, 0.33), (0.045, 0.32)], water(), 18)
+    pool(k, (0, 0.868, 0), 0.34)
+    k.lathe((0, 0.83, 0), [(0, 0.07), (0.07, 0.045), (0.09, 0.02)], k.stone[0], 10)
+    k.blob((0, 0.94, 0), (0.026, 0.026, 0.026), k.brass, 1, 0)
+    for i in range(5):
+        a = math.tau * i / 5 + 0.3
+        x, z = math.cos(a), math.sin(a)
+        stream(k, (0, 0.945, 0), (x * 0.09, 1.05, z * 0.09), (x * 0.19, 0.87, z * 0.19), 0.009, 5, 8)
+        splash(k, (x * 0.19, 0.872, z * 0.19), 0.085)
     for x, z, turn, colour in ((0.31, 0.1, 0.5, "C9573C"), (-0.2, 0.28, 2.4, "4E79A8")):
+      with part(k, "Motion bob", (x, 0.9, z)):
         feathers = paint("Feather " + colour, colour, 0.7)
         k.blob((x, 0.93, z), (0.065, 0.055, 0.065), feathers, 2, 0.04)
         dx, dz = math.cos(turn), math.sin(turn)
@@ -240,7 +334,8 @@ def garden_well(k):
             a = math.tau * (i + row * 0.5) / 14
             k.block((math.cos(a) * 0.56, y, math.sin(a) * 0.56), (0.17, 0.17, 0.23), k.stone, 0.035, yaw=-a)
     stones(k, 0.59, 0.56, 12, (0.24, 0.08, 0.31))
-    k.lathe((0, 0.36, 0), [(0, 0.47), (0.02, 0.46)], water(), 18)
+    pool(k, (0, 0.4, 0), 0.47)
+    splash(k, (0.02, 0.405, 0.08), 0.2)
     for x in (-0.66, 0.66):
         k.block((x, 0.95, 0), (0.12, 1.9, 0.12), k.timber, 0.022)
         for side in (-1, 1):
@@ -249,9 +344,10 @@ def garden_well(k):
     rope = straw()[1]
     k.rod((-0.14, 1.38, 0), (0.14, 1.38, 0), 0.07, rope, 10)
     k.path([(0.72, 1.38, 0), (0.82, 1.38, 0), (0.82, 1.24, 0), (0.9, 1.24, 0)], [0.022] * 4, k.iron, 6)
-    k.rod((0, 1.32, 0.06), (0, 0.95, 0.06), 0.012, rope, 5)
-    k.barrel(0, 0.06, 0.42, 0.72)
-    k.path([(-0.09, 0.92, 0.06), (0, 0.99, 0.06), (0.09, 0.92, 0.06)], [0.011] * 3, k.iron, 5)
+    with part(k, "Motion sway", (0, 1.38, 0.06)):
+        k.rod((0, 1.32, 0.06), (0, 0.95, 0.06), 0.012, rope, 5)
+        k.barrel(0, 0.06, 0.42, 0.72)
+        k.path([(-0.09, 0.92, 0.06), (0, 0.99, 0.06), (0.09, 0.92, 0.06)], [0.011] * 3, k.iron, 5)
     k.gable_roof(0, 1.88, 2.4, 0.62, -0.82, 0.82, k.red, 5, 0.24)
 
 
@@ -264,20 +360,21 @@ def hammock(k):
         for dz in (-1, 1):
             k.rod((side * 0.87, 0.5, 0), (side * 0.72, 0.0, dz * 0.24), 0.028, k.timber, 6)
 
-    def bed(t, v):
-        sag = math.sin(t * math.pi)
-        return (-0.66 + 1.32 * t, 0.62 - 0.24 * sag + 0.07 * v * v, v * (0.2 + 0.14 * sag))
+    with part(k, "Motion sway", (0, 0.9, 0)):
+        def bed(t, v):
+            sag = math.sin(t * math.pi)
+            return (-0.66 + 1.32 * t, 0.62 - 0.24 * sag + 0.07 * v * v, v * (0.2 + 0.14 * sag))
 
-    for i in range(16):
-        for j in range(8):
-            u0, u1, v0, v1 = i / 16, (i + 1) / 16, j / 4 - 1, (j + 1) / 4 - 1
-            k.c.face([P(*bed(u0, v0)), P(*bed(u1, v0)), P(*bed(u1, v1)), P(*bed(u0, v1))], cloth[j % 4])
-    rope = straw()[1]
-    for side, t in ((-1, 0), (1, 1)):
-        for j in range(9):
-            k.rod(bed(t, j / 4 - 1), (side * 0.9, 0.9, 0), 0.006, rope, 4)
-        k.rod(bed(t, -1), bed(t, 1), 0.026, k.plank, 8)
-    k.blob((-0.34, 0.5, 0), (0.16, 0.07, 0.19), paint("Pillow", "E7C46A", 0.95), 3, 0.03)
+        for i in range(16):
+            for j in range(8):
+                u0, u1, v0, v1 = i / 16, (i + 1) / 16, j / 4 - 1, (j + 1) / 4 - 1
+                k.c.face([P(*bed(u0, v0)), P(*bed(u1, v0)), P(*bed(u1, v1)), P(*bed(u0, v1))], cloth[j % 4])
+        rope = straw()[1]
+        for side, t in ((-1, 0), (1, 1)):
+            for j in range(9):
+                k.rod(bed(t, j / 4 - 1), (side * 0.9, 0.9, 0), 0.006, rope, 4)
+            k.rod(bed(t, -1), bed(t, 1), 0.026, k.plank, 8)
+        k.blob((-0.34, 0.5, 0), (0.16, 0.07, 0.19), paint("Pillow", "E7C46A", 0.95), 3, 0.03)
 
 
 def swing_bench(k):
@@ -290,19 +387,20 @@ def swing_bench(k):
     teal = paint("Canvas teal", "3E7A72", 0.9)
     for i in range(10):
         k.block((-0.81 + i * 0.18, 1.83, 0.02), (0.17, 0.035, 0.66), teal if i % 2 else k.cream, 0.008, pitch=0.12)
-    for i in range(4):
-        k.block((0, 0.5, -0.13 + i * 0.11), (1.36, 0.045, 0.095), k.plank, 0.012)
-    for i in range(3):
-        k.block((0, 0.66 + i * 0.13, -0.22 - i * 0.022), (1.36, 0.1, 0.035), k.plank, 0.012)
-    for x in (-0.68, 0.68):
-        k.block((x, 0.66, -0.03), (0.08, 0.045, 0.44), k.timber, 0.014)
-        k.rod((x, 0.5, 0.15), (x, 0.66, 0.15), 0.025, k.timber, 6)
-        for z in (-0.16, 0.14):
-            for i in range(14):
-                t = i / 14
-                k.blob((x, 0.68 + t * 0.98, z * (1 - t)), (0.016, 0.042, 0.016), k.iron, 1, 0)
-    for x, colour in ((-0.42, "C4603F"), (0.4, "E7C46A")):
-        k.block((x, 0.66, -0.13), (0.3, 0.27, 0.11), paint("Cushion " + colour, colour, 0.95), 0.05, roll=x * 0.3)
+    with part(k, "Motion sway", (0, 1.68, 0)):
+        for i in range(4):
+            k.block((0, 0.5, -0.13 + i * 0.11), (1.36, 0.045, 0.095), k.plank, 0.012)
+        for i in range(3):
+            k.block((0, 0.66 + i * 0.13, -0.22 - i * 0.022), (1.36, 0.1, 0.035), k.plank, 0.012)
+        for x in (-0.68, 0.68):
+            k.block((x, 0.66, -0.03), (0.08, 0.045, 0.44), k.timber, 0.014)
+            k.rod((x, 0.5, 0.15), (x, 0.66, 0.15), 0.025, k.timber, 6)
+            for z in (-0.16, 0.14):
+                for i in range(14):
+                    t = i / 14
+                    k.blob((x, 0.68 + t * 0.98, z * (1 - t)), (0.016, 0.042, 0.016), k.iron, 1, 0)
+        for x, colour in ((-0.42, "C4603F"), (0.4, "E7C46A")):
+            k.block((x, 0.66, -0.13), (0.3, 0.27, 0.11), paint("Cushion " + colour, colour, 0.95), 0.05, roll=x * 0.3)
 
 
 def mailbox(k):
@@ -440,11 +538,14 @@ def compost_bin(k):
 def rain_barrel(k):
     k.lathe((0, 0, 0), [(0, 0.3), (0.08, 0.28)], k.stone, 10)
     k.barrel(0, 0, 1.45, 0.08)
-    k.lathe((0, 0.82, 0), [(0, 0.26), (0.025, 0.25)], water(), 14)
+    pool(k, (0, 0.848, 0), 0.26)
+    stream(k, (-0.16, 1.04, -0.05), (-0.11, 0.99, -0.035), (-0.08, 0.855, -0.025), 0.018)
+    splash(k, (-0.08, 0.853, -0.025), 0.15)
     k.path([(0, 0.3, 0.33), (0, 0.3, 0.42), (0, 0.24, 0.45)], [0.025] * 3, k.brass, 8)
     k.path([(-0.3, 1.45, -0.1), (-0.3, 1.2, -0.1), (-0.16, 1.04, -0.05)], [0.045] * 3, k.iron, 9)
     k.rod((-0.34, 0, -0.1), (-0.3, 1.45, -0.1), 0.03, k.iron, 7)
     k.lathe((0.36, 0, 0.18), [(0, 0.09), (0.2, 0.11)], k.silver, 12)
+    pool(k, (0.36, 0.203, 0.18), 0.095, sides=12)
     k.path([(0.27, 0.19, 0.18), (0.36, 0.3, 0.18), (0.45, 0.19, 0.18)], [0.009] * 3, k.iron, 5)
 
 
@@ -543,19 +644,26 @@ def windmill(k):
     k.rod((0, 2.66, 0), (0, 2.9, 0), 0.05, k.iron, 8)
     k.rod((0, 2.9, -0.2), (0, 2.9, 0.3), 0.045, k.iron, 9)
     vane = [paint("Silver vane", "C9D0CF", 0.45), paint("Silver vane red", "B04A36", 0.45)]
-    for i in range(14):
-        a = math.tau * i / 14
-        k.c.face([P(math.cos(a + d) * r, 2.9 + math.sin(a + d) * r, z)
-                  for d, r, z in ((-0.11, 0.24, 0.24), (0.11, 0.24, 0.3), (0.17, 0.72, 0.31), (-0.17, 0.72, 0.21))],
-                 vane[1 if i % 7 == 0 else 0])
-    for r in (0.3, 0.66):
-        circle(k, (0, 2.9, 0.27), r, 0.011, k.iron, 20, upright=False)
-    k.blob((0, 2.9, 0.3), (0.08, 0.08, 0.06), k.brass, 2, 0)
+    with part(k, "Motion spin", (0, 2.9, 0.27)):
+        for i in range(14):
+            a = math.tau * i / 14
+            k.c.face([P(math.cos(a + d) * r, 2.9 + math.sin(a + d) * r, z)
+                      for d, r, z in ((-0.11, 0.24, 0.24), (0.11, 0.24, 0.3), (0.17, 0.72, 0.31), (-0.17, 0.72, 0.21))],
+                     vane[1 if i % 7 == 0 else 0])
+        for r in (0.3, 0.66):
+            circle(k, (0, 2.9, 0.27), r, 0.011, k.iron, 20, upright=False)
+        k.blob((0, 2.9, 0.3), (0.08, 0.08, 0.06), k.brass, 2, 0)
     k.rod((0, 2.9, -0.2), (0, 2.9, -0.66), 0.018, k.iron, 6)
     k.block((0, 2.9, -0.82), (0.025, 0.34, 0.42), vane[1], 0.008)
-    k.rod((0, 2.62, 0), (0, 0.4, 0), 0.016, k.iron, 6)
-    k.lathe((0, 0, 0), [(0, 0.24), (0.3, 0.27), (0.34, 0.3)], k.stone, 12)
-    k.lathe((0, 0.3, 0), [(0, 0.27), (0.05, 0.26)], water(), 12)
+    with part(k, "Motion bob", (0, 1.5, 0)):
+        k.rod((0, 2.62, 0), (0, 0.72, 0), 0.016, k.iron, 6)
+        k.rod((0, 1.55, 0), (0, 1.75, 0), 0.03, k.brass, 8)
+    k.rod((0, 0.78, 0), (0, 0.3, 0), 0.035, k.iron, 8)
+    k.path([(0, 0.66, 0), (0, 0.7, 0.14), (0, 0.63, 0.2)], [0.026] * 3, k.iron, 8)
+    k.lathe((0, 0, 0), [(0, 0.32), (0.3, 0.35), (0.34, 0.37), (0.4, 0.37), (0.4, 0.32), (0.32, 0.31)], k.stone, 14)
+    pool(k, (0, 0.37, 0), 0.315)
+    stream(k, (0, 0.63, 0.2), (0, 0.55, 0.23), (0, 0.375, 0.24), 0.024)
+    splash(k, (0, 0.375, 0.24), 0.13)
 
 
 def farm_cart(k):
@@ -600,11 +708,12 @@ def water_trough(k):
     for x in (-0.6, 0, 0.6):
         for z in (-0.262, 0.262):
             k.block((x, 0.39, z), (0.035, 0.26, 0.012), k.iron, 0.003)
-    k.block((0, 0.44, 0), (1.56, 0.02, 0.41), water(), 0.002)
+    channel(k, (0, 0.455, 0), 0.78, 0.205)
     k.rod((-0.94, 0, 0), (-0.94, 0.9, 0), 0.04, k.iron, 9)
     k.path([(-0.94, 0.82, 0), (-0.76, 0.86, 0), (-0.7, 0.72, 0)], [0.03] * 3, k.iron, 8)
     k.path([(-0.94, 0.9, 0), (-1.04, 1.0, 0), (-0.86, 1.04, 0)], [0.018] * 3, k.brass, 6)
-    k.rod((-0.7, 0.72, 0), (-0.7, 0.44, 0), 0.012, water(), 6)
+    stream(k, (-0.7, 0.72, 0), (-0.665, 0.66, 0), (-0.63, 0.458, 0), 0.027)
+    splash(k, (-0.63, 0.459, 0), 0.19)
 
 
 def birdhouse(k):
@@ -624,54 +733,74 @@ def birdhouse(k):
 # New in the garden.
 
 def stone_fountain(k):
-    """2 by 2."""
-    k.lathe((0, 0, 0), [(0, 0.9), (0.1, 0.88), (0.12, 0.8), (0.34, 0.84), (0.42, 0.86), (0.43, 0.74)],
-            k.stone[1], 24)
-    k.lathe((0, 0.43, 0), [(0, 0.74), (0.012, 0.73)], water(), 24)
-    k.lathe((0, 0.4, 0), [(0, 0.2), (0.1, 0.11), (0.5, 0.09), (0.57, 0.16), (0.67, 0.42), (0.73, 0.44)],
-            k.stone[0], 18)
-    k.lathe((0, 1.13, 0), [(0, 0.4), (0.012, 0.39)], water(), 18)
-    k.lathe((0, 1.1, 0), [(0, 0.09), (0.3, 0.055), (0.36, 0.2), (0.41, 0.21)], k.stone[1], 14)
-    k.blob((0, 1.6, 0), (0.07, 0.11, 0.07), k.stone[3], 2, 0.05)
-    spray = water()
-    for r0, y0, r1, y1, n in ((0.2, 1.5, 0.33, 1.15, 9), (0.43, 1.13, 0.62, 0.45, 13)):
-        for i in range(n):
-            a = math.tau * i / n
-            mid = (r0 + r1) / 2 + 0.04
-            k.path([(math.cos(a) * r0, y0, math.sin(a) * r0),
-                    (math.cos(a) * mid, (y0 + y1) / 2 + 0.12, math.sin(a) * mid),
-                    (math.cos(a) * r1, y1, math.sin(a) * r1)], [0.014, 0.012, 0.009], spray, 5)
+    """2 by 2: two basins spilling into each other under a crown of jets."""
+    k.lathe((0, 0, 0), [(0, 0.9), (0.1, 0.88), (0.12, 0.8), (0.34, 0.84), (0.42, 0.87), (0.49, 0.87),
+                        (0.5, 0.78), (0.42, 0.74)], k.stone[1], 24)
+    pool(k, (0, 0.46, 0), 0.76)
+    k.lathe((0, 0.4, 0), [(0, 0.2), (0.1, 0.11), (0.5, 0.09), (0.57, 0.16), (0.67, 0.42), (0.73, 0.45),
+                          (0.77, 0.45), (0.77, 0.4), (0.72, 0.38)], k.stone[0], 18)
+    pool(k, (0, 1.152, 0), 0.4)
+    k.lathe((0, 1.1, 0), [(0, 0.09), (0.3, 0.055), (0.36, 0.2), (0.41, 0.21), (0.44, 0.19)], k.stone[1], 14)
+    pool(k, (0, 1.543, 0), 0.19, sides=14)
+    k.blob((0, 1.6, 0), (0.06, 0.09, 0.06), k.stone[3], 2, 0.05)
+    k.blob((0, 1.71, 0), (0.035, 0.035, 0.035), k.brass, 1, 0)
+
+    def ring(n, turn):
+        return ((math.cos(a), math.sin(a)) for a in (math.tau * i / n + turn for i in range(n)))
+
+    for x, z in ring(6, 0.0):
+        stream(k, (0, 1.72, 0), (x * 0.09, 1.87, z * 0.09), (x * 0.17, 1.55, z * 0.17), 0.012, 5)
+    for x, z in ring(8, 0.2):
+        stream(k, (x * 0.2, 1.54, z * 0.2), (x * 0.29, 1.52, z * 0.29), (x * 0.32, 1.16, z * 0.32), 0.018, 5)
+        splash(k, (x * 0.32, 1.157, z * 0.32), 0.1)
+    for x, z in ring(10, 0.0):
+        stream(k, (x * 0.44, 1.17, z * 0.44), (x * 0.56, 1.11, z * 0.56), (x * 0.61, 0.47, z * 0.61), 0.025)
+        splash(k, (x * 0.61, 0.466, z * 0.61), 0.17)
     for i in range(6):
         a = math.tau * i / 6 + 0.3
         tuft(k, math.cos(a) * 0.9, math.sin(a) * 0.9, 0.16, 3, k.bloom)
 
 
 def koi_pond(k):
-    """2 by 2."""
-    k.lathe((0, 0, 0), [(0, 0.76), (0.05, 0.74)], paint("Pond deep", "23586A", 0.1), 22)
-    for i in range(19):
-        a = math.tau * i / 19
-        k.blob((math.cos(a) * 0.82, 0.07, math.sin(a) * 0.82), (0.15, k.rng.uniform(0.07, 0.12), 0.15),
+    """2 by 2: koi circling under clear water among lily pads."""
+    k.lathe((0, 0, 0), [(0, 0.78), (0.02, 0.76)], paint("Pond floor", "1C4650", 0.6), 22)
+    for i in range(22):
+        a = math.tau * i / 22
+        r = k.rng.uniform(0.79, 0.85)
+        k.blob((math.cos(a) * r, 0.08, math.sin(a) * r),
+               (k.rng.uniform(0.11, 0.16), k.rng.uniform(0.08, 0.14), k.rng.uniform(0.11, 0.16)),
                k.stone, 2, 0.22)
     orange, white = paint("Koi orange", "EF7A2A", 0.4), paint("Koi white", "F4EBDD", 0.4)
-    for x, z, a, body, mark in ((-0.3, -0.1, 0.6, orange, white), (0.22, 0.26, 3.4, white, orange),
-                                (0.12, -0.36, 2.1, orange, white), (-0.14, 0.34, 5.2, orange, white)):
-        dx, dz = math.cos(a), math.sin(a)
-        k.path([(x - dx * 0.11, 0.062, z - dz * 0.11), (x, 0.064, z), (x + dx * 0.1, 0.062, z + dz * 0.1)],
-               [0.012, 0.045, 0.022], body, 8)
-        k.blob((x + dx * 0.02, 0.095, z + dz * 0.02), (0.028, 0.014, 0.028), mark, 1, 0)
-        for side in (-1, 1):
-            k.rod((x - dx * 0.1, 0.062, z - dz * 0.1),
-                  (x - dx * 0.19 - dz * side * 0.05, 0.062, z - dz * 0.19 + dx * side * 0.05), 0.012, body, 4, 0.003)
+    for name, out, phase, body, mark in (("Motion orbit", 0.42, 0.4, orange, white),
+                                         ("Motion orbit", 0.44, 3.5, white, orange),
+                                         ("Motion orbit back", 0.22, 1.9, orange, white),
+                                         ("Motion orbit back", 0.6, 5.0, orange, white)):
+        with part(k, name, (0, 0, 0)):
+            # The head leads the way the fish swims round.
+            way = 1 if name.endswith("back") else -1
+            x, z = math.cos(phase) * out, math.sin(phase) * out
+            dx, dz = -math.sin(phase) * way, math.cos(phase) * way
+            k.path([(x - dx * 0.16, 0.05, z - dz * 0.16), (x, 0.052, z), (x + dx * 0.15, 0.05, z + dz * 0.15)],
+                   [0.018, 0.068, 0.034], body, 8)
+            k.blob((x + dx * 0.03, 0.106, z + dz * 0.03), (0.042, 0.016, 0.042), mark, 1, 0)
+            for side in (-1, 1):
+                k.rod((x - dx * 0.15, 0.05, z - dz * 0.15),
+                      (x - dx * 0.28 - dz * side * 0.08, 0.05, z - dz * 0.28 + dx * side * 0.08), 0.02, body, 4, 0.004)
+    pool(k, (0, 0.115, 0), 0.78, "deep", 26)
+    splash(k, (-0.2, 0.118, -0.22), 0.17)
+    splash(k, (0.3, 0.118, 0.3), 0.13)
     pad = paint("Sprig lilypad", "4E8A3C")
-    for x, z, r in ((0.42, -0.06, 0.15), (-0.46, 0.22, 0.12), (-0.36, -0.4, 0.1), (0.3, 0.48, 0.09)):
-        k.lathe((x, 0.055, z), [(0, r), (0.012, r * 0.94)], pad, 11)
     lotus = paint("Lotus", "F2A7B8", 0.6)
-    for x, z in ((0.42, -0.06), (-0.36, -0.4)):
-        for i in range(7):
-            a = math.tau * i / 7
-            k.blob((x + math.cos(a) * 0.04, 0.095, z + math.sin(a) * 0.04), (0.028, 0.018, 0.028), lotus, 1, 0.1)
-        k.blob((x, 0.11, z), (0.022, 0.022, 0.022), k.brass, 1, 0)
+    for x, z, r, bloom in ((0.48, -0.08, 0.15, True), (-0.5, 0.24, 0.12, False),
+                           (-0.38, -0.44, 0.1, True), (0.28, 0.54, 0.09, False)):
+        with part(k, "Motion bob", (x, 0.1, z)):
+            k.lathe((x, 0.12, z), [(0, r), (0.012, r * 0.94)], pad, 11)
+            if bloom:
+                for i in range(7):
+                    a = math.tau * i / 7
+                    k.blob((x + math.cos(a) * 0.04, 0.157, z + math.sin(a) * 0.04), (0.028, 0.018, 0.028),
+                           lotus, 1, 0.1)
+                k.blob((x, 0.172, z), (0.022, 0.022, 0.022), k.brass, 1, 0)
     for _ in range(14):
         x, z = -0.62 + k.rng.uniform(-0.1, 0.1), 0.5 + k.rng.uniform(-0.1, 0.1)
         k.rod((x, 0.05, z), (x + k.rng.uniform(-0.08, 0.08), k.rng.uniform(0.35, 0.65), z), 0.01, k.leaf, 4, 0.002)
