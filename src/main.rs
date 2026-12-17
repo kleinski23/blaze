@@ -48,6 +48,7 @@ fn main() {
         MaterialPlugin::<grain::Painted>::default(),
         MaterialPlugin::<world::Meadow>::default(),
         MaterialPlugin::<world::Fire>::default(),
+        MaterialPlugin::<farm::YardWater>::default(),
     ))
     .add_plugins((
         startup::Opening,
@@ -69,6 +70,13 @@ fn main() {
         PostUpdate,
         (farm::identify_finishes, farm::paint_boat)
             .chain()
+            .in_set(YardSystems),
+    )
+    .add_systems(
+        PostUpdate,
+        (farm::pour_water, farm::animate_decor)
+            .before(grain::paint)
+            .before(TransformSystems::Propagate)
             .in_set(YardSystems),
     )
     .add_systems(
