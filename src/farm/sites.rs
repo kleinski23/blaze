@@ -30,7 +30,7 @@ impl Site {
             Self::Greenhouse => "Greenhouse",
             Self::Nursery => "Nursery",
             Self::Shed => "Drying station",
-            Self::Terrace => "Luzon Terrace",
+            Self::Terrace => "Stone Terrace",
         }
     }
 

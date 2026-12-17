@@ -6,7 +6,7 @@ import { setupBoard, upgrades } from './asset-board.js';
 const assets = [
   ['Player', 'supplier-rig', 'Modular character'],
   ...strains.map(({ name, model, flavor }) => [`${name} · Flowering`, model, flavor]),
-  ...[['Filipino', 'filipino', 'Philippines'], ['Hang Krarok', 'hang-krarok', 'Thailand']].flatMap(
+  ...[['Cedar Haze', 'filipino', 'Highlands'], ['Hang Krarok', 'hang-krarok', 'Thailand']].flatMap(
     ([name, id, region]) => ['seedling', 'young', 'flowering'].map(stage =>
       [`${name} · ${stage}`, `crops/${id}-${stage}`, region])),
   ...strains.slice(0, 3).flatMap(({ name, model }) =>
@@ -25,9 +25,9 @@ const assets = [
   ['Farmer thighs', 'farmer-thigh', 'Indigo trousers'],
   ['Farmer shins', 'farmer-shin', 'Lower legs and boot uppers'],
   ['Farmhouse', 'farmhouse', 'Cedar and plaster house'],
-  ['Lantern outrigger', 'lantern-outrigger', 'Sailboat · striped gaff sail, bamboo floats and pennant'],
+  ['Lantern sailboat', 'lantern-outrigger', 'Sailboat · striped gaff sail, bamboo floats and pennant'],
   ['Cedar sailboat', 'sailboat', 'Original 3.4 m hull, gaff sail and rigging'],
-  ['Luzon Terrace', 'luzon-terrace', 'West trail · nipa shelter and seed chest'],
+  ['Stone Terrace', 'luzon-terrace', 'West trail · shelter and seed chest'],
   ['Lantern Cape', 'cape-beacon', 'South trail · lighthouse'],
   ['Apple tree', 'apple-tree', 'Orchard canopy and trunk'],
   ['Pear tree', 'pear-tree', 'Orchard canopy and trunk'],

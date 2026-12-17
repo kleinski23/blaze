@@ -363,7 +363,7 @@ const STRAINS: [Strain; Crop::COUNT] = [
     strain!("Sour Diesel", "tide-citrus", 2, (2, 4)),
     strain!("Strawberry Cough", "berry-hollow", 3, (1, 3)),
     strain!("OG Kush", "pine-ridge", 3, (1, 1)),
-    strain!("Filipino", "filipino", 2, (2, 3)),
+    strain!("Cedar Haze", "filipino", 2, (2, 3)),
     strain!("Hang Krarok", "hang-krarok", 3, (2, 3)),
 ];
 
@@ -2679,7 +2679,7 @@ pub(crate) fn interact(
                     farm.market.seeds[i] = count;
                     farm.collected_seeds[stop] = true;
                     farm.message =
-                        ["Filipino seed collected.", "Hang Krarok seed collected."][stop];
+                        ["Cedar Haze seed collected.", "Hang Krarok seed collected."][stop];
                 } else {
                     farm.message = "Seed pouch full. Plant a seed first.";
                 }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BevyHorde — Orchard Farm</title>
+  <title>Blaze Valley</title>
   <link rel="icon" href="data:,">
   <style>
     body { margin: 0; background: #29383d; color: #fff; font: 1rem system-ui, sans-serif; }
@@ -101,12 +101,12 @@
 <body>
   <main>
     <div id="field">
-      <canvas id="yard" tabindex="0" aria-label="Orchard Farm. WASD to walk, Shift to run, T to sit, Z to crawl, X to climb the water tower ladder, 1 to 0 select an item in the visible row, E to use what you hold on the selected bed."></canvas>
+      <canvas id="yard" tabindex="0" aria-label="Blaze Valley. WASD to walk, Shift to run, T to sit, Z to crawl, X to climb the water tower ladder, 1 to 0 select an item in the visible row, E to use what you hold on the selected bed."></canvas>
       <div id="farm-haze" data-open="false" aria-hidden="true"></div>
       <div id="farm-glow" aria-hidden="true"></div>
     </div>
     <p id="status" role="status">Loading orchard farm…</p>
-    <noscript>Enable JavaScript to play Orchard Farm.</noscript>
+    <noscript>Enable JavaScript to play Blaze Valley.</noscript>
     <section id="farm-ui" aria-label="Farm controls" hidden>
       <dialog id="daily-report" aria-labelledby="report-title">
         <h2 id="report-title">Day <span></span> ends</h2>
@@ -256,10 +256,10 @@
             <svg class="wind" viewBox="-24 -24 48 48" aria-hidden="true"><path id="radar-wind" d="M0-23 6-13 0-16-6-13Z"/></svg>
           </summary>
           <div class="map-panel">
-            <svg viewBox="-180 -240 840 780" role="img" aria-label="Lantern Cape north of the farm, Luzon Terrace west, the pond far north-west, harbour north-east">
+            <svg viewBox="-180 -240 840 780" role="img" aria-label="Lantern Cape north of the farm, Stone Terrace west, the pond far north-west, harbour north-east">
               <use href="#trail-art"/>
               <g class="names">
-                <text x="72" y="165">Luzon Terrace</text><text x="136" y="258">Farm</text><text x="-120" y="-16">Pond</text><text x="240" y="70">Harbour</text>
+                <text x="72" y="165">Stone Terrace</text><text x="136" y="258">Farm</text><text x="-120" y="-16">Pond</text><text x="240" y="70">Harbour</text>
                 <text x="146" y="-14">Lantern Cape</text><text x="124" y="500">South Meadow</text><text x="20" y="10">N ↑</text>
               </g>
               <circle id="trail-player" cx="0" cy="0" r="10"/>
@@ -514,7 +514,7 @@
             <button id="tool-4" type="button" data-action="4" data-strain="3" aria-pressed="false" aria-label="Sour Diesel seeds" title="Sour Diesel seeds" aria-keyshortcuts="7"><kbd>7</kbd><span class="count" id="seed-count-3"></span></button>
             <button id="tool-5" type="button" data-action="5" data-strain="4" aria-pressed="false" aria-label="Strawberry Cough seeds" title="Strawberry Cough seeds" aria-keyshortcuts="8"><kbd>8</kbd><span class="count" id="seed-count-4"></span></button>
             <button id="tool-6" type="button" data-action="6" data-strain="5" aria-pressed="false" aria-label="OG Kush seeds" title="OG Kush seeds" aria-keyshortcuts="9"><kbd>9</kbd><span class="count" id="seed-count-5"></span></button>
-            <button id="tool-7" type="button" data-action="7" data-strain="6" aria-pressed="false" aria-label="Filipino seeds" title="Filipino seeds" aria-keyshortcuts="0"><kbd>0</kbd><span class="count" id="seed-count-6"></span></button>
+            <button id="tool-7" type="button" data-action="7" data-strain="6" aria-pressed="false" aria-label="Cedar Haze seeds" title="Cedar Haze seeds" aria-keyshortcuts="0"><kbd>0</kbd><span class="count" id="seed-count-6"></span></button>
             <button id="tool-8" type="button" data-action="8" data-strain="7" aria-pressed="false" aria-label="Hang Krarok seeds" title="Hang Krarok seeds" aria-keyshortcuts="-"><kbd>-</kbd><span class="count" id="seed-count-7"></span></button>
             <button id="tool-11" type="button" data-action="11" data-tool="irrigator" hidden aria-pressed="false" aria-label="Irrigator" title="Irrigator" aria-keyshortcuts="="><kbd>=</kbd><span class="count" id="irrigator-count"></span></button>
             <button id="tool-12" type="button" data-action="12" data-tool="mulch" hidden aria-pressed="false" aria-label="Mulch" title="Mulch" aria-keyshortcuts="K"><kbd>K</kbd><span class="count" id="kelp-count"></span></button>
@@ -588,7 +588,7 @@
             <button id="buy-seed-3" type="button" data-action="buy-tide-citrus">Sour Diesel<span id="seed-price-3"></span></button>
             <button id="buy-seed-4" type="button" data-action="buy-berry-hollow">Strawberry Cough<span id="seed-price-4"></span></button>
             <button id="buy-seed-5" type="button" data-action="buy-pine-ridge">OG Kush<span id="seed-price-5"></span></button>
-            <button id="buy-seed-6" type="button" data-action="buy-filipino">Filipino<span id="seed-price-6"></span></button>
+            <button id="buy-seed-6" type="button" data-action="buy-filipino">Cedar Haze<span id="seed-price-6"></span></button>
             <button id="buy-seed-7" type="button" data-action="buy-hang-krarok">Hang Krarok<span id="seed-price-7"></span></button>
           </div>
           <button id="buy-planter" type="button" data-action="buy-planter">Planter bed</button>

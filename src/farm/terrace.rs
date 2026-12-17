@@ -1,4 +1,4 @@
-//! Luzon Terrace: a seed sown on a step is buds two nights later, with no watering.
+//! Stone Terrace: a seed sown on a step is buds two nights later, with no watering.
 //! Each level builds another step behind the shelter.
 
 use bevy::prelude::*;
