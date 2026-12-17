@@ -99,14 +99,14 @@ impl Shelf {
         // A ragged line where the turf gives out onto the beach.
         let outside = self.outside(at) + (noise(at * 4.5, 13) - 0.5) * 0.24;
         let mut color = mix(
-            Vec3::new(0.34, 0.46, 0.25),
-            Vec3::new(0.45, 0.50, 0.27),
+            Vec3::new(0.42, 0.57, 0.24),
+            Vec3::new(0.58, 0.64, 0.27),
             smooth(0.35, 0.65, noise(at * 1.1, 17)),
         );
-        color = mix(color, Vec3::new(0.72, 0.60, 0.41), smooth(-0.34, -0.26, outside));
+        color = mix(color, Vec3::new(0.93, 0.80, 0.55), smooth(-0.52, -0.42, outside));
         color *= 0.94 + 0.12 * noise(at * 7.0, 31);
         // Wet at the waterline, and green with the sea below it.
-        color = mix(color, Vec3::new(0.55, 0.45, 0.30), smooth(WATER_LEVEL + 0.06, WATER_LEVEL, y));
+        color = mix(color, Vec3::new(0.66, 0.52, 0.32), smooth(WATER_LEVEL + 0.06, WATER_LEVEL, y));
         color = mix(color, Vec3::new(0.30, 0.36, 0.28), smooth(WATER_LEVEL - 0.05, -0.55, y));
         Color::srgb(color.x, color.y, color.z)
             .to_linear()
@@ -190,7 +190,7 @@ fn draft(footings: &[(Vec2, f32)]) -> (Draft, Draft, Vec<Plant>) {
         for pair in crossings.chunks_exact(2) {
             let (from, to) = (pair[0].with_y(surf), pair[1].with_y(surf));
             let along = (to - from).normalize_or(Vec3::X);
-            let wide = along.cross(Vec3::Y) * (0.02 + 0.025 * noise(from.xz() * 3.0, 37));
+            let wide = along.cross(Vec3::Y) * (0.055 + 0.04 * noise(from.xz() * 3.0, 37));
             let (from, to) = (from - along * 0.02, to + along * 0.02);
             let [a, b, c, d] = [from - wide, from + wide, to - wide, to + wide]
                 .map(|at| foam.point(at, Vec3::Y, white));
@@ -208,21 +208,23 @@ fn draft(footings: &[(Vec2, f32)]) -> (Draft, Draft, Vec<Plant>) {
         let at = (IVec2::new(x, y).as_vec2() + Vec2::new(roll(41), roll(43)) * 3.0) * STEP;
         let outside = shelf.outside(at);
         let pick = roll(47);
-        let (model, size) = if outside < -0.36 {
+        let (model, size) = if outside < -0.52 {
             // The turf: tufts for the most part.
-            if pick < 0.30 {
-                ("flora/tuft", 0.55 + 0.45 * roll(53))
-            } else if pick < 0.38 {
-                ("flora/seed-grass", 0.55 + 0.35 * roll(53))
-            } else if pick < 0.42 {
-                ("flora/fern", 0.5 + 0.3 * roll(53))
+            if pick < 0.55 {
+                ("flora/tuft", 1.1 + 0.6 * roll(53))
+            } else if pick < 0.70 {
+                ("flora/seed-grass", 1.0 + 0.5 * roll(53))
+            } else if pick < 0.76 {
+                ("flora/fern", 0.8 + 0.4 * roll(53))
+            } else if pick < 0.80 {
+                ("flora/daisy", 0.9 + 0.4 * roll(53))
             } else {
                 continue;
             }
         } else if outside < -0.05 && pick < 0.12 {
-            ("flora/boulder", 0.2 + 0.3 * roll(53))
+            ("flora/boulder", 0.35 + 0.4 * roll(53))
         } else if (-0.02..0.14).contains(&outside) && pick < 0.10 {
-            ("world/reeds", 0.45 + 0.25 * roll(53))
+            ("world/reeds", 0.7 + 0.3 * roll(53))
         } else {
             continue;
         };

@@ -20,7 +20,10 @@ pub(crate) use fishing::Move;
 pub(crate) use marina::untie;
 pub(crate) use shore::bank;
 pub(crate) use shorefill::shorefill;
-pub(crate) use tideflat::tide;
+pub(crate) use tideflat::{eclipse, tide};
+
+/// The low-tide reef and stacked boulders, hidden for now. Saved boulders are kept.
+pub(crate) const SHOAL: bool = false;
 mod catalogue;
 mod catch;
 mod cooking;

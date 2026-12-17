@@ -254,7 +254,7 @@ pub(crate) fn beach(at: Vec2) -> f32 {
 
 /// Whether `at` is on a stacked boulder.
 pub(crate) fn rock(at: Vec2) -> bool {
-    read(false, |shown| shown.rock(grid::cell_at(at - PLOT_ORIGIN)))
+    crate::farm::SHOAL && read(false, |shown| shown.rock(grid::cell_at(at - PLOT_ORIGIN)))
 }
 
 /// Whether `at` is in dug water.
