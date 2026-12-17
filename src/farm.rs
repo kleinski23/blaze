@@ -18,9 +18,9 @@ pub(crate) use catch::fish_hud;
 pub(crate) use catch::hold_up;
 pub(crate) use fishing::Move;
 pub(crate) use marina::untie;
+pub(crate) use shore::bank;
 pub(crate) use shorefill::shorefill;
 pub(crate) use tideflat::tide;
-pub(crate) use shore::bank;
 mod catalogue;
 mod catch;
 mod cooking;
@@ -101,9 +101,9 @@ mod marina;
 mod ripples;
 mod shore;
 mod shorefill;
-mod tideflat;
 pub(crate) mod signs;
 mod skills;
+mod tideflat;
 mod undersea;
 mod wild;
 mod work;
@@ -131,6 +131,7 @@ pub(crate) use wild::{sniff, sprout};
 pub(crate) use work::Acting;
 pub(crate) use yard::catalog_model;
 pub(crate) use yard::show as show_yard;
+pub(crate) use yard::{Pole, Strand};
 
 /// Moving scenery, which a grain fixed in the world would slide across.
 #[derive(Component, Default)]
@@ -1216,9 +1217,11 @@ impl Farm {
             return self.keep_indoors(from, to);
         }
         let to = if self.sailing {
-            let free = |at: &Vec3| !solid::hull_stops(horizontal(from), horizontal(*at))
-                && !(self.low_tide && tideflat::grounds(horizontal(from), horizontal(*at)))
-                && !(sculpt::rock(horizontal(*at)) && !sculpt::rock(horizontal(from)));
+            let free = |at: &Vec3| {
+                !solid::hull_stops(horizontal(from), horizontal(*at))
+                    && !(self.low_tide && tideflat::grounds(horizontal(from), horizontal(*at)))
+                    && !(sculpt::rock(horizontal(*at)) && !sculpt::rock(horizontal(from)))
+            };
             // Glance off along whichever way round stays open, losing way the sharper the turn.
             let step = to - from;
             [0.0f32, 0.5, -0.5, 1.0, -1.0, 1.35, -1.35]
@@ -2770,7 +2773,6 @@ pub(crate) fn interact(
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2986,7 +2988,11 @@ mod tests {
                 keys.press(KeyCode::KeyB);
                 app.update();
                 let farm = app.world().resource::<Farm>();
-                (farm.fleet.selected, farm.sailing, farm.home_fleet().selected)
+                (
+                    farm.fleet.selected,
+                    farm.sailing,
+                    farm.home_fleet().selected,
+                )
             };
             assert_eq!(press(), (hull, true, 1), "slip {slip}");
             assert_eq!(press(), (1, false, 1), "slip {slip}");

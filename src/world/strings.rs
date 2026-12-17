@@ -7,7 +7,7 @@ use bevy::{
 };
 
 use super::light::{Embers, Glow};
-use crate::farm::Farm;
+use crate::farm::{Farm, Pole, Strand};
 
 /// The farthest two poles will share a line, in metres.
 const REACH: f32 = 6.5;
@@ -44,7 +44,7 @@ fn cord_point(a: Vec3, b: Vec3, t: f32) -> Vec3 {
 
 /// A bulb round a hot middle: brightest where it faces the camera, deep amber at the rim.
 fn bulb() -> Mesh {
-    let mut mesh = Sphere::new(0.068).mesh().uv(14, 10);
+    let mut mesh = Sphere::new(0.06).mesh().uv(14, 10);
     let view = Vec3::new(3.8, 4.17, 7.08).normalize();
     if let Some(VertexAttributeValues::Float32x3(normals)) = mesh.attribute(Mesh::ATTRIBUTE_NORMAL)
     {
@@ -85,6 +85,47 @@ fn tinted(filament: Color, tint: Vec3) -> Color {
     Color::linear_rgb(lit.red * tint.x, lit.green * tint.y, lit.blue * tint.z)
 }
 
+impl Strand {
+    /// The colours its bulbs take in turn, in place of the warm white's.
+    fn colors(self) -> &'static [[f32; 3]] {
+        match self {
+            Self::Warm => &[],
+            // Deeper amber, honey and linen, and blush: all close to the warm white.
+            Self::Festoon => &[[2.6, 1.05, 0.25]],
+            Self::Star => &[[2.6, 1.7, 0.8], [2.4, 2.0, 1.4]],
+            Self::Blossom => &[[2.6, 1.15, 0.85], [2.5, 1.65, 0.95]],
+        }
+    }
+
+    /// A bulb's size and the cord between two of them.
+    fn spacing(self) -> (f32, f32) {
+        match self {
+            Self::Festoon => (1.15, 0.5),
+            _ => (1.0, 0.39),
+        }
+    }
+}
+
+/// The cords to hang: between linked poles, and down to a peg from a pole on its own.
+fn cords(poles: &[Pole]) -> Vec<(Vec3, Vec3, Strand)> {
+    let tops: Vec<Vec3> = poles.iter().map(|pole| pole.top).collect();
+    let links = links(&tops);
+    let linked = links.iter().map(|&(a, b)| {
+        // A coloured pole shares its colour with a plain neighbour.
+        let strand = match poles[a].strand {
+            Strand::Warm => poles[b].strand,
+            own => own,
+        };
+        (tops[a], tops[b], strand)
+    });
+    let alone = poles
+        .iter()
+        .enumerate()
+        .filter(|&(i, _)| links.iter().all(|&(a, b)| a != i && b != i))
+        .map(|(_, pole)| (pole.top, pole.peg, pole.strand));
+    linked.chain(alone).collect()
+}
+
 fn lamp(lumens: f32, range: f32, at: Vec3) -> impl Bundle {
     (
         Strung,
@@ -99,6 +140,7 @@ fn lamp(lumens: f32, range: f32, at: Vec3) -> impl Bundle {
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn string_lights(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -106,8 +148,9 @@ pub(crate) fn string_lights(
     farm: Res<Farm>,
     embers: Option<Res<Embers>>,
     hung: Query<Entity, With<Strung>>,
-    mut shown: Local<Option<(Vec<(Vec3, Vec3)>, bool)>>,
+    mut shown: Local<Option<(Vec<Pole>, bool)>>,
     mut glass: Local<Vec<Handle<StandardMaterial>>>,
+    mut tinted_glass: Local<Vec<([f32; 3], Handle<StandardMaterial>)>>,
 ) {
     let Some(embers) = embers else {
         return;
@@ -136,12 +179,25 @@ pub(crate) fn string_lights(
             bulbs.base_color = lit;
         }
     }
+    if tinted_glass.is_empty() {
+        for &color in [Strand::Festoon, Strand::Star, Strand::Blossom]
+            .iter()
+            .flat_map(|strand| strand.colors())
+        {
+            let material = materials.add(StandardMaterial {
+                base_color: Color::linear_rgb(color[0], color[1], color[2]),
+                unlit: true,
+                ..default()
+            });
+            tinted_glass.push((color, material));
+        }
+    }
     // Restrung only as the farm or the season changes.
     let winter = crate::weather::winter();
     if !farm.is_changed() && shown.as_ref().is_some_and(|(_, season)| *season == winter) {
         return;
     }
-    let poles: Vec<(Vec3, Vec3)> = farm.light_poles().collect();
+    let poles: Vec<Pole> = farm.light_poles().collect();
     if shown
         .as_ref()
         .is_some_and(|(hung, season)| *hung == poles && *season == winter)
@@ -152,15 +208,15 @@ pub(crate) fn string_lights(
         commands.entity(entity).despawn();
     }
     let globe = meshes.add(bulb());
-    let socket = meshes.add(Cylinder::new(0.028, 0.045).mesh().resolution(10));
+    let socket = meshes.add(Cylinder::new(0.025, 0.04).mesh().resolution(10));
     let brass = materials.add(Color::srgb(0.24, 0.17, 0.09));
     let wire = meshes.add(Cylinder::new(0.012, 1.0).mesh().resolution(6));
     let hemp = materials.add(Color::srgb(0.25, 0.15, 0.07));
-    let tops: Vec<Vec3> = poles.iter().map(|&(top, _)| top).collect();
     let mut bulbs = 0;
-    for (a, b) in links(&tops) {
-        let (a, b) = (tops[a], tops[b]);
-        let steps = (a.distance(b) / 0.39).ceil().max(1.0) as usize;
+    for (a, b, strand) in cords(&poles) {
+        let (size, apart) = strand.spacing();
+        let colors = strand.colors();
+        let steps = (a.distance(b) / apart).ceil().max(1.0) as usize;
         let mut last = a;
         for i in 1..=steps {
             let next = cord_point(a, b, i as f32 / steps as f32);
@@ -181,9 +237,17 @@ pub(crate) fn string_lights(
                 commands.spawn((
                     Strung,
                     Mesh3d(globe.clone()),
-                    MeshMaterial3d(glass[if winter { 1 + bulbs % SERIES.len() } else { 0 }].clone()),
-                    Transform::from_translation(next - Vec3::Y * 0.1)
-                        .with_scale(Vec3::new(1.0, 1.22, 1.0)),
+                    // At Christmas every strand takes the series colours.
+                    MeshMaterial3d(if winter {
+                        glass[1 + bulbs % SERIES.len()].clone()
+                    } else {
+                        colors
+                            .get((i - 1) % colors.len().max(1))
+                            .and_then(|color| tinted_glass.iter().find(|(tint, _)| tint == color))
+                            .map_or_else(|| glass[0].clone(), |(_, material)| material.clone())
+                    }),
+                    Transform::from_translation(next - Vec3::Y * (0.032 + 0.056 * size))
+                        .with_scale(Vec3::new(size, 1.22 * size, size)),
                     NotShadowCaster,
                 ));
                 commands.spawn((
@@ -198,11 +262,11 @@ pub(crate) fn string_lights(
             last = next;
         }
     }
-    for &(_, at) in &poles {
-        commands.spawn(lamp(52_000.0, 6.5, at));
+    for pole in &poles {
+        commands.spawn(lamp(52_000.0, 6.5, pole.lamp));
     }
     if !poles.is_empty() {
-        let haloes = super::fire::haloes(poles.iter().map(|&(_, at)| (at, 1.3)));
+        let haloes = super::fire::haloes(poles.iter().map(|pole| (pole.lamp, 1.3)));
         commands.spawn((
             Strung,
             Mesh3d(meshes.add(haloes)),
@@ -226,6 +290,28 @@ mod tests {
         assert_eq!(cord_point(a, b, 0.0), a);
         assert_eq!(cord_point(a, b, 1.0), b);
         assert!(cord_point(a, b, 0.5).y < a.y);
+    }
+
+    #[test]
+    fn a_lone_pole_is_pegged_down_and_a_pair_shares_the_coloured_strand() {
+        let pole = |x: f32, strand| Pole {
+            top: Vec3::new(x, 2.4, 0.0),
+            lamp: Vec3::new(x, 2.0, 0.0),
+            peg: Vec3::new(x - 0.85, 0.05, 0.0),
+            strand,
+        };
+        let poles = [
+            pole(0.0, Strand::Warm),
+            pole(3.0, Strand::Star),
+            pole(30.0, Strand::Warm),
+        ];
+        assert_eq!(
+            cords(&poles),
+            [
+                (poles[0].top, poles[1].top, Strand::Star),
+                (poles[2].top, poles[2].peg, Strand::Warm),
+            ]
+        );
     }
 
     #[test]
