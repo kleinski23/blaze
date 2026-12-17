@@ -134,6 +134,7 @@ fn main() {
             farm::show_pipes,
             farm::water_tower,
             farm::sync_soil,
+            farm::show_plots,
         )
             .after(farm::interact)
             .in_set(YardSystems),

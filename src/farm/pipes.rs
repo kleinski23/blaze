@@ -10,7 +10,8 @@ use bevy::{
 use serde::{Deserialize, Serialize};
 
 use super::{
-    BEDS, Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, SOAKED, hex, plot_cell, pond, tower_at, tower_turn,
+    BEDS, Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, SOAKED, grid, plot_cell, pond, tower_at,
+    tower_turn,
 };
 use crate::{visual, world::relief};
 
@@ -46,23 +47,23 @@ fn cell((x, y): Cell) -> IVec2 {
 }
 
 fn middle(at: IVec2) -> Vec2 {
-    PLOT_ORIGIN + hex::center(at)
+    PLOT_ORIGIN + grid::center(at)
 }
 
 fn around(at: IVec2) -> impl Iterator<Item = IVec2> {
-    (0..6).map(move |side| hex::beside(at, side))
+    grid::around(at).into_iter()
 }
 
 /// The hexes from `from` to `to`, each sharing a side with the last so water can pass.
 pub(super) fn stroke(from: IVec2, to: IVec2) -> Vec<IVec2> {
-    let goal = hex::center(to);
+    let goal = grid::center(to);
     std::iter::successors(Some(from), |&at| {
         (at != to).then(|| {
             around(at)
                 .min_by(|a, b| {
-                    hex::center(*a)
+                    grid::center(*a)
                         .distance_squared(goal)
-                        .total_cmp(&hex::center(*b).distance_squared(goal))
+                        .total_cmp(&grid::center(*b).distance_squared(goal))
                 })
                 .unwrap_or(to)
         })
@@ -232,7 +233,7 @@ impl Farm {
     }
 }
 
-/// Flat hexes and straight lengths gathered into one mesh.
+/// Flat tiles and straight lengths gathered into one mesh.
 #[derive(Default)]
 struct Sheet {
     positions: Vec<[f32; 3]>,
@@ -253,13 +254,10 @@ impl Sheet {
         }
     }
 
-    fn hex(&mut self, at: Vec2, height: f32, radius: f32) {
+    fn tile(&mut self, at: Vec2, height: f32, half: Vec2) {
         let middle = Vec3::new(at.x, height, at.y);
-        // A point faces north, like the hexes of the ground.
-        let corners: [Vec3; 6] = std::array::from_fn(|side| {
-            let angle = std::f32::consts::FRAC_PI_3 * side as f32;
-            middle + Vec3::new(angle.sin(), 0.0, angle.cos()) * radius
-        });
+        let corners = [(-1., -1.), (-1., 1.), (1., 1.), (1., -1.)]
+            .map(|(x, z)| middle + Vec3::new(x * half.x, 0.0, z * half.y));
         self.fan(middle, &corners);
     }
 
@@ -295,34 +293,35 @@ const COLORS: [(f32, f32, f32, f32); 4] = [
 fn sheets(pipes: &Pipes) -> [Sheet; 4] {
     let mut sheets: [Sheet; 4] = default();
     let height = |at: Vec2, lift: f32| relief::footing(at) + lift;
-    let radius = hex::WIDTH / 3f32.sqrt();
+    let half = grid::SIZE / 2.0;
     for at in pipes.covered() {
         let at = middle(cell(at));
-        sheets[0].hex(at, height(at, 0.1), radius);
+        sheets[0].tile(at, height(at, 0.1), half);
     }
     let wet = pipes.connected();
     for &at in &pipes.run {
         let sheet = &mut sheets[if wet.contains(&at) { 1 } else { 2 }];
         let here = middle(cell(at));
         let joint = Vec3::new(here.x, height(here, 0.14), here.y);
-        sheet.hex(here, joint.y, 0.2);
-        for side in 0..6 {
-            let beside = hex::beside(cell(at), side);
-            if pipes.has(beside) {
+        sheet.tile(here, joint.y, Vec2::splat(0.17));
+        let links = grid::links(cell(at), |beside| pipes.has(beside));
+        for direction in 0..8 {
+            let beside = grid::toward(cell(at), direction);
+            if links & 1 << direction != 0 {
                 let there = middle(beside);
                 let end = Vec3::new(there.x, height(there, 0.14), there.y);
                 sheet.length(joint, joint.lerp(end, 0.5), 0.26);
             }
         }
     }
-    let reach = (INTAKE / hex::ROW).ceil() as i32 + 1;
-    let tower = hex::cell_at(tower_at() - PLOT_ORIGIN);
+    let reach = (INTAKE / grid::ROW).ceil() as i32 + 1;
+    let tower = grid::cell_at(tower_at() - PLOT_ORIGIN);
     for y in -reach..=reach {
         for x in -reach - 1..=reach + 1 {
             let at = tower + IVec2::new(x, y);
             if intake(at) {
                 let at = middle(at);
-                sheets[3].hex(at, height(at, 0.12), radius * 0.55);
+                sheets[3].tile(at, height(at, 0.12), half * 0.55);
             }
         }
     }
@@ -504,7 +503,7 @@ mod tests {
 
     /// A straight-enough run from the tower to `bed`.
     fn run_to(bed: usize) -> Vec<IVec2> {
-        stroke(hex::cell_at(tower_at() - PLOT_ORIGIN), plot_cell(bed))
+        stroke(grid::cell_at(tower_at() - PLOT_ORIGIN), plot_cell(bed))
     }
 
     #[test]

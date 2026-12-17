@@ -182,7 +182,7 @@ impl Sites {
         let mut min = anchor + offset - half - 0.05;
         let mut max = anchor + offset + half + 0.05;
         if let Some((offset, size)) = site.apron() {
-            let radius = size + super::hex::WIDTH / 3f32.sqrt();
+            let radius = size + super::grid::WIDTH / 3f32.sqrt();
             min = min.min(anchor + offset - radius);
             max = max.max(anchor + offset + radius);
         }
