@@ -226,6 +226,17 @@ fn base(tile: Tile, at: Vec2, tone: f32) -> [f32; 4] {
         // Mortar under the flags.
         Tile::Stone => [0.30, 0.27, 0.22, 1.0],
         Tile::Gravel => [0.46 + tone * 0.04, 0.41 + tone * 0.04, 0.33, 1.0],
+        // Grout under the laid tiles.
+        Tile::Terracotta => [0.11, 0.035, 0.022, 1.0],
+        Tile::Victorian => [0.12, 0.08, 0.065, 1.0],
+        Tile::EdgedBrick | Tile::Herringbone => [0.34, 0.27, 0.19, 1.0],
+        Tile::Marble => [0.40, 0.38, 0.34, 1.0],
+        Tile::LogRounds => earth(at.x, at.y, 1.0, tone),
+        Tile::SteppingStones => earth(at.x, at.y, 0.0, 0.0),
+        Tile::Sleepers => [0.38, 0.33, 0.26, 1.0],
+        Tile::Decking => [0.045, 0.025, 0.012, 1.0],
+        Tile::CrazyPaving => [0.17, 0.14, 0.10, 1.0],
+        Tile::Slate => [0.035, 0.040, 0.048, 1.0],
     }
 }
 
@@ -240,6 +251,17 @@ fn rank(tile: Tile) -> u8 {
         Tile::Stone => 5,
         Tile::Brick => 6,
         Tile::Planks => 7,
+        Tile::Terracotta => 8,
+        Tile::Victorian => 9,
+        Tile::EdgedBrick => 10,
+        Tile::Herringbone => 11,
+        Tile::Marble => 12,
+        Tile::LogRounds => 13,
+        Tile::SteppingStones => 14,
+        Tile::Sleepers => 15,
+        Tile::Decking => 16,
+        Tile::CrazyPaving => 17,
+        Tile::Slate => 18,
     }
 }
 
@@ -250,6 +272,320 @@ fn kerb(tile: Tile) -> Option<[f32; 4]> {
         Tile::Brick => Some([0.20, 0.07, 0.04, 1.0]),
         Tile::Planks => Some([0.09, 0.048, 0.022, 1.0]),
         _ => None,
+    }
+}
+
+const BLACK: [f32; 4] = [0.018, 0.018, 0.022, 1.0];
+const CREAM: [f32; 4] = [0.72, 0.56, 0.27, 1.0];
+const SLATE: [f32; 4] = [0.050, 0.060, 0.082, 1.0];
+const RED: [f32; 4] = [0.30, 0.055, 0.028, 1.0];
+const BRICK: [f32; 4] = [0.36, 0.11, 0.06, 1.0];
+const GRANITE: [f32; 4] = [0.33, 0.32, 0.29, 1.0];
+const PALE: [f32; 4] = [0.46, 0.43, 0.36, 1.0];
+const BRASS: [f32; 4] = [0.46, 0.29, 0.07, 1.0];
+const WOOD: [f32; 4] = [0.25, 0.13, 0.055, 1.0];
+const TIMBER: [f32; 4] = [0.11, 0.058, 0.03, 1.0];
+
+/// The patterned border just inside a surface's edge: its width and the colour under it.
+fn trim(tile: Tile) -> Option<(f32, [f32; 4])> {
+    match tile {
+        Tile::Terracotta => Some((0.17, BLACK)),
+        Tile::Victorian => Some((0.14, SLATE)),
+        Tile::EdgedBrick => Some((0.14, [0.22, 0.19, 0.14, 1.0])),
+        Tile::Herringbone => Some((0.13, [0.20, 0.13, 0.09, 1.0])),
+        Tile::Marble => Some((0.12, [0.035, 0.095, 0.072, 1.0])),
+        Tile::Decking => Some((0.12, [0.07, 0.035, 0.016, 1.0])),
+        Tile::Slate => Some((0.13, [0.14, 0.12, 0.09, 1.0])),
+        _ => None,
+    }
+}
+
+fn shaded(color: [f32; 4], by: f32) -> [f32; 4] {
+    tint(color, [by; 3])
+}
+
+/// A flat convex piece, wound to face up however its points run.
+fn flat(
+    points: &[Vec2],
+    lift: f32,
+    color: [f32; 4],
+    vertex: &mut impl FnMut(Vec2, f32, [f32; 4]) -> u32,
+    indices: &mut Vec<u32>,
+) {
+    let corners: Vec<u32> = points.iter().map(|&at| vertex(at, lift, color)).collect();
+    // Each triangle is wound on its own: a piece trimmed at a road's end may fold.
+    for i in 1..points.len().saturating_sub(1) {
+        if (points[i] - points[0]).perp_dot(points[i + 1] - points[0]) >= 0.0 {
+            indices.extend([corners[0], corners[i + 1], corners[i]]);
+        } else {
+            indices.extend([corners[0], corners[i], corners[i + 1]]);
+        }
+    }
+}
+
+/// One run of border, from `ends[0]` to `ends[1]` and reaching `inward` from that edge.
+/// The pattern is fitted to the run in whole repeats, so runs join up.
+fn border(
+    tile: Tile,
+    length: f32,
+    at: &dyn Fn(f32, f32) -> Vec2,
+    vertex: &mut impl FnMut(Vec2, f32, [f32; 4]) -> u32,
+    indices: &mut Vec<u32>,
+) {
+    let Some((width, ground)) = trim(tile) else {
+        return;
+    };
+    // `at` is a point `share` of the way along the run and `deep` in from its edge.
+    let seed = at(0.0, 0.0);
+    let strip = |from: f32, to: f32, near: f32, far: f32| {
+        [at(from, near), at(to, near), at(to, far), at(from, far)]
+    };
+    // In short lengths, so that a bent run stays bent.
+    let spans = (length / 0.1).ceil().max(1.0) as u32;
+    let band = |near, far, lift, color, vertex: &mut _, indices: &mut _| {
+        for i in 0..spans {
+            let [from, to] = [i, i + 1].map(|i| i as f32 / spans as f32);
+            flat(&strip(from, to, near, far), lift, color, vertex, indices);
+        }
+    };
+    band(0.0, width, 0.047, ground, vertex, indices);
+    let repeat = |every: f32, piece: &mut dyn FnMut(f32, f32, u32)| {
+        let count = (length / every).round().max(1.0) as u32;
+        let step = 1.0 / count as f32;
+        for i in 0..count {
+            piece(i as f32 * step, step, i);
+        }
+    };
+    let gap = 0.006 / length.max(0.05);
+    match tile {
+        Tile::Terracotta => repeat(0.11, &mut |from, step, _| {
+            let middle = from + step / 2.0;
+            let points = [
+                at(from, 0.085),
+                at(middle, 0.03),
+                at(from + step, 0.085),
+                at(middle, 0.14),
+            ];
+            flat(&points, 0.0485, CREAM, vertex, indices);
+        }),
+        Tile::Victorian => band(0.095, 0.118, 0.0485, CREAM, vertex, indices),
+        Tile::Marble => band(0.092, 0.107, 0.0485, BRASS, vertex, indices),
+        // Long beams framing the boards.
+        Tile::Decking => repeat(0.5, &mut |from, step, _| {
+            let points = strip(from + gap, from + step - gap, 0.012, width - 0.012);
+            flat(&points, 0.0485, [0.20, 0.10, 0.042, 1.0], vertex, indices);
+        }),
+        // Dressed stone blocks.
+        Tile::Slate => repeat(0.24, &mut |from, step, i| {
+            let shade = 0.9 + mottle(seed.x * 9.0 + i as f32, seed.y * 9.0) * 0.2;
+            let points = strip(from + gap, from + step - gap, 0.008, width - 0.012);
+            flat(&points, 0.0485, shaded(PALE, shade), vertex, indices);
+        }),
+        // Granite setts laid end to end.
+        Tile::EdgedBrick => repeat(0.17, &mut |from, step, i| {
+            let shade = 0.86 + mottle(seed.x * 9.0 + i as f32, seed.y * 9.0) * 0.3;
+            let points = strip(from + gap, from + step - gap, 0.008, width - 0.014);
+            flat(&points, 0.0485, shaded(GRANITE, shade), vertex, indices);
+        }),
+        // A soldier course: bricks standing side by side.
+        Tile::Herringbone => repeat(0.085, &mut |from, step, i| {
+            let shade = 0.55 + mottle(seed.x * 9.0, seed.y * 9.0 + i as f32) * 0.25;
+            let points = strip(from + gap, from + step - gap, 0.006, width - 0.01);
+            flat(&points, 0.0485, shaded(BRICK, shade), vertex, indices);
+        }),
+        _ => {}
+    }
+}
+
+/// Whether a surface's boards or courses turn with the road they are on.
+fn follows(tile: Tile) -> bool {
+    matches!(tile, Tile::EdgedBrick | Tile::Sleepers | Tile::Decking)
+}
+
+/// What roads lay along their own line: borders, and courses that follow the bend.
+fn dress_roads(
+    painted: &Painted,
+    vertex: &mut impl FnMut(Vec2, f32, [f32; 4]) -> u32,
+    indices: &mut Vec<u32>,
+) {
+    for order in 0..painted.roads().len() {
+        if follows(painted.roads()[order].tile) {
+            courses(painted, order, vertex, indices);
+        }
+        frame(painted, order, vertex, indices);
+    }
+}
+
+fn courses(
+    painted: &Painted,
+    order: usize,
+    vertex: &mut impl FnMut(Vec2, f32, [f32; 4]) -> u32,
+    indices: &mut Vec<u32>,
+) {
+    let roads = painted.roads();
+    let road = roads[order];
+    let tile = road.tile;
+    let width = trim(tile).map_or(0.06, |(width, _)| width);
+    let field = road::HALF - width;
+    // Courses across, the step along, each piece's length and half its width, and colour.
+    let (lanes, step, long, half, color) = match tile {
+        Tile::Decking => (1, 0.13, 0.118, field - 0.006, WOOD),
+        Tile::Sleepers => (1, 0.30, 0.17, field - 0.03, TIMBER),
+        _ => (6, 0.22, 0.208, field / 6.0 - 0.006, BRICK),
+    };
+    let length = road.length().max(0.01);
+    let lift = 0.043 + (order % 16) as f32 * 0.0001;
+    for lane in 0..lanes {
+        let across = -field + (lane as f32 + 0.5) * field * 2.0 / lanes as f32;
+        let mut from = -field - if lane % 2 == 0 { 0.0 } else { step / 2.0 };
+        let mut index = 0;
+        while from < length + field {
+            let corner = |along: f32, side: f32| {
+                let share = along / length;
+                let way = (road.along(share + 0.002) - road.along(share - 0.002))
+                    .normalize_or(Vec2::X)
+                    .perp();
+                let at = road.along(share) + way * (across + side);
+                let middle = road.nearest(at);
+                middle + (at - middle).clamp_length_max(field)
+            };
+            let points = [
+                corner(from, -half),
+                corner(from + long, -half),
+                corner(from + long, half),
+                corner(from, half),
+            ];
+            let middle = points.iter().sum::<Vec2>() / 4.0;
+            // A later road lays its own over the crossing.
+            let covered = roads[order + 1..].iter().any(|later| {
+                let reach = if later.tile == tile {
+                    field
+                } else {
+                    road::HALF
+                };
+                later.nearest(middle).distance(middle) < reach
+            });
+            if !covered {
+                let shade = 0.8 + mottle(lane as f32 * 3.1, index as f32 * 1.7) * 0.45;
+                flat(&points, lift, shaded(color, shade), vertex, indices);
+            }
+            from += step;
+            index += 1;
+        }
+    }
+}
+
+/// The border round the whole outline of a road, mitred where it meets another, so that
+/// a turn or a junction at any angle reads as one path.
+fn frame(
+    painted: &Painted,
+    order: usize,
+    vertex: &mut impl FnMut(Vec2, f32, [f32; 4]) -> u32,
+    indices: &mut Vec<u32>,
+) {
+    let roads = painted.roads();
+    let road = roads[order];
+    let tile = road.tile;
+    let Some((width, _)) = trim(tile) else {
+        return;
+    };
+    let length = road.length().max(0.01);
+    let cap = std::f32::consts::PI * road::HALF;
+    let around = 2.0 * (length + cap);
+    let normal = |share: f32| {
+        (road.along(share + 0.002) - road.along(share - 0.002))
+            .normalize_or(Vec2::X)
+            .perp()
+    };
+    // Up one side, round the far end, back down the other and round the near end.
+    let edge = |u: f32, deep: f32| {
+        let u = u.rem_euclid(around);
+        let out = road::HALF - deep;
+        let turned = |way: Vec2, by: f32| Vec2::from_angle(-by / road::HALF).rotate(way);
+        if u < length {
+            road.along(u / length) + normal(u / length) * out
+        } else if u < length + cap {
+            road.along(1.0) + turned(normal(1.0), u - length) * out
+        } else if u < 2.0 * length + cap {
+            let share = 1.0 - (u - length - cap) / length;
+            road.along(share) - normal(share) * out
+        } else {
+            road.along(0.0) + turned(-normal(0.0), u - 2.0 * length - cap) * out
+        }
+    };
+    let open = |u: f32, deep: f32| {
+        let at = edge(u, deep);
+        let inner = road::HALF - deep;
+        let hidden = roads.iter().enumerate().any(|(other, way)| {
+            let far = way.nearest(at).distance(at);
+            // Where two share an edge, the earlier one keeps it.
+            (other > order && far < inner - 0.005)
+                || (other < order && way.tile == tile && far <= inner + 0.005)
+        });
+        let middle = road.nearest(at);
+        let outside = middle + (at - middle).normalize_or_zero() * (road::HALF + 0.03);
+        !hidden && painted.surface(outside) != Some(tile)
+    };
+    // Where the border stops near `from`, at one depth; `out` leads away from the run.
+    let stop = |from: f32, out: f32, deep: f32| {
+        let was = open(from, deep);
+        let way = if was { out } else { -out };
+        let mut near = from;
+        for _ in 0..40 {
+            let next = near + way * 0.02;
+            if open(next, deep) != was {
+                let (mut shown, mut gone) = if was { (near, next) } else { (next, near) };
+                for _ in 0..8 {
+                    let middle = (shown + gone) / 2.0;
+                    if open(middle, deep) {
+                        shown = middle;
+                    } else {
+                        gone = middle;
+                    }
+                }
+                return shown;
+            }
+            near = next;
+        }
+        from
+    };
+    let count = (around / 0.03).ceil() as usize;
+    let step = around / count as f32;
+    let shown: Vec<bool> = (0..count)
+        .map(|i| open(i as f32 * step, width / 2.0))
+        .collect();
+    let mut lay = |from: f32, to: f32, ends: [[f32; 2]; 2]| {
+        border(
+            tile,
+            to - from,
+            &|share, deep| {
+                let [a, b] = ends.map(|end| end[0] + (end[1] - end[0]) * (deep / width));
+                edge(a + (b - a) * share, deep)
+            },
+            vertex,
+            indices,
+        );
+    };
+    let Some(start) = shown.iter().position(|shown| !shown) else {
+        lay(0.0, around, [[0.0; 2], [around; 2]]);
+        return;
+    };
+    let mut first = None;
+    for i in start..=start + count {
+        let here = shown[i % count] && i < start + count;
+        match (first, here) {
+            (None, true) => first = Some(i),
+            (Some(from), false) => {
+                first = None;
+                let (from, to) = (from as f32 * step, (i - 1) as f32 * step);
+                let ends = [(from, -1.0), (to, 1.0)]
+                    .map(|(at, out)| [0.0, width].map(|deep| stop(at, out, deep)));
+                if to > from {
+                    lay(from, to, ends);
+                }
+            }
+            _ => {}
+        }
     }
 }
 
@@ -266,7 +602,7 @@ pub(super) fn painted(painted: &Painted, spurs: &[[(f32, f32); 2]]) -> Mesh {
     let shapes = shapes(painted);
     for shape in shapes.values().flatten() {
         let tile = shape.tile;
-        let lift = 0.03 + f32::from(rank(tile)) * 0.0002;
+        let lift = 0.03 + f32::from(rank(tile)) * 0.00015;
         // One tone for every hex of a surface, so none stands out as a hexagon.
         let corners: Vec<u32> = shape
             .points
@@ -328,9 +664,11 @@ pub(super) fn painted(painted: &Painted, spurs: &[[(f32, f32); 2]]) -> Mesh {
         if let Some(color) = kerbed {
             band(road::HALF, edge, [0.0322; 2], [Some(color); 2]);
         }
-        band(edge, edge + RIM, [0.022, 0.015], [kerbed, None]);
+        let near = kerbed.or(trim(tile).map(|(_, color)| color));
+        band(edge, edge + RIM, [0.022, 0.015], [near, None]);
     }
     pieces(painted, &shapes, &mut vertex, &mut indices);
+    dress_roads(painted, &mut vertex, &mut indices);
     land_mesh(positions, colors, indices)
 }
 
@@ -451,7 +789,7 @@ fn outline(
                 indices.extend([a, c, b, b, c, d]);
             }
         };
-        let lift = 0.03 + f32::from(rank(tile)) * 0.0002;
+        let lift = 0.03 + f32::from(rank(tile)) * 0.00015;
         if let Some(color) = kerbed {
             // Over the stones of whatever lies beside it.
             strip(0.0, width, [0.049; 2], [Some(color); 2]);
@@ -461,8 +799,17 @@ fn outline(
         } else {
             0.016
         };
-        let near = kerbed.or(Some(base(tile, ends[0], 0.0)));
+        let near = kerbed
+            .or(trim(tile).map(|(_, color)| color))
+            .or(Some(base(tile, ends[0], 0.0)));
         strip(width, width + RIM, [lift, low], [near, None]);
+        border(
+            tile,
+            ends[0].distance(ends[1]),
+            &|share, deep| ends[0].lerp(ends[1], share) - out[0].lerp(out[1], share) * deep,
+            vertex,
+            indices,
+        );
     }
 }
 
@@ -506,6 +853,18 @@ fn pieces(
         Tile::Sand => Some((Vec2::new(0.4, 0.35), 0.022, 0.3)),
         Tile::Brick => Some((Vec2::new(0.22, 0.11), 0.0, 0.0)),
         Tile::Planks => Some((Vec2::new(0.46, 0.15), 0.0, 0.0)),
+        // Diamonds sit in rows half a tile apart.
+        Tile::Terracotta => Some((Vec2::new(0.26, 0.13), 0.0, 0.0)),
+        Tile::Victorian => Some((Vec2::new(0.24, 0.12), 0.0, 0.0)),
+        Tile::EdgedBrick => Some((Vec2::new(0.22, 0.11), 0.0, 0.0)),
+        Tile::Herringbone => Some((Vec2::splat(0.085), 0.0, 0.0)),
+        Tile::Marble => Some((Vec2::splat(0.34), 0.0, 0.0)),
+        Tile::LogRounds => Some((Vec2::new(0.25, 0.22), 0.0, 0.02)),
+        Tile::SteppingStones => Some((Vec2::new(0.44, 0.38), 0.0, 0.04)),
+        Tile::Sleepers => Some((Vec2::new(0.6, 0.3), 0.0, 0.0)),
+        Tile::Decking => Some((Vec2::new(0.46, 0.14), 0.0, 0.0)),
+        Tile::CrazyPaving => Some((Vec2::new(0.27, 0.23), 0.0, 0.0)),
+        Tile::Slate => Some((Vec2::new(0.42, 0.28), 0.0, 0.0)),
         _ => None,
     };
     let areas = painted
@@ -525,8 +884,12 @@ fn pieces(
         };
         let low = ((centre - reach) / size).floor().as_ivec2();
         let high = ((centre + reach) / size).ceil().as_ivec2();
-        for row in low.y..=high.y {
-            let stagger = row.rem_euclid(2) as f32 * 0.5;
+        for row in low.y - 1..=high.y {
+            let stagger = if matches!(tile, Tile::Herringbone | Tile::Marble) {
+                0.0
+            } else {
+                row.rem_euclid(2) as f32 * 0.5
+            };
             for column in low.x - 1..=high.x {
                 if laid.contains(&(rank(tile), column, row)) {
                     continue;
@@ -536,28 +899,16 @@ fn pieces(
                 let at = grid + (Vec2::new(random(1.3), random(7.9)) - 0.5) * stray * 2.0;
                 laid.insert((rank(tile), column, row));
                 let road = painted.road_at(at).map(|index| painted.roads()[index]);
-                if road.is_some_and(|road| road.tile != tile) {
+                // Courses that turn with a road are laid along it instead.
+                if road.is_some_and(|road| road.tile != tile || follows(tile)) {
                     continue;
                 }
-                // The piece's outline, its height and its colour.
-                let (mut piece, lift, color) = if matches!(tile, Tile::Brick | Tile::Planks) {
-                    let rgb = if tile == Tile::Brick {
-                        [0.36, 0.11, 0.06]
-                    } else {
-                        [0.25, 0.13, 0.055]
-                    };
-                    let tone = 0.82 + random(0.0) * 0.36;
-                    let half = size / 2.0 - 0.008;
-                    let corners = [
-                        Vec2::new(-half.x, -half.y),
-                        Vec2::new(half.x, -half.y),
-                        Vec2::new(half.x, half.y),
-                        Vec2::new(-half.x, half.y),
-                    ]
-                    .map(|corner| at + corner);
-                    let color = [rgb[0] * tone, rgb[1] * tone, rgb[2] * tone, 1.0];
-                    (corners.to_vec(), 0.043, color)
-                } else {
+                // The pieces' outlines and colours.
+                let (lift, parts) = if let Some(parts) =
+                    slab(tile, at, size, column, row, random(0.0))
+                {
+                    (0.043, parts)
+                } else if matches!(tile, Tile::Cobble | Tile::Stone | Tile::Gravel | Tile::Sand) {
                     let light = 0.50 + random(2.0) * 0.14;
                     let color = match tile {
                         Tile::Cobble => [light * 0.55, light * 0.52, light * 0.45, 1.0],
@@ -568,36 +919,170 @@ fn pieces(
                         let reach = radius * (0.82 + random(4.0 + corner as f32) * 0.3);
                         at + Vec2::from_angle(turn) * reach
                     });
-                    (ring.to_vec(), 0.044, color)
-                };
-                let mut lay = |points: &[Vec2]| {
-                    let corners: Vec<u32> =
-                        points.iter().map(|&at| vertex(at, lift, color)).collect();
-                    for i in 1..corners.len().saturating_sub(1) {
-                        indices.extend([corners[0], corners[i + 1], corners[i]]);
-                    }
-                };
-                if let Some(road) = road {
-                    // A road's sides trim its pieces to a clean line.
-                    for point in &mut piece {
-                        let middle = road.nearest(*point);
-                        *point = middle + (*point - middle).clamp_length_max(road::HALF);
-                    }
-                    lay(&piece);
+                    (0.044, vec![(ring.to_vec(), color)])
+                } else {
                     continue;
-                }
-                // A brushed surface cuts them at its outline.
-                let cell = hex::cell_at(at - FARM_ORIGIN);
-                for near in std::iter::once(cell).chain((0..6).map(|side| hex::beside(cell, side)))
-                {
-                    for shape in shapes.get(&(near.x, near.y)).into_iter().flatten() {
-                        if shape.tile == tile {
-                            lay(&clip(&piece, &shape.points));
+                };
+                for (layer, (mut piece, color)) in parts.into_iter().enumerate() {
+                    let lift = lift + layer as f32 * 0.0007;
+                    let mut lay = |points: &[Vec2]| {
+                        let corners: Vec<u32> =
+                            points.iter().map(|&at| vertex(at, lift, color)).collect();
+                        for i in 1..corners.len().saturating_sub(1) {
+                            indices.extend([corners[0], corners[i + 1], corners[i]]);
+                        }
+                    };
+                    if let Some(road) = road {
+                        // The road's sides trim its pieces, but not where another joins it.
+                        for point in &mut piece {
+                            let inside = painted
+                                .roads()
+                                .iter()
+                                .any(|way| way.tile == tile && way.covers(*point));
+                            if !inside {
+                                let middle = road.nearest(*point);
+                                *point = middle + (*point - middle).clamp_length_max(road::HALF);
+                            }
+                        }
+                        lay(&piece);
+                        continue;
+                    }
+                    // A brushed surface cuts them at its outline.
+                    let cell = hex::cell_at(at - FARM_ORIGIN);
+                    for near in
+                        std::iter::once(cell).chain((0..6).map(|side| hex::beside(cell, side)))
+                    {
+                        for shape in shapes.get(&(near.x, near.y)).into_iter().flatten() {
+                            if shape.tile == tile {
+                                lay(&clip(&piece, &shape.points));
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/// A cut tile, brick or board, for the surfaces laid with them.
+fn slab(
+    tile: Tile,
+    at: Vec2,
+    size: Vec2,
+    column: i32,
+    row: i32,
+    roll: f32,
+) -> Option<Vec<(Vec<Vec2>, [f32; 4])>> {
+    let tone = 0.82 + roll * 0.36;
+    let rect = |low: Vec2, high: Vec2| {
+        vec![
+            low,
+            Vec2::new(high.x, low.y),
+            high,
+            Vec2::new(low.x, high.y),
+        ]
+    };
+    let centred = |half: Vec2| rect(at - half, at + half);
+    let diamond = |half: f32| {
+        [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y]
+            .map(|way| at + way * half)
+            .to_vec()
+    };
+    // A rough round of `sides`, each corner up to `rough` of the radius short.
+    let round = |radius: f32, sides: u32, rough: f32| -> Vec<Vec2> {
+        (0..sides)
+            .map(|i| {
+                let turn = i as f32 / sides as f32 * std::f32::consts::TAU + roll * 9.0;
+                let short = mottle(at.x * 31.0 + i as f32 * 5.3, at.y * 29.0) * rough;
+                at + Vec2::from_angle(turn) * radius * (1.0 - short)
+            })
+            .collect()
+    };
+    let one = |points, color| Some(vec![(points, color)]);
+    match tile {
+        Tile::Brick | Tile::EdgedBrick => one(centred(size / 2.0 - 0.008), shaded(BRICK, tone)),
+        Tile::Planks | Tile::Decking => one(centred(size / 2.0 - 0.008), shaded(WOOD, tone)),
+        Tile::Sleepers => one(centred(Vec2::new(0.27, 0.085)), shaded(TIMBER, tone)),
+        Tile::Terracotta => one(diamond(size.y - 0.008), shaded(RED, 0.9 + roll * 0.2)),
+        Tile::Victorian => {
+            let color = if row.rem_euclid(2) == 0 { RED } else { SLATE };
+            one(diamond(size.y - 0.007), shaded(color, 0.88 + roll * 0.24))
+        }
+        Tile::Marble => {
+            let pale = if (column + row).rem_euclid(2) == 0 {
+                [0.74, 0.71, 0.66, 1.0]
+            } else {
+                [0.52, 0.53, 0.52, 1.0]
+            };
+            one(
+                centred(size / 2.0 - 0.004),
+                shaded(pale, 0.94 + roll * 0.12),
+            )
+        }
+        Tile::Slate => one(centred(size / 2.0 - 0.006), shaded(SLATE, 0.8 + roll * 0.6)),
+        // Sawn ends of timber: bark, pale wood and the heart.
+        Tile::LogRounds => {
+            let radius = 0.09 + roll * 0.035;
+            Some(vec![
+                (round(radius, 12, 0.08), shaded(TIMBER, tone)),
+                (round(radius * 0.76, 12, 0.08), [0.42, 0.25, 0.11, 1.0]),
+                (round(radius * 0.22, 8, 0.2), [0.24, 0.13, 0.055, 1.0]),
+            ])
+        }
+        Tile::SteppingStones => one(round(0.19, 9, 0.28), shaded(PALE, 0.85 + roll * 0.3)),
+        // Broken flags fitted together: each takes the ground nearest its own middle.
+        Tile::CrazyPaving => {
+            let site = |column: i32, row: i32| {
+                let stagger = row.rem_euclid(2) as f32 * 0.5;
+                let grid = Vec2::new(column as f32 + stagger, row as f32) * size;
+                let off = Vec2::new(
+                    mottle(grid.x * 23.0, grid.y * 19.0),
+                    mottle(grid.x * 11.0 + 4.0, grid.y * 37.0),
+                );
+                grid + (off - 0.5) * 0.13
+            };
+            let here = site(column, row);
+            let mut flag = centred(size);
+            for (across, along) in (-2..=2).flat_map(|x| (-2..=2).map(move |y| (x, y))) {
+                if (across, along) == (0, 0) {
+                    continue;
+                }
+                // Keep this side of the line halfway to the neighbour.
+                let way = site(column + across, row + along) - here;
+                let (middle, side) = (here + way / 2.0, way.perp().normalize_or_zero() * 2.0);
+                let back = -way.normalize_or_zero() * 2.0;
+                flag = clip(
+                    &flag,
+                    &[
+                        middle - side,
+                        middle + side,
+                        middle + side + back,
+                        middle - side + back,
+                    ],
+                );
+            }
+            let middle = flag.iter().sum::<Vec2>() / flag.len().max(1) as f32;
+            for point in &mut flag {
+                *point += (middle - *point).clamp_length_max(0.012);
+            }
+            let warm = if mottle(here.x * 41.0, here.y) > 0.5 {
+                PALE
+            } else {
+                [0.40, 0.30, 0.20, 1.0]
+            };
+            one(flag, shaded(warm, 0.85 + roll * 0.3))
+        }
+        // Bricks twice as long as wide, turned about each other.
+        Tile::Herringbone => {
+            let long = match (column - row).rem_euclid(4) {
+                0 => Vec2::new(2.0, 1.0),
+                3 => Vec2::new(1.0, 2.0),
+                _ => return None,
+            };
+            let low = at + 0.006;
+            one(rect(low, at + long * size - 0.006), shaded(BRICK, tone))
+        }
+        _ => None,
     }
 }
 
@@ -613,6 +1098,70 @@ fn tint(color: [f32; 4], by: [f32; 3]) -> [f32; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bordered_surfaces_are_laid_and_face_up() {
+        for tile in Tile::ALL.iter().filter(|&&tile| trim(tile).is_some()) {
+            let painted: Painted = serde_json::from_str(&format!(
+                r#"{{"tiles":[[0,0,"{tile:?}"],[1,0,"{tile:?}"]],
+                "roads":[{{"tile":"{tile:?}","from":[0,300],"to":[300,400],"sweep":60}}]}}"#
+            ))
+            .unwrap();
+            let mesh = painted_mesh(&painted);
+            let positions = mesh
+                .attribute(Mesh::ATTRIBUTE_POSITION)
+                .unwrap()
+                .as_float3()
+                .unwrap();
+            let indices: Vec<usize> = mesh.indices().unwrap().iter().collect();
+            let down = indices
+                .chunks(3)
+                .filter(|face| {
+                    let [a, b, c] = [0, 1, 2].map(|i| Vec3::from(positions[face[i]]));
+                    (b - a).cross(c - a).y < -1e-5
+                })
+                .count();
+            assert_eq!(down, 0, "{tile:?}");
+            assert!(indices.len() > 1500, "{tile:?}");
+        }
+    }
+
+    #[test]
+    fn borders_mitre_where_roads_meet_at_any_angle() {
+        for to in ["[300,300]", "[512,212]", "[500,0]", "[88,212]"] {
+            let painted: Painted = serde_json::from_str(&format!(
+                r#"{{"tiles":[],"roads":[
+                {{"tile":"Victorian","from":[0,0],"to":[300,0],"sweep":0}},
+                {{"tile":"Victorian","from":[300,0],"to":{to},"sweep":0}}]}}"#
+            ))
+            .unwrap();
+            let mesh = painted_mesh(&painted);
+            let positions = mesh
+                .attribute(Mesh::ATTRIBUTE_POSITION)
+                .unwrap()
+                .as_float3()
+                .unwrap();
+            // The border's own layer keeps to the outline of the two together.
+            let strays = positions
+                .iter()
+                .filter(|p| (p[1] - height(p[0], p[2]) - 0.047).abs() < 0.0001)
+                .filter(|p| {
+                    let at = Vec2::new(p[0], p[2]);
+                    let deep = painted
+                        .roads()
+                        .iter()
+                        .map(|road| road::HALF - road.nearest(at).distance(at))
+                        .fold(f32::MIN, f32::max);
+                    deep > 0.14 + 0.03
+                })
+                .count();
+            assert_eq!(strays, 0, "{to}");
+        }
+    }
+
+    fn painted_mesh(laid: &Painted) -> Mesh {
+        painted(laid, &[])
+    }
 
     #[test]
     fn paths_run_hex_to_touching_hex() {

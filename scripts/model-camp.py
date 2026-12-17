@@ -8,6 +8,7 @@ lights from the poles, at the heights given there.
 """
 import math
 import runpy
+import sys
 from pathlib import Path
 
 import bpy
@@ -330,13 +331,63 @@ def pole_bunting(k):
     rod(k, (0, 1.86, 0), (-0.18, 1.82, 0), 0.018, BARK)
 
 
+def pole_festoon(k):
+    """A black iron mast crowned with a lantern. Lights tie on at 2.6."""
+    iron = material("Camp black iron", "33333A", 0.55)
+    foot(k)
+    rod(k, (0, 0, 0), (0, 2.62, 0), 0.055, iron, 10, 0.038)
+    for y in (0.3, 1.3, 2.52):
+        rod(k, (0, y, 0), (0, y + 0.07, 0), 0.075, "B8893E", 10)
+    for x in (-1, 1):
+        k.path([(0, 2.2, 0), (x * 0.18, 2.3, 0), (x * 0.24, 2.45, 0), (x * 0.14, 2.52, 0)], [0.018] * 4, [iron], 6)
+    lantern_body(k, 0, 2.74, 0, iron, 1.0)
+
+
+def pole_star(k):
+    """A pale mast with soft painted rings and a brass star. Lights tie on at 2.7."""
+    foot(k)
+    rod(k, (0, 0, 0), (0, 2.72, 0), 0.075, CREAM, 10, 0.055)
+    for i, mat in enumerate((SAGE, CLAY, SAGE, CLAY, SAGE)):
+        y = 0.35 + i * 0.3
+        rod(k, (0, y, 0), (0, y + 0.13, 0), 0.085, mat, 10)
+    for i in range(5):
+        a, b = math.tau * i / 5, math.tau * (i + 2) / 5
+        rod(k, (math.sin(a) * 0.17, 2.88 + math.cos(a) * 0.17, 0),
+            (math.sin(b) * 0.17, 2.88 + math.cos(b) * 0.17, 0), 0.025, "B8893E", 6)
+    lantern_body(k, 0, 2.02, 0.2, BARK, 0.9)
+    rod(k, (0, 2.24, 0), (0, 2.2, 0.2), 0.018, BARK)
+
+
+def pole_blossom(k):
+    """A garden post wound with a flowering vine. Lights tie on at 2.6."""
+    foot(k, SAGE)
+    rod(k, (0, 0, 0), (0, 2.66, 0), 0.07, WOOD, 9, 0.055)
+    for i in range(22):
+        y = 0.15 + i * 0.115
+        a = i * 1.15
+        x, z = math.sin(a) * 0.085, math.cos(a) * 0.085
+        blob(k, (x, y, z), (0.055, 0.045, 0.055), "6F8A45", 0.3)
+        if i % 2:
+            blob(k, (x * 1.5, y + 0.03, z * 1.5), (0.04, 0.04, 0.04), "F0A8B8" if i % 4 == 1 else "F7E6DA", 0.1)
+    for x, y, z in ((0, 2.72, 0), (-0.1, 2.64, 0.05), (0.09, 2.66, -0.06), (0.02, 2.62, 0.1)):
+        blob(k, (x, y, z), (0.11, 0.09, 0.11), "F0A8B8", 0.3)
+    rod(k, (0, 2.2, 0), (0.3, 2.22, 0), 0.022, BARK)
+    rod(k, (0.3, 2.22, 0), (0.3, 2.06, 0), 0.008, BARK, 5)
+    lantern_body(k, 0.3, 1.95, 0, PLUM, 0.9)
+
+
 PIECES = (
     tent, bench, blanket, bedroll, woodpile, chopping_block, camp_table, stump_table,
     ground_lantern, pole_rope, pole_birch, pole_hook, pole_paper, pole_bunting,
+    pole_festoon, pole_star, pole_blossom,
 )
 
 (assets / "camp").mkdir(exist_ok=True)
+# Names after `--` model just those.
+wanted = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 for seed, build in enumerate(PIECES):
+    if wanted and build.__name__.replace("_", "-") not in wanted:
+        continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
     kit = Kit(seed + 7)
     build(kit)

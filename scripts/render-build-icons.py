@@ -203,6 +203,107 @@ pieces |= {
 }
 
 
+RED, SLATE, CREAM = (0.60, 0.25, 0.17), (0.24, 0.27, 0.32), (0.92, 0.82, 0.55)
+BLACK, BRICK, GRANITE = (0.09, 0.09, 0.10), (0.66, 0.30, 0.20), (0.62, 0.61, 0.57)
+
+
+def paved(grout, pieces_, edge, motif):
+    """A square of laid paving with its own border down two sides."""
+
+    def build():
+        block((0, 0.05, 0), (1.0, 0.1, 1.0), grout)
+        for at, size, turn, rgb in pieces_:
+            block((at[0], 0.11, at[1]), (size[0], 0.03, size[1]), rgb, turn=turn)
+        if edge:
+            for side in (-1, 1):
+                block((side * 0.41, 0.125, 0), (0.18, 0.03, 1.0), edge)
+                for i in range(6):
+                    at, size, turn, rgb = motif
+                    block((side * 0.41, 0.145, -0.415 + i * 0.166), (size[0], 0.02, size[1]), rgb, turn=turn)
+
+    return build
+
+
+def diamonds(colors):
+    side = 0.15
+    return [
+        ((c * 0.24 + (r % 2) * 0.12 - 0.24, r * 0.12 - 0.36), (side, side), math.pi / 4, colors[r % len(colors)])
+        for r in range(7)
+        for c in range(3)
+        if abs(c * 0.24 + (r % 2) * 0.12 - 0.24) < 0.3
+    ]
+
+
+def herringbone():
+    w, out = 0.1, []
+    for c in range(-6, 7):
+        for r in range(-6, 7):
+            long = {0: (2, 1), 3: (1, 2)}.get((c - r) % 4)
+            if long:
+                x, z = (c + long[0] / 2) * w, (r + long[1] / 2) * w
+                if abs(x) < 0.27 and abs(z) < 0.41:
+                    out.append(((x, z), (long[0] * w - 0.012, long[1] * w - 0.012), 0.0, BRICK))
+    return out
+
+
+bricks = [((x * 0.16, -0.42 + r * 0.12 + (abs(x) % 2) * 0.05), (0.14, 0.1), 0.0, BRICK) for x in (-1, 0, 1) for r in range(8)]
+marble = [
+    ((c * 0.33 - 0.165, r * 0.33 - 0.33), (0.31, 0.31), 0.0, (0.92, 0.90, 0.86) if (c + r) % 2 else (0.62, 0.64, 0.64))
+    for c in range(2)
+    for r in range(3)
+]
+pieces |= {
+    "ground-terracotta": paved((0.3, 0.14, 0.11), diamonds([RED]), BLACK, ((0, 0), (0.11, 0.11), math.pi / 4, CREAM)),
+    "ground-victorian": paved((0.3, 0.22, 0.2), diamonds([RED, SLATE]), SLATE, ((0, 0), (0.03, 0.17), 0.0, CREAM)),
+    "ground-edged-brick": paved((0.62, 0.54, 0.42), bricks, (0.46, 0.42, 0.34), ((0, 0), (0.16, 0.15), 0.0, GRANITE)),
+    "ground-herringbone": paved((0.62, 0.54, 0.42), herringbone(), (0.45, 0.34, 0.26), ((0, 0), (0.17, 0.12), 0.0, (0.52, 0.22, 0.15))),
+    "ground-marble": paved((0.68, 0.66, 0.62), marble, (0.16, 0.34, 0.28), ((0, 0), (0.03, 0.17), 0.0, (0.82, 0.62, 0.26))),
+}
+
+
+TIMBER, OAK, PALE = (0.36, 0.23, 0.14), (0.62, 0.42, 0.24), (0.74, 0.71, 0.64)
+
+
+def disc(at, size, rgb, lift=0.12):
+    block((at[0], lift, at[1]), (size, 0.04, size), rgb, round_=True)
+
+
+def logs():
+    block((0, 0.05, 0), (1.0, 0.1, 1.0), (0.45, 0.33, 0.20))
+    for r in range(4):
+        for c in range(4 - r % 2):
+            at = (c * 0.25 - 0.37 + (r % 2) * 0.125, r * 0.24 - 0.36)
+            disc(at, 0.24, TIMBER)
+            disc(at, 0.17, OAK, 0.135)
+            disc(at, 0.05, TIMBER, 0.15)
+
+
+def stepping():
+    block((0, 0.05, 0), (1.0, 0.1, 1.0), (0.32, 0.47, 0.22))
+    for at, size in (((-0.22, -0.28), 0.4), ((0.2, -0.08), 0.42), ((-0.18, 0.24), 0.38), ((0.25, 0.32), 0.26)):
+        disc(at, size, PALE)
+
+
+def crazy():
+    block((0, 0.05, 0), (1.0, 0.1, 1.0), (0.42, 0.37, 0.28))
+    for i, (x, z, w, d, turn) in enumerate((
+        (-0.27, -0.29, 0.42, 0.36, 0.1), (0.2, -0.31, 0.46, 0.32, -0.15), (-0.3, 0.08, 0.34, 0.34, -0.2),
+        (0.1, 0.03, 0.38, 0.3, 0.3), (0.36, 0.09, 0.2, 0.36, 0.05), (-0.22, 0.35, 0.48, 0.22, 0.05),
+        (0.25, 0.34, 0.4, 0.22, -0.08),
+    )):
+        block((x, 0.11, z), (w, 0.03, d), PALE if i % 2 else (0.66, 0.55, 0.40), turn=turn)
+
+
+pieces |= {
+    "ground-log-rounds": logs,
+    "ground-stepping-stones": stepping,
+    "ground-crazy-paving": crazy,
+    "ground-sleepers": paved((0.66, 0.60, 0.50), [((0, r * 0.25 - 0.38), (0.86, 0.14), 0.0, TIMBER) for r in range(4)], None, None),
+    "ground-decking": paved((0.2, 0.12, 0.07), [((0, r * 0.125 - 0.44), (0.62, 0.11), 0.0, OAK) for r in range(8)], (0.24, 0.15, 0.09), ((0, 0), (0.14, 0.158), 0.0, TIMBER)),
+    "ground-slate": paved((0.16, 0.17, 0.19), [((c * 0.31 - 0.155 + (r % 2) * 0.05, r * 0.25 - 0.375), (0.29, 0.23), 0.0, SLATE) for c in (0, 1) for r in range(4)], (0.42, 0.37, 0.28), ((0, 0), (0.16, 0.15), 0.0, PALE)),
+}
+
+
 def land(tiers, top, arrow=0):
     def build():
         turf, gold = (0.36, 0.54, 0.22), (0.95, 0.72, 0.28)
