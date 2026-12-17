@@ -698,10 +698,7 @@ mod tests {
         let pond = Vec2::new(-8.0, 24.0);
         cleared.ponds.push(pond);
         assert_eq!(field(&cleared).growth(pond + Vec2::X * 0.8), 0.0);
-        assert_eq!(
-            changed_chunks(&Cleared::default(), &cleared).is_empty(),
-            false
-        );
+        assert!(!changed_chunks(&Cleared::default(), &cleared).is_empty());
         cleared.beds.insert(bed);
         assert_eq!(field(&cleared).growth(farm::bed_middle(bed)), 0.0);
         for side in farm::hex::SIDES {
