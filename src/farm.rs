@@ -124,6 +124,7 @@ pub(crate) use wild::{sniff, sprout};
 pub(crate) use work::Acting;
 pub(crate) use yard::catalog_model;
 pub(crate) use yard::show as show_yard;
+pub(crate) use yard::{Pole, Strand};
 
 /// Moving scenery, which a grain fixed in the world would slide across.
 #[derive(Component, Default)]

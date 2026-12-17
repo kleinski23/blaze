@@ -135,7 +135,7 @@ const fn tier(key: &'static str, model: &'static str, name: &'static str, scale:
 }
 
 #[rustfmt::skip]
-pub(super) const CATALOG: [Entry; 194] = [
+pub(super) const CATALOG: [Entry; 197] = [
     e("apple-tree", "apple-tree", "Apple tree", 1.17, 1, 1, 3.4),
     e("pear-tree", "pear-tree", "Pear tree", 1.17, 1, 1, 3.4),
     e("fruit-apple", "apple-tree", "Fruiting apple", 1.3, 1, 1, 3.4),
@@ -330,15 +330,58 @@ pub(super) const CATALOG: [Entry; 194] = [
     e("holiday-swing", "yard/holiday-swing", "Holiday swing", 1.0, 2, 1, 2.0),
     lit("winter-fire", "yard/winter-fire", "Winter fire", 1.0, 1, 1, 0.7, 0.45, 3.8),
     tier("lab", "upgrades/lab", "Breeding lab", 0.8, 2, 1, 1.6, None, 0.0),
+    e("pole-festoon", "camp/pole-festoon", "Festoon light pole", 1.0, 1, 1, 2.8),
+    e("pole-star", "camp/pole-star", "Star light pole", 1.0, 1, 1, 2.9),
+    e("pole-blossom", "camp/pole-blossom", "Blossom light pole", 1.0, 1, 1, 2.85),
 ];
 
-/// Each light pole by key: how high the fairy lights tie on, and where its lantern hangs.
-const POLES: [(&str, f32, Vec3); 5] = [
-    ("pole-rope", 2.45, Vec3::new(0.19, 1.75, 0.0)),
-    ("pole-birch", 2.6, Vec3::new(0.0, 1.95, 0.0)),
-    ("pole-hook", 2.3, Vec3::new(0.44, 2.0, 0.0)),
-    ("pole-paper", 2.7, Vec3::new(0.36, 2.0, 0.0)),
-    ("pole-bunting", 2.8, Vec3::new(-0.18, 1.6, 0.0)),
+/// The bulbs a pole strings to its neighbours.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Strand {
+    Warm,
+    /// Fewer, larger filament bulbs.
+    Festoon,
+    Star,
+    Blossom,
+}
+
+/// A standing light pole, in the world.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Pole {
+    /// Where the lights tie on.
+    pub(crate) top: Vec3,
+    pub(crate) lamp: Vec3,
+    /// Where they are pegged down while no other pole is near.
+    pub(crate) peg: Vec3,
+    pub(crate) strand: Strand,
+}
+
+/// Each light pole by key: how high the fairy lights tie on, where its lantern hangs and
+/// which bulbs it strings.
+const POLES: [(&str, f32, Vec3, Strand); 8] = [
+    ("pole-rope", 2.45, Vec3::new(0.19, 1.75, 0.0), Strand::Warm),
+    ("pole-birch", 2.6, Vec3::new(0.0, 1.95, 0.0), Strand::Warm),
+    ("pole-hook", 2.3, Vec3::new(0.44, 2.0, 0.0), Strand::Warm),
+    ("pole-paper", 2.7, Vec3::new(0.36, 2.0, 0.0), Strand::Warm),
+    (
+        "pole-bunting",
+        2.8,
+        Vec3::new(-0.18, 1.6, 0.0),
+        Strand::Warm,
+    ),
+    (
+        "pole-festoon",
+        2.6,
+        Vec3::new(0.0, 2.72, 0.0),
+        Strand::Festoon,
+    ),
+    ("pole-star", 2.7, Vec3::new(0.0, 2.02, 0.2), Strand::Star),
+    (
+        "pole-blossom",
+        2.6,
+        Vec3::new(0.3, 1.95, 0.0),
+        Strand::Blossom,
+    ),
 ];
 
 /// Where the camp's pieces stand at first: from the fire, and turned by sixths.
@@ -507,11 +550,17 @@ impl Item {
         self.entry().model.starts_with("camp/")
     }
 
-    fn pole(self) -> Option<(f32, Vec3)> {
+    fn pole(self) -> Option<(f32, Vec3, Strand)> {
         POLES
             .iter()
             .find(|(key, ..)| *key == self.entry().key)
-            .map(|&(_, top, lamp)| (top, lamp))
+            .map(|&(_, top, lamp, strand)| (top, lamp, strand))
+    }
+
+    /// Whether it belongs on the build bar's Lights tab.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    pub(super) fn of_lights(self) -> bool {
+        self.pole().is_some() || self.entry().key == "camp-lantern"
     }
 
     fn is_tree(self) -> bool {
@@ -841,15 +890,17 @@ impl Yard {
         }
     }
 
-    /// Each light pole standing: its foot, where the lights tie on and where its lantern hangs.
-    pub(super) fn poles(&self) -> impl Iterator<Item = (Vec3, Vec3)> + '_ {
+    /// Each light pole standing.
+    pub(super) fn poles(&self) -> impl Iterator<Item = Pole> + '_ {
         self.pieces().filter_map(|piece| {
-            let (top, lamp) = piece.item.pole()?;
+            let (top, lamp, strand) = piece.item.pole()?;
             let stands = piece.transform();
-            Some((
-                stands.translation + Vec3::Y * top,
-                stands.transform_point(lamp),
-            ))
+            Some(Pole {
+                top: stands.translation + Vec3::Y * top,
+                lamp: stands.transform_point(lamp),
+                peg: stands.transform_point(Vec3::new(-0.85, 0.05, 0.2)),
+                strand,
+            })
         })
     }
 
@@ -1737,7 +1788,7 @@ pub(crate) struct Shown {
 // A Bevy system takes each thing it touches as an argument.
 #[allow(clippy::too_many_arguments)]
 impl Farm {
-    pub(crate) fn light_poles(&self) -> impl Iterator<Item = (Vec3, Vec3)> + '_ {
+    pub(crate) fn light_poles(&self) -> impl Iterator<Item = Pole> + '_ {
         self.yard.poles()
     }
 }
