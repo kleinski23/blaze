@@ -1,0 +1,83 @@
+//! What the farmer says: action messages and "+3 Sour Diesel" over their head in the browser.
+
+use bevy::prelude::*;
+
+use super::{Burst, Farm, Tool};
+use crate::{character::Player, world::YardCamera};
+
+/// Metres from the farmer's feet to the clear air above their hat where words float.
+const OVERHEAD: f32 = 2.45;
+/// The same, over a fish held up.
+const OVER_CATCH: f32 = 2.8;
+
+pub(crate) fn announce(farm: Res<Farm>, burst: Res<Burst>) {
+    let text = if let Some(coins) = burst.sale {
+        format!("+{coins} coins")
+    } else if let Some((tool, bed)) = burst.job {
+        match tool {
+            Tool::Hoe if !farm.plots[bed].tilled => farm.message.into(),
+            Tool::Irrigator | Tool::Mulch | Tool::Flowers | Tool::Hedge => farm.message.into(),
+            Tool::Hoe => "Tilled".into(),
+            Tool::Seed(_) => "Planted".into(),
+            Tool::Water => "Watered".into(),
+            Tool::Harvest => format!("+{} {}", farm.picked_plants, farm.picked_crop.name()),
+        }
+    } else {
+        return;
+    };
+    show(&text);
+}
+
+/// Keeps the speech bubble over the farmer's head.
+pub(crate) fn follow_farmer(
+    farm: Res<Farm>,
+    time: Res<Time>,
+    farmer: Query<&GlobalTransform, With<Player>>,
+    cameras: Query<(&Camera, &GlobalTransform), With<YardCamera>>,
+) {
+    let (Ok(farmer), Ok((camera, camera_transform))) = (farmer.single(), cameras.single()) else {
+        return;
+    };
+    let height = if farm.showing_catch(time.elapsed_secs()) {
+        OVER_CATCH
+    } else {
+        OVERHEAD
+    };
+    let head = farmer.translation() + Vec3::Y * height;
+    // A share of the view rather than pixels, which the page may scale differently.
+    if let Ok(screen) = camera.world_to_viewport(camera_transform, head)
+        && let Some(view) = camera.logical_viewport_size()
+    {
+        place(screen / view * 100.0);
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn element(id: &str) -> Option<web_sys::Element> {
+    web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.get_element_by_id(id))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn show(text: &str) {
+    if let Some(element) = element("farm-reward") {
+        // A fresh element each time, so the rise animation starts over. The text is made of
+        // strain names, numbers and game messages, never anything typed by a player.
+        element.set_inner_html(&format!("<span class=\"reward\">{text}</span>"));
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn place(at: Vec2) {
+    // The page keeps the bubble on screen; see `#farm-speech`.
+    if let Some(element) = element("farm-speech") {
+        let _ = element.set_attribute("style", &format!("--x:{:.2}%;--y:{:.2}%", at.x, at.y));
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn show(_: &str) {}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn place(_: Vec2) {}

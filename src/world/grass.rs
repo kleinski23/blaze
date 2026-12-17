@@ -1,0 +1,691 @@
+//! The grassfield: short leafy tufts over all the open ground. It can be walked through and
+//! built on but never cleared, so it parts around the farmer and makes way for whatever is
+//! dug, set down or paved.
+
+use std::collections::HashSet;
+
+use bevy::{
+    asset::RenderAssetUsages,
+    light::NotShadowCaster,
+    mesh::{AttributeQuantization, Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
+    pbr::{ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline},
+    prelude::*,
+    render::render_resource::{
+        AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError,
+    },
+    shader::ShaderRef,
+};
+
+use super::{
+    Land, ground::Ground, height, mottle, past_coast, paths, relief, sculpt, sculpt::Sculpt, town,
+};
+use crate::{
+    character::Player,
+    farm::{self, Farm, Painted, Sites, Tile},
+};
+
+/// The ground the field covers.
+const LOW: Vec2 = Vec2::new(-64.0, -46.0);
+const HIGH: Vec2 = Vec2::new(16.0, 58.0);
+/// One mesh is built for each square of this side, so a change only redraws its own.
+const CHUNK: f32 = 6.0;
+/// Tufts along each side of a chunk.
+const ROWS: u32 = 60;
+
+pub(crate) type Meadow = ExtendedMaterial<StandardMaterial, Breeze>;
+
+#[derive(Asset, TypePath, AsBindGroup, Clone, Default)]
+pub(crate) struct Breeze {
+    /// x and y: where the farmer stands. z: how hard the wind blows. w: how wet it is.
+    #[uniform(100)]
+    stir: Vec4,
+    /// x: how much snow lies on the field.
+    #[uniform(101)]
+    snow: Vec4,
+}
+
+impl MaterialExtension for Breeze {
+    fn vertex_shader() -> ShaderRef {
+        "shaders/meadow.wesl".into()
+    }
+
+    // The blades move in the vertex shader, which a prepass or shadow pass would not follow.
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+
+    fn specialize(
+        _: &MaterialExtensionPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        _: MaterialExtensionKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        // A leaf is seen from either side, lit like the ground under it.
+        descriptor.primitive.cull_mode = None;
+        Ok(())
+    }
+}
+
+/// One square of the field: its south-west corner.
+#[derive(Component)]
+pub(crate) struct Chunk(Vec2);
+
+/// The farmland that has been worked, where no grass grows.
+#[derive(Default, PartialEq)]
+pub(crate) struct Cleared {
+    sculpt: Sculpt,
+    painted: Painted,
+    sites: Sites,
+    beds: HashSet<usize>,
+}
+
+struct Field<'a> {
+    ground: Ground,
+    spurs: Vec<[(f32, f32); 2]>,
+    cleared: &'a Cleared,
+    /// Rocks and trunks, which the grass grows long about.
+    rocks: Vec<(Vec2, f32)>,
+}
+
+impl<'a> Field<'a> {
+    fn new(cleared: &'a Cleared) -> Self {
+        Self {
+            ground: Ground::new(&cleared.sites),
+            spurs: paths::spurs(&cleared.sites),
+            cleared,
+            rocks: relief::BOULDERS
+                .map(|(x, z, size)| (Vec2::new(x, z), relief::BOULDER_GIRTH * size))
+                .into_iter()
+                .chain(farm::pond::solids())
+                .collect(),
+        }
+    }
+
+    /// How tall the grass may stand at `at`, from nothing to its full height.
+    fn growth_with_wear(&self, at: Vec2, worn: f32) -> f32 {
+        let tile = self.cleared.painted.at(at);
+        // Painted turf grows over the lane and swept ground it covers.
+        let turf = tile.is_some_and(Tile::is_turf);
+        let worn = if turf { 0.0 } else { worn };
+        if tile.is_some_and(|tile| !tile.is_turf())
+            || worn >= 1.0
+            // A ragged edge where the turf gives way to the beach.
+            || past_coast(at.x, at.y) - 6.0 * sculpt::dry(at) > -0.95 + (mottle(at.x * 2.3, at.y * 2.3) - 0.5) * 0.5
+            || farm::pond::within(at) > -0.12
+            // Bare sand on a dug shore and on a new beach.
+            || sculpt::wet_share(at) > 0.12
+            || (past_coast(at.x, at.y) > -0.6 && sculpt::beach(at) > 0.45)
+            || (!turf && self.ground.apron_at(at))
+            || relief::steep(at)
+            || relief::on_bridge(at)
+            || self.cleared.sites.covers_ground(at, 0.05)
+            || (at.y > 24.0 && town::footprint(at))
+            || [
+                (farm::farmhouse_at(), 2.2),
+                (farm::tower_at(), 1.0),
+                (farm::coop::run(), 1.6),
+                (farm::lighthouse_at(), 2.6),
+                (farm::stand_at(), 1.3),
+                (farm::LOUNGE, farm::LOUNGE_REACH),
+            ]
+            .iter()
+            .any(|(site, clear)| at.distance(*site) < *clear)
+        {
+            return 0.0;
+        }
+        // Short, dense turf meets the soil instead of a bare ring around every bed.
+        let edge = if self.cleared.beds.is_empty() {
+            f32::INFINITY
+        } else {
+            farm::worked_edge(at, |bed| self.cleared.beds.contains(&bed))
+        };
+        let border = ((edge - 0.025) / 0.55).clamp(0.0, 1.0);
+        let border = border * border * (3.0 - 2.0 * border);
+        border * (1.0 - worn).powi(2)
+    }
+
+    #[cfg(test)]
+    fn growth(&self, at: Vec2) -> f32 {
+        self.growth_with_wear(at, paths::wear(at, &self.spurs))
+    }
+
+    /// How much longer the grass runs beside water and about rocks, where nobody mows.
+    fn rank(&self, at: Vec2) -> (f32, f32) {
+        let bank = ((farm::pond::within(at) + 1.8) / 1.8).clamp(0.0, 1.0);
+        let patch = mottle(at.x * 0.45 + 13.0, at.y * 0.45);
+        let town = if at.y > 24.0 {
+            ((patch - 0.42) * 2.5).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let shore = past_coast(at.x, at.y) > -1.55;
+        let rock = self
+            .rocks
+            .iter()
+            .any(|(rock, girth)| at.distance(*rock) < girth + 0.35);
+        if bank > 0.0 {
+            (1.0 + bank * (0.65 + patch * 0.7), 1.0 + bank * 0.45)
+        } else if rock || shore && mottle(at.x * 1.7, at.y * 1.7) > 0.45 {
+            (1.65, 1.2)
+        } else {
+            (1.0 + town * 0.75, 1.0 + town * 0.35)
+        }
+    }
+
+    fn mesh(&self, corner: Vec2) -> Option<Mesh> {
+        let mut blades = Blades::default();
+        let step = CHUNK / ROWS as f32;
+        let first_cell = (corner / step).round();
+        let sample_origin = first_cell * step;
+        let legs = paths::chunk_legs(sample_origin, sample_origin + CHUNK, &self.spurs);
+        for row in 0..ROWS {
+            for column in 0..ROWS {
+                let cell = first_cell + Vec2::new(column as f32, row as f32);
+                let random = |salt: f32| {
+                    ((cell.x * 12.9898 + cell.y * 78.233 + salt).sin() * 43_758.547)
+                        .fract()
+                        .abs()
+                };
+                let at = (cell + Vec2::new(random(1.0), random(2.0))) * step;
+                let worn = paths::chunk_wear(at, &legs);
+                let growth = self.growth_with_wear(at, worn);
+                if growth <= 0.025 {
+                    continue;
+                }
+                // Broad drifts of long and short grass give the field its depth.
+                let drift = mottle(at.x * 0.55 + 7.0, at.y * 0.55);
+                let (rank, fullness) = self.rank(at);
+                let tile = self.cleared.painted.at(at);
+                let tall = (0.20 + 0.12 * drift + 0.05 * random(3.0)) * rank;
+                let tall = tall.min(0.4 * rank.sqrt()) * growth;
+                let tall = tall
+                    * match tile {
+                        Some(Tile::LongGrass) => 1.9,
+                        Some(Tile::Clover) => 0.55,
+                        _ => 1.0,
+                    };
+                // Taller banks still leave room for tips to bend clear of worked soil.
+                let tall = if rank > 1.0 && !self.cleared.beds.is_empty() {
+                    tall.min(
+                        (farm::worked_edge(at, |bed| self.cleared.beds.contains(&bed)) / 1.4)
+                            .max(0.0),
+                    )
+                } else {
+                    tall
+                };
+                blades.tuft(at, tall, worn, fullness, random);
+                if tile == Some(Tile::Meadow) && random(4.0) < 0.14 {
+                    blades.flower(at, tall * 1.1 + 0.03, random);
+                } else if tile == Some(Tile::Clover) && random(9.0) < 0.5 {
+                    blades.clover(at, growth, random);
+                } else if tile == Some(Tile::LongGrass) && random(8.0) < 0.12 {
+                    blades.seeds(at, tall * 1.1 + 0.05, random);
+                } else if growth > 0.8 && drift > 0.45 && random(4.0) < 0.012 {
+                    blades.flower(at, tall * 1.1 + 0.03, random);
+                } else if drift > 0.55 && growth > 0.9 && random(8.0) < 0.02 {
+                    blades.seeds(at, tall * 1.25 + 0.05, random);
+                } else if mottle(at.x * 0.8 + 31.0, at.y * 0.8) > 0.68 && random(9.0) < 0.3 {
+                    blades.clover(at, growth, random);
+                }
+            }
+        }
+        blades.mesh()
+    }
+}
+
+#[derive(Default)]
+struct Blades {
+    positions: Vec<[f32; 3]>,
+    colors: Vec<[f32; 4]>,
+    /// x: how freely this point moves. y: the blade's place in the breeze.
+    sway: Vec<[f32; 2]>,
+    indices: Vec<u32>,
+}
+
+impl Blades {
+    fn point(&mut self, at: Vec3, color: [f32; 4], give: f32, phase: f32) -> u32 {
+        self.positions.push(at.to_array());
+        self.colors.push(color);
+        self.sway.push([give, phase]);
+        self.positions.len() as u32 - 1
+    }
+
+    /// A clump of pointed leaves, dark at the root and sunlit at the tip.
+    fn tuft(&mut self, at: Vec2, tall: f32, worn: f32, fullness: f32, random: impl Fn(f32) -> f32) {
+        // The root takes the ground's own colour, so the field has no visible edge.
+        let soil = super::earth(at.x, at.y, worn, 0.0);
+        let dry = mottle(at.x * 0.9, at.y * 0.9);
+        let shade = |light: f32, warm: f32| {
+            [
+                soil[0] * light * (1.0 + warm),
+                soil[1] * light,
+                soil[2] * light * (1.0 - warm * 0.5),
+                1.0,
+            ]
+        };
+        // Broad swathes run sun-bleached and straw, others deep and blue-green.
+        let swathe = mottle(at.x * 0.23 + 19.0, at.y * 0.23) - 0.5;
+        let root = shade(0.70, -0.05);
+        let middle = shade(1.14 + swathe * 0.22, dry * 0.10 + swathe * 0.20 - 0.06);
+        let tip = shade(
+            1.32 + swathe * 0.25 + 0.18 * random(5.0),
+            dry * 0.30 + swathe * 0.34 - 0.04,
+        );
+        let base = height(at.x, at.y);
+        for blade in 0..6 {
+            let b = blade as f32;
+            let way = Vec2::from_angle(b * 2.4 + random(6.0) * 6.3 + random(7.0 + b) * 0.8);
+            let long = tall * (0.65 + 0.55 * random(12.0 + b));
+            let wide = way.perp() * (0.005 + long * 0.018) * (tall / 0.2).min(1.0) * fullness;
+            let foot = at + way * long * random(28.0 + b) * 0.15;
+            let bend = foot + way * long * 0.22;
+            let end = foot + way * long * 0.46;
+            let up = |p: Vec2, y: f32| Vec3::new(p.x, base + y, p.y);
+            let phase = random(20.0 + b);
+            let freedom = (tall / 0.4).min(1.0);
+            let a = self.point(up(foot - wide, 0.0), root, 0.0, phase);
+            let c = self.point(up(foot + wide, 0.0), root, 0.0, phase);
+            let d = self.point(
+                up(bend - wide * 0.55, long * 0.62),
+                middle,
+                0.52 * freedom,
+                phase,
+            );
+            let e = self.point(
+                up(bend + wide * 0.55, long * 0.62),
+                middle,
+                0.52 * freedom,
+                phase,
+            );
+            let f = self.point(up(end, long), tip, freedom, phase);
+            self.indices.extend([a, c, d, c, e, d, d, e, f]);
+        }
+    }
+
+    /// A small wildflower standing just clear of the leaves.
+    fn flower(&mut self, at: Vec2, tall: f32, random: impl Fn(f32) -> f32) {
+        const PETALS: [[f32; 3]; 4] = [
+            [0.97, 0.95, 0.88],
+            [0.97, 0.95, 0.88],
+            [0.96, 0.80, 0.28],
+            [0.58, 0.52, 0.86],
+        ];
+        let [r, g, b] = PETALS[(random(30.0) * 4.0) as usize % 4];
+        let petal = Color::srgb(r, g, b).to_linear();
+        let petal = [petal.red, petal.green, petal.blue, 1.0];
+        let heart = Color::srgb(0.90, 0.62, 0.16).to_linear();
+        let heart = [heart.red, heart.green, heart.blue, 1.0];
+        for bloom in 0..3 {
+            let n = bloom as f32;
+            let middle = at + Vec2::from_angle(n * 2.2 + random(31.0) * 6.0) * 0.07 * n;
+            let y = height(middle.x, middle.y) + tall * (1.0 - n * 0.12);
+            let hub = self.point(
+                Vec3::new(middle.x, y + 0.006, middle.y),
+                heart,
+                0.9,
+                random(32.0),
+            );
+            let ring: Vec<u32> = (0..10)
+                .map(|i| {
+                    let reach = if i % 2 == 0 { 0.036 } else { 0.014 };
+                    let out = middle + Vec2::from_angle(i as f32 * 0.628_318) * reach;
+                    self.point(Vec3::new(out.x, y, out.y), petal, 0.9, random(32.0))
+                })
+                .collect();
+            for i in 0..10 {
+                self.indices.extend([hub, ring[(i + 1) % 10], ring[i]]);
+            }
+        }
+    }
+
+    /// Feathery seed heads standing above the longer grass.
+    fn seeds(&mut self, at: Vec2, tall: f32, random: impl Fn(f32) -> f32) {
+        let straw = Color::srgb(0.80, 0.69, 0.41).to_linear();
+        let straw = [straw.red, straw.green, straw.blue, 1.0];
+        let stem = [straw[0] * 0.5, straw[1] * 0.62, straw[2] * 0.5, 1.0];
+        for n in 0..3 {
+            let k = n as f32;
+            let way = Vec2::from_angle(k * 2.3 + random(40.0) * 6.3);
+            let foot = at + way * 0.025 * k;
+            let top = foot + way * 0.05;
+            let y = height(foot.x, foot.y);
+            let high = tall * (1.0 - k * 0.14);
+            let phase = random(41.0 + k);
+            let side = way.perp();
+            let up = |p: Vec2, h: f32| Vec3::new(p.x, y + h, p.y);
+            let a = self.point(up(foot - side * 0.006, 0.0), stem, 0.0, phase);
+            let b = self.point(up(foot + side * 0.006, 0.0), stem, 0.0, phase);
+            let c = self.point(up(top, high), stem, 0.9, phase);
+            let d = self.point(up(top - side * 0.020, high + 0.045), straw, 1.0, phase);
+            let e = self.point(up(top + side * 0.020, high + 0.045), straw, 1.0, phase);
+            let f = self.point(up(top + way * 0.015, high + 0.11), straw, 1.0, phase);
+            self.indices.extend([a, b, c, c, e, d, d, e, f]);
+        }
+    }
+
+    /// A low cushion of clover among the blades.
+    fn clover(&mut self, at: Vec2, growth: f32, random: impl Fn(f32) -> f32) {
+        let leaf = |light: f32| {
+            let green = Color::srgb(0.27, 0.46, 0.21).to_linear();
+            [
+                green.red * light,
+                green.green * light,
+                green.blue * light,
+                1.0,
+            ]
+        };
+        for n in 0..5 {
+            let k = n as f32;
+            let middle = at + Vec2::from_angle(k * 2.4 + random(50.0) * 6.3) * 0.045 * k.sqrt();
+            let y = height(middle.x, middle.y) + (0.07 + 0.04 * random(51.0 + k)) * growth;
+            let phase = random(56.0 + k);
+            let hub = self.point(Vec3::new(middle.x, y, middle.y), leaf(0.8), 0.3, phase);
+            for i in 0..3 {
+                let turn = i as f32 * 2.094 + k;
+                let [a, b, c] = [-0.75, 0.0, 0.75].map(|spread: f32| {
+                    let reach = if spread == 0.0 { 0.034 } else { 0.042 };
+                    let out = middle + Vec2::from_angle(turn + spread) * reach;
+                    let light = 1.05 + 0.3 * random(60.0 + k);
+                    self.point(Vec3::new(out.x, y + 0.008, out.y), leaf(light), 0.3, phase)
+                });
+                self.indices.extend([hub, b, a, hub, c, b]);
+            }
+        }
+    }
+
+    fn mesh(self) -> Option<Mesh> {
+        if self.indices.is_empty() {
+            return None;
+        }
+        let up = vec![[0.0, 1.0, 0.0]; self.positions.len()];
+        // Nothing reads a chunk back once the GPU has it, so keep no second copy in memory.
+        let mut mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::RENDER_WORLD,
+        );
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, up);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, self.sway);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, self.colors);
+        mesh.insert_indices(Indices::U32(self.indices));
+        // Dense ground cover needs compact vertices to keep GPU memory in check.
+        mesh.compress_indices();
+        mesh.compress_normals().expect("normals were just added");
+        mesh.quantize_colors(AttributeQuantization::Float16)
+            .expect("colors were just added");
+        mesh.quantize_float32_attribute(Mesh::ATTRIBUTE_UV_0, AttributeQuantization::Unorm16)
+            .expect("sway was just added");
+        Some(mesh)
+    }
+}
+
+fn corners() -> impl Iterator<Item = Vec2> {
+    let count = ((HIGH - LOW) / CHUNK).ceil().as_ivec2();
+    (0..count.y).flat_map(move |row| {
+        (0..count.x).map(move |column| LOW + Vec2::new(column as f32, row as f32) * CHUNK)
+    })
+}
+
+fn changed_chunks(old: &Cleared, new: &Cleared) -> Vec<Vec2> {
+    let mut areas: Vec<_> = paths::changed_spur_bounds(&old.sites, &new.sites).collect();
+    for site in farm::Site::ALL {
+        if old.sites.at(site) != new.sites.at(site) {
+            for sites in [&old.sites, &new.sites] {
+                areas.push(sites.grass_bounds(site));
+            }
+        }
+    }
+    areas.extend(
+        old.sculpt
+            .changes(&new.sculpt)
+            .map(|cell| farm::PLOT_ORIGIN + farm::hex::center(cell))
+            .map(|at| (at - 1.4, at + 1.4)),
+    );
+    areas.extend(
+        old.painted
+            .changes(&new.painted)
+            .map(|cell| farm::PLOT_ORIGIN + farm::hex::center(cell))
+            // A change reshapes the corners of the hexes beside it too.
+            .map(|at| (at - 1.2, at + 1.2)),
+    );
+    areas.extend(
+        old.beds
+            .symmetric_difference(&new.beds)
+            .map(|&bed| farm::bed_middle(bed))
+            .map(|at| (at - 1.0, at + 1.0)),
+    );
+    corners()
+        .filter(|&corner| {
+            // The sampling grid uses floats and can round past the nominal chunk edge.
+            areas.iter().any(|&(min, max)| {
+                min.cmple(corner + CHUNK + 0.001).all() && max.cmpge(corner - 0.001).all()
+            })
+        })
+        .collect()
+}
+
+/// Sows the field, and redraws the squares where land has been worked or built over.
+pub(crate) fn tend(
+    farm: Res<Farm>,
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<Meadow>>,
+    mut drawn: Local<Option<(Cleared, Handle<Meadow>)>>,
+    chunks: Query<(Entity, &Chunk)>,
+) {
+    if drawn.is_some() && !farm.is_changed() {
+        return;
+    }
+    sculpt::show(farm.sculpt());
+    #[cfg(target_arch = "wasm32")]
+    let first_sowing = drawn.is_none();
+    #[cfg(target_arch = "wasm32")]
+    if first_sowing {
+        crate::startup::mark("orchard:grass-start");
+    }
+    let cleared = Cleared {
+        sculpt: farm.sculpt().clone(),
+        painted: farm.painted().clone(),
+        sites: *farm.sites(),
+        beds: farm.groomed_beds().collect(),
+    };
+    let (dirty, material): (Vec<Vec2>, _) = match drawn.as_ref() {
+        None => (
+            corners().collect(),
+            materials.add(Meadow {
+                base: StandardMaterial {
+                    perceptual_roughness: 0.95,
+                    reflectance: 0.1,
+                    cull_mode: None,
+                    ..default()
+                },
+                extension: Breeze::default(),
+            }),
+        ),
+        Some((old, _)) if *old == cleared => return,
+        Some((old, material)) => (changed_chunks(old, &cleared), material.clone()),
+    };
+    #[cfg(target_arch = "wasm32")]
+    if !first_sowing {
+        crate::startup::mark_latest("orchard:grass-rebuild-start");
+    }
+    // All corners come from the same integer-spaced grid.
+    let dirty_grid: HashSet<_> = dirty.iter().map(|corner| corner.as_ivec2()).collect();
+    for (entity, chunk) in &chunks {
+        if dirty_grid.contains(&chunk.0.as_ivec2()) {
+            commands.entity(entity).despawn();
+        }
+    }
+    let field = Field::new(&cleared);
+    for corner in dirty {
+        if let Some(mesh) = field.mesh(corner) {
+            commands.spawn((
+                Land,
+                Chunk(corner),
+                NotShadowCaster,
+                Mesh3d(meshes.add(mesh)),
+                MeshMaterial3d(material.clone()),
+            ));
+        }
+    }
+    *drawn = Some((cleared, material));
+    #[cfg(target_arch = "wasm32")]
+    if first_sowing {
+        crate::startup::mark("orchard:grass-finish");
+    } else {
+        crate::startup::mark_latest("orchard:grass-rebuild-finish");
+    }
+}
+
+/// Tells the breeze where the farmer is wading.
+pub(crate) fn stir(farmer: Query<&Transform, With<Player>>, mut materials: ResMut<Assets<Meadow>>) {
+    let at = farmer.single().map_or(Vec3::splat(1e6), |t| t.translation);
+    let wind = if farm::calm() { 0.0 } else { 1.0 };
+    let stir = Vec3::new(at.x, at.z, wind);
+    let stale: Vec<_> = materials
+        .iter()
+        .filter(|(_, meadow)| meadow.extension.stir.truncate().distance_squared(stir) > 1e-5)
+        .map(|(id, _)| id)
+        .collect();
+    for id in stale {
+        if let Some(mut meadow) = materials.get_mut(id) {
+            meadow.extension.stir = stir.extend(meadow.extension.stir.w);
+        }
+    }
+}
+
+/// Darkens the field in rain and frosts it in snow, along with the rest of the scenery.
+pub(crate) fn soak(materials: &mut Assets<Meadow>, wet: f32, snow: f32) {
+    let stale: Vec<_> = materials
+        .iter()
+        .filter(|(_, meadow)| meadow.extension.stir.w != wet || meadow.extension.snow.x != snow)
+        .map(|(id, _)| id)
+        .collect();
+    for id in stale {
+        if let Some(mut meadow) = materials.get_mut(id) {
+            meadow.extension.stir.w = wet;
+            meadow.extension.snow.x = snow;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::farm::Site;
+
+    fn field(cleared: &Cleared) -> Field<'_> {
+        Field::new(cleared)
+    }
+
+    #[test]
+    fn moving_a_site_only_rebuilds_chunks_near_either_site_and_spur() {
+        let old = Cleared::default();
+        let new = Cleared {
+            sites: serde_json::from_str("[[-144,-44],[-174,-74],[-104,-98],[-212,14]]").unwrap(),
+            ..Cleared::default()
+        };
+        let dirty = changed_chunks(&old, &new);
+        assert!(!dirty.is_empty());
+        assert!(
+            dirty.len() < corners().count() / 20,
+            "{} chunks",
+            dirty.len()
+        );
+        let before = Field::new(&old);
+        let after = Field::new(&new);
+        let mut changed_samples = 0;
+        for corner in corners() {
+            for z in [0.0, 0.75, 1.5, 2.25, 3.0] {
+                for x in [0.0, 0.75, 1.5, 2.25, 3.0] {
+                    let at = corner + Vec2::new(x, z);
+                    if before.growth(at) != after.growth(at)
+                        || paths::wear(at, &before.spurs) != paths::wear(at, &after.spurs)
+                    {
+                        assert!(dirty.contains(&corner), "{at} in {corner}");
+                        changed_samples += 1;
+                    }
+                }
+            }
+        }
+        assert!(changed_samples > 0);
+    }
+
+    #[test]
+    fn a_chunk_is_packed_small() {
+        let cleared = Cleared::default();
+        let field = field(&cleared);
+        for mesh in corners().filter_map(|corner| field.mesh(corner)) {
+            assert!(matches!(mesh.indices(), Some(Indices::U16(_))));
+            assert_eq!(mesh.get_vertex_size(), 28);
+        }
+    }
+
+    #[test]
+    fn pond_banks_and_town_patches_have_taller_fuller_grass() {
+        let cleared = Cleared::default();
+        let meadow = field(&cleared);
+        let (height, width) = meadow.rank(farm::pond::bank(0.0, 0.45));
+        assert!(height > 1.5 && width > 1.25);
+        assert_eq!(meadow.growth(farm::pond::bank(0.0, -0.5)), 0.0);
+        let ranks: Vec<_> = (0..30)
+            .map(|x| meadow.rank(Vec2::new(-40.0 + x as f32, 50.0)))
+            .collect();
+        assert!(
+            ranks
+                .iter()
+                .any(|&(height, width)| height > 1.25 && width > 1.1)
+        );
+        assert!(ranks.iter().any(|&(height, _)| height < 1.1));
+    }
+
+    #[test]
+    fn open_meadow_has_continuous_dense_cover() {
+        let cleared = Cleared::default();
+        let mesh = field(&cleared).mesh(Vec2::new(-12.0, 10.0)).unwrap();
+        assert!(
+            mesh.count_vertices() > 22_000,
+            "meadow should contain a dense underlayer"
+        );
+    }
+
+    #[test]
+    fn blades_are_slender_and_taper_from_root_to_tip() {
+        let mut blades = Blades::default();
+        blades.tuft(Vec2::new(-12.0, 10.0), 0.25, 0.0, 1.0, |_| 0.5);
+        for blade in blades.positions.as_chunks::<5>().0 {
+            let points: Vec<Vec3> = blade.iter().copied().map(Vec3::from_array).collect();
+            let width = points[0].distance(points[1]);
+            assert!(width < 0.025);
+            assert!(points[2].distance(points[3]) < width);
+            assert!(points[4].y - points[0].y > width * 10.0);
+        }
+    }
+
+    #[test]
+    fn grass_grows_on_open_ground_and_not_on_paths_buildings_or_worked_beds() {
+        let mut cleared = Cleared::default();
+        let meadow = Vec2::new(-12.0, 10.0);
+        assert!(field(&cleared).growth(meadow) > 0.9);
+        assert_eq!(field(&cleared).growth(Vec2::new(-8.5, -3.0)), 0.0);
+        assert_eq!(field(&cleared).growth(farm::farmhouse_at()), 0.0);
+        assert_eq!(
+            field(&cleared).growth(cleared.sites.at(Site::Greenhouse)),
+            0.0
+        );
+        // Digging a bed takes its grass with it.
+        let bed = (0..)
+            .find(|&bed| field(&cleared).growth(farm::bed_middle(bed)) > 0.0)
+            .unwrap();
+        cleared.beds.insert(bed);
+        assert_eq!(field(&cleared).growth(farm::bed_middle(bed)), 0.0);
+        for side in farm::hex::SIDES {
+            let growth = field(&cleared).growth(farm::bed_middle(bed) + side * 0.55);
+            assert!((0.0..0.5).contains(&growth));
+        }
+    }
+}

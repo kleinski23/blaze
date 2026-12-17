@@ -1,0 +1,302 @@
+use bevy::prelude::*;
+
+use startup::{Session, YardSystems};
+
+mod audio;
+mod character;
+mod custom_world;
+mod farm;
+mod grade;
+mod grain;
+mod mipmaps;
+mod perf;
+mod shade;
+mod startup;
+mod visual;
+mod weather;
+mod weld;
+mod world;
+
+fn main() {
+    #[cfg(target_arch = "wasm32")]
+    startup::mark("orchard:rust-main");
+    let plugins = DefaultPlugins;
+    // The web bundle contains no .meta files. Avoid a failed request per asset.
+    #[cfg(target_arch = "wasm32")]
+    let plugins = plugins.set(AssetPlugin {
+        meta_check: bevy::asset::AssetMetaCheck::Never,
+        ..default()
+    });
+    let mut app = App::new();
+    app.add_plugins(plugins.set(WindowPlugin {
+        primary_window: Some(Window {
+            title: "BevyHorde — Orchard Farm".into(),
+            resolution: (1080, 720).into(),
+            #[cfg(target_arch = "wasm32")]
+            canvas: Some("#yard".into()),
+            #[cfg(target_arch = "wasm32")]
+            fit_canvas_to_parent: true,
+            #[cfg(target_arch = "wasm32")]
+            prevent_default_event_handling: false,
+            ..default()
+        }),
+        ..default()
+    }))
+    .add_plugins((
+        audio::GameAudio,
+        MaterialPlugin::<farm::Water>::default(),
+        MaterialPlugin::<grain::Painted>::default(),
+        MaterialPlugin::<world::Meadow>::default(),
+        MaterialPlugin::<world::Fire>::default(),
+    ))
+    .add_plugins((
+        startup::Opening,
+        farm::Undersea,
+        weather::Skies,
+        grade::GradePlugin,
+        shade::ShadePlugin,
+    ))
+    .add_systems(PostUpdate, (grain::paint, mipmaps::mipmap))
+    .add_systems(Update, perf::monitor)
+    .add_systems(
+        PostUpdate,
+        grain::see_through
+            .in_set(YardSystems)
+            .after(grain::paint)
+            .after(TransformSystems::Propagate),
+    )
+    .add_systems(
+        PostUpdate,
+        (farm::identify_finishes, farm::paint_boat)
+            .chain()
+            .in_set(YardSystems),
+    )
+    .add_systems(
+        PostUpdate,
+        (farm::identify_nursery, farm::dress_nursery)
+            .chain()
+            .before(grain::paint)
+            .in_set(YardSystems),
+    )
+    // In the frame a rig appears, or every tool it carries shows at once.
+    .add_systems(
+        PostUpdate,
+        farm::equip_tools
+            .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
+            .in_set(YardSystems),
+    )
+    .add_systems(
+        PostUpdate,
+        character::dress
+            .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
+            .in_set(YardSystems),
+    )
+    .init_resource::<farm::signs::Editor>()
+    .add_systems(
+        Update,
+        farm::signs::edit
+            .before(character::move_player)
+            .in_set(YardSystems)
+            .run_if(startup::playing),
+    )
+    .add_systems(
+        Update,
+        farm::signs::paint
+            .after(farm::display_shop)
+            .after(farm::show_yard)
+            .in_set(YardSystems),
+    )
+    .init_resource::<farm::Ripples>()
+    .init_resource::<farm::Burst>()
+    .add_systems(
+        Update,
+        farm::cheat
+            .after(farm::interact)
+            .before(farm::autosave)
+            .in_set(YardSystems),
+    )
+    .add_systems(
+        Update,
+        (
+            farm::sprinklers,
+            farm::fixtures,
+            farm::preview_build,
+            farm::show_pipes,
+            farm::water_tower,
+            farm::sync_soil,
+        )
+            .after(farm::interact)
+            .in_set(YardSystems),
+    )
+    .add_systems(
+        Update,
+        (farm::covers, world::wildlife, world::hop)
+            .after(farm::interact)
+            .in_set(YardSystems),
+    )
+    .add_systems(
+        Update,
+        (farm::furnish, farm::show_yard)
+            .chain()
+            .after(farm::interact)
+            .in_set(YardSystems),
+    )
+    .add_systems(
+        Update,
+        (farm::select_bed, farm::point)
+            .after(farm::interact)
+            .in_set(YardSystems),
+    )
+    .add_systems(
+        OnEnter(Session::Yard),
+        (
+            world::spawn,
+            character::spawn,
+            farm::spawn,
+            farm::spawn_markers,
+            farm::prepare,
+            farm::prepare_smoke,
+            farm::build_lounge,
+            farm::stock_pond,
+        ),
+    )
+    .add_systems(
+        Update,
+        (
+            character::move_player.run_if(farm::signs::playing.and_then(startup::playing)),
+            farm::interact.run_if(farm::signs::playing.and_then(startup::playing)),
+            farm::autosave.run_if(startup::can_autosave),
+            character::pose,
+            character::animate,
+            farm::present,
+            farm::display_shop,
+            farm::grow,
+            (farm::show_tools, farm::joint::fit, farm::joint::burn),
+            farm::stream,
+            farm::announce,
+            farm::burst,
+            farm::collect,
+            farm::ripen,
+            farm::drift,
+            farm::pop,
+            world::follow_player,
+            world::fit_shadows,
+            world::hide_land,
+        )
+            .chain()
+            .in_set(YardSystems),
+    )
+    .add_systems(
+        Update,
+        farm::hold_up.after(character::animate).in_set(YardSystems),
+    )
+    .add_systems(
+        Update,
+        farm::serve.after(farm::interact).in_set(YardSystems),
+    )
+    // Once the hand has moved, so the rod never trails it by a frame.
+    .add_systems(
+        PostUpdate,
+        character::strike_pose
+            .after(bevy::app::AnimationSystems)
+            .before(bevy::transform::TransformSystems::Propagate)
+            .in_set(YardSystems),
+    )
+    .add_systems(
+        Update,
+        world::string_lights
+            .after(farm::interact)
+            .in_set(YardSystems),
+    )
+    .add_systems(
+        PostUpdate,
+        farm::cookware
+            .after(bevy::transform::TransformSystems::Propagate)
+            .in_set(YardSystems),
+    )
+    .add_systems(
+        PostUpdate,
+        (farm::angle, farm::follow_farmer)
+            .chain()
+            .after(bevy::transform::TransformSystems::Propagate)
+            .in_set(YardSystems),
+    )
+    .add_systems(
+        Update,
+        (
+            world::rustle,
+            world::hour,
+            (world::street_lamps, world::fire_pits),
+            farm::float,
+            farm::ride_deck,
+            farm::select_boat,
+            (
+                farm::identify_rigging,
+                farm::trim_sails,
+                farm::rig_cloth,
+                farm::billow,
+            )
+                .chain(),
+            farm::decorate_boat,
+            (farm::build_nursery, farm::build_terrace),
+            farm::place_buildings,
+            world::reshape_ground,
+            world::flutter,
+            farm::topple,
+            farm::bow_spray,
+            (farm::exhale, farm::chimney_smoke),
+            farm::waft,
+            farm::fill_chambers,
+            (farm::splash, farm::ripple),
+            farm::beckon,
+            character::show_farmer,
+        )
+            .after(farm::burst)
+            .in_set(YardSystems),
+    );
+    app.add_systems(
+        OnEnter(Session::Yard),
+        custom_world::spawn
+            .after(farm::spawn)
+            .run_if(resource_exists::<custom_world::Custom>),
+    )
+    .add_systems(
+        Update,
+        (
+            custom_world::arrive,
+            custom_world::stand
+                .after(character::move_player)
+                .before(world::follow_player),
+        )
+            .in_set(YardSystems)
+            .run_if(resource_exists::<custom_world::Custom>),
+    );
+    app.add_observer(weld::weld);
+    app.add_systems(
+        Update,
+        farm::come_down.after(farm::interact).in_set(YardSystems),
+    );
+    app.add_systems(Update, farm::swim.in_set(YardSystems));
+    app.add_systems(
+        Update,
+        (world::tend, world::stir)
+            .after(farm::burst)
+            .in_set(YardSystems),
+    );
+    app.add_systems(
+        Update,
+        (farm::sniff, farm::sprout)
+            .after(farm::interact)
+            .in_set(YardSystems),
+    );
+    #[cfg(target_arch = "wasm32")]
+    app.add_systems(
+        Update,
+        (farm::fish_hud, farm::wild_hud, farm::kitchen_hud)
+            .after(farm::interact)
+            .in_set(YardSystems),
+    );
+    #[cfg(target_arch = "wasm32")]
+    startup::mark("orchard:bevy-run");
+    app.run();
+}

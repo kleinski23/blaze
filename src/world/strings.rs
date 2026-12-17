@@ -1,0 +1,218 @@
+//! Fairy lights strung between the light poles, wherever the player has stood them. The
+//! bulbs only glow; the poles' lanterns are what the night is seen by.
+
+use bevy::{
+    camera::visibility::NoFrustumCulling, light::NotShadowCaster, mesh::VertexAttributeValues,
+    prelude::*,
+};
+
+use super::light::{Embers, Glow};
+use crate::farm::Farm;
+
+/// The farthest two poles will share a line, in metres.
+const REACH: f32 = 6.5;
+
+/// Everything hung for the poles as they stand, rebuilt when one moves.
+#[derive(Component)]
+pub(crate) struct Strung;
+
+/// The pairs to string: each pole to its two nearest within reach.
+fn links(tops: &[Vec3]) -> Vec<(usize, usize)> {
+    let mut links = Vec::new();
+    for (i, &top) in tops.iter().enumerate() {
+        let mut near: Vec<(f32, usize)> = tops
+            .iter()
+            .enumerate()
+            .filter(|&(j, _)| j != i)
+            .map(|(j, &other)| (top.distance(other), j))
+            .filter(|&(far, _)| far <= REACH)
+            .collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for &(_, j) in near.iter().take(2) {
+            let pair = (i.min(j), i.max(j));
+            if !links.contains(&pair) {
+                links.push(pair);
+            }
+        }
+    }
+    links
+}
+
+fn cord_point(a: Vec3, b: Vec3, t: f32) -> Vec3 {
+    a.lerp(b, t) - Vec3::Y * (0.85 * t * (1.0 - t))
+}
+
+/// A bulb round a hot middle: brightest where it faces the camera, deep amber at the rim.
+fn bulb() -> Mesh {
+    let mut mesh = Sphere::new(0.068).mesh().uv(14, 10);
+    let view = Vec3::new(3.8, 4.17, 7.08).normalize();
+    if let Some(VertexAttributeValues::Float32x3(normals)) = mesh.attribute(Mesh::ATTRIBUTE_NORMAL)
+    {
+        let colors: Vec<[f32; 4]> = normals
+            .iter()
+            .map(|&normal| {
+                let heat = Vec3::from(normal).dot(view).max(0.0).powi(3);
+                Vec3::new(0.42, 0.26, 0.12)
+                    .lerp(Vec3::ONE, heat)
+                    .extend(1.0)
+            })
+            .map(|color: Vec4| color.to_array())
+            .collect();
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+    }
+    mesh
+}
+
+/// The bulbs burn warm even by day, and reach the lamps' own glow by night. `pane` is the
+/// lamp glass's colour, whose red runs from 0.5 at noon to 6 after dark.
+fn filament(pane: LinearRgba) -> Color {
+    let late = ((pane.red - 0.5) / 5.5).clamp(0.0, 1.0);
+    let lit = Vec3::new(2.6, 1.35, 0.42).lerp(Vec3::new(7.0, 3.5, 1.05), late);
+    Color::linear_rgb(lit.x, lit.y, lit.z)
+}
+
+fn lamp(lumens: f32, range: f32, at: Vec3) -> impl Bundle {
+    (
+        Strung,
+        Glow::lamp(lumens),
+        PointLight {
+            color: Color::srgb(1.0, 0.72, 0.46),
+            range,
+            radius: 0.2,
+            ..default()
+        },
+        Transform::from_translation(at),
+    )
+}
+
+pub(crate) fn string_lights(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    farm: Res<Farm>,
+    embers: Option<Res<Embers>>,
+    hung: Query<Entity, With<Strung>>,
+    mut shown: Local<Option<Vec<(Vec3, Vec3)>>>,
+    mut glass: Local<Option<Handle<StandardMaterial>>>,
+) {
+    let Some(embers) = embers else {
+        return;
+    };
+    let pane = materials.get(&embers.glass).map(|pane| pane.base_color);
+    let lit = filament(pane.unwrap_or(Color::BLACK).to_linear());
+    let glass = glass
+        .get_or_insert_with(|| {
+            materials.add(StandardMaterial {
+                base_color: lit,
+                unlit: true,
+                ..default()
+            })
+        })
+        .clone();
+    // Only as it changes: taking a material mutably uploads it again.
+    if materials
+        .get(&glass)
+        .is_some_and(|bulbs| bulbs.base_color != lit)
+        && let Some(mut bulbs) = materials.get_mut(&glass)
+    {
+        bulbs.base_color = lit;
+    }
+    // Restrung only as the farm changes.
+    if !farm.is_changed() && shown.is_some() {
+        return;
+    }
+    let poles: Vec<(Vec3, Vec3)> = farm.light_poles().collect();
+    if shown.as_ref() == Some(&poles) {
+        return;
+    }
+    for entity in &hung {
+        commands.entity(entity).despawn();
+    }
+    let globe = meshes.add(bulb());
+    let socket = meshes.add(Cylinder::new(0.028, 0.045).mesh().resolution(10));
+    let brass = materials.add(Color::srgb(0.24, 0.17, 0.09));
+    let wire = meshes.add(Cylinder::new(0.012, 1.0).mesh().resolution(6));
+    let hemp = materials.add(Color::srgb(0.25, 0.15, 0.07));
+    let tops: Vec<Vec3> = poles.iter().map(|&(top, _)| top).collect();
+    for (a, b) in links(&tops) {
+        let (a, b) = (tops[a], tops[b]);
+        let steps = (a.distance(b) / 0.39).ceil().max(1.0) as usize;
+        let mut last = a;
+        for i in 1..=steps {
+            let next = cord_point(a, b, i as f32 / steps as f32);
+            let delta = next - last;
+            commands.spawn((
+                Strung,
+                Mesh3d(wire.clone()),
+                MeshMaterial3d(hemp.clone()),
+                Transform::from_translation(last.midpoint(next))
+                    .with_rotation(Quat::from_rotation_arc(
+                        Vec3::Y,
+                        delta.normalize_or(Vec3::Y),
+                    ))
+                    .with_scale(Vec3::new(1.0, delta.length(), 1.0)),
+                NotShadowCaster,
+            ));
+            if i < steps {
+                commands.spawn((
+                    Strung,
+                    Mesh3d(globe.clone()),
+                    MeshMaterial3d(glass.clone()),
+                    Transform::from_translation(next - Vec3::Y * 0.1)
+                        .with_scale(Vec3::new(1.0, 1.22, 1.0)),
+                    NotShadowCaster,
+                ));
+                commands.spawn((
+                    Strung,
+                    Mesh3d(socket.clone()),
+                    MeshMaterial3d(brass.clone()),
+                    Transform::from_translation(next - Vec3::Y * 0.012),
+                    NotShadowCaster,
+                ));
+            }
+            last = next;
+        }
+    }
+    for &(_, at) in &poles {
+        commands.spawn(lamp(52_000.0, 6.5, at));
+    }
+    if !poles.is_empty() {
+        let haloes = super::fire::haloes(poles.iter().map(|&(_, at)| (at, 1.3)));
+        commands.spawn((
+            Strung,
+            Mesh3d(meshes.add(haloes)),
+            MeshMaterial3d(embers.fire.clone()),
+            Transform::default(),
+            NotShadowCaster,
+            NoFrustumCulling,
+        ));
+    }
+    *shown = Some(poles);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_lights_hang_below_the_line_between_poles() {
+        let a = Vec3::new(1.0, 2.0, 0.0);
+        let b = Vec3::new(1.0, 2.4, 2.0);
+        assert_eq!(cord_point(a, b, 0.0), a);
+        assert_eq!(cord_point(a, b, 1.0), b);
+        assert!(cord_point(a, b, 0.5).y < a.y);
+    }
+
+    #[test]
+    fn four_poles_round_a_fire_make_one_loop_and_a_far_one_stands_alone() {
+        let tops = [
+            Vec3::new(-2.5, 2.4, 1.9),
+            Vec3::new(-1.4, 2.4, -2.6),
+            Vec3::new(2.5, 2.4, -2.5),
+            Vec3::new(2.5, 2.4, 1.9),
+            Vec3::new(30.0, 2.4, 0.0),
+        ];
+        assert_eq!(links(&tops).len(), 4);
+        assert!(links(&tops).iter().all(|&(a, b)| a < 4 && b < 4));
+    }
+}

@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orchard Farm Workspace</title>
+  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="tripo-prompt-plugin/style.css">
+  <link rel="stylesheet" href="../assets/farm/ui/structures/board.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
+  <script type="module" src="workspace.js"></script>
+  <script type="module" src="module-lab.js"></script>
+  <script type="module" src="world-editor.js"></script>
+  <script type="module" src="town-editor.js"></script>
+  <script type="module" src="tripo-inbox.js"></script>
+  <script type="module" src="command-palette.js"></script>
+  <script type="module" src="agents.js"></script>
+  <script type="module" src="agent-chat.js"></script>
+  <script type="module" src="tripo-prompt-plugin/index.js"></script>
+</head>
+<body>
+  <header class="app-bar">
+    <a class="brand" href="#home"><span aria-hidden="true">OF</span> Orchard Farm</a>
+    <nav aria-label="Workspace">
+      <a href="#home">Home</a>
+      <a href="#assets">Assets</a>
+      <a href="#library">Library</a>
+      <a href="#tripo">Tripo</a>
+      <a href="#lab">Module Lab</a>
+      <a href="#world">World Editor</a>
+      <a href="#town">Town Editor</a>
+      <a href="#bible">Game Bible</a>
+    </nav>
+    <div class="app-actions">
+      <button class="button" id="commands-open" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k">Commands <kbd>Ctrl K</kbd></button>
+      <a class="button" href="../">Play farm ↗</a>
+      <button class="button" id="agents-toggle" aria-expanded="false" aria-controls="agent-dock">Agents</button>
+    </div>
+  </header>
+  <div class="desk">
+    <main>
+      <section id="home" class="page">
+        <header class="page-head"><h1>Farm workspace</h1></header>
+        <div class="home-grid">
+          <figure class="farm-view">
+            <img src="farm.png" alt="The farmer beside the garden, with the farmhouse and orchard behind him">
+          </figure>
+          <article class="review">
+            <h2>Farm playtest</h2>
+            <h3>First harvest</h3>
+            <p>Till a bed with the hoe <kbd>1</kbd>, plant Blue Dream <kbd>4</kbd>, then water it <kbd>2</kbd>.</p>
+            <p>Press <kbd>N</kbd> at the farmhouse door. Water the bed again and sleep a second night.</p>
+            <p>At the shop beside the farmhouse, press <kbd>M</kbd> to trade, <kbd>B</kbd> to decorate or <kbd>X</kbd> to sell the basket.</p>
+            <a class="button primary" href="#bible">Explore structures and prices</a>
+          </article>
+        </div>
+        <section class="production" aria-labelledby="production-title">
+          <h2 id="production-title">Character &amp; prop production</h2>
+          <article>
+            <h3>H3 Character Sheet Designer</h3>
+            <p>In ComfyUI, load the MiniMax H3 Image Character Sheet Designer workflow. Start with four views. Keep the hands clear of the jacket and save each full-body view separately.</p>
+            <a class="button" data-tool="h3" href="http://127.0.0.1:8188/" target="_blank" rel="noopener">Open ComfyUI ↗</a>
+            <a href="https://github.com/ukr8b3g-cmyk/H3-Character-Sheet-Designer" target="_blank" rel="noopener">Nodes and model files</a>
+          </article>
+          <article>
+            <h3>TRELLIS Studio</h3>
+            <p>Run Check this PC in Setup before choosing a profile. Use the front image for a single view or matching crops for multi-view. Export a textured GLB.</p>
+            <a class="button" data-tool="trellis" href="http://127.0.0.1:7860/" target="_blank" rel="noopener">Open TRELLIS ↗</a>
+            <a href="https://github.com/yoslo59/TRELLIS-Studio/releases/latest" target="_blank" rel="noopener">Windows setup</a>
+          </article>
+          <article>
+            <h3>Orchard model review</h3>
+            <p>Check the scale in metres, ground contact and materials. For a farmer, inspect the skin and animations before replacing the rig. Preview files up to 64 MiB.</p>
+            <button type="button" class="button" id="review-export">Check GLB in Library</button>
+          </article>
+        </section>
+        <div class="desk-links">
+          <a href="?model=lantern-outrigger#library"><strong>Lantern outrigger</strong><span>Inspect the sailboat in the 3D Library</span></a>
+          <a href="#lab"><strong>Module Lab</strong><span>Generate and inspect farm-to-shore layouts</span></a>
+          <a href="#assets"><strong>Assets</strong><span>Browse upgrade paths</span></a>
+        </div>
+      </section>
+      <section id="assets" class="page" hidden>
+        <header class="board-bar">
+          <h1>Assets</h1>
+          <button class="button" aria-pressed="true" data-board="upgrades">Upgrades</button>
+          <button class="button" aria-pressed="false" data-board="shops">Shops</button>
+          <button class="button" aria-pressed="false" data-board="boats">Boats</button>
+          <button class="button" aria-pressed="false" data-board="decor">Decor</button>
+          <button class="button" aria-pressed="false" data-board="steampunk">Steampunk</button>
+          <button class="button" aria-pressed="false" data-board="gothic">Gothic</button>
+          <button class="button" aria-pressed="false" data-board="items">Items</button>
+          <button class="button" aria-pressed="false" data-board="strains">Strains</button>
+          <button class="button" aria-pressed="false" data-board="characters">Characters</button>
+          <div class="board-zoom">
+            <select id="decor-category" aria-label="Decoration category" hidden></select>
+            <button class="button" data-sheet="a" hidden>Concepts A1–A9</button>
+            <button class="button" data-sheet="b" hidden>Concepts B1–B9</button>
+            <button class="button" id="board-out" aria-label="Zoom out">−</button>
+            <button class="button" id="board-fit" title="Fit canvas" aria-label="Fit canvas">Fit</button>
+            <button class="button" id="board-in" aria-label="Zoom in">+</button>
+          </div>
+        </header>
+        <div id="asset-canvas" tabindex="0" role="region" aria-label="Asset canvas. Arrow keys to pan, plus and minus to zoom, Home to fit.">
+          <div id="board-world">
+            <div id="upgrades"><svg aria-hidden="true"></svg></div>
+            <div id="shops" hidden></div>
+            <div id="decor" hidden></div>
+            <div id="boats" hidden></div>
+            <div id="steampunk" hidden><svg aria-hidden="true"></svg></div>
+            <div id="gothic" hidden><svg aria-hidden="true"></svg></div>
+            <div id="items" hidden class="concept-grid">
+              <figure class="concept-card"><a href="../assets/items/items-food-beverages-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-food-beverages-atlas.png" alt="8 by 8 food and beverage item atlas" loading="lazy"></a><figcaption>Food &amp; beverages</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-herbs-kush-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-herbs-kush-atlas.png" alt="8 by 8 herbs and kush item atlas" loading="lazy"></a><figcaption>Herbs, kush &amp; farming</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-buildings-structures-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-buildings-structures-atlas.png" alt="8 by 8 buildings and structures item atlas" loading="lazy"></a><figcaption>Buildings &amp; structures</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-machines-workshop-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-machines-workshop-atlas.png" alt="8 by 8 machines and workshop item atlas" loading="lazy"></a><figcaption>Machines &amp; workshop</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-tools-fishing-tiers-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-tools-fishing-tiers-atlas.png" alt="8 by 8 tools and fishing tier item atlas" loading="lazy"></a><figcaption>Tools, fishing &amp; tiers</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-warehouse-customization-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-warehouse-customization-atlas.png" alt="8 by 8 warehouse customization item atlas" loading="lazy"></a><figcaption>Warehouse customization</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-cultivation-production-materials-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-cultivation-production-materials-atlas.png" alt="8 by 8 cultivation and production materials atlas" loading="lazy"></a><figcaption>Cultivation materials</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-finished-products-sales-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-finished-products-sales-atlas.png" alt="8 by 8 finished products and sales item atlas" loading="lazy"></a><figcaption>Finished products</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-kush-seeds-buds-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-kush-seeds-buds-atlas.png" alt="8 by 8 kush seeds and buds atlas" loading="lazy"></a><figcaption>Kush seeds &amp; buds</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-kush-rarity-variants-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-kush-rarity-variants-atlas.png" alt="8 by 8 kush rarity variants atlas" loading="lazy"></a><figcaption>Kush rarity variants</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-legendary-kush-buds-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-legendary-kush-buds-atlas.png" alt="8 by 8 legendary kush buds atlas" loading="lazy"></a><figcaption>Legendary kush buds</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-exotic-legendary-seed-pouches-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-exotic-legendary-seed-pouches-atlas.png" alt="8 by 8 exotic legendary seed pouch atlas" loading="lazy"></a><figcaption>Legendary seed pouches</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-premium-hybrid-buds-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-premium-hybrid-buds-atlas.png" alt="8 by 8 premium hybrid buds atlas" loading="lazy"></a><figcaption>Premium hybrid buds</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-indoor-decor-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-indoor-decor-atlas.png" alt="8 by 8 indoor decoration item atlas" loading="lazy"></a><figcaption>Indoor decoration</figcaption></figure>
+            </div>
+            <div id="strains" hidden>
+              <figure class="concept-card"><a href="../assets/items/items-legendary-kush-buds-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-legendary-kush-buds-atlas.png" alt="Legendary kush bud atlas" loading="lazy"></a><figcaption>Legendary buds</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-kush-rarity-variants-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-kush-rarity-variants-atlas.png" alt="Kush rarity atlas" loading="lazy"></a><figcaption>Rarity variants</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-kush-seeds-buds-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-kush-seeds-buds-atlas.png" alt="Kush seed and bud atlas" loading="lazy"></a><figcaption>Seeds &amp; buds</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-finished-products-sales-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-finished-products-sales-atlas.png" alt="Finished product atlas" loading="lazy"></a><figcaption>Finished products</figcaption></figure>
+              <figure class="concept-card"><a href="../assets/items/items-tools-fishing-tiers-atlas.png" target="_blank" rel="noopener"><img src="../assets/items/items-tools-fishing-tiers-atlas.png" alt="Tools and fishing tier atlas" loading="lazy"></a><figcaption>Tools &amp; tiers</figcaption></figure>
+            </div>
+            <div id="characters" hidden>
+          <figure class="concept-card concept-featured">
+            <a href="concepts/character/04-supplier.png" target="_blank" rel="noopener"><img src="concepts/character/04-supplier.png" alt="Streetwear supplier character with smaller hands and a cannabis leaf patch"></a>
+            <figcaption><strong>Supplier streetwear</strong><span>Current direction</span></figcaption>
+          </figure>
+          <figure class="concept-card">
+            <a href="concepts/character/03-streetwear.png" target="_blank" rel="noopener"><img src="concepts/character/03-streetwear.png" alt="Streetwear character with teal overshirt and cargo trousers" loading="lazy"></a>
+            <figcaption><strong>Streetwear</strong><span>Outfit exploration</span></figcaption>
+          </figure>
+          <figure class="concept-card concept-wide">
+            <a href="concepts/character/02-cozy-style-exploration.png" target="_blank" rel="noopener"><img src="concepts/character/02-cozy-style-exploration.png" alt="Four cozy character styles, including the selected sunlit anime direction" loading="lazy"></a>
+            <figcaption><strong>Cozy styles</strong><span>Sunlit anime selected</span></figcaption>
+          </figure>
+          <figure class="concept-card concept-wide">
+            <a href="concepts/character/01-style-exploration.png" target="_blank" rel="noopener"><img src="concepts/character/01-style-exploration.png" alt="Four initial character art styles" loading="lazy"></a>
+            <figcaption><strong>Initial styles</strong><span>Proportion exploration</span></figcaption>
+          </figure>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="library" class="page" hidden>
+        <header class="page-head section-bar">
+          <h1>3D Library</h1>
+          <button id="compare-open" class="button primary" type="button" aria-expanded="false" aria-controls="coop-compare">Compare chicken coop</button>
+        </header>
+        <section id="coop-compare" aria-labelledby="compare-title" hidden>
+          <header class="section-bar">
+            <h2 id="compare-title">Chicken coop comparison</h2>
+            <div class="compare-tools" role="group" aria-label="Comparison view">
+              <button id="compare-fit" type="button" class="button" aria-pressed="true">Fit models</button>
+              <button id="compare-game" type="button" class="button" aria-pressed="false">Gameplay scale</button>
+              <button id="compare-wire" type="button" class="button" aria-pressed="false">Wireframe</button>
+            </div>
+          </header>
+          <div class="compare-panes">
+            <article>
+              <h3>Current coop</h3>
+              <div id="compare-current" class="compare-stage"></div>
+              <p id="compare-current-size" class="result" role="status">Loading farm asset…</p>
+            </article>
+            <article>
+              <h3>Tripo candidate</h3>
+              <div id="compare-candidate" class="compare-stage"></div>
+              <p id="compare-candidate-size" class="result">Choose a GLB export.</p>
+            </article>
+          </div>
+          <label for="compare-file">Candidate GLB</label>
+          <input id="compare-file" type="file" accept=".glb,model/gltf-binary">
+          <p id="compare-status" role="status">Orbit or zoom either view to move both cameras.</p>
+        </section>
+        <section id="tripo-inbox" aria-labelledby="inbox-title">
+          <header class="section-bar"><h2 id="inbox-title">Tripo export inbox</h2></header>
+          <p id="inbox-status" role="status">Open the desktop workspace to receive Studio exports.</p>
+          <ul id="inbox-list" class="asset-list" hidden></ul>
+        </section>
+        <div class="library-layout">
+          <div class="asset-browser">
+            <label for="asset-search">Find a game model</label>
+            <input id="asset-search" type="search" placeholder="Coop, farmer, sailboat…">
+            <ul id="asset-list" class="asset-list"></ul>
+            <p id="asset-empty" hidden>No matching models.</p>
+          </div>
+          <div class="library-stage">
+            <article class="viewer-panel">
+              <header class="section-bar">
+                <h2 id="model-title">Coop woodwork</h2>
+                <a class="button" id="model-download" download>Download GLB</a>
+              </header>
+              <div id="model-stage" aria-label="3D model preview"></div>
+              <form id="player-options" aria-label="Player appearance" hidden>
+                <label>Head<select name="head"><option>Male</option><option>Female</option></select></label>
+                <label>Hair<select name="hair"><option>Swept</option><option>Tousled</option><option>Ponytail</option></select></label>
+                <label>Jacket<select name="jacket"><option>Canvas</option><option>None</option></select></label>
+                <label>Bottoms<select name="bottoms"><option>Cargos</option><option>Shorts</option></select></label>
+                <label>Bag<select name="bag"><option>Satchel</option><option>None</option></select></label>
+                <label>Shoes<select name="shoes"><option>Sneakers</option><option>None</option></select></label>
+              </form>
+              <p id="model-status" class="result" role="status"></p>
+            </article>
+            <article>
+              <h2>Check a candidate GLB</h2>
+              <label for="candidate">Local GLB file</label>
+              <input id="candidate" type="file" accept=".glb,model/gltf-binary">
+              <p id="candidate-result" role="status" class="result">Choose a GLB export.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section id="tripo" class="studio-route" hidden>
+        <header class="studio-toolbar">
+          <h1>Tripo Studio</h1>
+          <details class="brief-popover">
+            <summary class="button">Asset brief</summary>
+            <div class="brief-controls">
+              <label for="brief-asset">Asset</label>
+              <select id="brief-asset">
+                <optgroup label="2D art"><option value="portrait">NPC dialogue</option><option value="inventory">Inventory icon</option><option value="drop">Item drop</option></optgroup>
+                <optgroup label="3D models"><option selected value="coop">Chicken coop</option><option value="farmer">Farmer</option><option value="boat">Sailboat</option></optgroup>
+              </select>
+              <label for="brief">Generation brief</label>
+              <textarea id="brief" rows="8"></textarea>
+              <button class="button" id="copy">Copy brief</button>
+              <button class="button" id="brief-agent" hidden>Draft in Agents</button>
+              <p id="brief-result" class="result" role="status"></p>
+            </div>
+          </details>
+          <button class="button" id="studio-back" type="button" hidden>Back</button>
+          <button class="button" id="studio-zoom-out" type="button" aria-label="Zoom Studio out" hidden>−</button>
+          <button class="button" id="studio-zoom-in" type="button" aria-label="Zoom Studio in" hidden>+</button>
+          <button class="button" id="studio-reload" type="button" hidden>Reload</button>
+          <a class="button primary" id="studio-link" href="https://studio.tripo3d.ai/" target="_blank" rel="noopener">Open Studio ↗</a>
+        </header>
+        <p id="studio-status" role="status" hidden></p>
+        <div id="studio-page"></div>
+      </section>
+      <section id="lab" class="page" hidden>
+        <header class="page-head"><h1>Module Lab</h1></header>
+        <div class="lab-layout">
+          <article>
+            <form id="lab-form">
+              <label>Layout <select id="lab-layout"><option value="orchard">Orchard lane</option><option value="harbor">Harbor bend</option><option value="terrace">Shore terrace</option></select></label>
+              <label>Biome <select id="lab-biome"></select></label>
+              <label>Seed <input id="lab-seed" value="lantern-shoal" maxlength="80" required></label>
+              <button class="button primary">Generate</button>
+              <label>View <select id="lab-view"><option>3D</option><option>Map</option></select></label>
+            </form>
+            <div id="lab-stage" hidden></div>
+            <canvas id="lab-map" width="900" height="540" aria-label="Top-down layout preview of the farm, orchard, and dock"></canvas>
+            <p id="lab-status" class="result" role="status"></p>
+          </article>
+          <article>
+            <h2>Module kit</h2>
+            <label for="lab-module">Module</label>
+            <select id="lab-module"></select>
+            <p id="lab-description"></p>
+            <button class="button" id="lab-export" type="button">Download layout JSON</button>
+          </article>
+        </div>
+      </section>
+      <section id="world" class="page" hidden>
+        <header class="page-head"><h1>World Editor</h1></header>
+        <div class="world-layout">
+          <aside class="world-tools" aria-label="Tools">
+            <div class="world-row" role="group" aria-label="Tool" id="world-tool">
+              <button type="button" class="button" data-tool="paint" aria-pressed="true">Paint</button>
+              <button type="button" class="button" data-tool="raise" aria-pressed="false">Raise</button>
+              <button type="button" class="button" data-tool="lower" aria-pressed="false">Lower</button>
+              <button type="button" class="button" data-tool="place" aria-pressed="false">Place</button>
+              <button type="button" class="button" data-tool="line" aria-pressed="false">Line</button>
+              <button type="button" class="button" data-tool="erase" aria-pressed="false">Erase</button>
+            </div>
+            <div class="world-row" role="group" aria-label="Ground" id="world-ground"></div>
+            <div class="world-row" role="group" aria-label="Line" id="world-line" hidden>
+              <button type="button" class="button" data-kind="fence" aria-pressed="true">Fence</button>
+              <button type="button" class="button" data-kind="path" aria-pressed="false">Path</button>
+              <button type="button" class="button" data-kind="hedge" aria-pressed="false">Hedge</button>
+            </div>
+            <label>Brush <input id="world-brush" type="range" min="1" max="5" value="2"> <output id="world-brush-size">2</output></label>
+            <label for="world-asset-filter">Props</label>
+            <input id="world-asset-filter" type="search" placeholder="Search">
+            <ul id="world-assets" aria-label="Props"></ul>
+          </aside>
+          <article>
+            <div class="world-bar">
+              <input id="world-name" aria-label="World name" maxlength="64">
+              <button type="button" class="button" id="world-undo">Undo</button>
+              <button type="button" class="button" id="world-redo">Redo</button>
+              <button type="button" class="button" id="world-new">New</button>
+              <label class="button" for="world-open">Open</label>
+              <input id="world-open" type="file" accept="application/json,.json" hidden>
+              <button type="button" class="button" id="world-agent">Ask agent</button>
+              <button type="button" class="button" id="world-save">Download JSON</button>
+              <button type="button" class="button primary" id="world-play">Play</button>
+            </div>
+            <div id="world-stage" tabindex="0" aria-label="World. Left-drag to use the tool, right-drag to orbit, scroll to zoom."></div>
+            <iframe id="world-game" title="Game" allow="autoplay; fullscreen" hidden></iframe>
+            <p id="world-status" class="result" role="status"></p>
+          </article>
+        </div>
+      </section>
+      <section id="town" class="page" hidden>
+        <header class="page-head"><h1>Town Editor</h1></header>
+        <div class="world-layout">
+          <aside class="world-tools" aria-label="Models">
+            <label for="town-group">Group</label>
+            <select id="town-group"></select>
+            <input id="town-filter" type="search" placeholder="Search" aria-label="Search models">
+            <ul id="town-assets" aria-label="Models"></ul>
+          </aside>
+          <article>
+            <div class="world-bar">
+              <button type="button" class="button" id="town-undo">Undo</button>
+              <button type="button" class="button" id="town-redo">Redo</button>
+              <button type="button" class="button" id="town-view-farm">Farm</button>
+              <button type="button" class="button" id="town-view-town">Town</button>
+              <button type="button" class="button" id="town-reset">Built-in</button>
+              <label class="button" for="town-open">Open</label>
+              <input id="town-open" type="file" accept="application/json,.json" hidden>
+              <button type="button" class="button" id="town-save">Export</button>
+              <button type="button" class="button" id="town-history-toggle">History</button>
+              <button type="button" class="button" id="town-publish" hidden>Make it the town</button>
+              <button type="button" class="button primary" id="town-play">Play</button>
+              <button type="button" class="button primary" id="town-back" hidden>Back to game</button>
+            </div>
+            <div id="town-view"><div id="town-stage" tabindex="0" aria-label="Town. Drag a model to move it, right-drag to orbit, scroll to zoom."></div></div>
+            <form id="town-inspector" class="world-bar" hidden>
+              <strong id="town-selected"></strong>
+              <label>X <input id="town-x" type="number" step="0.25"></label>
+              <label>Z <input id="town-z" type="number" step="0.25"></label>
+              <label data-for="object">Turn <input id="town-rot" type="number" step="15"></label>
+              <label data-for="object">Height <input id="town-y" type="number" step="0.1" min="-5" max="20"></label>
+              <label data-for="object">Blocks <input id="town-solid" type="number" step="0.1" min="0" max="6"></label>
+              <label data-for="size">Size <input id="town-scale" type="number" step="0.1" min="0.1" max="5"></label>
+              <label data-for="building">Width <input id="town-width" type="number" step="0.05" min="0.5" max="8"></label>
+              <label data-for="building">Door <input id="town-entry" type="number" step="0.05"></label>
+              <button type="button" class="button" id="town-copy">Duplicate</button>
+              <button type="button" class="button" id="town-delete">Delete</button>
+            </form>
+            <section id="town-history" hidden aria-label="Earlier versions"><ul id="town-history-list"></ul></section>
+            <p id="town-status" class="result" role="status"></p>
+          </article>
+        </div>
+      </section>
+      <section id="bible" class="page" hidden>
+        <header class="page-head"><h1>Game Bible</h1></header>
+        <article class="bible">
+          <h2>Structure boards</h2>
+          <div class="board-controls">
+            <select id="board-kind" aria-label="Structure">
+              <option value="nursery">Nursery</option>
+              <option value="shop">Farm stand</option>
+              <option value="coop">Chicken coop</option>
+              <option value="workshop">Workshop</option>
+              <option value="terrace">Terrace</option>
+              <option value="harbor">Harbor</option>
+            </select>
+            <label>Width <input type="range" id="board-width" min="224" max="800" value="520"></label>
+            <label>Height <input type="range" id="board-height" min="180" max="540" value="240"></label>
+          </div>
+          <div id="board-preview" class="structure-board" data-board="nursery">
+            <h3 class="board-title"><span>Nursery</span></h3>
+            <div class="board-body">
+            <p data-guide="nursery">Sow a seed, expand the nursery as the farm levels up, or change the roof, trim and fixtures.</p>
+            <p data-guide="shop" hidden>Browse seed packs and garden supplies by thumbnail. Choose a strain to pack, sell the basket or edit the display.</p>
+            <p data-guide="coop" hidden>Check the flock, feed the hens and collect eggs. The three actions use hen, corn and egg icons.</p>
+            <p data-guide="workshop" hidden>Choose a category at the workbench and pick a piece. Turn it with R or put it away with X. Outdoors lets you carry a piece into the yard.</p>
+            <p data-guide="terrace" hidden>Check the next expansion and add a step when it becomes available.</p>
+            <p data-guide="harbor" hidden>The lighthouse and sailboat mark the harbor concept.</p>
+            </div>
+          </div>
+          <p>The original Sol Luna <a href="../assets/farm/ui/sol-luna/frame-time.webp">clock</a> and <a href="../assets/farm/ui/sol-luna/frame-resources.webp">resource bar</a> set the wood color and bevel. Keep those assets intact. Use matching <a href="../assets/farm/ui/structures/badge-rails.png">rails</a> around paper panels and one frame per shortcut.</p>
+          <h2>Core loop</h2>
+          <p>Tend the farm, take the boat out, come home, sell, sleep. The farm is the steady income and the sea is the change of pace. Coins go back into seeds, growing space and the shop.</p>
+          <ol>
+            <li><strong>Morning.</strong> Water, harvest, collect eggs and replant.</li>
+            <li><strong>Afternoon.</strong> While the crops grow, fish a spot or dive the reef.</li>
+            <li><strong>Dusk.</strong> Moor, pack or dry the harvest, sell the basket and decorate.</li>
+            <li><strong>Night.</strong> End the day at the farmhouse when ready. Watered crops grow.</li>
+          </ol>
+          <p><strong>Cozy rules.</strong> Nothing dies or spoils. A dry crop waits, a missed fish costs one cast, and a dive has no air timer. Dusk changes the light but never ends the day for the player. Every activity can be left at any moment.</p>
+          <h2>Farming <small>Playable</small></h2>
+          <p>Clear a hex, till it, plant a seed and water it. A crop grows overnight at 50% moisture or more. Neighbouring plants slow drying, and an irrigator waters its ring, so the layout of the field matters and the daily chores shrink as the farm grows.</p>
+          <h2>Fishing <small>Playable</small></h2>
+          <p>Cast, wait 2–6 seconds for the bite, reel in. The farm dock and Reed Inlet give perch (6 coins), Lantern Shoal mackerel (9) and Oyster Rocks snapper (14). Each spot gives three catches a day. In drizzle a catch is the next fish up: mackerel for perch, snapper for mackerel. Sailing to a new spot charts it.</p>
+          <h2>Diving <small>Playable</small></h2>
+          <p>Anchor at Lantern Shoal, swim the reef and pick up a fan shell, sea glass and kelp, then climb the ladder. New ones wash in each morning. A shell and a piece of sea glass trade for a shop decoration. Kelp mulches one bed, which keeps its moisture through the next night.</p>
+          <h2>Later growth <small>Planned</small></h2>
+          <p>Sort harvests by variety and quality, fill orders, run the player’s own shop and keep plants for breeding. Fish and reef finds join village orders. Later reefs open with the boat ladder as their way home.</p>
+          <h2>Garden and stand <small>Playable</small></h2>
+          <p>Use 1–8 to select a seed in the garden or buy one at the open stand. Each night counts only if the bed was watered. The stand pays per plant.</p>
+          <table class="crop-prices">
+            <thead><tr><th scope="col">Seed</th><th scope="col">Cost</th><th scope="col">Nights</th><th scope="col">Plants</th><th scope="col">Sale</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">1 · Blue Dream</th><td>3</td><td>2</td><td>2–4</td><td>4</td></tr>
+              <tr><th scope="row">2 · Acapulco Gold</th><td>5</td><td>2</td><td>1–3</td><td>7</td></tr>
+              <tr><th scope="row">3 · Purple Haze</th><td>6</td><td>2</td><td>1–2</td><td>10</td></tr>
+              <tr><th scope="row">4 · Sour Diesel</th><td>8</td><td>2</td><td>2–4</td><td>6</td></tr>
+              <tr><th scope="row">5 · Strawberry Cough</th><td>10</td><td>3</td><td>1–3</td><td>12</td></tr>
+              <tr><th scope="row">6 · OG Kush</th><td>12</td><td>3</td><td>1</td><td>32</td></tr>
+              <tr><th scope="row">7 · Filipino</th><td>9</td><td>2</td><td>2–3</td><td>8</td></tr>
+              <tr><th scope="row">8 · Hang Krarok</th><td>11</td><td>3</td><td>2–3</td><td>12</td></tr>
+            </tbody>
+          </table>
+          <p>At the stand, press <kbd>P</kbd> to build a raised bed for 30 coins. Each of the three possible beds adds one plant per harvest.</p>
+          <h2>Packing cannabis <small>Playable</small></h2>
+          <p>Open the stand with <kbd>M</kbd>. Press <kbd>Q</kbd> to cycle strains. Seal one loose plant in a zip-lock with <kbd>Z</kbd> for a 1-coin bonus, or two of the same strain in a jar with <kbd>J</kbd> for a 3-coin bonus.</p>
+          <p>Two Blue Dream plants sell for 8 coins loose, 10 in separate bags or 11 in a jar. Packed stock stays in the basket until you press <kbd>X</kbd> to sell everything. Reinvest in seeds or raised beds.</p>
+          <h2>Regional seed trails</h2>
+          <p>Follow the west path to the nipa shelter at Luzon Terrace for Filipino, or head south to the Lantern Cape lighthouse for Thailand’s Hang Krarok. Press <kbd>F</kbd> at each stop for one free seed per day. The red dot on the trail map marks your position.</p>
+          <h2>Greenhouse and water tower</h2>
+          <p>At the west greenhouse, press <kbd>M</kbd> to trade from the same basket as the farm stand. Walk north past the pear tree and press <kbd>F</kbd> near the tower to water every growing bed.</p>
+          <h2>Chicken coop</h2>
+          <p>Southeast of the garden, buy up to three hens with <kbd>C</kbd> for 9 coins each. Feed them with <kbd>G</kbd> for 1 coin per hen. Collect eggs with <kbd>H</kbd> the next morning. Each fed hen lays one egg worth 5 coins.</p>
+          <h2>East dock and Lantern Shoal</h2>
+          <p>Press <kbd>B</kbd> to board or moor. Tap W/S to change speed, steer with A/D and use Space to stop. Row into headwinds. Cast with <kbd>F</kbd> and press it again at the bite. Look for perch at Reed Inlet, mackerel at Lantern Shoal and snapper at Oyster Rocks.</p>
+          <p>At Lantern Shoal, dive with <kbd>V</kbd>. Swim with WASD and collect shells, sea glass and kelp with <kbd>F</kbd>. Follow the ladder bearing and press <kbd>V</kbd> to climb aboard.</p>
+          <h2>Setting</h2>
+          <p>In the coastal village of Lantern Bay, an eighteen-year-old arrives with a suitcase, a few savings and the keys to a neglected family plot. Their dream is to earn enough to open a shop of their own. As the farm grows, they become part of a community working to keep its harbor and local businesses alive.</p>
+          <h2>The village <small>Story draft</small></h2>
+          <p>Lantern Bay once shared a thriving growers’ market with the neighboring islands. A damaged jetty and the closure of the old market have made deliveries unreliable. The village is still full of people who care about it, but each has a different idea of what should come next.</p>
+          <h2>Opening <small>Story draft</small></h2>
+          <p>On the first morning, the player unpacks a worn journal, a photograph of the old market and a small tin of seeds. A note from their aunt reads, “The place needs work. It always did. Make it yours.” The player takes small jobs, tends the first beds and saves toward a secondhand counter for a shop.</p>
+          <h2>Story progression <small>Story draft</small></h2>
+          <p><strong>Finding a foothold.</strong> Meet the neighbors, earn the first seeds and make a reliable delivery to Rae’s dispensary. Help Mara clear the jetty so small boats can reach the farm.</p>
+          <p><strong>Opening day.</strong> Repair the empty storefront, choose its furnishings and open for the first customers. Customer requests and conversations reveal what the village misses about the old market.</p>
+          <p><strong>Growing together.</strong> Ivo finds incomplete notes about a lost local variety. The player works with village growers to explore its history and breed a new variety inspired by it. The outcome belongs to the community rather than one person.</p>
+          <p><strong>Market day.</strong> Once the shop and harbor are ready, neighbors organize a new market. The player contributes supplies and chooses how to arrange their stall. The celebration opens a continuing chapter of seasonal orders and village life.</p>
+          <h2>Everyday stories <small>Story draft</small></h2>
+          <p>Objects carry memories. A repaired lamp can return to the shop window, a photograph finds a place on a shelf, and gifts from neighbors add character to the rooms. Fishing trips and deliveries create time for quiet conversations as relationships develop.</p>
+          <h2>People of Lantern Bay <small>Story draft</small></h2>
+          <p><strong>The player.</strong> Eighteen, newly arrived and determined to earn a living from the family plot. Their immediate goal is a shop of their own. Their choices shape its name, furnishings and stock.</p>
+          <p><strong>Aunt June.</strong> The farm’s former keeper has moved to the mainland. Her letters are affectionate and practical, though she avoids explaining why the old market closed. Her journal records growing observations and the people she traded with.</p>
+          <p><strong>Ivo · Seed merchant.</strong> A patient grower who saves old seed records. He wants younger growers to experiment, but worries the village will forget dependable varieties. He teaches the player to tend a first crop and later introduces breeding.</p>
+          <p><strong>Rae · Dispensary owner.</strong> Direct and careful with money, Rae wants a dependable local supplier. She starts with a small order and gradually shares what her customers value. Her trust grows through completed deliveries.</p>
+          <p><strong>Mara · Dockkeeper.</strong> Resourceful and proud of the harbor, Mara needs help keeping the jetty usable. She pays for early maintenance work and later introduces fishing and coastal deliveries.</p>
+          <p><strong>Sol · Carpenter.</strong> Sol repairs boats and salvages furniture from closed shops. They offer a secondhand counter and teach the player to place furnishings while leaving room for customers.</p>
+          <h2>Opening quests <small>Story draft</small></h2>
+          <p><strong>1. A Place to Begin.</strong> Unpack the journal and photograph, meet Aunt June through her note, and clear one growing bed. Reward: the hoe and journal. The player can arrange the photograph at home.</p>
+          <p><strong>2. A Hand at the Jetty.</strong> Meet Mara and carry salvaged planks to the dock. Reward: coins for starter seeds and an introduction to the village. The job stays available until completed.</p>
+          <p><strong>3. The First Bed.</strong> Buy a starter seed from Ivo, till, plant and water it, then return after it matures. Reward: the first harvest and an introduction to Rae. Ivo offers another seed if the player runs out.</p>
+          <p><strong>4. A Promise Kept.</strong> Accept Rae’s first order and deliver the requested harvest. Reward: payment and a repeatable supply order. If the harvest was sold elsewhere, grow another before delivering.</p>
+          <p><strong>5. A Counter of Your Own.</strong> Save the order payment and any job earnings, then buy Sol’s secondhand counter. Place it in the vacant shop with a clear path to the entrance. Reward: the shop becomes ready to stock.</p>
+          <p><strong>6. Opening Day.</strong> Harvest or acquire stock, place it on the counter, set a price and complete a first customer sale. Reward: shop income and the first regular customer. Continue taking jobs or Rae’s orders whenever funds or stock run low.</p>
+          <h2>Opening quest details <small>Design draft</small></h2>
+          <p><strong>A Place to Begin.</strong> At the farmhouse, inspect the suitcase and place the photograph. June’s note introduces the garden. Clear a bed to finish. June writes, “There’s a little space here for whatever you decide to grow.” Completing this quest unlocks Mara’s job.</p>
+          <p><strong>A Hand at the Jetty.</strong> Mara asks the player to carry a bundle of salvaged boards from the shore to the dock. “The tide brings us timber. Getting it out of the way is the trick.” Deliver the boards for a fixed wage, enough to buy a starter seed with coins left over. The bundle stays at the shore until collected, and the job has no deadline.</p>
+          <p><strong>The First Bed.</strong> Ivo sells a fictional starter variety and explains planting and watering. “Start with one bed. A plant will tell you plenty if you give it time.” Till, plant, water, advance the day as needed, and harvest one plant. If the pouch is empty before planting, Ivo offers another starter seed. If the harvest is sold, a new one can be grown.</p>
+          <p><strong>A Promise Kept.</strong> Rae requests one starter harvest. Deliver it to receive a fixed payment and unlock repeatable orders. “Bring me something you’d be proud to put your name on.” The quest advances only when Rae receives the item. The player keeps any extra harvest.</p>
+          <p><strong>A Counter of Your Own.</strong> Sol shows the player a secondhand counter for the vacant shop. “It’s sturdy. We can make it yours.” Save enough through jobs or orders, purchase the counter, and place it with an open route from the entrance. The purchase and placement are separate saved steps. The shop opens once the counter is placed.</p>
+          <p><strong>Opening Day.</strong> Put one item on the counter, choose its price and make a first sale. Rae visits afterward: “You’ve made a good start. Now let people find their favorites.” The sale pays its price once and introduces a regular customer. Jobs and repeatable orders remain available if the player needs more money or stock.</p>
+          <h2>Quest state <small>Implementation notes</small></h2>
+          <p>Save each quest’s current objective and completed rewards with the farm. Count successful gameplay events, rather than proximity alone. Record each payment and inventory transfer together with its completion state so reloading cannot pay twice. Keep introductory quests deadline-free and permit repeatable work to recover from an empty wallet or seed pouch. Older saves should receive the opening quests without losing existing farm progress.</p>
+          <h2>Rarity and breeding <small>Planned</small></h2>
+          <p>Varieties have distinct appearances, growth times, yields and traits valued by different stores. Rarity reflects how difficult a variety is to discover, while quality reflects how well a plant was tended. Select two parents for a breeding project, grow the offspring, and record their traits and parentage in a strain journal. Inheritance rules and balance remain open for prototyping.</p>
+          <h2>Stores and relationships <small>Planned</small></h2>
+          <p>Dispensaries and stores offer orders with quantities, preferred traits, deadlines and rewards. Deliveries build relationships and unlock new requests, seeds and story scenes. Missed orders expire without blocking the story.</p>
+          <h2>Player-owned store <small>Planned</small></h2>
+          <p>Open a small shop, place harvested products on displays, set prices, and serve customers with different preferences. Sales and customer feedback inform what to grow next. Stock remains available across days, and unsold products can be repriced or returned to storage.</p>
+          <h2>Decorating <small>Planned</small></h2>
+          <p>Arrange counters, shelves, lighting and decorations on a placement grid. Furniture must leave a clear route between the entrance, displays and counter. Save the layout and inventory with farm progress. Unlock new furnishings through earnings and relationships.</p>
+          <h2>Progression <small>Planned</small></h2>
+          <p>Begin with a few growing beds and a modest shop. Reliable harvests establish regular customers and store partners. Expand cultivation, breed distinctive varieties, improve the shop, and fulfill specialized orders as the coastal community’s story unfolds.</p>
+          <h2>Coastal story connections <small>Planned</small></h2>
+          <p>Fishing, sailing and shallow-water diving provide breaks from cultivation and connect the farm to coastal characters, materials and new customers.</p>
+          <h2>Asset production <small>Planned</small></h2>
+          <p>Build gameplay, placement, interaction and initial assets in Bevy so each feature can be played and tested early. Produce the majority of finished 3D models in Tripo later, then review their scale, materials and pivots in the workspace before integrating them. Keep asset references replaceable so a finished model can be introduced without redesigning the gameplay.</p>
+          <h2>Art direction</h2>
+          <p>Use warm wood, weathered paint and muted textiles. Keep buildings readable from the farm camera, with enough geometry for faces and tools to hold up in closer views.</p>
+        </article>
+        <div class="desk-links bible-drafts">
+          <article><h2>First quest <small>Draft</small></h2><h3>A Place to Begin</h3><p>Unpack the family journal, clear a growing bed and earn enough from a small village job to buy starter seeds. Ivo introduces Rae, who offers the first order.</p></article>
+          <article><h2>NPCs <small>Draft</small></h2><h3>Mara · Dockkeeper</h3><p>Connects growers with coastal stores.</p><h3>Ivo · Seed merchant</h3><p>Helps preserve and discover varieties.</p><h3>Rae · Dispensary owner</h3><p>Seeks reliable growers and distinctive varieties.</p></article>
+          <article><h2>Story arc <small>Draft</small></h2><p>Earn a place in Lantern Bay, open a personal shop and help the village bring its market back to life.</p></article>
+        </div>
+      </section>
+    </main>
+    <aside id="agent-dock" aria-labelledby="agent-title" hidden>
+      <header class="agent-header"><h2 id="agent-title">Agents</h2><button class="button" id="agent-close" type="button" aria-label="Close agent panel">Close</button></header>
+      <div class="agent-chat-bar"><button class="button" id="agent-new" type="button">New chat</button><label class="agent-history-label" for="agent-history">History</label><select id="agent-history" aria-label="Chat history"><option value="">New chat</option></select></div>
+      <div id="agent-messages" aria-live="polite" aria-label="Conversation"></div>
+      <section id="agent-approval" aria-labelledby="agent-approval-title" hidden><h3 id="agent-approval-title">Tripo action</h3><p id="agent-approval-text"></p><div class="agent-chat-bar"><button class="button primary" id="agent-allow" type="button">Allow</button><button class="button" id="agent-deny" type="button">Deny</button></div></section>
+      <form id="agent-compose"><label for="agent-prompt">Message</label><textarea id="agent-prompt" rows="3" placeholder="Ask about your workspace"></textarea><div class="agent-chat-bar"><button class="button" id="agent-attach" type="button">Attach image</button><span id="agent-attachment"></span><button class="button" id="agent-remove-attachment" type="button" hidden>Remove</button></div><div class="agent-chat-bar"><select id="agent-chat-engine" aria-label="Agent"><option value="codex">Codex</option><option value="claude">Claude Code</option></select><button class="button primary" id="agent-send" type="submit">Send</button><button class="button" id="agent-chat-stop" type="button" hidden>Stop</button></div></form>
+      <p id="agent-chat-status" role="status"></p>
+      <details id="agent-cli"><summary>Terminal</summary>
+      <div class="agent-controls">
+        <label for="agent-engine">CLI</label>
+        <select id="agent-engine"><option value="codex">Codex</option><option value="claude">Claude Code</option></select>
+        <button class="button primary" id="agent-start" disabled>Start</button>
+        <button class="button" id="agent-stop" hidden>Stop</button>
+      </div>
+      <p id="agent-status" role="status"></p>
+      <div id="agent-terminal" aria-label="Agent terminal"></div>
+      </details>
+    </aside>
+  </div>
+  <dialog id="boat-sheet" aria-label="Boat concepts">
+    <form method="dialog"><button class="button">Close</button></form>
+    <img alt="">
+  </dialog>
+  <dialog id="command-palette" aria-labelledby="commands-title">
+    <div class="section-bar">
+      <h2 id="commands-title">Workspace commands</h2>
+      <button type="button" class="button" id="commands-close">Close</button>
+    </div>
+    <label for="commands-search">Find a tool or action</label>
+    <input id="commands-search" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="commands-results">
+    <ul id="commands-results" role="listbox" aria-label="Matching commands"></ul>
+    <p id="commands-empty" role="status" hidden>No matching commands.</p>
+  </dialog>
+</body>
+</html>

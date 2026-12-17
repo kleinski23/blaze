@@ -1,0 +1,36 @@
+[package]
+name = "bevy-horde"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+swash = "=0.2.10"
+bevy = { version = "=0.20.1", default-features = false, features = ["3d", "jpeg", "ui_bevy_render", "default_font"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+
+# Native only: in a browser the page streams the music, off the game's thread.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+bevy = { version = "=0.20.1", default-features = false, features = ["bevy_audio", "vorbis"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { version = "=0.3.107", features = ["Window", "Document", "Element", "Location", "MediaQueryList", "Performance", "Storage", "HtmlAudioElement", "HtmlMediaElement"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+[profile.dev]
+debug = 0
+opt-level = 1
+
+# An unoptimised Bevy runs many times slower; dependencies are built once, so optimise them fully.
+[profile.dev.package."*"]
+opt-level = 3
+
+# The everyday web build: much quicker to make, a little slower to run and larger.
+[profile.web-quick]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true

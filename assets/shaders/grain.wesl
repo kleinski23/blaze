@@ -1,0 +1,139 @@
+// A hand-painted surface grain laid over the standard material, fixed in world space so it
+// stays the same size on every prop and never crawls with the camera.
+import bevy_pbr::render::{
+    forward_io::{VertexOutput, FragmentOutput},
+    pbr_fragment::pbr_input_from_standard_material,
+    pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing},
+    mesh_bindings::mesh,
+    mesh_view_bindings::{view, globals},
+};
+
+/// x: how wet the surface is. yzw: where the farmer stands, for seeing through what hides them.
+struct GrainData {
+    wet: vec4<f32>,
+    drift: vec4<f32>,
+    /// x: how much snow lies on the surface.
+    snow: vec4<f32>,
+}
+
+@if(BINDLESS) {
+struct GrainIndices {
+    wet: u32,
+}
+
+@group(3) @binding(100) var<storage> grain_indices: array<GrainIndices>;
+@group(3) @binding(101) var<storage> wets: array<GrainData>;
+}
+@else {
+@group(3) @binding(50) var<uniform> wet_uniform: GrainData;
+}
+
+fn speck(cell: vec3<f32>) -> f32 {
+    var p = fract(cell * 0.3183099 + vec3<f32>(0.11, 0.37, 0.73));
+    p += dot(p, p.yzx + 19.19);
+    return fract((p.x + p.y) * p.z);
+}
+
+// Smooth value noise in [0, 1].
+fn noise(p: vec3<f32>) -> f32 {
+    let cell = floor(p);
+    let f = fract(p);
+    let s = f * f * (vec3<f32>(3.0) - 2.0 * f);
+    let low = mix(
+        mix(speck(cell), speck(cell + vec3<f32>(1.0, 0.0, 0.0)), s.x),
+        mix(speck(cell + vec3<f32>(0.0, 1.0, 0.0)), speck(cell + vec3<f32>(1.0, 1.0, 0.0)), s.x),
+        s.y,
+    );
+    let high = mix(
+        mix(speck(cell + vec3<f32>(0.0, 0.0, 1.0)), speck(cell + vec3<f32>(1.0, 0.0, 1.0)), s.x),
+        mix(speck(cell + vec3<f32>(0.0, 1.0, 1.0)), speck(cell + vec3<f32>(1.0, 1.0, 1.0)), s.x),
+        s.y,
+    );
+    return mix(low, high, s.z);
+}
+
+// Interleaved gradient noise: a steady, even dither for fading a surface out pixel by pixel.
+fn dither(pixel: vec2<f32>) -> f32 {
+    return fract(52.9829189 * fract(dot(pixel, vec2<f32>(0.06711056, 0.00583715))));
+}
+
+@fragment
+fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    var pbr_input = pbr_input_from_standard_material(in, is_front);
+    pbr_input.material.base_color = alpha_discard(
+        pbr_input.material.flags,
+        pbr_input.material.alpha_cutoff,
+        pbr_input.material.base_color,
+    );
+    @if(BINDLESS)
+    let slot = mesh[in.instance_index].material_and_lightmap_bind_group_slot & 0xffffu;
+    @if(BINDLESS)
+    let data = wets[grain_indices[slot].wet];
+    @else
+    let data = wet_uniform;
+    let wet = data.wet;
+    // The farmer's place, carried along their heading since it was last written.
+    let carried = clamp(globals.time - data.drift.w + 3600.0 * step(globals.time, data.drift.w), 0.0, 0.4);
+    let farmer = wet.yzw + data.drift.xyz * carried;
+    let p = in.world_position.xyz;
+    // Project onto the farmer's vertical centreline in the orthographic view.
+    // All layers share a screen-space threshold so overlapping crowns stay clear.
+    let toward = view.world_from_view[2].xyz;
+    let up = view.world_from_view[1].xyz;
+    let offset = p - farmer;
+    let height = clamp(dot(offset, up) / max(up.y, 0.01), 0.28, 1.65);
+    let rel = offset - vec3<f32>(0.0, height, 0.0);
+    let front = dot(rel, toward);
+    let reach = length(rel - toward * front);
+    // Only upright structures standing well above the farmer's feet hide them; ground never does.
+    let upright = 1.0 - smoothstep(0.35, 0.65, abs(pbr_input.world_normal.y));
+    let raised = smoothstep(0.5, 1.0, offset.y);
+    let veil = (1.0 - smoothstep(0.43, 1.15, reach)) * smoothstep(0.12, 0.52, front)
+        * max(upright, raised);
+    if dither(in.position.xy) < veil {
+        discard;
+    }
+    // Broad washes, brush dabs, then fine tooth. The finest stays a few pixels wide.
+    let wash = noise(p * 1.7) - 0.5;
+    let dab = noise(p * 8.0 + vec3<f32>(noise(p * 3.0) * 2.0)) - 0.5;
+    let tooth = noise(p * 30.0) - 0.5;
+    // Sparse flecks of darker pigment, like grit caught in the paint.
+    let fleck = smoothstep(0.78, 0.92, noise(p * 19.0 + vec3<f32>(7.3)));
+    let shade = 1.0 + wash * 0.30 + dab * 0.30 + tooth * 0.30 - fleck * 0.14;
+    // Darker grain leans warm, like pigment settling into paper.
+    let tint = mix(vec3<f32>(1.04, 0.99, 0.94), vec3<f32>(1.0), clamp(shade, 0.0, 1.0));
+    pbr_input.material.base_color = vec4<f32>(
+        pbr_input.material.base_color.rgb * shade * tint,
+        pbr_input.material.base_color.a,
+    );
+    // Rain darkens the ground a touch and leaves a soft sheen, with the odd damp patch.
+    if wet.x > 0.0 {
+        let flat = smoothstep(0.92, 0.99, pbr_input.world_normal.y);
+        let damp = flat * smoothstep(0.66, 0.90, noise(vec3<f32>(p.x * 0.6, 4.0, p.z * 0.6)))
+            * (1.0 - smoothstep(0.1, 0.3, p.y)) * wet.x;
+        pbr_input.material.base_color = vec4<f32>(
+            pbr_input.material.base_color.rgb * (1.0 - 0.12 * wet.x - 0.06 * damp),
+            pbr_input.material.base_color.a,
+        );
+        pbr_input.material.perceptual_roughness =
+            mix(pbr_input.material.perceptual_roughness, 0.5, wet.x * (0.5 + 0.5 * damp));
+    }
+    // Snow settles on whatever faces the sky, thinner in patches so that joints, kerbs and
+    // boards still show through it.
+    if data.snow.x > 0.0 {
+        let sky = smoothstep(0.45, 0.85, pbr_input.world_normal.y);
+        let patchy = 0.72 + 0.28 * smoothstep(0.3, 0.7, noise(p * 2.3 + vec3<f32>(3.1)));
+        let cover = sky * patchy * data.snow.x;
+        let white = vec3<f32>(0.76, 0.81, 0.88) * (1.0 + dab * 0.10 + tooth * 0.08);
+        pbr_input.material.base_color = vec4<f32>(
+            mix(pbr_input.material.base_color.rgb, white, cover * 0.92),
+            pbr_input.material.base_color.a,
+        );
+        pbr_input.material.perceptual_roughness =
+            mix(pbr_input.material.perceptual_roughness, 0.85, cover);
+    }
+    var out: FragmentOutput;
+    out.color = apply_pbr_lighting(pbr_input);
+    out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+    return out;
+}

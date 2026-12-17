@@ -1,0 +1,78 @@
+{
+  "build": "production",
+  "startedAt": "2026-12-09T02:33:50.067Z",
+  "seed": 4154155787,
+  "classId": "roswordsman",
+  "online": false,
+  "enemies": 35,
+  "renderer": "webgl",
+  "resolution": 1,
+  "screen": [
+    1280,
+    720
+  ],
+  "targetMs": 16.666666666666668,
+  "frameRateLimit": 60,
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+  "assets": {
+    "loaded": 446,
+    "failed": 0,
+    "resident": 446,
+    "groups": {
+      "shared": 245,
+      "world": 110,
+      "class": 6,
+      "skill": 47,
+      "projectile": 23,
+      "aura": 14,
+      "equipment": 1,
+      "ui": 0
+    },
+    "estimatedRgbaBytes": 798314040,
+    "estimatedRgbaBytesByGroup": {
+      "shared": 262881536,
+      "world": 382479928,
+      "class": 21364736,
+      "skill": 29995008,
+      "projectile": 46247680,
+      "aura": 41779200,
+      "equipment": 13565952,
+      "ui": 0
+    },
+    "estimatedGpuBytes": 250417656,
+    "compressed": 201
+  },
+  "summary": {
+    "frames": 467,
+    "seconds": 8.036000163078308,
+    "interval": {
+      "median": 18.200000762939453,
+      "p95": 18.299999237060547,
+      "p99": 19.100000381469727,
+      "worst": 31.5
+    },
+    "overTarget": 16,
+    "stalls50": 0,
+    "longTasks": 0,
+    "sim": {
+      "median": 0.20000000298023224,
+      "p95": 0.699999988079071
+    },
+    "scene": {
+      "median": 0.4000000059604645,
+      "p95": 0.699999988079071
+    },
+    "hud": {
+      "median": 0.10000000149011612,
+      "p95": 2.200000047683716
+    }
+  },
+  "jsHeapUsedBytes": [
+    57599484,
+    38155820,
+    61943996,
+    51578648
+  ],
+  "mapLabel": "217, 0 \u00b7 4154155787",
+  "heroAliveAtEnd": true
+}

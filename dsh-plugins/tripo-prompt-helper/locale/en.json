@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tripo prompt helper",
+    "description": "Adds a Tripo prompts panel to the left sidebar for composing modular 3D asset-sheet prompts. Pick a grouped collection (buildings, interiors, outdoor sets, trees, weeds, crops, cannabis, boats, building materials, decorations), choose or edit a style, adjust the presentation and pieces, then copy the finished prompt. Custom collections and styles, the current selection and edits are saved in this browser profile. Nothing is sent to Tripo or any other service."
+  }
+}
