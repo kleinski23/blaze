@@ -291,7 +291,7 @@ fn sign_in(
         &mut commands,
         current,
         &pages,
-        "Orchard Farm",
+        "Blaze Valley",
         "",
         Some("Sign in locally"),
     );

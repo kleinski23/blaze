@@ -31,6 +31,6 @@ try {
     }
     Start-Process -FilePath $electron -ArgumentList 'game.cjs' -WorkingDirectory $desktop
 } catch {
-    $null = (New-Object -ComObject WScript.Shell).Popup("Orchard Farm could not start.`n`n$_", 0, 'Orchard Farm', 16)
+    $null = (New-Object -ComObject WScript.Shell).Popup("Blaze Valley could not start.`n`n$_", 0, 'Blaze Valley', 16)
     exit 1
 }

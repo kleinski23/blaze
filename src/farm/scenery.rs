@@ -822,7 +822,7 @@ pub(crate) fn present(
                 "Sow step" => format!("F to sow a {} step", farm.seed.name()),
                 label => label.to_string(),
             };
-            format!("Luzon Terrace {steps} · {action}")
+            format!("Stone Terrace {steps} · {action}")
         } else if farm.collected_seeds[stop] {
             "Lantern Cape · Collected today".into()
         } else {
@@ -1012,9 +1012,9 @@ pub(crate) fn present(
         update_web(&day, &bed, &counts, &farm, voyage.as_ref(), position);
         if let Ok(mut window) = windows.single_mut() {
             window.title = if farm.save_problem.is_empty() {
-                format!("Orchard Farm — {status}")
+                format!("Blaze Valley — {status}")
             } else {
-                format!("Orchard Farm — {status} | {}", farm.save_problem)
+                format!("Blaze Valley — {status} | {}", farm.save_problem)
             };
         }
     }
