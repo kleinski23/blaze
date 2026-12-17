@@ -160,7 +160,7 @@ fn tasting_note(crop: Crop) -> &'static str {
         Crop::TideCitrus => "Sour Diesel: sharp fuel and lemon, lively.",
         Crop::BerryHollow => "Strawberry Cough: ripe berry, tickles.",
         Crop::PineRidge => "OG Kush: pine and pepper, heavy.",
-        Crop::Filipino => "Filipino: fresh cut grass, easy.",
+        Crop::Filipino => "Cedar Haze: fresh cut grass, easy.",
         Crop::HangKrarok => "Hang Krarok: citrus and herbs, bright.",
     }
 }

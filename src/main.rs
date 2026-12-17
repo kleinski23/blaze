@@ -30,7 +30,7 @@ fn main() {
     let mut app = App::new();
     app.add_plugins(plugins.set(WindowPlugin {
         primary_window: Some(Window {
-            title: "BevyHorde — Orchard Farm".into(),
+            title: "Blaze Valley".into(),
             resolution: (1080, 720).into(),
             #[cfg(target_arch = "wasm32")]
             canvas: Some("#yard".into()),

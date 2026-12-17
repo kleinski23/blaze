@@ -46,7 +46,7 @@ function catalog(rows, prefix = '') {
 const decorGroups = shopCatalog.decor;
 
 const collections = {
-  boats: ['Honey oak rowboat', 'Hibiscus outrigger', 'Reed Inlet dory', 'Coral canopy',
+  boats: ['Honey oak rowboat', 'Hibiscus sailboat', 'Reed Inlet dory', 'Coral canopy',
     'Saffron lugger', 'Harbor launch', 'Woven riverboat', 'North Star ketch', 'Orchard ferry']
     .map((name, i) => [name, `upgrades/boat-a${i+1}`, `Boat · A${i+1}`]),
   decor: decorGroups.flatMap(([id, category, ...names]) => names.map((name, i) =>

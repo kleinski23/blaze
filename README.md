@@ -22,7 +22,7 @@ The farm is bordered by higher and lower ground: hills and hollows to the west, 
 | Enter | Chat |
 | 1–0 in the browser | Hold the item in that slot of the visible item row. Use the up/down buttons to switch rows and + to add an empty row. Click an empty slot to assign an item; right-click a slot or press Shift+F10 to change it. Rows save locally. |
 | 1, 2, 3 on native desktop | Hold the hoe, watering can or basket |
-| 4–9, 0, - on native desktop | Hold seeds: Blue Dream, Acapulco Gold, Purple Haze, Sour Diesel, Strawberry Cough, OG Kush, Filipino, Hang Krarok |
+| 4–9, 0, - on native desktop | Hold seeds: Blue Dream, Acapulco Gold, Purple Haze, Sour Diesel, Strawberry Cough, OG Kush, Cedar Haze, Hang Krarok |
 | = | Hold an irrigator bought at the stand |
 | Y / J | Hold wildflowers / a hedge bought at the stand |
 | F at the farmhouse door | Go inside, or back outside |
@@ -51,7 +51,7 @@ The farm is bordered by higher and lower ground: hills and hollows to the west, 
 | ↑ / ↓, ← / → | In Shop display, switch display and browse designs |
 | Enter, Delete, Esc | Buy and place the preview, put away a decoration, or cancel |
 
-**Getting high.** Smoking fills the highness meter, which wears off over up to five minutes (a joint is two, a gravity bong three and a half) and resets overnight. Each strain lends a perk until you are sober, and different perks stack: Acapulco Gold, OG Kush and Filipino make stamina last longer; Sour Diesel and Strawberry Cough quicken your feet; Blue Dream, Purple Haze and Hang Krarok widen how far you see. On foot, the farm beyond your sight is soft and slightly pale; turn that off with Soft surroundings in Settings.
+**Getting high.** Smoking fills the highness meter, which wears off over up to five minutes (a joint is two, a gravity bong three and a half) and resets overnight. Each strain lends a perk until you are sober, and different perks stack: Acapulco Gold, OG Kush and Cedar Haze make stamina last longer; Sour Diesel and Strawberry Cough quicken your feet; Blue Dream, Purple Haze and Hang Krarok widen how far you see. On foot, the farm beyond your sight is soft and slightly pale; turn that off with Soft surroundings in Settings.
 
 The farmhouse is a large, square-tiled workshop with one work table. Stand at it and press **E**, **L** or click it to open the catalogue: floor and wall finishes, furniture for the room, and a tab of pieces for the farm grounds. A room piece covers whole tiles and turns a quarter at a time, so beds, cabinets and tables line up with the floor instead of straddling hexes. Small things can stand on tables, dressers, counters and chests. Choosing an outdoor piece leaves it in your hands: take it outside and set it on the lawn, in the orchard or along the shore. Press **L** outside to arrange what is already standing, **R** to turn it, **X** to put it back and **Delete** to put it away. Outside, decorations stand on the same hexes as the ground and turn a sixth at a time. Picket fences and cedar fences join every neighbouring fence of their own kind. Decorations block the farmer, so keep the paths and doorways clear.
 
@@ -75,7 +75,7 @@ The south field has 20 by 20 tiles plus two clear rings for building. Three site
 
 Wildflowers (8 coins, **F** at the stand) and hedges (12, **H**) stay where they are planted until the hoe lifts them. A crop beside flowers yields one more. Every third day is breezy and dries soil 20% further unless a hedge is beside it. Three of one strain that all touch lose half as much each night. Join 6 crops, flowers and hedges into one patch and butterflies come back. A patch of 18 with at least 4 flowers and 4 hedges restores the Hedgerow Meadow, and its hares stay for good.
 
-Open the trail map to find Luzon Terrace west of the garden and Lantern Cape to the north. Press **F** beside the shelter or lighthouse for a Filipino or Hang Krarok seed once each day.
+Open the trail map to find Stone Terrace west of the garden and Lantern Cape to the north. Press **F** beside the shelter or lighthouse for a Cedar Haze or Hang Krarok seed once each day.
 
 Rebuild the orchard trees with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-nature.py -- apple-tree pear-tree`.
 
@@ -103,7 +103,7 @@ The eleven specimen finds in `assets/farm/wild` are textured Tripo plants, shrun
 
 Rebuild the regional crop models with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-cannabis.py -- assets/farm/crops --variety filipino --variety hang-krarok`.
 
-Inspect the [Lantern outrigger](http://127.0.0.1:8037/workspace/?model=lantern-outrigger#library) in the workspace. Rebuild the farmhouse, Thyme shop, greenhouse, water tower, lighthouse, terrace, coop and outrigger with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-buildings.py`; append `-- farmhouse lighthouse` to rebuild only some.
+Inspect the [Lantern sailboat](http://127.0.0.1:8037/workspace/?model=lantern-outrigger#library) in the workspace. Rebuild the farmhouse, Thyme shop, greenhouse, water tower, lighthouse, terrace, coop and sailboat with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-buildings.py`; append `-- farmhouse lighthouse` to rebuild only some.
 
 Board at the east dock with **B**. Tap **W** or **S** to step between reverse, stop, rowing, half sail and full sail. The setting holds until you change it. Hold **A/D**, or drag the wheel, to steer and press **Space** (the anchor) to stop; press it again once nearly stopped to drop anchor. The boat has weight: she gathers way slowly, swings on after you ease the helm, drifts through turns and glides before she stops. Seas are calm in the harbour and roll higher offshore. A2, A5 and A8 carry sails. The wind indicator points where the air is going. Row or tack when facing into the wind. The browser also has helm buttons.
 
@@ -119,9 +119,9 @@ The shop beside the farmhouse sells joints, packs and jars. Growing supplies and
 
 Save version 22 remembers the room and the decorations standing on the farm, and the selected boat with each hull’s paint, trim, sailcloth, bow ornament and garland. Keep the palette and decoration order in `src/farm/boats.rs` and the shop and decoration arrays in `web/workspace/shop-catalog.json` stable because save IDs use their positions. Rebuild both game targets after changing the catalog. A save from before version 21 keeps its farm, shop, boat and chests, and starts the new square-tiled farmhouse and the grounds empty. Grounds saved on the old square grid move to the nearest free hexes.
 
-**Moving buildings:** press **L** outdoors, click the greenhouse, nursery, drying station or Luzon Terrace, then click where it should stand. The patch under it turns green where it fits, and its path follows.
+**Moving buildings:** press **L** outdoors, click the greenhouse, nursery, drying station or Stone Terrace, then click where it should stand. The patch under it turns green where it fits, and its path follows.
 
-**Terrace steps** (Luzon Terrace): after the day’s free seed, **F** sows the selected seed on a step. No watering; two nights later **F** takes four buds. **U** adds a step for coins once your farm level allows it, up to three.
+**Terrace steps** (Stone Terrace): after the day’s free seed, **F** sows the selected seed on a step. No watering; two nights later **F** takes four buds. **U** adds a step for coins once your farm level allows it, up to three.
 
 **Nursery** (west of the greenhouse): press **F** there, or click it, to sow one of the selected seed. After one night, collect three. Beside it you can build it bigger (two then four trays, at farm levels 2 and 3), paint the roof and frame, and buy add-ons; the keys are **U**, **C**, **G** and **H**. Tilling and planting each earn 1 XP. Harvests earn 1 XP per plant, and sales earn 1 XP per 4 coins.
 
