@@ -2,7 +2,7 @@
 
 use bevy::prelude::*;
 
-use super::{Crop, Farm, bed_top, effects::Popping, plot_center};
+use super::{Crop, Farm, bed_top, effects::Popping, plots};
 use crate::visual;
 
 /// Big enough to read from the camera, short enough to leave the farmer in view.
@@ -81,7 +81,7 @@ pub(crate) fn grow(
             commands.entity(entity).despawn();
         }
         let Some(planting) = wanted else { continue };
-        let center = plot_center(bed);
+        let center = plots::spot(bed);
         let group = commands
             .spawn((
                 planting,

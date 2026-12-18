@@ -28,20 +28,18 @@ fn noise(x: f32, z: f32, seed: u32) -> f32 {
 /// furrows; undug ground is flatter, with patches of weeds.
 pub(super) fn patch(seed: u32, dug: bool) -> Mesh {
     const RINGS: u32 = 9;
-    // Twelve steps to each side of the hex, so every corner gets a vertex.
     const AROUND: u32 = 72;
     let angle = (speck(1, 2, seed) - 0.5) * 0.7;
     let across = Vec2::from_angle(angle);
-    let face = std::f32::consts::FRAC_PI_3;
     let mut positions = Vec::new();
     let mut colors = Vec::new();
     for ring in 0..=RINGS {
         let edge = ring as f32 / RINGS as f32;
         for step in 0..AROUND {
             let around = step as f32 / AROUND as f32 * std::f32::consts::TAU;
-            // How far the rim lies this way: furthest toward the north and south points.
-            let from_side = (around + face * 0.5).rem_euclid(face) - face * 0.5;
-            let rim = 0.45 / from_side.cos();
+            // A rounded rectangle, so the beds of a plot meet in rows.
+            let way = Vec2::from_angle(around) / Vec2::new(0.43, 0.38);
+            let rim = (way.x.powi(4) + way.y.powi(4)).powf(-0.25);
             let ruffle = 0.95 + 0.08 * noise(around * 3.2 + 9.0, edge * 2.0, seed);
             let flat = Vec2::from_angle(around) * edge * rim * ruffle;
             let clod = noise(flat.x * 13.0, flat.y * 13.0, seed + 1) - 0.5;
@@ -64,7 +62,7 @@ pub(super) fn patch(seed: u32, dug: bool) -> Mesh {
             } else {
                 [1.0, 1.0, 1.0]
             };
-            let fade = ((edge - 0.76) / 0.24).clamp(0.0, 1.0);
+            let fade = ((edge - 0.84) / 0.16).clamp(0.0, 1.0);
             let alpha = 1.0 - fade * fade * (3.0 - 2.0 * fade);
             colors.push([tint[0] * shade, tint[1] * shade, tint[2] * shade, alpha]);
         }

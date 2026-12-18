@@ -10,7 +10,7 @@ const UPGRADES: [(u32, u8); 3] = [(40, 2), (120, 3), (320, 4)];
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 pub(super) const TIERS: [&str; 4] = ["Wooden", "Copper", "Steel", "Iron"];
 /// Beds one swing reaches, by tier.
-const REACH: [usize; 4] = [1, 2, 4, 7];
+const REACH: [usize; 4] = [1, 2, 4, 9];
 /// Waterings the can holds, by tier.
 const CAPACITY: [u8; 4] = [super::CAN, 30, 45, 70];
 /// How much of the usual bite wait and line strain a rod leaves.

@@ -3,7 +3,7 @@
 use bevy::math::{IVec2, Vec2};
 use serde::{Deserialize, Serialize};
 
-use super::{PLOT_ORIGIN, Tile, hex};
+use super::{PLOT_ORIGIN, Tile, grid};
 
 /// From the middle of a road to its edge.
 pub(crate) const HALF: f32 = 0.5;
@@ -12,7 +12,7 @@ const UNIT: f32 = 100.0;
 /// How near an end of another road a new one takes hold of it.
 const JOIN: f32 = 0.45;
 /// The step a road's length goes up in.
-const STEP: f32 = hex::WIDTH / 2.0;
+const STEP: f32 = grid::WIDTH / 2.0;
 
 pub(crate) fn point(at: IVec2) -> Vec2 {
     at.as_vec2() / UNIT
@@ -126,8 +126,8 @@ impl Road {
         let points = self.points();
         points.into_iter().flat_map(|at| {
             std::iter::once(Vec2::ZERO)
-                .chain(hex::SIDES)
-                .map(move |side| hex::cell_at(at + side * HALF * 0.8 - PLOT_ORIGIN))
+                .chain(grid::SIDES)
+                .map(move |side| grid::cell_at(at + side * HALF * 0.8 - PLOT_ORIGIN))
         })
     }
 }
@@ -137,7 +137,7 @@ pub(crate) fn start(at: Vec2, roads: &[Road], free: bool) -> Vec2 {
     if free {
         return at;
     }
-    joint(at, roads).unwrap_or_else(|| PLOT_ORIGIN + hex::center(hex::cell_at(at - PLOT_ORIGIN)))
+    joint(at, roads).unwrap_or_else(|| PLOT_ORIGIN + grid::center(grid::cell_at(at - PLOT_ORIGIN)))
 }
 
 /// Where a road from `from` towards `at` ends: on the end of another, else square or

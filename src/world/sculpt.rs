@@ -14,7 +14,7 @@ use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use super::mottle;
-use crate::farm::{PLOT_ORIGIN, hex};
+use crate::farm::{PLOT_ORIGIN, grid};
 
 /// The height of one level.
 pub(crate) const STEP: f32 = 0.6;
@@ -65,23 +65,18 @@ fn key(cell: IVec2) -> (i16, i16) {
     (cell.x as i16, cell.y as i16)
 }
 
-/// The three hex middles about `at`, and how much each has to say there.
-fn about(at: Vec2) -> [(IVec2, f32); 3] {
+/// The four cell middles about `at`, and how much each has to say there.
+fn about(at: Vec2) -> [(IVec2, f32); 4] {
     let from = at - PLOT_ORIGIN;
-    let near = hex::cell_at(from);
-    let middle = hex::center(near);
-    let out = from - middle;
-    let sector = (out.to_angle().rem_euclid(std::f32::consts::TAU) / std::f32::consts::FRAC_PI_3)
-        .floor() as usize
-        % 6;
-    let a = hex::SIDES[sector] * hex::WIDTH;
-    let b = hex::SIDES[(sector + 1) % 6] * hex::WIDTH;
-    let area = a.perp_dot(b);
-    let (u, v) = (out.perp_dot(b) / area, a.perp_dot(out) / area);
+    let near = grid::cell_at(from);
+    let out = (from - grid::center(near)) / grid::SIZE;
+    let step = IVec2::new(out.x.signum() as i32, out.y.signum() as i32);
+    let Vec2 { x: u, y: v } = out.abs();
     [
-        (near, 1.0 - u - v),
-        (hex::cell_at(middle + a), u),
-        (hex::cell_at(middle + b), v),
+        (near, (1.0 - u) * (1.0 - v)),
+        (near + step * IVec2::X, u * (1.0 - v)),
+        (near + step * IVec2::Y, (1.0 - u) * v),
+        (near + step, u * v),
     ]
 }
 
@@ -171,13 +166,10 @@ impl Sculpt {
 
     /// Whether any hex at or beside the one under `at` was shaped.
     fn about_here(&self, at: Vec2) -> bool {
-        let near = hex::cell_at(at - PLOT_ORIGIN);
-        let middle = hex::center(near);
-        self.level(near).is_some()
-            || hex::SIDES.into_iter().any(|side| {
-                self.level(hex::cell_at(middle + side * hex::WIDTH))
-                    .is_some()
-            })
+        let near = grid::cell_at(at - PLOT_ORIGIN);
+        std::iter::once(near)
+            .chain(grid::around(near))
+            .any(|cell| self.level(cell).is_some())
     }
 
     fn rounded(&self, at: Vec2, natural: f32) -> f32 {
@@ -185,12 +177,12 @@ impl Sculpt {
         if !self.about_here(at) {
             return natural;
         }
-        let ring = hex::SIDES.map(|side| self.blend(at + side * REACH, natural));
+        let ring = grid::SIDES.map(|side| self.blend(at + side * REACH, natural));
         let around: f32 = ring.iter().sum();
         // Level ground stays level: crags are only for slopes.
         let sloped = ring.iter().fold(f32::MIN, |most, &y| most.max(y))
             - ring.iter().fold(f32::MAX, |least, &y| least.min(y));
-        let smooth = (self.blend(at, natural) * 2.0 + around) / 8.0;
+        let smooth = (self.blend(at, natural) * 2.0 + around) / 6.0;
         let craggy = ((smooth - 0.9) / 1.2).clamp(0.0, 1.0) * (sloped / 0.2).min(1.0);
         let grain = mottle(at.x * 2.3, at.y * 2.3) + 0.5 * mottle(at.x * 5.1 + 7.0, at.y * 5.1);
         smooth + craggy * (grain - 0.75) * 0.4
@@ -262,7 +254,7 @@ pub(crate) fn beach(at: Vec2) -> f32 {
 
 /// Whether `at` is on a stacked boulder.
 pub(crate) fn rock(at: Vec2) -> bool {
-    read(false, |shown| shown.rock(hex::cell_at(at - PLOT_ORIGIN)))
+    crate::farm::SHOAL && read(false, |shown| shown.rock(grid::cell_at(at - PLOT_ORIGIN)))
 }
 
 /// Whether `at` is in dug water.
@@ -284,12 +276,12 @@ mod tests {
         let mut sculpt = Sculpt::default();
         let cell = IVec2::new(2, -3);
         assert!(sculpt.set(cell, Some(2)));
-        let middle = PLOT_ORIGIN + hex::center(cell);
+        let middle = PLOT_ORIGIN + grid::center(cell);
         assert!((sculpt.blend(middle, 0.0) - 2.0 * STEP).abs() < 0.001);
-        for side in hex::SIDES {
-            let halfway = middle + side * hex::WIDTH / 2.0;
+        for side in grid::SIDES {
+            let halfway = middle + side * grid::SIZE / 2.0;
             assert!((sculpt.blend(halfway, 0.0) - STEP).abs() < 0.001);
-            assert!(sculpt.blend(middle + side * hex::WIDTH, 0.0).abs() < 0.001);
+            assert!(sculpt.blend(middle + side * grid::SIZE, 0.0).abs() < 0.001);
         }
         let text = serde_json::to_string(&sculpt).unwrap();
         assert_eq!(serde_json::from_str::<Sculpt>(&text).unwrap(), sculpt);

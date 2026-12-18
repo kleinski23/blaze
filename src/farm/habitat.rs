@@ -330,7 +330,7 @@ mod tests {
     fn row(length: usize) -> Vec<usize> {
         let start = plot_center(crate::farm::FIRST_FIELD);
         (0..length)
-            .map(|i| plot_at(start + Vec2::X * crate::farm::hex::WIDTH * i as f32).unwrap())
+            .map(|i| plot_at(start + Vec2::X * crate::farm::grid::WIDTH * i as f32).unwrap())
             .collect()
     }
 

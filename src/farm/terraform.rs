@@ -3,7 +3,7 @@
 use bevy::prelude::*;
 
 use super::{
-    Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, bed_at, coast, hex, pond, raised, relocate, shop,
+    Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, bed_at, coast, grid, pond, raised, relocate, shop,
 };
 use crate::world::{sculpt, town};
 
@@ -23,13 +23,13 @@ pub(super) enum Shape {
 }
 
 impl Shape {
-    pub(super) const ALL: [Self; 6] = [
+    /// `Boulder` is left out while the shoal is hidden.
+    pub(super) const ALL: [Self; 5] = [
         Self::Raise,
         Self::Lower,
         Self::Level,
         Self::Water,
         Self::Mountain,
-        Self::Boulder,
     ];
 
     pub(super) fn name(self) -> &'static str {
@@ -56,7 +56,7 @@ impl Shape {
 }
 
 fn at_sea(cell: IVec2) -> bool {
-    let at = PLOT_ORIGIN + hex::center(cell);
+    let at = PLOT_ORIGIN + grid::center(cell);
     at.x > coast(at.y) - 0.2
 }
 
@@ -99,16 +99,16 @@ impl Farm {
     }
 
     fn shapeable_within(&self, cell: IVec2, farmer: Vec2, east: f32) -> bool {
-        let middle = PLOT_ORIGIN + hex::center(cell);
+        let middle = PLOT_ORIGIN + grid::center(cell);
         let land = middle.x >= LAND_MIN.x + 1.0
             && middle.x <= east
             && middle.y >= LAND_MIN.z + 1.0
             && middle.y <= LAND_MAX.z - 1.0;
-        let clear = std::iter::once(Vec2::ZERO)
-            .chain(hex::SIDES)
-            .map(|side| middle + side * hex::WIDTH)
+        let clear = std::iter::once(cell)
+            .chain(grid::around(cell))
+            .map(|near| PLOT_ORIGIN + grid::center(near))
             .all(|at| {
-                let cell = hex::cell_at(at - PLOT_ORIGIN);
+                let cell = grid::cell_at(at - PLOT_ORIGIN);
                 let worked = bed_at(cell)
                     .filter(|&bed| self.has_bed(bed))
                     .is_some_and(|bed| {
@@ -179,7 +179,7 @@ impl Farm {
             (-6..=6)
                 .flat_map(|y| (-8..=8).map(move |x| cell + IVec2::new(x, y)))
                 .filter_map(move |near| {
-                    let off = hex::center(near).distance(hex::center(cell)) / hex::WIDTH;
+                    let off = grid::reach(grid::center(near) - grid::center(cell)) / grid::WIDTH;
                     (near != cell && off < rings + 0.1).then_some((near, off.round() as usize))
                 })
         };
@@ -195,7 +195,7 @@ impl Farm {
             }
             (Shape::Level, _) => {
                 let top = level.unwrap_or(0);
-                // A flat of seven hexes, then a step down per ring so it can be walked up.
+                // A flat of nine cells, then a step down per ring so it can be walked up.
                 for (near, ring) in about(f32::from(top.max(1))) {
                     if ring <= 1 {
                         self.shape_tile(near, level, farmer);
@@ -226,7 +226,7 @@ impl Farm {
             Some(level) => level == sculpt::WATER,
             None => at_sea(cell),
         };
-        wet && !by_the_piers(PLOT_ORIGIN + hex::center(cell))
+        wet && !by_the_piers(PLOT_ORIGIN + grid::center(cell))
             && self.shapeable_within(cell, farmer, LAND_MAX.x - 1.0)
     }
 
@@ -282,9 +282,9 @@ mod tests {
         assert_eq!(farm.stroke_level(Shape::Water, sea), None);
         // Levelling from a height makes a flat with steps down, none of them a cliff.
         farm.shape_stroke(Shape::Level, inland, Some(3), away);
-        let middle = PLOT_ORIGIN + hex::center(inland);
-        for side in hex::SIDES {
-            let near = |out: f32| hex::cell_at(middle + side * hex::WIDTH * out - PLOT_ORIGIN);
+        let middle = PLOT_ORIGIN + grid::center(inland);
+        for side in grid::SIDES {
+            let near = |out: f32| grid::cell_at(middle + side * grid::SIZE * out - PLOT_ORIGIN);
             assert_eq!(farm.sculpt.level(near(1.0)), Some(3));
             for out in 1..4 {
                 let here = farm.sculpt.level(near(out as f32)).unwrap_or(0);
@@ -294,7 +294,7 @@ mod tests {
         }
         farm.sculpt = Default::default();
         // A mountain refused where someone stands leaves no foothills behind.
-        let farmer = PLOT_ORIGIN + hex::center(inland);
+        let farmer = PLOT_ORIGIN + grid::center(inland);
         farm.shape_stroke(Shape::Mountain, inland, Some(MASSIF[0]), farmer);
         assert!(farm.sculpt.is_empty());
     }
@@ -308,7 +308,7 @@ mod boulder_stroke_tests {
     fn a_drag_over_boulders_leaves_no_holes_and_they_can_be_removed() {
         let mut farm = Farm::default();
         let away = Vec2::ZERO;
-        let cell = hex::cell_at(Vec2::new(24.0, -12.0) - PLOT_ORIGIN);
+        let cell = grid::cell_at(Vec2::new(24.0, -12.0) - PLOT_ORIGIN);
         for _ in 0..2 {
             let level = farm.stroke_level(Shape::Boulder, cell);
             farm.shape_stroke(Shape::Boulder, cell, level, away);

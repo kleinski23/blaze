@@ -2,7 +2,7 @@
 
 use bevy::prelude::*;
 
-use super::{Farm, Obstacle, Plot, SOAKED, Tool, hex, horizontal, plot_center, raised};
+use super::{Farm, Obstacle, Plot, SOAKED, Tool, grid, horizontal, plot_center, raised};
 
 /// How far from a bed's centre the farmer stands to reach it.
 pub(super) const REACH: f32 = 0.58;
@@ -96,9 +96,10 @@ impl Acting {
 }
 
 /// The sides of a bed, nearest first for someone at `from`.
-fn sides(bed: usize, from: Vec2) -> [Vec2; 6] {
+fn sides(bed: usize, from: Vec2) -> [Vec2; 8] {
     let center = plot_center(bed);
-    let mut sides = hex::SIDES.map(|side| center + side * REACH);
+    let mut sides: [Vec2; 8] =
+        std::array::from_fn(|way| center + grid::run(way).normalize() * REACH);
     sides.sort_by(|a, b| a.distance(from).total_cmp(&b.distance(from)));
     sides
 }
@@ -390,7 +391,7 @@ impl Farm {
     /// Selects the bed just ahead of a walking farmer.
     pub(super) fn aim(&mut self, position: Vec3, forward: Vec3) {
         let probe = horizontal(position + forward * 0.45);
-        let Some(center) = super::bed_at(hex::cell_at(probe - super::PLOT_ORIGIN)) else {
+        let Some(center) = super::bed_at(grid::cell_at(probe - super::PLOT_ORIGIN)) else {
             return;
         };
         let near = std::iter::once(center)
