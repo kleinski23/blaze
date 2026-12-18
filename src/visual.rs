@@ -76,6 +76,34 @@ pub(crate) fn seat_near<'a>(
         .map(|(_, at, yaw, height)| (at, yaw, height))
 }
 
+/// How much taller than modelled the ready-made houses stand, to suit the farmer beside them.
+pub(crate) const TALL: f32 = 1.25;
+
+/// A house stretched upward, along with the signs and chimneys it carries.
+#[derive(Component)]
+pub(crate) struct Tall;
+
+/// Whether the model at `path` is a house or shop. The vans and the fountain are neither.
+pub(crate) fn is_house(path: &str) -> bool {
+    let name = path.trim_end_matches("#Scene0").trim_end_matches(".glb");
+    match name.strip_prefix("farm/").unwrap_or(name) {
+        "farmhouse" | "world/greenhouse" => true,
+        "town/fountain" | "upgrades/shop-bus" | "upgrades/shop-camper" | "upgrades/shop-diner" => {
+            false
+        }
+        name => name.starts_with("town/") || name.starts_with("upgrades/shop-"),
+    }
+}
+
+/// Stretches each house whenever it is set down or moved, which puts its scale back even.
+pub(crate) fn heighten(mut houses: Query<&mut Transform, (With<Tall>, Changed<Transform>)>) {
+    for mut transform in &mut houses {
+        if transform.scale.y == transform.scale.x {
+            transform.scale.y *= TALL;
+        }
+    }
+}
+
 pub(crate) fn scene(
     commands: &mut Commands,
     assets: &AssetServer,
@@ -85,7 +113,11 @@ pub(crate) fn scene(
 ) -> Entity {
     let path = path.into();
     let seat = path.path().to_str().and_then(Seat::of_model);
+    let house = path.path().to_str().is_some_and(is_house);
     let mut model = commands.spawn((WorldAssetRoot(assets.load(path)), transform));
+    if house {
+        model.insert(Tall);
+    }
     if let Some(seat) = seat {
         model.insert(seat);
     }

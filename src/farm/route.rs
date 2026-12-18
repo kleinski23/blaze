@@ -37,6 +37,7 @@ struct Walls {
     decor: Vec<(Vec2, f32)>,
     /// Where the movable buildings stand.
     sites: Sites,
+    houses: super::house::Houses,
     low_tide: bool,
 }
 
@@ -46,6 +47,7 @@ impl Farm {
             girths: vec![0.0; self.plots.len()],
             decor: self.yard.blockers(),
             sites: self.sites,
+            houses: self.houses.clone(),
             low_tide: self.low_tide,
             ..default()
         };
@@ -161,6 +163,7 @@ fn open(walls: &Walls, at: Vec2) -> bool {
         && !super::pond::water(at)
         && !relief::steep(at)
         && !walls.sites.covers(at)
+        && !walls.houses.walls_cover(at)
         && walls
             .hexes
             .iter()

@@ -27,7 +27,7 @@ use bevy::{
     asset::RenderAssetUsages,
     camera::primitives::Aabb,
     camera::visibility::NoFrustumCulling,
-    camera::{Hdr, ScalingMode},
+    camera::Hdr,
     light::{
         CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap,
         NotShadowCaster, cluster::ClusterConfig,
@@ -46,6 +46,14 @@ use crate::{
 const CAMERA_OFFSET: Vec3 = Vec3::new(3.8, 5.4, 6.8);
 const CAMERA_TARGET: Vec3 = Vec3::new(0.0, 1.23, -0.28);
 const OVERVIEW_SCALE: f32 = 3.15;
+/// A narrow upright lens: long enough to stay calm at the edges, short enough to show depth.
+const FOV: f32 = 28.0 * std::f32::consts::PI / 180.0;
+
+/// How far back the camera stands to frame, at a view scale of `scale`, 5.9 m from top to
+/// bottom, or more on a screen too narrow to fit 3.5 m across.
+fn stand_off(scale: f32, aspect: f32) -> f32 {
+    scale * 5.9_f32.max(3.5 / aspect) / (2.0 * (FOV / 2.0).tan())
+}
 pub(crate) const SKY_COLOR: Color = Color::srgb(0.49, 0.65, 0.69);
 
 #[derive(Component)]
@@ -115,13 +123,9 @@ pub(crate) fn spawn(
             },
             ..default()
         },
-        Projection::Orthographic(OrthographicProjection {
-            scale: OVERVIEW_SCALE,
-            scaling_mode: ScalingMode::AutoMin {
-                min_width: 3.5,
-                min_height: 5.9,
-            },
-            ..OrthographicProjection::default_3d()
+        Projection::Perspective(PerspectiveProjection {
+            fov: FOV,
+            ..default()
         }),
         Transform::from_translation(CAMERA_OFFSET).looking_at(CAMERA_TARGET, Vec3::Y),
     ));
@@ -280,19 +284,19 @@ pub(crate) fn fit_shadows(
     cameras: Query<(&Transform, &Projection), With<YardCamera>>,
     mut suns: Query<&mut CascadeShadowConfig, With<light::Sun>>,
 ) {
-    let Ok((camera, Projection::Orthographic(view))) = cameras.single() else {
+    let Ok((camera, Projection::Perspective(view))) = cameras.single() else {
         return;
     };
     let down = -camera.forward().y;
     if down <= 0.1 {
         return;
     }
-    // Depth to the ground at the middle of the screen, and from there to its top and foot.
-    let middle = camera.translation.y / down;
-    let half = view.area.height() * 0.5 * (1.0 - down * down).sqrt() / down;
+    // Depth along the view to the ground at the foot and the top of the screen.
+    let (pitch, half) = (down.asin(), view.fov / 2.0);
+    let depth = |angle: f32| camera.translation.y * half.cos() / angle.max(0.1).sin();
     // Whole metres, with room for high ground and the sea floor, so a shadow does not crawl.
-    let near = (middle - half - 4.0).floor().max(0.1);
-    let far = (middle + half + 6.0).ceil();
+    let near = (depth(pitch + half) - 4.0).floor().max(0.1);
+    let far = (depth(pitch - half) + 6.0).ceil();
     for mut shadows in &mut suns {
         if shadows.minimum_distance != near || shadows.bounds != [far] {
             *shadows = CascadeShadowConfigBuilder {
@@ -802,13 +806,17 @@ pub(crate) fn follow_player(
     farm: Res<crate::farm::Farm>,
     time: Option<Res<Time>>,
     player: Query<(&Transform, &Player)>,
-    mut cameras: Query<(&mut Transform, &mut Projection), FollowCamera>,
+    mut cameras: Query<(&mut Transform, &Projection), FollowCamera>,
     // How far the view looks ahead of the boat, and how far it has eased into sailing.
     mut voyage: Local<(Vec3, f32)>,
 ) {
-    if let (Ok((player, farmer)), Ok((mut camera, mut projection))) =
+    if let (Ok((player, farmer)), Ok((mut camera, projection))) =
         (player.single(), cameras.single_mut())
     {
+        let aspect = match projection {
+            Projection::Perspective(view) => view.aspect_ratio,
+            _ => 1.0,
+        };
         let sailing = farm.under_way() && !farm.is_diving();
         let calm = crate::farm::calm();
         let dt = time.map_or(0.0, |time| time.delta_secs());
@@ -826,10 +834,7 @@ pub(crate) fn follow_player(
         let scale = if room.is_some() {
             // The workshop room is large; a tall screen stands much further back so the
             // whole floor stays in view.
-            match &*projection {
-                Projection::Orthographic(view) if view.area.width() < view.area.height() => 4.4,
-                _ => 2.1,
-            }
+            if aspect < 1.0 { 4.4 } else { 2.1 }
         } else if farm.is_diving() {
             if farm.close_view { 0.85 } else { 1.25 }
         } else if let Some((_, sail)) = farm.boat_camera() {
@@ -856,8 +861,7 @@ pub(crate) fn follow_player(
         } else {
             scale
         };
-        // Time off draws the view in on the farmer. Only the lens closes: the camera keeps
-        // its distance, so nothing in the foreground is cut away.
+        // Time off draws the view in on the farmer.
         let afoot = room.is_none()
             && !farm.is_diving()
             && !farm.designing()
@@ -866,13 +870,6 @@ pub(crate) fn follow_player(
         let upright = farm.chill_upright();
         let close = CHILL_SCALE.lerp(STAND_SCALE, upright).min(scale);
         let lens = scale + (close - scale) * chill;
-        if let Projection::Orthographic(view) = projection.bypass_change_detection()
-            && view.scale != lens
-        {
-            view.scale = lens;
-            projection.set_changed();
-        }
-        // Keep foreground terrain in front of the near plane in the wide view.
         let boat_view = farm.boat_camera().filter(|_| !farm.is_diving());
         let (target, offset) = if let Some(room) = room {
             // The catalogue covers the foot of the screen, so look a little past the room,
@@ -881,7 +878,7 @@ pub(crate) fn follow_player(
             let toward = Vec3::new(CAMERA_OFFSET.x, 0.0, CAMERA_OFFSET.z).normalize() * down;
             (
                 Vec3::new(room.x, 0.5, room.y + 0.2) + toward,
-                (CAMERA_OFFSET - CAMERA_TARGET) * scale,
+                CAMERA_OFFSET - CAMERA_TARGET,
             )
         } else if let Some((boat, sail)) = boat_view {
             (
@@ -916,9 +913,11 @@ pub(crate) fn follow_player(
                         } else {
                             0.0
                         },
-                (CAMERA_OFFSET - CAMERA_TARGET) * scale,
+                CAMERA_OFFSET - CAMERA_TARGET,
             )
         };
+        // Each view picks the side to look from; the scale picks how far back.
+        let offset = offset.normalize() * stand_off(lens, aspect);
         *camera = Transform::from_translation(target + offset).looking_at(target, Vec3::Y);
     }
 }
@@ -951,10 +950,12 @@ mod tests {
         app.add_systems(Update, fit_shadows);
         let camera =
             Transform::from_translation(CAMERA_OFFSET * 3.15).looking_at(Vec3::ZERO, Vec3::Y);
-        let mut view = OrthographicProjection::default_3d();
-        view.area = Rect::from_center_size(Vec2::ZERO, Vec2::new(28.0, 18.6));
+        let view = PerspectiveProjection {
+            fov: FOV,
+            ..default()
+        };
         app.world_mut()
-            .spawn((YardCamera, camera, Projection::Orthographic(view)));
+            .spawn((YardCamera, camera, Projection::Perspective(view)));
         let sun = app
             .world_mut()
             .spawn((light::Sun, CascadeShadowConfig::default()))
@@ -963,9 +964,10 @@ mod tests {
         let shadows = app.world().get::<CascadeShadowConfig>(sun).unwrap();
         assert_eq!(shadows.bounds.len(), 1);
         // How deep the ground lies at the foot and the top of the screen.
-        for edge in [-9.3, 9.3] {
-            let from = camera.translation + camera.up() * edge;
-            let depth = from.y / -camera.forward().y;
+        for edge in [-FOV / 2.0, FOV / 2.0] {
+            let ray = camera.rotation * Vec3::new(0.0, edge.tan(), -1.0);
+            // A ray one metre deep along the view falls this far.
+            let depth = camera.translation.y / -ray.y;
             assert!(depth > shadows.minimum_distance && depth < shadows.bounds[0]);
         }
     }
@@ -983,7 +985,7 @@ mod tests {
             .spawn((
                 YardCamera,
                 Transform::default(),
-                Projection::Orthographic(OrthographicProjection::default_3d()),
+                Projection::Perspective(PerspectiveProjection::default()),
             ))
             .id();
         for (close, scale) in [(false, 3.15), (true, 1.), (false, 3.15)] {
@@ -992,12 +994,9 @@ mod tests {
                 .close_view = close;
             app.update();
             let entity = app.world().entity(camera);
-            let Projection::Orthographic(view) = entity.get::<Projection>().unwrap() else {
-                panic!("expected orthographic view")
-            };
-            assert_eq!(view.scale, scale);
             let offset = entity.get::<Transform>().unwrap().translation - position - CAMERA_TARGET;
-            assert!(offset.abs_diff_eq((CAMERA_OFFSET - CAMERA_TARGET) * scale, 1e-5));
+            let away = (CAMERA_OFFSET - CAMERA_TARGET).normalize() * stand_off(scale, 16.0 / 9.0);
+            assert!(offset.abs_diff_eq(away, 1e-4), "{offset} {away}");
         }
     }
 }

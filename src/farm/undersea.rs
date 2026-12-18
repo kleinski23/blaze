@@ -111,7 +111,7 @@ impl FullscreenMaterial for Lens {
 }
 
 /// How much the view may waver: not at all for someone who has asked for less motion.
-fn waver() -> f32 {
+pub(super) fn waver() -> f32 {
     #[cfg(target_arch = "wasm32")]
     if web_sys::window()
         .and_then(|window| {

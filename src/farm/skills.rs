@@ -62,6 +62,11 @@ impl Gear {
         Self(self.0.map(|tier| tier.min(3)))
     }
 
+    /// How far the hoe has been upgraded.
+    pub(super) fn clearing_tier(self) -> usize {
+        Kind::of(Tool::Hoe).map_or(0, |kind| self.tier(kind))
+    }
+
     pub(super) fn tier(self, kind: Kind) -> usize {
         usize::from(self.0[kind as usize].min(3))
     }

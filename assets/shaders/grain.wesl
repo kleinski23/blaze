@@ -57,6 +57,16 @@ fn dither(pixel: vec2<f32>) -> f32 {
     return fract(52.9829189 * fract(dot(pixel, vec2<f32>(0.06711056, 0.00583715))));
 }
 
+// Gathers the light into flat steps a stop apart with soft edges, as a cel painter would,
+// keeping its colour.
+fn toon(lit: vec3<f32>, paint: vec3<f32>) -> vec3<f32> {
+    let luma = vec3<f32>(0.2126, 0.7152, 0.0722);
+    let light = max(dot(lit, luma), 0.00001) / max(dot(paint, luma), 0.02);
+    let stops = log2(light);
+    let step = floor(stops) + smoothstep(0.35, 0.65, fract(stops));
+    return lit * exp2((step - stops) * 0.65);
+}
+
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
@@ -99,7 +109,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let tooth = noise(p * 30.0) - 0.5;
     // Sparse flecks of darker pigment, like grit caught in the paint.
     let fleck = smoothstep(0.78, 0.92, noise(p * 19.0 + vec3<f32>(7.3)));
-    let shade = 1.0 + wash * 0.30 + dab * 0.30 + tooth * 0.30 - fleck * 0.14;
+    let shade = 1.0 + wash * 0.24 + dab * 0.18 + tooth * 0.12 - fleck * 0.06;
     // Darker grain leans warm, like pigment settling into paper.
     let tint = mix(vec3<f32>(1.04, 0.99, 0.94), vec3<f32>(1.0), clamp(shade, 0.0, 1.0));
     pbr_input.material.base_color = vec4<f32>(
@@ -134,6 +144,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     var out: FragmentOutput;
     out.color = apply_pbr_lighting(pbr_input);
+    out.color = vec4<f32>(toon(out.color.rgb, pbr_input.material.base_color.rgb), out.color.a);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;
 }

@@ -345,6 +345,7 @@ pub(crate) fn snow(
             sculpt: farm.sculpt().clone(),
             painted: farm.painted().clone(),
             sites: *farm.sites(),
+            houses: farm.houses().clone(),
             beds: farm.groomed_beds().collect(),
             ponds: farm.yard_ponds().collect(),
         };

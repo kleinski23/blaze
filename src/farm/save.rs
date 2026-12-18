@@ -50,6 +50,8 @@ struct Snapshot {
     sculpt: crate::world::sculpt::Sculpt,
     #[serde(default, skip_serializing_if = "super::pipes::Pipes::is_empty")]
     pipes: super::pipes::Pipes,
+    #[serde(rename = "buildings", default, skip_serializing_if = "super::house::Houses::is_empty")]
+    houses: super::house::Houses,
     /// Saves from before the trees became yard pieces have them planted on loading.
     #[serde(default)]
     trees_planted: bool,
@@ -172,6 +174,7 @@ impl Snapshot {
             paint: farm.paint.clone(),
             sculpt: farm.sculpt.clone(),
             pipes: farm.pipes.clone(),
+            houses: farm.houses.clone(),
             trees_planted: true,
             gate_placed: true,
             port_moved: true,
@@ -226,6 +229,7 @@ impl Snapshot {
             !super::terraform::by_the_piers(super::PLOT_ORIGIN + super::hex::center(cell))
         });
         farm.pipes = self.pipes.clamped();
+        farm.houses = self.houses;
         if !self.trees_planted {
             farm.yard.plant();
         }
@@ -411,7 +415,21 @@ pub(crate) fn load() -> (Farm, FarmSave) {
     (farm, save)
 }
 
+/// Building materials are filled back to this once they run under a tenth of it.
+const STOCKED: u32 = 999;
+
+fn low_on_materials(farm: &Farm) -> bool {
+    let had = farm.materials;
+    had.wood.min(had.stone).min(had.fiber) < STOCKED / 10
+}
+
 fn refill(farm: &mut Farm) {
+    if low_on_materials(farm) {
+        let had = &mut farm.materials;
+        had.wood = had.wood.max(STOCKED);
+        had.stone = had.stone.max(STOCKED);
+        had.fiber = had.fiber.max(STOCKED);
+    }
     if farm.dev {
         farm.top_up();
     } else {
@@ -422,7 +440,10 @@ fn refill(farm: &mut Farm) {
 /// Keep spending available without erasing sale proceeds or advancing skills.
 pub(crate) fn cheat(mut farm: ResMut<Farm>) {
     // Checked first, so an untouched farm is not marked as changed.
-    if farm.market.coins < super::skills::DEV_COINS || (farm.dev && farm.short_of_anything()) {
+    if farm.market.coins < super::skills::DEV_COINS
+        || low_on_materials(&farm)
+        || (farm.dev && farm.short_of_anything())
+    {
         refill(&mut farm);
     }
 }

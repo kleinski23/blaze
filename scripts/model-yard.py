@@ -15,6 +15,7 @@ import bpy
 here = Path(__file__)
 base = runpy.run_path(str(here.with_name("model-buildings.py")))
 Kit, material, assets = base["Kit"], base["material"], base["assets"]
+buildings_glow = base["glow"]
 
 
 def box(k, at, size, mats, bevel=0.02, yaw=0.0, roll=0.0):
@@ -247,6 +248,90 @@ def leaf_lantern(k):
     k.blob((0, 1.88, 0), (0.09, 0.1, 0.09), k.brass, 1)
 
 
+def stone_column(k):
+    """A museum column."""
+    k.block((0, 0.07, 0), (0.56, 0.14, 0.56), k.stone, 0.04)
+    k.lathe((0, 0.14, 0), [(0, 0.23), (0.14, 0.23), (0.22, 0.17), (1.86, 0.14), (1.94, 0.22),
+                           (2.06, 0.22)], k.cream)
+    k.block((0, 2.27, 0), (0.54, 0.14, 0.54), k.cream, 0.04)
+
+
+def balustrade(k):
+    """2 by 1, the mayor's terrace rail."""
+    k.block((0, 0.06, 0), (1.84, 0.12, 0.28), k.stone, 0.03)
+    k.block((0, 0.72, 0), (1.84, 0.12, 0.24), k.cream, 0.03)
+    for i in range(9):
+        k.lathe(((i - 4) * 0.19, 0.12, 0), [(0, 0.05), (0.1, 0.075), (0.3, 0.04), (0.54, 0.06)],
+                k.cream, 8)
+    for x in (-0.92, 0.92):
+        k.block((x, 0.43, 0), (0.18, 0.86, 0.26), k.stone, 0.05)
+        k.blob((x, 0.94, 0), (0.1, 0.1, 0.1), k.brass)
+
+
+def clock_post(k):
+    """The police station's clock, on a post."""
+    k.block((0, 0.12, 0), (0.42, 0.24, 0.42), k.stone, 0.06)
+    k.rod((0, 0.2, 0), (0, 1.72, 0), 0.06, k.iron, 8)
+    k.block((0, 2.04, 0), (0.6, 0.66, 0.2), k.teal, 0.05)
+    for side in (-1, 1):
+        k.rod((0, 2.04, side * 0.09), (0, 2.04, side * 0.125), 0.25, k.brass, 24)
+        k.rod((0, 2.04, side * 0.12), (0, 2.04, side * 0.14), 0.215, k.cream, 24)
+        k.rod((0, 2.04, side * 0.145), (0, 2.19, side * 0.145), 0.018, k.iron)
+        k.rod((0, 2.04, side * 0.145), (side * 0.11, 2.04, side * 0.145), 0.022, k.iron)
+    k.lathe((0, 2.37, 0), [(0, 0.4), (0.06, 0.4), (0.3, 0.02)], k.tile, 4, math.pi / 4)
+    k.blob((0, 2.72, 0), (0.06, 0.06, 0.06), k.brass)
+
+
+def police_lamp(k):
+    """The blue lamp that stands outside the police station."""
+    blue = buildings_glow("Blue lamp", "6FA8FF", 1.4)
+    k.block((0, 0.1, 0), (0.34, 0.2, 0.34), k.stone, 0.05)
+    k.rod((0, 0.18, 0), (0, 1.5, 0), 0.055, k.iron, 8)
+    k.block((0, 1.7, 0), (0.28, 0.36, 0.28), blue, 0.05)
+    for y in (1.5, 1.9):
+        k.block((0, y, 0), (0.36, 0.06, 0.36), k.iron, 0.015)
+    k.lathe((0, 1.93, 0), [(0, 0.2), (0.18, 0.03)], k.iron, 4, math.pi / 4)
+    k.blob((0, 2.15, 0), (0.05, 0.05, 0.05), k.brass)
+
+
+def flower_pots(k):
+    """The cluster of pots by the town's doorsteps."""
+    k.pot(-0.2, -0.06, 1.25)
+    k.pot(0.2, -0.14, 0.95)
+    k.pot(0.08, 0.2, 0.78)
+
+
+def grow_bench(k):
+    """2 by 1, a raised bench of seedling trays, for a glass room."""
+    for x in (-0.8, 0.8):
+        for z in (-0.26, 0.26):
+            k.block((x, 0.3, z), (0.09, 0.6, 0.09), k.teal, 0.02)
+    k.block((0, 0.2, 0), (1.7, 0.05, 0.6), k.plank, 0.012)
+    k.block((0, 0.62, 0), (1.84, 0.08, 0.72), k.plank, 0.02)
+    for i in range(3):
+        x = (i - 1) * 0.58
+        k.block((x, 0.73, 0), (0.52, 0.15, 0.62), k.clay, 0.025)
+        k.block((x, 0.81, 0), (0.44, 0.04, 0.54), k.timber[1], 0.008)
+        for u in (-0.11, 0.11):
+            for w in (-0.15, 0.15):
+                high = 0.82 + 0.11 + k.rng.uniform(0, 0.09)
+                k.rod((x + u, 0.82, w), (x + u, high, w), 0.012, k.leaf)
+                for turn in range(5):
+                    a = turn * math.tau / 5 + i
+                    k.leaf_at((x + u, high, w), (math.cos(a), 0.7, math.sin(a)), 0.07, k.ivy)
+
+
+def grow_lamp(k):
+    """2 by 1, a lamp bar on two posts, to stand over a bench."""
+    for x in (-0.9, 0.9):
+        k.block((x, 0.05, 0), (0.18, 0.1, 0.5), k.iron, 0.02)
+        k.rod((x, 0.08, 0), (x, 1.62, 0), 0.028, k.iron, 8)
+    k.rod((-0.9, 1.62, 0), (0.9, 1.62, 0), 0.028, k.iron, 8)
+    for x in (-0.45, 0.45):
+        k.block((x, 1.53, 0), (0.6, 0.09, 0.3), k.cream, 0.025)
+        k.block((x, 1.47, 0), (0.52, 0.04, 0.24), buildings_glow("Grow light", "E9A8FF", 1.6), 0.01)
+
+
 # The rest are made in model-garden.py.
 PIECES = (
     garden_arch,
@@ -255,6 +340,8 @@ PIECES = (
     iron_fence, ranch_fence, park_bench,
     leaf_sign, bud_counter, kush_planter, leaf_lantern,
     town_gate,
+    stone_column, balustrade, clock_post, police_lamp, flower_pots,
+    grow_bench, grow_lamp,
 )
 
 (assets / "yard").mkdir(exist_ok=True)
