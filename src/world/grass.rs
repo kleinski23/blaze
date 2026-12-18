@@ -86,6 +86,7 @@ pub(crate) struct Cleared {
     sculpt: Sculpt,
     painted: Painted,
     sites: Sites,
+    houses: farm::Houses,
     beds: HashSet<usize>,
     /// The middles of the yard's ponds, which lie too low for grass to stay out of sight.
     ponds: Vec<Vec2>,
@@ -135,6 +136,7 @@ impl<'a> Field<'a> {
             || relief::steep(at)
             || relief::on_bridge(at)
             || self.cleared.sites.covers_ground(at, 0.05)
+            || self.cleared.houses.covers(at, 0.08)
             || (at.y > 24.0 && town::footprint(at))
             || [
                 (farm::farmhouse_at(), 2.2),
@@ -451,6 +453,10 @@ fn changed_chunks(old: &Cleared, new: &Cleared) -> Vec<Vec2> {
             }
         }
     }
+    if old.houses != new.houses {
+        let changed = old.houses.bounds().chain(new.houses.bounds());
+        areas.extend(changed);
+    }
     areas.extend(
         old.sculpt
             .changes(&new.sculpt)
@@ -510,6 +516,7 @@ pub(crate) fn tend(
         sculpt: farm.sculpt().clone(),
         painted: farm.painted().clone(),
         sites: *farm.sites(),
+        houses: farm.houses().clone(),
         beds: farm.groomed_beds().collect(),
         ponds: farm.yard_ponds().collect(),
     };

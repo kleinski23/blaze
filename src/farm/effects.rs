@@ -27,8 +27,8 @@ pub(crate) struct Flecks {
     pub(super) water: Handle<StandardMaterial>,
     leaf: Handle<StandardMaterial>,
     pub(super) gold: Handle<StandardMaterial>,
-    wood: Handle<StandardMaterial>,
-    stone: Handle<StandardMaterial>,
+    pub(super) wood: Handle<StandardMaterial>,
+    pub(super) stone: Handle<StandardMaterial>,
     apple: Handle<StandardMaterial>,
     /// Flower colours, in the order of `Crop`.
     buds: [Handle<StandardMaterial>; Crop::COUNT],
@@ -64,6 +64,8 @@ pub(crate) struct Burst {
     pub(crate) sale: Option<u32>,
     /// What the landed swing took away.
     pub(crate) cleared: Option<Obstacle>,
+    /// A swing that landed on something still standing.
+    pub(crate) struck: Option<(usize, Obstacle)>,
     /// The orchard tree just picked.
     pub(crate) picked: Option<usize>,
 }
@@ -545,6 +547,12 @@ pub(crate) fn stream(
 /// A repeatable spread, so the effects need no random number crate.
 fn scatter(index: u32, salt: f32) -> f32 {
     ((index as f32 * 12.9898 + salt * 78.233).sin() * 43_758.547).fract()
+}
+
+/// A small puff of earth where something has just been put down.
+pub(super) fn dust(commands: &mut Commands, flecks: &Flecks, at: Vec3) {
+    let from = at + Vec3::Y * 0.05;
+    spray(commands, flecks, &flecks.soil, from, 8, 0.7, 1.4, 0.05);
 }
 
 #[allow(clippy::too_many_arguments)]

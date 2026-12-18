@@ -7,10 +7,12 @@ use crate::{
     world::YardCamera,
 };
 
+mod assembly;
 mod boons;
 mod build;
 use build::Kit;
 mod builder;
+pub(crate) use assembly::{assemble, tint as tint_ghosts};
 pub(crate) use build::fixtures;
 pub(crate) use builder::preview as preview_build;
 #[cfg(target_arch = "wasm32")]
@@ -39,7 +41,9 @@ mod fishing;
 mod habitat;
 pub(crate) mod hex;
 mod high;
+mod gather;
 mod home;
+mod house;
 mod hotbar;
 pub(crate) mod joint;
 mod lab;
@@ -131,6 +135,8 @@ pub(crate) use wild::wild_hud;
 pub(crate) use wild::{sniff, sprout};
 pub(crate) use work::Acting;
 pub(crate) use yard::catalog_model;
+pub(crate) use gather::{numbers as damage_numbers, rim, shudder, strike};
+pub(crate) use house::{Houses, show as show_houses};
 pub(crate) use yard::show as show_yard;
 pub(crate) use yard::{Pole, Strand};
 pub(crate) use yard_water::{YardWater, animate as animate_decor, pour as pour_water};
@@ -610,6 +616,11 @@ pub(crate) struct Farm {
     indoors: home::Indoors,
     /// The decorations standing on the farm grounds.
     yard: yard::Yard,
+    houses: house::Houses,
+    /// How the next house is built: the styles last taken in hand.
+    house_style: house::Look,
+    /// The swing just landed on something that takes more than one.
+    struck: Option<(usize, Obstacle)>,
     /// The outdoor piece in hand, if the work table gave the farmer one, and whether
     /// the grounds are being arranged.
     yard_held: Option<yard::Held>,
@@ -624,6 +635,7 @@ pub(crate) struct Farm {
         Sculpt,
         pipes::Run,
         Option<(usize, Plot)>,
+        house::Houses,
     )>,
     /// Land raised and dug from build mode.
     sculpt: Sculpt,
@@ -740,6 +752,9 @@ impl Default for Farm {
             home: default(),
             indoors: default(),
             yard: yard::Yard::planted(),
+            houses: default(),
+            house_style: default(),
+            struck: None,
             yard_held: None,
             yard_mode: false,
             reselect: false,
@@ -1252,6 +1267,7 @@ impl Farm {
                     && (!crate::world::relief::steep(horizontal(*at))
                         || crate::world::relief::steep(horizontal(from)))
                     && !self.sites.stops(horizontal(from), horizontal(*at))
+                    && !self.houses.stops(horizontal(from), horizontal(*at))
                     && (!sculpt::wet(horizontal(*at)) || sculpt::wet(horizontal(from)))
                     && !(pond::water(horizontal(*at))
                         && pond::within(horizontal(*at)) > pond::within(horizontal(from)))
@@ -2161,6 +2177,9 @@ pub(crate) fn interact(
     {
         burst.job = Some((tool, bed));
         burst.cleared = obstacle;
+    }
+    if farm.struck.is_some() {
+        burst.struck = farm.struck.take();
     }
     if farm.is_working() {
         // Or a joint lit beside the bed would freeze, with the camera still close in.

@@ -105,23 +105,23 @@ impl Sky {
             sun: blend(
                 late,
                 [
-                    Vec3::new(1.0, 0.83, 0.58),
-                    Vec3::new(1.0, 0.55, 0.33),
+                    Vec3::new(1.0, 0.91, 0.76),
+                    Vec3::new(1.0, 0.64, 0.46),
                     Vec3::new(0.48, 0.60, 1.0),
                 ],
             ),
-            lux: 11_500.0 + (2_200.0 - 11_500.0) * late,
+            lux: 8_000.0 + (2_000.0 - 8_000.0) * late,
             // The sun sinks, and every shadow lengthens with it.
             angle: (-0.78 + 0.30 * late, -0.80 + 0.15 * late),
             ambient: blend(
                 late,
                 [
-                    Vec3::new(0.66, 0.74, 1.0),
-                    Vec3::new(0.72, 0.62, 0.95),
+                    Vec3::new(0.66, 0.70, 1.0),
+                    Vec3::new(0.66, 0.60, 1.0),
                     Vec3::new(0.46, 0.55, 1.0),
                 ],
             ),
-            brightness: 230.0 - 70.0 * late,
+            brightness: 950.0 - 760.0 * late,
             air: blend(
                 late,
                 [
@@ -156,11 +156,11 @@ fn times() -> [(&'static str, u32, Sky); 8] {
             "Morning",
             540,
             Sky {
-                sun: Vec3::new(1.0, 0.93, 0.82),
-                lux: 10_500.0,
+                sun: Vec3::new(1.0, 0.95, 0.86),
+                lux: 7_600.0,
                 angle: (-0.72, 0.45),
-                ambient: Vec3::new(0.70, 0.80, 1.0),
-                brightness: 260.0,
+                ambient: Vec3::new(0.68, 0.75, 1.0),
+                brightness: 950.0,
                 air: Vec3::new(0.64, 0.74, 0.76),
                 late: 0.0,
             },
@@ -170,10 +170,10 @@ fn times() -> [(&'static str, u32, Sky); 8] {
             720,
             Sky {
                 sun: Vec3::new(1.0, 0.98, 0.94),
-                lux: 12_500.0,
+                lux: 8_800.0,
                 angle: (-1.25, -0.20),
                 ambient: Vec3::new(0.76, 0.83, 1.0),
-                brightness: 270.0,
+                brightness: 1_000.0,
                 air: Vec3::new(0.62, 0.75, 0.82),
                 late: 0.0,
             },

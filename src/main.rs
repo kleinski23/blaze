@@ -131,6 +131,7 @@ fn main() {
             farm::sprinklers,
             farm::fixtures,
             farm::preview_build,
+            farm::show_houses,
             farm::show_pipes,
             farm::water_tower,
             farm::sync_soil,
@@ -285,6 +286,29 @@ fn main() {
             .run_if(resource_exists::<custom_world::Custom>),
     );
     app.add_observer(weld::weld);
+    app.add_systems(
+        PostUpdate,
+        visual::heighten.before(bevy::transform::TransformSystems::Propagate),
+    );
+    app.add_systems(
+        Update,
+        (
+            farm::strike.after(farm::interact).before(farm::burst),
+            (farm::damage_numbers, farm::shudder, farm::rim).after(farm::strike),
+        )
+            .in_set(YardSystems),
+    );
+    app.add_systems(
+        Update,
+        farm::assemble
+            .after(farm::fixtures)
+            .after(farm::show_yard)
+            .in_set(YardSystems),
+    )
+    .add_systems(
+        PostUpdate,
+        farm::tint_ghosts.before(grain::paint).in_set(YardSystems),
+    );
     app.add_systems(
         Update,
         farm::come_down.after(farm::interact).in_set(YardSystems),

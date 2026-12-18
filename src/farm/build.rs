@@ -282,12 +282,17 @@ pub(crate) fn fixtures(
     farm: Res<Farm>,
     assets: Res<AssetServer>,
     existing: Query<(Entity, &Fixture)>,
+    mut shown: Local<bool>,
 ) {
     if !farm.is_changed() {
         return;
     }
+    let loading = !std::mem::replace(&mut *shown, true);
     let mut present = [false; BEDS];
+    // Beds whose structure is only being redrawn, as when a fence gains a rail.
+    let mut stood = [None; BEDS];
     for (entity, &Fixture(i, kit, powered, arms)) in &existing {
+        stood[i] = Some(kit);
         if farm.plots[i].fixture == Some(kit)
             && (kit != Kit::Led || farm.powered(i) == powered)
             && (kit != Kit::Fence || farm.fence_arms(plot_cell(i), &[]) == arms)
@@ -297,6 +302,11 @@ pub(crate) fn fixtures(
             commands.entity(entity).despawn();
         }
     }
+    let new = |i: usize| !loading && farm.plots[i].fixture != stood[i];
+    let crowd = (0..BEDS)
+        .filter(|&i| farm.plots[i].fixture.is_some() && new(i))
+        .count();
+    let mut order = 0;
     for (i, plot) in farm.plots.iter().enumerate() {
         let Some(kit) = plot.fixture else { continue };
         if present[i] {
@@ -314,6 +324,14 @@ pub(crate) fn fixtures(
             Fixture(i, kit, powered, arms),
             Transform::from_xyz(at.x, 0., at.y),
         ));
+        if new(i) && crowd <= super::assembly::CROWD {
+            let under = Vec3::new(at.x, footing(at) + 0.09, at.y);
+            commands.entity(root).insert((
+                super::assembly::Assembling::new(order, vec![under], false),
+                Visibility::Hidden,
+            ));
+            order += 1;
+        }
     }
 }
 #[cfg(test)]

@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use super::builder::{Arm, arm_shown};
 use super::{
-    Command, Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, POND, Sites, bed_at, boons, coast, coop,
-    dock_at, hex, horizontal, house_at, ladder, pointer, solid, stand_at,
+    Command, Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, POND, Sites, assembly, bed_at, boons, coast,
+    coop, dock_at, hex, horizontal, house_at, ladder, pointer, solid, stand_at,
 };
 use crate::world::campfire_at;
 use crate::{character::Player, visual, world::YardCamera};
@@ -140,7 +140,7 @@ const fn tier(key: &'static str, model: &'static str, name: &'static str, scale:
 }
 
 #[rustfmt::skip]
-pub(super) const CATALOG: [Entry; 203] = [
+pub(super) const CATALOG: [Entry; 210] = [
     e("apple-tree", "apple-tree", "Apple tree", 1.17, 1, 1, 3.4),
     e("pear-tree", "pear-tree", "Pear tree", 1.17, 1, 1, 3.4),
     e("fruit-apple", "apple-tree", "Fruiting apple", 1.3, 1, 1, 3.4),
@@ -189,6 +189,13 @@ pub(super) const CATALOG: [Entry; 203] = [
     e("young-oak", "oak-tree", "Young oak", 0.76, 1, 1, 2.3),
     e("young-pine", "pine-tree", "Young pine", 0.76, 1, 1, 2.7),
     gate("town-gate", "yard/town-gate", "Town gate", 1, 2, 3.4, 1.45),
+    e("stone-column", "yard/stone-column", "Stone column", 1.0, 1, 1, 2.5),
+    e("balustrade", "yard/balustrade", "Balustrade", 1.0, 2, 1, 1.0),
+    lit("clock-post", "yard/clock-post", "Clock post", 1.0, 1, 1, 2.8, 2.0, 2.5),
+    lit("police-lamp", "yard/police-lamp", "Police lamp", 1.0, 1, 1, 2.2, 1.7, 3.5),
+    e("flower-pots", "yard/flower-pots", "Flower pots", 1.0, 1, 1, 0.6),
+    e("grow-bench", "yard/grow-bench", "Grow bench", 1.0, 2, 1, 1.0),
+    lit("grow-lamp", "yard/grow-lamp", "Grow lamp", 1.0, 2, 1, 1.7, 1.47, 2.5),
     e("park-bench", "yard/park-bench", "Park bench", 1.0, 2, 1, 1.0),
     e("log-bench", "yard/log-bench", "Log bench", 1.0, 2, 1, 0.6),
     e("cold-frame", "yard/cold-frame", "Cold frame", 1.0, 1, 1, 0.8),
@@ -1553,7 +1560,7 @@ impl Farm {
     /// Whether what is in hand could go down at `aim` with the farmer at `farmer`.
     fn yard_can_set(&self, aim: (IVec2, u8), farmer: Vec2) -> Option<bool> {
         let piece = self.yard_held?.piece(aim);
-        Some(self.yard.fits(piece, &self.sites, farmer))
+        Some(self.yard.fits(piece, &self.sites, farmer) && self.clear_of_walls(piece))
     }
 
     fn yard_set_down(&mut self, aim: (IVec2, u8), farmer: Vec2) {
@@ -1850,6 +1857,7 @@ pub(crate) fn show(
     // Pieces stand on the shaped land, which a loaded farm may not have shown yet.
     crate::world::sculpt::show(farm.sculpt());
     if shown.yard.as_ref() != Some(&farm.yard) {
+        let loading = shown.yard.is_none();
         shown.yard = Some(farm.yard.clone());
         // Only what changed is rebuilt, so placing a piece never blinks the rest.
         let mut wanted: Vec<(Piece, u16)> = farm
@@ -1882,9 +1890,45 @@ pub(crate) fn show(
                 commands.entity(entity).despawn();
             }
         }
+        // A fence whose rails changed, or a sign rewritten, was not newly put up.
+        let new = |piece: Piece| {
+            !gone.iter().any(|old: &Piece| {
+                (old.item, old.cell(), old.turn) == (piece.item, piece.cell(), piece.turn)
+            })
+        };
+        let farmer = players
+            .single()
+            .map_or(Vec2::ZERO, |player| horizontal(player.translation));
+        let mut rising: Vec<Piece> = wanted
+            .iter()
+            .map(|(piece, _)| *piece)
+            .filter(|piece| !loading && new(*piece))
+            .collect();
+        if rising.len() > assembly::CROWD {
+            rising.clear();
+        }
+        // A run goes up outward from the farmer.
+        rising.sort_by(|a, b| {
+            a.centre()
+                .distance_squared(farmer)
+                .total_cmp(&b.centre().distance_squared(farmer))
+        });
         for (piece, reach) in wanted {
             let entity = model(&mut commands, &assets, piece.item, piece.transform(), reach);
             commands.entity(entity).insert(YardProp(piece, reach));
+            if let Some(order) = rising.iter().position(|other| *other == piece) {
+                let under = piece
+                    .cells()
+                    .map(|cell| {
+                        let at = middle(cell);
+                        Vec3::new(at.x, crate::world::relief::footing(at) + 0.09, at.y)
+                    })
+                    .collect();
+                commands.entity(entity).insert((
+                    assembly::Assembling::new(order, under, false),
+                    Visibility::Hidden,
+                ));
+            }
             super::signs::attach(
                 &mut commands,
                 entity,
@@ -1964,7 +2008,7 @@ pub(crate) fn show(
         );
         for ok in [true, false] {
             let color = if ok {
-                Color::srgba(0.45, 0.86, 0.36, 0.4)
+                Color::srgba(0.36, 0.9, 0.86, 0.4)
             } else {
                 Color::srgba(0.86, 0.36, 0.26, 0.45)
             };
@@ -2023,6 +2067,11 @@ pub(crate) fn show(
             }
         });
         visibility.set_if_neq(Visibility::Inherited);
+        if ghost.0.is_none() {
+            commands
+                .entity(entity)
+                .insert_if_neq(assembly::Tint(fits != Some(false)));
+        }
         if ghost.0.is_none() && held.item.joins() {
             let reach = farm
                 .yard

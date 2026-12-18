@@ -3,6 +3,7 @@
 
 use bevy::{input::mouse::AccumulatedMouseScroll, prelude::*};
 
+use super::house;
 use super::pipes;
 use super::sites::Site;
 use super::{
@@ -25,6 +26,10 @@ pub(super) enum Choice {
     Shape(Shape),
     /// A length of water pipe, laid under the ground.
     Pipe,
+    /// A floor, wall, window, door or roof in one material.
+    Style(house::Style),
+    /// Raises the building piece pressed to its next material.
+    Upgrade,
     /// The trash, held while working on the pipes.
     PipeLift,
     /// Takes down whatever is pressed.
@@ -50,7 +55,16 @@ impl Choice {
                             .get(shape)
                             .copied()
                             .map(Self::Shape)
-                            .or_else(|| (shape == Shape::ALL.len()).then_some(Self::Pipe))
+                            .or_else(|| match shape.checked_sub(Shape::ALL.len())? {
+                                0 => Some(Self::Pipe),
+                                after => house::Style::all()
+                                    .nth(after - 1)
+                                    .map(Self::Style)
+                                    .or_else(|| {
+                                        (after == house::Style::all().count() + 1)
+                                            .then_some(Self::Upgrade)
+                                    }),
+                            })
                     })
                 })
             }
@@ -78,6 +92,13 @@ impl Choice {
             Self::Pipe => {
                 Some(Kit::ALL.len() + yard::CATALOG.len() + Tile::ALL.len() + Shape::ALL.len())
             }
+            Self::Style(style) => {
+                let after = Self::Pipe.index()? + 1;
+                house::Style::all()
+                    .position(|other| other == style)
+                    .map(|at| after + at)
+            }
+            Self::Upgrade => Some(Self::Pipe.index()? + 1 + house::Style::all().count()),
             Self::PipeLift | Self::Clear | Self::Select => None,
         }
     }
@@ -93,6 +114,8 @@ impl Choice {
             Self::Tile(tile) => tile.name().to_owned(),
             Self::Shape(shape) => shape.name().to_owned(),
             Self::Pipe => "Water pipe".to_owned(),
+            Self::Style(style) => style.name().to_owned(),
+            Self::Upgrade => "Upgrade".to_owned(),
             Self::PipeLift => "Remove pipe".to_owned(),
             Self::Clear => "Remove".to_owned(),
             Self::Select => "Select".to_owned(),
@@ -112,6 +135,8 @@ impl Choice {
             Self::Tile(tile) => tile.picture(),
             Self::Shape(shape) => shape.picture(),
             Self::Pipe => "water-pipe",
+            Self::Style(style) => style.picture(),
+            Self::Upgrade => "house-upgrade",
             Self::PipeLift | Self::Clear | Self::Select => "",
         }
     }
@@ -121,6 +146,7 @@ impl Choice {
             Self::Kit(kit) => kit == Kit::Fence,
             Self::Decor(item) => item.joins(),
             Self::Tile(_) | Self::Shape(_) | Self::Pipe => false,
+            Self::Style(_) | Self::Upgrade => false,
             Self::PipeLift | Self::Clear | Self::Select => false,
         }
     }
@@ -175,6 +201,13 @@ pub(super) struct Build {
     /// With the arrow in hand: the planter bed pointed at, or clicked and so held.
     planter: Option<usize>,
     held: bool,
+    /// With a building piece in hand: the square and edge under the pointer, and the square
+    /// a press began on.
+    square: Option<IVec2>,
+    corner: Option<IVec2>,
+    edge: Option<house::Edge>,
+    /// With the upgrade in hand: the piece under the pointer.
+    aim: Option<house::Target>,
 }
 
 impl Build {
@@ -193,12 +226,17 @@ impl Build {
             carry: None,
             planter: None,
             held: false,
+            square: None,
+            corner: None,
+            edge: None,
+            aim: None,
         }
     }
 
     /// The hexes letting go now would build on.
     fn plan(self) -> Vec<IVec2> {
-        if self.road.is_some() {
+        let house = matches!(self.choice, Choice::Style(_) | Choice::Upgrade);
+        if self.road.is_some() || house {
             return Vec::new();
         }
         if let Some(index) = self.carry {
@@ -303,12 +341,13 @@ impl Farm {
             self.sculpt.clone(),
             self.pipes.run.clone(),
             None,
+            self.houses.clone(),
         ));
     }
 
     /// Walks back the last placing, moving or removing of a decoration or building.
     pub(super) fn undo(&mut self) {
-        let Some((yard, sites, paint, sculpt, run, bed)) = self.past.pop() else {
+        let Some((yard, sites, paint, sculpt, run, bed, houses)) = self.past.pop() else {
             self.message = "Nothing to undo.";
             return;
         };
@@ -320,11 +359,21 @@ impl Farm {
             .saturating_add(standing)
             .checked_sub(before)
         else {
-            self.past.push((yard, sites, paint, sculpt, run, bed));
+            self.past.push((yard, sites, paint, sculpt, run, bed, houses));
             self.message = "Sell produce to earn more coins.";
             return;
         };
+        // The same goes for what the walls and floors were made of.
+        let materials = match self.afford(&houses) {
+            Ok(materials) => materials,
+            Err(short) => {
+                self.past.push((yard, sites, paint, sculpt, run, bed, houses));
+                self.message = short;
+                return;
+            }
+        };
         self.market.coins = coins;
+        self.materials = materials;
         self.yard_held = None;
         self.site_held = None;
         self.yard = yard;
@@ -332,6 +381,7 @@ impl Farm {
         self.paint = paint;
         self.sculpt = sculpt;
         self.pipes.run = run;
+        self.houses = houses;
         if let Some((bed, plot)) = bed {
             self.plots[bed] = plot;
             if raised(bed) {
@@ -560,6 +610,9 @@ impl Farm {
             .building
             .and_then(|build| build.road)
             .filter(|_| matches!(choice, Choice::Tile(_)));
+        if let Choice::Style(style) = choice {
+            style.remember(&mut self.house_style);
+        }
         self.building = Some(Build {
             turn,
             road,
@@ -599,7 +652,8 @@ impl Farm {
                 }
                 Choice::Decor(item) => {
                     let piece = yard::Piece::new(item, cell, build.turn);
-                    let fits = self.yard.can_place(piece, &self.sites, farmer);
+                    let fits = self.yard.can_place(piece, &self.sites, farmer)
+                        && self.clear_of_walls(piece);
                     match coins.checked_sub(self.yard.cost(piece)).filter(|_| fits) {
                         Some(left) => {
                             coins = left;
@@ -615,6 +669,7 @@ impl Farm {
                 Choice::Pipe => self.pipes.takes(cell) || self.pipes.has(cell),
                 Choice::PipeLift => self.pipes.has(cell),
                 Choice::Select => true,
+                Choice::Style(_) | Choice::Upgrade => false,
             })
             .collect()
     }
@@ -649,6 +704,7 @@ impl Farm {
             || self.road_on(cell).is_some()
             || self.sculpt.level(cell).is_some()
             || self.sculpt.rock(cell)
+            || self.piece_on(cell).is_some()
             || bed_at(cell).is_some_and(|bed| self.dug(bed))
     }
 
@@ -696,6 +752,12 @@ impl Farm {
         } else if let Some(piece) = self.yard.on(cell) {
             self.remember();
             self.scrap(piece);
+            self.message = "Removed.";
+        } else if let Some(found) = self.piece_on(cell) {
+            self.remember();
+            let mut after = self.houses.clone();
+            after.remove(found);
+            self.rebuild(after);
             self.message = "Removed.";
         } else if let Some(road) = self.road_on(cell) {
             self.remember();
@@ -747,7 +809,7 @@ impl Farm {
                 }
                 Choice::Decor(item) => {
                     let piece = yard::Piece::new(item, cell, build.turn);
-                    if self.yard.can_place(piece, &self.sites, farmer) {
+                    if self.yard.can_place(piece, &self.sites, farmer) && self.clear_of_walls(piece) {
                         let Some(coins) = self.market.coins.checked_sub(self.yard.cost(piece))
                         else {
                             self.message = "Sell produce to earn more coins.";
@@ -774,7 +836,7 @@ impl Farm {
                 Choice::PipeLift => {
                     self.lift_pipe(cell);
                 }
-                Choice::Select => (),
+                Choice::Select | Choice::Style(_) | Choice::Upgrade => (),
             }
         }
     }
@@ -809,8 +871,10 @@ impl Farm {
         };
         if step != 0 {
             let count =
-                (Kit::ALL.len() + yard::CATALOG.len() + Tile::ALL.len() + Shape::ALL.len() + 1)
-                    as isize;
+                (Kit::ALL.len() + yard::CATALOG.len() + Tile::ALL.len() + Shape::ALL.len())
+                    as isize
+                    + 2
+                    + house::Style::all().count() as isize;
             let from = build.choice.index().unwrap_or_default() as isize;
             if let Some(choice) = Choice::at((from + step).rem_euclid(count) as usize) {
                 self.choose(choice);
@@ -845,6 +909,10 @@ impl Farm {
             } else {
                 self.road_step(build, draft, tile, turn, free, press, pointer.at);
             }
+            return;
+        }
+        if matches!(build.choice, Choice::Style(_) | Choice::Upgrade) {
+            self.piece_input(build, keys, command, pointer, farmer);
             return;
         }
         if build.choice == Choice::Pipe {
@@ -1072,6 +1140,225 @@ impl Farm {
         }
     }
 
+    /// A floor or wall is painted along as the pointer is drawn; a window or door takes a
+    /// press; a roof is marked out from one square to another; the upgrade raises what it is
+    /// pressed on. A right-click takes down the piece under the pointer. A stroke undoes as one.
+    fn piece_input(
+        &mut self,
+        mut build: Build,
+        keys: &ButtonInput<KeyCode>,
+        command: Option<Command>,
+        pointer: Pointer,
+        farmer: Vec2,
+    ) {
+        if keys.just_pressed(KeyCode::Escape) || matches!(command, Some(Command::Cancel)) {
+            if build.corner.take().is_none() {
+                self.toggle_build();
+                return;
+            }
+            self.building = Some(build);
+            return;
+        }
+        let style = match build.choice {
+            Choice::Style(style) => Some(style),
+            _ => None,
+        };
+        // A wall is picked anywhere up its face, a bare edge or square on the ground.
+        let face = pointer.ray.and_then(|ray| self.houses.under(ray));
+        build.square = pointer.at.map(house::square).or(build.square);
+        build.edge = face.or(pointer.at.map(house::Edge::near)).or(build.edge);
+        let roofs = style.is_none_or(house::Style::roofing);
+        if pointer.ray.is_some() || pointer.at.is_some() {
+            build.aim = self.houses.aimed(pointer.ray, pointer.at, roofs);
+        }
+        let by_key = keys.just_pressed(KeyCode::KeyE) || keys.just_pressed(KeyCode::Enter);
+        if by_key {
+            let here = PLOT_ORIGIN + hex::center(hex::cell_at(farmer - PLOT_ORIGIN));
+            build.square = build.square.or(Some(house::square(here)));
+            build.edge = build.edge.or(Some(house::Edge::near(here)));
+        }
+        if pointer.remove {
+            if let Some(found) = build.aim.take() {
+                self.remember();
+                let mut after = self.houses.clone();
+                after.remove(found);
+                self.rebuild(after);
+                self.message = "Removed.";
+            }
+            self.building = Some(build);
+            return;
+        }
+        let press = pointer.pressed || by_key;
+        let release = pointer.released || by_key;
+        let painted = matches!(
+            style,
+            Some(house::Style::Floor(_) | house::Style::Walls(_))
+        );
+        let roof = style.is_some_and(house::Style::roofing);
+        if press {
+            build.corner = build.square;
+            if !roof {
+                self.remember();
+            }
+        }
+        match style {
+            None => {
+                if press {
+                    let mut after = self.houses.clone();
+                    match build.aim {
+                        Some(found) if after.upgrade(found) => {
+                            if self.rebuild(after) {
+                                self.message = "Upgraded.";
+                            }
+                        }
+                        Some(_) => self.message = "That is already the best there is.",
+                        None => self.message = "Press a floor, wall or roof to upgrade it.",
+                    }
+                }
+            }
+            Some(style) if roof => {
+                if release
+                    && let Some((from, to)) = build.corner.zip(build.square)
+                {
+                    let edge = house::Edge::near(house::centre(to));
+                    let mut after = self.houses.clone();
+                    if after.place(style, to, edge, from, self.house_style) {
+                        self.remember();
+                        if self.rebuild(after) {
+                            self.message = "";
+                        } else {
+                            self.past.pop();
+                        }
+                    } else if from != to || !self.houses.roofed(to) {
+                        self.message = "A roof goes over a floor with none on it yet.";
+                    }
+                }
+            }
+            Some(style) => {
+                if (press || painted && build.corner.is_some())
+                    && let Some((square, edge)) = build.square.zip(build.edge)
+                {
+                    if self.piece_fits(style, square, edge, farmer) {
+                        let mut after = self.houses.clone();
+                        after.place(style, square, edge, square, self.house_style);
+                        if self.rebuild(after) {
+                            self.message = "";
+                        }
+                    } else if press {
+                        self.message = "That needs clear, level grass.";
+                    }
+                }
+            }
+        }
+        if release && build.corner.take().is_some() && !roof {
+            // A stroke that changed nothing leaves nothing to undo.
+            if self
+                .past
+                .last()
+                .is_some_and(|(.., houses)| *houses == self.houses)
+            {
+                self.past.pop();
+            }
+        }
+        if self.building != Some(build) {
+            self.building = Some(build);
+        }
+    }
+
+    /// Whether a floor, wall or fitting can go there with the farmer at `farmer`. What
+    /// already stands can always be remade.
+    pub(super) fn piece_fits(
+        &self,
+        style: house::Style,
+        square: IVec2,
+        edge: house::Edge,
+        farmer: Vec2,
+    ) -> bool {
+        match style {
+            house::Style::Floor(_) => {
+                self.houses.floor(square).is_some()
+                    || self.clear_ground(house::centre(square), Vec2::splat(house::CELL / 2.0))
+            }
+            house::Style::Walls(_) | house::Style::Window(_) => {
+                self.houses.walled(edge) || {
+                    let gap = (farmer - edge.middle()).abs() - edge.half();
+                    gap.max_element() >= super::solid::BODY
+                        && self.clear_ground(edge.middle(), edge.half())
+                }
+            }
+            house::Style::Door(_) => {
+                self.houses.walled(edge) || self.clear_ground(edge.middle(), edge.half())
+            }
+            house::Style::Roof(_) | house::Style::Shape(_) => true,
+        }
+    }
+
+    /// Level grass with nothing on it over a box of ground and a little round it.
+    fn clear_ground(&self, middle: Vec2, half: Vec2) -> bool {
+        let reach = ((half.max_element() + 0.4) / hex::ROW).ceil() as i32 + 1;
+        let near = hex::cell_at(middle - PLOT_ORIGIN);
+        yard::open_lane(middle)
+            && (-reach..=reach)
+                .flat_map(|x| (-reach..=reach).map(move |y| near + IVec2::new(x, y)))
+                .map(|cell| (cell, PLOT_ORIGIN + hex::center(cell)))
+                .filter(|(_, at)| (*at - middle).abs().cmple(half + 0.2).all())
+                .all(|(cell, at)| {
+                    yard::open_lane(at)
+                        && self.yard.on(cell).is_none()
+                        && self.road_on(cell).is_none()
+                        && self.sculpt.level(cell).is_none()
+                        && !self.sites.covers(at)
+                })
+    }
+
+    /// The building piece on a hex, the topmost first.
+    fn piece_on(&self, cell: IVec2) -> Option<house::Target> {
+        let at = PLOT_ORIGIN + hex::center(cell);
+        let square = house::square(at);
+        let over = house::centre(square);
+        let above = Ray3d::new(Vec3::new(over.x, 40.0, over.y), Dir3::NEG_Y);
+        self.houses.aimed(Some(above), Some(at), true)
+    }
+
+    /// Whether a floor, wall or fitting is in hand, so roofs are lifted to see in.
+    pub(super) fn shaping_house(&self) -> bool {
+        self.building.is_some_and(
+            |build| matches!(build.choice, Choice::Style(style) if !style.roofing()),
+        )
+    }
+
+    /// What the piece in hand would build, and whether it can go there.
+    pub(super) fn house_plan(&self) -> Option<(Vec<house::Section>, bool)> {
+        let build = self.building?;
+        let (sections, fits) = match build.choice {
+            Choice::Style(style) => {
+                let square = build.square?;
+                let edge = build.edge?;
+                let from = if style.roofing() {
+                    build.corner.unwrap_or(square)
+                } else {
+                    square
+                };
+                let sections = self
+                    .houses
+                    .preview(style, square, edge, from, self.house_style);
+                let mut after = self.houses.clone();
+                after.place(style, square, edge, from, self.house_style);
+                // The walls are checked against the farmer only on setting down.
+                let fits = self.piece_fits(style, square, edge, Vec2::INFINITY);
+                (sections, fits && self.afford(&after).is_ok())
+            }
+            Choice::Upgrade => {
+                let found = build.aim?;
+                let mut after = self.houses.clone();
+                let better = after.upgrade(found) && self.afford(&after).is_ok();
+                (after.only(found), better)
+            }
+            _ => return None,
+        };
+        (!sections.is_empty()).then_some((sections, fits))
+    }
+
     /// Lays the whole run as one change to undo.
     fn lay_run(&mut self, from: IVec2, to: IVec2) {
         self.remember();
@@ -1081,7 +1368,7 @@ impl Farm {
         if self
             .past
             .last()
-            .is_some_and(|(.., run, _)| *run == self.pipes.run)
+            .is_some_and(|(.., run, _, _)| *run == self.pipes.run)
         {
             self.past.pop();
         }
@@ -1149,7 +1436,7 @@ impl Farm {
                 && self
                     .past
                     .last()
-                    .is_some_and(|(_, _, paint, sculpt, run, _)| {
+                    .is_some_and(|(_, _, paint, sculpt, run, ..)| {
                         *paint == self.paint && *sculpt == self.sculpt && *run == self.pipes.run
                     })
             {
@@ -1245,7 +1532,7 @@ type Spots<'w, 's> = Query<
     (Without<Arm>, Without<crate::character::Player>),
 >;
 
-/// Shows what letting go would build: the pieces themselves, on green or red hexes.
+/// Shows what letting go would build: teal copies of the pieces, on teal or red hexes.
 // A Bevy system takes each thing it touches as an argument.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn preview(
@@ -1288,7 +1575,7 @@ pub(crate) fn preview(
             let colors = [
                 // Strong enough to read on warm paths under an evening sky.
                 Color::srgba(0.92, 0.08, 0.06, 0.72),
-                Color::srgba(0.62, 1.0, 0.3, 0.7),
+                Color::srgba(0.3, 0.95, 0.9, 0.7),
             ]
             .map(|base_color| {
                 materials.add(StandardMaterial {
@@ -1342,6 +1629,8 @@ pub(crate) fn preview(
                 Choice::Tile(_)
                 | Choice::Shape(_)
                 | Choice::Pipe
+                | Choice::Style(_)
+                | Choice::Upgrade
                 | Choice::PipeLift
                 | Choice::Clear
                 | Choice::Select => break,
@@ -1390,6 +1679,9 @@ pub(crate) fn preview(
             transform.set_if_neq(stand);
             visibility.set_if_neq(Visibility::Inherited);
         }
+        commands
+            .entity(model)
+            .insert_if_neq(super::assembly::Tint(fits[index]));
         if build.choice.joins() {
             let reach = match build.choice {
                 Choice::Kit(_) => farm.fence_arms(cell, &plan),
@@ -1469,7 +1761,7 @@ fn ribbon(road: Road) -> Mesh {
 
 /// The build bar's pieces: command, name, picture, price in coins and which tab holds it.
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-fn catalogue() -> Vec<(String, &'static str, &'static str, u32, &'static str)> {
+fn catalogue() -> Vec<(String, String, &'static str, u32, &'static str)> {
     (0..)
         .map_while(Choice::at)
         .enumerate()
@@ -1480,6 +1772,8 @@ fn catalogue() -> Vec<(String, &'static str, &'static str, u32, &'static str)> {
                 Choice::Tile(tile) => (tile.name(), 0),
                 Choice::Shape(shape) => (shape.name(), 0),
                 Choice::Pipe => ("Water pipe", 0),
+                Choice::Style(style) => (style.name(), 0),
+                Choice::Upgrade => ("Upgrade", 0),
                 Choice::PipeLift | Choice::Clear | Choice::Select => return None,
             };
             if matches!(choice, Choice::Decor(item) if item.retired()) {
@@ -1499,7 +1793,14 @@ fn catalogue() -> Vec<(String, &'static str, &'static str, u32, &'static str)> {
                 Choice::Tile(_) => "ground",
                 Choice::Shape(_) => "land",
                 Choice::Pipe => "water",
+                Choice::Style(_) | Choice::Upgrade => "house",
                 _ => "false",
+            };
+            let name = match choice {
+                Choice::Style(style) if !style.price().is_empty() => {
+                    format!("{name} · {}", style.price())
+                }
+                _ => name.to_owned(),
             };
             Some((format!("build-{index}"), name, choice.picture(), price, tab))
         })
@@ -1946,8 +2247,9 @@ mod tests {
     #[test]
     fn the_build_bar_lists_past_the_retired_pieces() {
         let list = catalogue();
-        // The pipe is offered last, so a list cut short never reaches it.
-        assert_eq!(list.last().map(|piece| piece.4), Some("water"));
+        // The building pieces are offered last, so a list cut short never reaches them.
+        assert_eq!(list.last().map(|piece| piece.1.as_str()), Some("Upgrade"));
+        assert!(list.iter().any(|piece| piece.4 == "water"));
         assert!(list.iter().any(|piece| piece.4 == "camp"));
     }
 
@@ -1957,6 +2259,54 @@ mod tests {
             let path = format!("assets/farm/ui/build/{}.webp", choice.picture());
             assert!(std::path::Path::new(&path).is_file(), "{path}");
         }
+    }
+
+    #[test]
+    fn a_floor_and_wall_are_painted_walled_in_and_undone_a_stroke_at_a_time() {
+        let mut farm = Farm::default();
+        (farm.materials.wood, farm.materials.stone, farm.materials.fiber) = (50, 50, 50);
+        let floor = house::Style::Floor(house::Floors::Plank);
+        farm.choose(Choice::Style(floor));
+        let spot = (-40..40)
+            .flat_map(|x| (-40..40).map(move |y| IVec2::new(x, y)))
+            .find(|&at| {
+                (0..3).all(|x| {
+                    let square = at + IVec2::new(x, 0);
+                    let edge = house::Edge::near(house::centre(square));
+                    farm.piece_fits(floor, square, edge, Vec2::INFINITY)
+                        && farm.walkable(house::centre(square))
+                })
+            })
+            .expect("somewhere to build");
+        let on = |x: i32| house::centre(spot + IVec2::new(x, 0));
+        let pointer = |at, pressed, released| Pointer {
+            at: Some(at),
+            pressed,
+            released,
+            ..default()
+        };
+        frame(&mut farm, pointer(on(0), true, false));
+        frame(&mut farm, pointer(on(1), false, false));
+        frame(&mut farm, pointer(on(2), false, true));
+        assert!((0..3).all(|x| farm.houses.floor(spot + IVec2::new(x, 0)).is_some()));
+
+        farm.choose(Choice::Style(house::Style::Walls(house::Walls::Brick)));
+        let north = on(1) - Vec2::Y * house::CELL / 2.0;
+        frame(&mut farm, pointer(north, true, true));
+        assert!(farm.houses.walled(house::Edge::near(north)));
+        assert!(!farm.walkable(north));
+
+        farm.choose(Choice::Style(house::Style::Roof(house::Roofing::Red)));
+        frame(&mut farm, pointer(on(1), true, false));
+        frame(&mut farm, pointer(on(1), false, true));
+        assert!((0..3).all(|x| farm.houses.roofed(spot + IVec2::new(x, 0))));
+
+        farm.undo();
+        assert!(!farm.houses.roofed(spot));
+        farm.undo();
+        assert!(farm.walkable(north));
+        farm.undo();
+        assert!(farm.houses.is_empty());
     }
 
     #[test]

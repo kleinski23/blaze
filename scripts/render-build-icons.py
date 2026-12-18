@@ -175,6 +175,129 @@ def street_lamp():
 pieces["street-lamp"] = street_lamp
 
 
+def put(name, x, z, turn=0.0):
+    """Stands a piece from `scripts/model-house.py` at the game's x and z."""
+    before = set(bpy.context.scene.objects)
+    model(f"house/{name}")()
+    for obj in set(bpy.context.scene.objects) - before:
+        obj.rotation_mode = "XYZ"
+        obj.rotation_euler.z = turn
+        obj.location = (x, -z, 0)
+
+
+def door(kind, x, z):
+    """A door shut in its frame."""
+    put(f"door-{kind}", x, z)
+    put(f"leaf-{kind}", x - 0.29, z)
+    if (assets / f"house/leaf-{kind}-r.glb").is_file():
+        put(f"leaf-{kind}-r", x + 0.29, z)
+
+
+def house(shape="gable"):
+    """A small house put together from its pieces."""
+    cell, half = 0.92, 1.38
+    for i in range(3):
+        at = (i - 1) * cell
+        put("plaster-doorbase" if i == 1 else "plaster-wall", at, half)
+        if i == 1:
+            door("arched", at, half)
+        else:
+            put("window-cottage", at, half)
+        put("plaster-wall", at, -half, math.pi)
+        put("plaster-wall", half, at, math.pi / 2)
+        put("plaster-wall", -half, at, -math.pi / 2)
+    put("window-cottage", half, 0, math.pi / 2)
+    for x in (-half, half):
+        for z in (-half, half):
+            put("plaster-post", x, z)
+    sides = ((half, math.pi / 2), (-half, -math.pi / 2))
+    if shape == "gable":
+        for i in range(3):
+            put("red-roof-3", (i - 1) * cell, 0, math.pi / 2)
+        for x, turn in sides:
+            put("plaster-gable-3", x, 0, turn)
+            put("red-end-3", x, 0, turn)
+    elif shape == "hip":
+        for x, turn in sides:
+            put("red-hip-3", x, 0, turn)
+    else:
+        for i in range(3):
+            at = (i - 1) * cell
+            for j in range(3):
+                put("red-flat", at, (j - 1) * cell)
+            for x, z, turn in ((at, half, 0), (at, -half, math.pi), (half, at, math.pi / 2),
+                               (-half, at, -math.pi / 2)):
+                put("red-parapet", x, z, turn)
+
+
+def walls(style):
+    """A corner of two walls."""
+
+    def build():
+        put(f"{style}-wall", 0, 0.46)
+        put(f"{style}-wall", 0.46, 0, math.pi / 2)
+        put(f"{style}-post", 0.46, 0.46)
+
+    return build
+
+
+def roof(colour):
+    def build():
+        put(f"{colour}-roof-3", 0, 0, math.pi / 2)
+        for x, turn in ((0.46, math.pi / 2), (-0.46, -math.pi / 2)):
+            put(f"{colour}-end-3", x, 0, turn)
+
+    return build
+
+
+def set_in(fitting):
+    """A window in its wall."""
+
+    def build():
+        put("plaster-wall", 0, 0)
+        put(fitting, 0, 0)
+
+    return build
+
+
+def hung(kind):
+    def build():
+        put("plaster-doorbase", 0, 0)
+        door(kind, 0, 0)
+
+    return build
+
+
+def shaped(shape):
+    return lambda: house(shape)
+
+
+def floored(style):
+    return lambda: put(f"floor-{style}", 0, 0)
+
+
+def upgrade():
+    """A low timber wall, a tall stone one, and an arrow over the low one."""
+    put("timber-stub", -0.5, 0)
+    put("stone-wall", 0.5, 0)
+    gold = (0.95, 0.72, 0.28)
+    block((-0.5, 0.7, 0), (0.16, 0.5, 0.16), gold)
+    for step, width in enumerate((0.5, 0.32, 0.14)):
+        block((-0.5, 1.0 + step * 0.11, 0), (width, 0.11, 0.16), gold)
+
+
+built = assets / "house"
+pieces["house-upgrade"] = upgrade
+pieces |= {f"house-shape-{shape}": shaped(shape) for shape in ("gable", "hip", "flat")}
+pieces |= {f"house-floor-{p.stem[6:]}": floored(p.stem[6:]) for p in built.glob("floor-*.glb")}
+pieces |= {f"house-walls-{style}": walls(style)
+           for style in (p.name.removesuffix("-wall.glb") for p in built.glob("*-wall.glb"))}
+pieces |= {f"house-roof-{colour}": roof(colour)
+           for colour in (p.name.removesuffix("-roof-3.glb") for p in built.glob("*-roof-3.glb"))}
+pieces |= {f"house-window-{p.stem[7:]}": set_in(p.stem) for p in built.glob("window-*.glb")}
+pieces |= {f"house-door-{p.stem[5:]}": hung(p.stem[5:]) for p in built.glob("door-*.glb")}
+
+
 def ground_tile(base, bits, size, lift):
     def build():
         block((0, 0.06, 0), (1.0, 0.12, 1.0), base, round_=True)

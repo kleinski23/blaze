@@ -1058,6 +1058,7 @@ pub(crate) fn furnish(
         }
     }
     if shown.home != Some(farm.home) {
+        let before: Option<Vec<_>> = shown.home.map(|home| home.pieces().collect());
         shown.home = Some(farm.home);
         for entity in &furniture {
             commands.entity(entity).despawn();
@@ -1065,6 +1066,27 @@ pub(crate) fn furnish(
         for piece in farm.home.pieces() {
             let entity = model(&mut commands, piece.item.path(), farm.home.placed(piece));
             commands.entity(entity).insert(Furnishing);
+            if before
+                .as_ref()
+                .is_some_and(|before| !before.contains(&piece))
+            {
+                let (span, hung) = (piece.span(), piece.item.entry().layer == Layer::Wall);
+                let under = (0..span.x * span.y)
+                    .filter(|_| !hung)
+                    .map(|step| {
+                        let at = ORIGIN
+                            + Vec2::new(
+                                piece.x as f32 + (step % span.x) as f32 + 0.5,
+                                piece.z as f32 + (step / span.x) as f32 + 0.5,
+                            ) * TILE;
+                        Vec3::new(at.x, 0.035, at.y)
+                    })
+                    .collect();
+                commands.entity(entity).insert((
+                    super::assembly::Assembling::new(0, under, true),
+                    Visibility::Hidden,
+                ));
+            }
             super::signs::attach(
                 &mut commands,
                 entity,
@@ -1091,7 +1113,7 @@ pub(crate) fn furnish(
         let mut tile =
             |meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>, ok: bool| {
                 let color = if ok {
-                    Color::srgba(0.45, 0.86, 0.36, 0.45)
+                    Color::srgba(0.36, 0.9, 0.86, 0.45)
                 } else {
                     Color::srgba(0.86, 0.36, 0.26, 0.5)
                 };
@@ -1152,6 +1174,13 @@ pub(crate) fn furnish(
             }
         });
         visibility.set_if_neq(Visibility::Inherited);
+    }
+    for (entity, ghost, ..) in &ghosts {
+        if ghost.0.is_none() {
+            commands
+                .entity(entity)
+                .insert_if_neq(super::assembly::Tint(fits != Some(false)));
+        }
     }
 }
 

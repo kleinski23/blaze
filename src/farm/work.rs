@@ -7,6 +7,9 @@ use super::{Farm, Obstacle, Plot, SOAKED, Tool, hex, horizontal, plot_center, ra
 /// How far from a bed's centre the farmer stands to reach it.
 pub(super) const REACH: f32 = 0.58;
 pub(super) const ARRIVED: f32 = 0.08;
+/// How far past a blow the clip runs before the next one, and where that one starts from.
+const FOLLOW: f32 = 0.22;
+const WIND: f32 = 0.2;
 
 /// The stretch of an imported clip one action plays.
 pub(crate) struct Move {
@@ -61,6 +64,8 @@ pub(super) struct Job {
     /// `None` while still walking over.
     elapsed: Option<f32>,
     landed: bool,
+    /// Swings that have landed without bringing it down yet.
+    dealt: usize,
 }
 
 /// What the player sees of the job under way.
@@ -229,6 +234,7 @@ impl Farm {
                     stand,
                     elapsed: None,
                     landed: false,
+                    dealt: 0,
                 });
             }
             Err(message) => {
@@ -252,13 +258,31 @@ impl Farm {
             return None;
         };
         let motion = motion(job.tool, job.weeding, job.chopping);
-        let elapsed = elapsed + dt;
+        let mut elapsed = elapsed + dt;
         let mut done = None;
-        if !job.landed && elapsed >= motion.lands_after() {
-            job.landed = true;
-            self.target = job.bed;
-            self.tend_area(job.tool);
-            done = Some((job.tool, job.bed));
+        let lands = motion.lands_after();
+        let more = self.plots[job.bed]
+            .obstacle
+            .filter(|_| job.tool == Tool::Hoe)
+            // A better hoe needs fewer swings.
+            .map(|kind| (kind, kind.swings().saturating_sub(self.gear.clearing_tier()).max(1)))
+            .filter(|&(_, swings)| job.dealt + 1 < swings);
+        if !job.landed && elapsed >= lands {
+            if let Some((kind, _)) = more {
+                // Told once, as the blow passes; then the swing is wound up again.
+                if elapsed - dt < lands {
+                    self.struck = Some((job.bed, kind));
+                }
+                if elapsed >= lands + FOLLOW {
+                    job.dealt += 1;
+                    elapsed = WIND;
+                }
+            } else {
+                job.landed = true;
+                self.target = job.bed;
+                self.tend_area(job.tool);
+                done = Some((job.tool, job.bed));
+            }
         }
         job.elapsed = Some(elapsed);
         self.job = (elapsed < motion.seconds()).then_some(job);
@@ -269,7 +293,7 @@ impl Farm {
     pub(super) fn interrupt_job(&mut self) {
         if self
             .job
-            .is_some_and(|job| job.elapsed.is_none() || job.landed)
+            .is_some_and(|job| job.elapsed.is_none() || job.landed || job.dealt > 0)
         {
             self.job = None;
         }
@@ -472,6 +496,24 @@ mod tests {
         assert!(!farm.plots[4].tilled && farm.acting().is_none());
         farm.interrupt_job();
         assert!(farm.job.is_none());
+    }
+
+    #[test]
+    fn a_tree_takes_three_swings_before_it_is_down() {
+        let mut farm = Farm::default();
+        farm.plots[4].obstacle = Some(Obstacle::Tree);
+        farm.hold(Tool::Hoe);
+        farm.order(4, Vec2::ZERO);
+        let stand = farm.job.unwrap().stand;
+        farm.advance_job(stand, 0.0);
+        let mut blows = 0;
+        while farm.job.is_some() {
+            farm.advance_job(stand, 0.05);
+            blows += u32::from(farm.struck.take().is_some());
+        }
+        // Two that shake it, and the third fells it.
+        assert_eq!(blows, 2);
+        assert_eq!(farm.plots[4].obstacle, Some(Obstacle::Stump));
     }
 
     #[test]
