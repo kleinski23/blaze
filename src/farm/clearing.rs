@@ -5,6 +5,8 @@ use scenery::Layer;
 pub(crate) enum Obstacle {
     Tree,
     Stump,
+    /// A felled tree lying where it fell, still to be cut up.
+    Trunk,
     Weeds,
     Rock,
     Log,
@@ -23,7 +25,8 @@ impl Materials {
     pub(super) fn gather(&mut self, obstacle: Obstacle) -> &'static str {
         use Obstacle::*;
         let (stock, amount, message) = match obstacle {
-            Tree => (&mut self.wood, 4, "+4 wood"),
+            Tree => (&mut self.wood, 1, "+1 wood"),
+            Trunk => (&mut self.wood, 3, "+3 wood"),
             Log => (&mut self.wood, 3, "+3 wood"),
             Stump => (&mut self.wood, 2, "+2 wood"),
             Rock => (&mut self.stone, 3, "+3 stone"),
@@ -40,6 +43,7 @@ impl Obstacle {
     pub(super) fn action(self) -> &'static str {
         match self {
             Self::Tree => "Fell tree",
+            Self::Trunk => "Cut trunk",
             Self::Stump => "Dig stump",
             Self::Weeds => "Pull weeds",
             Self::Rock => "Break rock",
@@ -53,7 +57,7 @@ impl Obstacle {
     /// Kept short of `work::REACH` from the next bed, so its neighbours stay workable.
     pub(super) fn girth(self) -> Option<f32> {
         match self {
-            Self::Tree | Self::Rock | Self::Log => Some(0.26),
+            Self::Tree | Self::Rock | Self::Log | Self::Trunk => Some(0.26),
             Self::Stump => Some(0.23),
             Self::Weeds | Self::TallGrass | Self::Thicket => None,
         }
@@ -62,7 +66,8 @@ impl Obstacle {
     /// What is left in the bed after one go at it.
     pub(super) fn leaves(self) -> Option<Self> {
         match self {
-            Self::Tree => Some(Self::Stump),
+            Self::Tree => Some(Self::Trunk),
+            Self::Trunk => Some(Self::Stump),
             Self::Thicket => Some(Self::Weeds),
             _ => None,
         }
@@ -119,8 +124,8 @@ pub(super) fn new_plots() -> [Plot; BEDS] {
             },
             _ if i >= LEGACY_BEDS => {
                 let at = plot_cell(i) - CORNER;
-                if at.min_element() < 2 || at.max_element() >= SIDE as i32 - 2 {
-                    None
+                if let Some(wild) = fringe(at, i) {
+                    wild
                 } else {
                     match (i * 71 + i / 7 * 23) % 53 {
                         0 | 1 => Some(Tree),
@@ -141,6 +146,35 @@ pub(super) fn new_plots() -> [Plot; BEDS] {
             obstacle,
             ..default()
         }
+    })
+}
+
+/// The wild ring around the home field. The cleared ground is a rounded, uneven shape rather
+/// than a square, so the outside creeps in at the corners and thins out along the sides.
+/// `None` is inside the shape, to be left to the usual scatter; `Some` is what is set outside it, or on the rings.
+fn fringe(at: IVec2, i: usize) -> Option<Option<Obstacle>> {
+    use Obstacle::*;
+    // The two outer rings stay clear for fences and lights.
+    if at.min_element() < 2 || at.max_element() >= SIDE as i32 - 2 {
+        return Some(None);
+    }
+    let middle = (SIDE as f32 - 1.0) / 2.0;
+    let across = (at.as_vec2() - Vec2::splat(middle)) / (middle + 0.5);
+    // A squircle: square enough to keep the beds, soft enough to lose the corners.
+    let shape = across.x.abs().powf(3.0) + across.y.abs().powf(3.0);
+    let wobble = ((i * 37 + i / SIDE * 11) % 17) as f32 / 17.0 - 0.5;
+    let wave = (across.x * 4.3).sin() * (across.y * 3.1).cos() * 0.09;
+    let reach = shape.powf(1.0 / 3.0) + wobble * 0.16 + wave;
+    if reach < 0.8 {
+        return None;
+    }
+    Some(match (i * 53 + i / 5 * 17) % 11 {
+        0 => Some(Tree),
+        1 | 2 => Some(Rock),
+        3 | 4 => Some(Thicket),
+        5..=8 => Some(TallGrass),
+        9 => Some(Weeds),
+        _ => None,
     })
 }
 
@@ -206,6 +240,13 @@ pub(super) fn scatter(farm: &Farm, assets: &AssetServer, commands: &mut Commands
                         whole(0.95 * super::TREE_SCALE),
                     );
                 }
+                Trunk => {
+                    // The trunk lies along the way the tree fell.
+                    model(
+                        world("log"),
+                        whole(1.5).with_rotation(Quat::from_rotation_y(0.5)),
+                    );
+                }
                 Stump => {
                     model(world("stump"), whole(1.0));
                 }
@@ -265,14 +306,14 @@ fn reclaim_before_tilling_and_planting() {
     assert_eq!(farm.market.seeds, seeds);
     assert_eq!(farm.materials, Materials::default());
     farm.tool = Tool::index(Tool::Hoe);
-    for action in ["Fell tree", "Dig stump", "Till bed"] {
+    for action in ["Fell tree", "Cut trunk", "Dig stump", "Till bed"] {
         assert_eq!(farm.work_label(), action);
         farm.use_plot();
     }
     farm.tool = 1;
     farm.use_plot();
     assert!(farm.plots[BASE_BEDS].crop.is_some());
-    assert_eq!((farm.materials.wood, farm.xp), (6, 4));
+    assert_eq!((farm.materials.wood, farm.xp), (6, 5));
 }
 
 #[test]
