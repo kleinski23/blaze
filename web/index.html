@@ -1542,12 +1542,26 @@
       if (event.detail > 0 && !shop.contains(button) && !button.closest(".bag-panel")) canvas.focus({ preventScroll: true });
     });
 
+    // WebGL 2 is the default. ?renderer=webgpu tries the WebGPU build and falls back to WebGL 2
+    // where the browser has no WebGPU adapter or the build is not deployed.
+    async function loadRenderer() {
+      if (new URLSearchParams(location.search).get("renderer") === "webgpu") {
+        try {
+          if (await navigator.gpu?.requestAdapter()) return await import("./pkg-gpu/bevy_horde.js");
+        } catch (error) {
+          console.warn("WebGPU build unavailable, using WebGL 2.", error);
+        }
+      }
+      if (!document.createElement("canvas").getContext("webgl2")) return null;
+      return import("./pkg/bevy_horde.js");
+    }
+
     try {
-      if (!document.createElement("canvas").getContext("webgl2")) {
+      const renderer = await loadRenderer();
+      if (!renderer) {
         status.textContent = "WebGL 2 is unavailable. Enable graphics acceleration or try another browser.";
       } else {
-        const { default: start } = await import("./pkg/bevy_horde.js");
-        await start();
+        await renderer.default();
         status.hidden = true;
       }
     } catch (error) {

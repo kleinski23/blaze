@@ -22,13 +22,22 @@ Same commit, `web-quick` builds, headless Chrome, RTX 3060 Ti, 1280 x 720, noon 
 
 Wasm size is 55.96 MB on WebGL 2 and 56.10 MB on WebGPU. WebGL 2 draws 1,693 and 972 per frame (9.8 M and 3.5 M triangles); WebGPU counts are not measured. The WebGL 2 figures run slower than the 2026-12-17 baseline below because the farm has grown since it was taken. Overview p95 on WebGPU varies a lot between passes (spread 15.6 ms); read p50.
 
+**Release rerun (2026-12-18, task 0.1).** Same setup, `release` builds, 3 passes x 10 s, medians. Frame times only; the draw probe hooks WebGL.
+
+| View | WebGL 2 p50 | WebGPU p50 | Change | WebGL 2 p95 | WebGPU p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Overview | 22.7 ms | 13.8 ms | -39% | 26.1 | 15.0 (one pass 29.8) |
+| Close | 15.8 ms | 10.9 ms | -31% | 31.7 | 12.9 |
+
+The gain holds on release. WebGL 2 overview reads 22.7 ms against the 19.6 ms baseline below, so that baseline is not reproduced on this machine today; compare only the pair. WebGPU overview p95 had one 29.8 ms pass and needs a longer run.
+
 What the spike needed:
 
 - `webgpu` crate feature (`bevy/webgpu`) and `RUSTFLAGS=--cfg=web_sys_unstable_apis`. Adding the feature pulls a few crates into `Cargo.lock`.
 - `web-sys` feature `PerformanceMark`, because the unstable cfg changes the type `Performance::mark` returns.
 - **16-bit textures:** 97 of our GLB models embed 16-bit PNGs, and WebGPU has no `Rgba16Unorm` format, so the first run panicked. `mipmaps.rs` now narrows them to 8 bits at load (same values, half the memory), and also reacts to `LoadedWithDependencies`, the only event a model's own textures send. Good for WebGL 2 as well.
 
-Not yet checked: release build, night and rain scenes, all interiors, underwater and fullscreen shaders at length, Safari, Firefox, Android, and a runtime fallback to WebGL 2 from one binary. `bench-farm.py` still needs a WebGPU path (its draw counts and startup probes hook WebGL). Startup time was not measured.
+Not yet checked: night and rain scenes, all interiors, underwater and fullscreen shaders at length, Safari, Firefox, Android, and a runtime fallback to WebGL 2 from one binary. `bench-farm.py --webgpu` reports frame times only; its draw counts and startup probes hook WebGL. Startup time was not measured.
 
 ## Hard constraints that decide everything
 
