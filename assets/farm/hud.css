@@ -272,8 +272,8 @@
 #coop-heading { --building-art: url("ui/journal/basket.webp"); }
 #nursery-heading { --building-art: url("ui/build/greenhouse.webp"); }
 #terrace-heading { --building-art: url("ui/journal/sprout.webp"); }
-#lab-heading { --building-art: url("ui/build/lab.webp"); }
-#farm-lab .prompts { display: grid; }
+#farm-ui #farm-lab:not([hidden]) { width:min(364px, 100%); }
+#farm-lab .prompts { display:grid; width:100%; grid-template-columns:minmax(0,1fr); }
 #farm-ui #farm-lab button { font-size: 14px; height: auto; white-space: pre-line; }
 #farm-nursery .prompts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #farm-ui #farm-nursery button { font-size: 14px; height: auto; }
@@ -1093,44 +1093,121 @@ main:has(#farm-message[data-tone=snapped]) #yard { animation:jolt .35s ease-out;
   #farm-ui #farm-shop .shop-top button { font-size: 0; min-width: 44px; }
 }
 
-/* Cooking at the campfire: walnut and brass rounds, fish in slots, one heat dial. */
-#farm-ui :is(#kitchen-open, #farm-kitchen .round, #cook-game .round) { position:relative; display:grid; place-items:center; flex:none; width:52px; height:52px; min-height:0; padding:0; border:2px solid #c99a52; border-radius:50%; background:linear-gradient(#5a3a26,#38261e); box-shadow:0 2px 4px #120b0688; color:#fff0cc; pointer-events:auto; cursor:pointer; }
+/* Cooking at the campfire: walnut and brass rounds, fish in slots, one action at a time. */
+#farm-ui #kitchen-open { position:relative; display:grid; place-items:center; flex:none; width:52px; height:52px; min-height:0; padding:0; border:2px solid #c99a52; border-radius:50%; background:linear-gradient(#5a3a26,#38261e); box-shadow:0 2px 4px #120b0688; color:#fff0cc; pointer-events:auto; cursor:pointer; }
 #farm-ui :is(#kitchen-open, #farm-kitchen .round, #cook-game .round, #cook-game > button, #farm-kitchen .slots button):focus-visible { outline:3px solid #ffe7a0; outline-offset:2px; }
 #farm-ui :is(#kitchen-open, #farm-kitchen, #cook-game, #farm-meal)[hidden] { display:none; }
 #farm-ui #kitchen-open { justify-self:center; align-self:center; margin-bottom:6px; }
-#kitchen-open svg, #farm-kitchen svg, #cook-game svg { width:28px; height:28px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+#kitchen-open svg { width:28px; height:28px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 #farm-kitchen { display:grid; justify-items:center; gap:4px; max-width:100%; min-width:0; }
 #farm-kitchen .slots { max-width:100%; }
 #farm-ui #farm-kitchen .slots button { background:var(--tile) center / 109% 109% no-repeat; }
 #farm-ui #farm-kitchen .slots button[aria-pressed=true] { background:url("ui/walnut/selected.png") center / 100% 100% no-repeat; }
 #farm-kitchen .slots i { position:absolute; inset:8px; background:url("icons/catch-atlas.webp") 0 0 / 800% 600% no-repeat; }
 #farm-kitchen .slots b { position:absolute; right:5px; bottom:5px; padding:1px 3px; border-radius:3px; background:#fff0cded; color:var(--ink); font-size:12px; font-variant-numeric:tabular-nums; }
-.ways { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
-#farm-ui #farm-kitchen .ways .round:not(.shut) { width:60px; height:60px; }
-#farm-ui #farm-kitchen .round[aria-disabled=true] { opacity:.45; }
-.ways kbd { position:absolute; bottom:-6px; right:-2px; padding:0 4px; border-radius:3px; background:#fff0cded; color:#38261e; font-size:11px; }
-#farm-ui :is(.ways, #cook-game) .shut { width:44px; height:44px; font-size:24px; line-height:1; }
-#cook-game { display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:10px; padding-left:52px; }
-#farm-ui #cook-game > button { position:relative; display:grid; place-items:center; width:clamp(108px,18vh,140px); height:auto; aspect-ratio:1; min-height:0; padding:0; border:0; border-radius:50%; background:radial-gradient(circle,#4a2b1c 0 40%,#26150e 56%,#0000 57%); color:#fff0cc; pointer-events:auto; cursor:pointer; touch-action:none; user-select:none; }
-/* The arc is the heat: cold, the good band, then too hot. */
-#cook-game > button::before { content:""; position:absolute; inset:7px; border-radius:50%; background:conic-gradient(from 210deg,#31566a 0 calc(var(--low,.45)*300deg),#7faa3f 0 calc(var(--high,.75)*300deg),#b4482a 0 300deg,#0000 0); mask:radial-gradient(closest-side,#0000 72%,#000 73%); }
-/* Inside it, how far along the dish is. */
-#cook-game > button::after { content:""; position:absolute; inset:24px; border-radius:50%; background:conic-gradient(#e7a84a calc(var(--done,0)*360deg),#ffffff22 0); mask:radial-gradient(closest-side,#0000 78%,#000 79%); }
-#cook-game .needle { position:absolute; inset:5px; rotate:calc(210deg + var(--heat,0)*300deg); }
-#cook-game .needle::after { content:""; position:absolute; left:calc(50% - 4px); top:-2px; width:8px; height:18px; border-radius:4px; background:#fff6dd; box-shadow:0 0 0 2px #26150e; }
-#cook-game .pan { display:none; }
-#cook-game[data-method=grill] .pan.grill, #cook-game[data-method=soup] .pan.soup { display:block; }
-#cook-game .pan svg { width:38px; height:38px; filter:brightness(calc(1 - var(--scorch,0)*.6)); }
-#cook-state { position:absolute; bottom:-7px; min-width:64px; padding:3px 9px 4px; font:700 13px/1 var(--serif, Georgia); white-space:nowrap; background:linear-gradient(#5a3a26,#38261e); border:2px solid #c99a52; border-radius:8px; box-shadow:0 2px 4px #120b0688; }
-#cook-game[data-state=hot] #cook-state { background:#9a3b1f; border-color:#ffd9a0; }
-#cook-game[data-state=good] #cook-state { background:#48622a; }
-#farm-ui #farm-meal { display:grid; justify-self:center; justify-items:center; gap:2px; max-width:min(232px,100%); margin-bottom:8px; padding:0 8px 2px; color:var(--ink); border:20px solid transparent; border-image:url("ui/walnut/card.webp") 52 fill / 20px; background:none; font-variant-numeric:tabular-nums; text-align:center; animation:reward .45s cubic-bezier(.2,1.5,.4,1) both; }
-#meal-name { font:700 16px/1.2 var(--serif, Georgia); }
-#meal-note { font-size:13px; }
+/* Two carved panels above two rows of four sprites, all in one atlas. */
+#farm-ui {
+  --stations: url("ui/kitchen-lab.webp");
+  --station-sheet: url("ui/station-controls.webp");
+  --station-panel: var(--station-sheet) 3.965% 4.724% / 218.848% 202.585% no-repeat;
+  --station-action: var(--station-sheet) 96.118% 4.901% / 205.574% 649.741% no-repeat;
+  --station-paper: var(--station-sheet) 96.546% 42.938% / 203.241% 653.125% no-repeat;
+  --station-tap: var(--station-sheet) 2.787% 60.881% / 319.084% 883.099% no-repeat;
+  --station-back: var(--station-sheet) 49.942% 60.862% / 317.468% 895.714% no-repeat;
+  --station-choice: var(--station-sheet) 97.326% 60.827% / 318.274% 889.362% no-repeat;
+  --station-exit: var(--station-sheet) 4.721% 78.828% / 643.077% 639.796% no-repeat;
+  --station-coin: var(--station-sheet) 95.270% 78.828% / 636.548% 639.796% no-repeat;
+  --station-socket: var(--station-sheet) 27.524% 78.828% / 639.796% 639.796% no-repeat;
+  --station-track: var(--station-sheet) 48.387% 90.722% / 102.535% 1393.333% no-repeat;
+  --station-fill: var(--station-sheet) 49.673% 96.470% / 113.896% 3483.333% no-repeat;
+}
+.station-art {
+  display:block;
+  flex:none;
+  width:var(--size, 64px);
+  aspect-ratio:1;
+  background:var(--stations) var(--column, 0%) var(--row, 66.667%) / 400% 400% no-repeat;
+}
+#cook-soup, [data-method=soup] { --column:33.333%; }
+#farm-meal[data-method=grill], #cook-game[data-step=last][data-method=grill] { --column:66.667%; }
+#farm-meal[data-method=soup], #cook-game[data-step=last][data-method=soup] { --column:100%; }
+.ways, #cook-game { display:flex; align-items:center; justify-content:center; gap:8px; margin-bottom:8px; }
+#farm-ui .ways button:not(.shut) {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  width:clamp(108px, 29vw, 156px);
+  height:58px;
+  padding:0 10px;
+  background:var(--station-choice);
+  color:#402311;
+  border:0;
+  font-weight:700;
+  --size:40px;
+}
+#farm-ui :is(.ways, #cook-game) button.shut {
+  width:46px;
+  height:46px;
+  padding:0;
+  border:0;
+  background:var(--station-exit);
+  font-size:0;
+}
+#farm-ui :is(.ways, #cook-game, #farm-craft, #farm-lab) button:enabled:not([aria-disabled=true]):hover {
+  filter:brightness(1.1);
+}
+:is(.ways, #cook-game) kbd { font:700 12px/1.3 system-ui; color:#503018; }
+#farm-ui #cook-tend, #farm-ui #farm-meal {
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  width:min(398px, calc(100vw - 88px));
+  height:100px;
+  border:0;
+  background:var(--stations) center top / 100% 400% no-repeat;
+  color:#482710;
+  font:700 18px/1.2 var(--serif, Georgia);
+}
+#farm-ui #cook-tend { padding:0; white-space:nowrap; }
+#farm-ui #cook-tend[aria-disabled=true] { cursor:default; }
+#cook-tend[aria-disabled=true] kbd { display:none; }
+#cook-game[data-ready=true] strong {
+  display:grid;
+  place-items:center;
+  width:108px;
+  height:46px;
+  background:var(--station-tap);
+  color:#fff9db;
+  text-shadow:0 1px 2px #142d23;
+}
+#farm-ui #farm-meal {
+  display:grid;
+  grid-template-columns:auto minmax(0, max-content);
+  grid-template-rows:1fr 1fr;
+  padding:12px min(18vw, 72px);
+  gap:3px 8px;
+  margin-bottom:8px;
+  width:min(410px, 100%);
+  height:112px;
+  font-variant-numeric:tabular-nums;
+}
+#farm-meal .station-art { grid-row:span 2; }
+#meal-name { align-self:end; font-size:16px; }
+#meal-note { align-self:start; font:600 13px/1.25 system-ui; }
+@media (max-width:460px), (pointer:coarse) {
+  :is(.ways, #cook-game) kbd { display:none; }
+  #farm-ui #cook-tend, #farm-ui #farm-meal { --size:46px; font-size:16px; gap:4px; }
+  #farm-ui #cook-tend { height:84px; }
+  #cook-game[data-ready=true] strong { width:88px; height:40px; }
+  #meal-name { font-size:14px; }
+}
 #farm-ui:has(:is(#farm-kitchen, #cook-game):not([hidden])) #helm { display:none !important; }
 @media(prefers-reduced-motion:reduce) { #farm-ui #farm-meal { animation:none; } }
 /* Off to one side where there is room, so the pit stays in view. */
-@media(min-width:700px) { #farm-ui :is(#farm-kitchen, #cook-game, #farm-meal) { translate:min(22vw,300px) 0; } }
+@media(min-width:700px) { #farm-ui :is(#farm-kitchen, #cook-game, #farm-meal) { translate:clamp(0px, 50vw - 242px, min(22vw, 300px)) 0; } }
 
 /* The highness meter and the perks it lends. */
 #farm-high { display: flex; align-items: center; gap: 4px; min-height: 26px; position: relative; }
@@ -1218,25 +1295,123 @@ main:has(#farm-message[data-tone=snapped]) #yard { animation:jolt .35s ease-out;
 /* The breeding bench. Its pictures are stand-ins, listed in doc/art-to-replace.md. */
 #farm-craft { position: fixed; inset: 0; box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; display: grid; place-items: center; padding: 16px; background: rgb(28 18 12 / .62); pointer-events: auto; }
 #farm-craft[hidden], #farm-craft [hidden] { display: none !important; }
-#farm-craft .bench { box-sizing: border-box; display: grid; justify-items: center; gap: 12px; width: min(380px, 100%); max-height: 100%; overflow-y: auto; padding: 20px; border: 6px solid #5a3a26; border-radius: 14px; background: #f1e2c4; color: #3b2416; }
-#farm-craft h2 { margin: 0; min-height: 1.3em; font-size: 20px; }
-#farm-craft .stage { display: grid; justify-items: center; gap: 14px; width: 100%; min-height: 172px; align-content: center; }
-#farm-craft .art { width: 120px; height: 100px; fill: #8a5a3a; }
-#farm-craft .art .tool { fill: #5a3a26; }
-#farm-craft .art .brew { fill: #6f9a3e; }
-#farm-craft .gauge { position: relative; width: 100%; height: 22px; border-radius: 11px; background: #5a3a26; touch-action: none; }
-#farm-craft .gauge i { position: absolute; top: 3px; bottom: 3px; border-radius: 8px; }
-#farm-craft [data-stage=crush] .band { left: 33%; width: 34%; background: #6f9a3e; }
-#farm-craft [data-stage=warm] .band { left: 45%; width: 30%; background: #c4742c; }
-#farm-craft .gauge .mark { left: calc(var(--at, .5) * (100% - 8px)); width: 8px; background: #fff6e0; }
-#farm-craft .blooms { display: flex; justify-content: center; gap: 6px; width: 100%; touch-action: none; }
-#farm-craft .bloom { display: grid; justify-items: center; gap: 2px; min-width: 44px; padding: 6px 2px; border: 2px solid transparent; border-radius: 10px; background: none; color: inherit; }
-#farm-craft .bloom .art { width: 44px; height: 44px; fill: #b9a586; stroke: #5a3a26; stroke-width: 1.5; }
-#farm-craft .bloom[data-ripe] { border-color: #5a3a26; background: #fbefd5; }
-#farm-craft .bloom[data-ripe] .art { fill: #6f9a3e; }
-#craft-result { margin: 0; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
-#farm-craft .progress { width: 100%; height: 8px; border-radius: 4px; background: #d8c29b; overflow: hidden; }
-#farm-craft .progress i { display: block; width: 0; height: 100%; background: #5a3a26; }
-#farm-craft #craft-work { width: 100%; min-height: 56px; border: 0; border-radius: 10px; background: #5a3a26; color: #f7ead0; font-size: 18px; touch-action: none; user-select: none; }
-#farm-craft #craft-leave { min-height: 44px; border: 0; background: none; color: #6b4630; text-decoration: underline; }
+#farm-craft .bench {
+  box-sizing:border-box;
+  display:grid;
+  justify-items:center;
+  gap:10px;
+  width:min(380px, 100%);
+  max-height:100%;
+  overflow-y:auto;
+  padding:34px 30px 28px;
+  background:var(--station-panel);
+  color:#422313;
+}
+#farm-ui #craft-step {
+  margin:0;
+  font:700 clamp(21px, 5vw, 25px)/1.2 var(--serif, Georgia);
+  text-align:center;
+}
+#farm-ui #lab-heading {
+  display:grid;
+  place-items:center;
+  margin:0;
+  width:100%;
+  min-height:68px;
+  font:700 18px/1.1 var(--serif, Georgia);
+  color:#482710;
+  background:var(--stations) center 33.333% / 100% 400% no-repeat;
+}
+#farm-ui #lab-heading::before { content:none; }
+#farm-ui #farm-lab :is(#lab-mother,#lab-donor) {
+  border:0;
+  background:var(--station-paper);
+  color:#492815;
+  padding:12px 9%;
+  text-shadow:none;
+}
+#farm-ui #farm-lab #lab-cross, #farm-ui #farm-craft #craft-work {
+  width:min(220px, 100%);
+  justify-self:center;
+  min-height:62px;
+  padding:8px 20px;
+  border:0;
+  background:var(--station-action);
+  color:#fff9db;
+  font:700 18px/1.1 var(--serif, Georgia);
+  text-shadow:0 1px 2px #142d23;
+  touch-action:none;
+  user-select:none;
+}
+#farm-craft .station-art { --row:100%; --size:116px; }
+#farm-craft [data-stage=warm] { --column:33.333%; }
+#farm-craft [data-stage=dust] { --column:66.667%; }
+#farm-craft [data-stage=done] { --column:100%; }
+#farm-craft #craft-result { margin:0; font-size:18px; font-weight:700; }
+#farm-craft .bloom .station-art { --size:clamp(32px, 9vw, 46px); }
+#farm-craft .bloom:not([data-ripe]) .station-art { filter:grayscale(1); opacity:.5; }
+#farm-craft .stage { display:grid; justify-items:center; gap:14px; width:100%; min-height:162px; align-content:center; }
+#farm-craft .gauge {
+  position:relative;
+  width:90%;
+  height:26px;
+  touch-action:none;
+}
+#farm-craft .gauge::before { content:""; position:absolute; inset:0 -6%; background:var(--station-track); }
+#farm-craft .gauge i { position:absolute; top:6px; bottom:6px; }
+#farm-craft .gauge .band { background:var(--station-fill); border-radius:4px; }
+#farm-craft [data-stage=crush] .band { left:33%; width:34%; }
+#farm-craft [data-stage=warm] .band { left:45%; width:30%; }
+#farm-craft .gauge .mark {
+  top:1px;
+  left:calc(var(--at, .5) * 100%);
+  translate:-50% 0;
+  width:24px;
+  height:24px;
+  background:var(--station-coin);
+}
+#farm-craft .blooms { display:flex; justify-content:center; gap:4px; width:100%; touch-action:none; }
+#farm-ui #farm-craft .bloom {
+  display:grid;
+  place-items:center;
+  gap:4px;
+  width:clamp(44px, 13vw, 56px);
+  min-width:44px;
+  padding:6px 0;
+  border:0;
+  background:none;
+  color:inherit;
+}
+#farm-craft .bloom .station-art { grid-area:1 / 1; position:relative; padding:6px; box-sizing:content-box; background-origin:content-box; background-clip:content-box; }
+#farm-craft .bloom[data-ripe] { font-weight:700; }
+#farm-craft .bloom[data-ripe]::before {
+  content:"";
+  grid-area:1 / 1;
+  width:100%;
+  aspect-ratio:1;
+  background:var(--station-socket);
+}
+#farm-craft .bloom kbd { grid-area:2 / 1; font-size:13px; }
+#farm-craft .progress {
+  width:62%;
+  height:12px;
+  padding:3px 9px;
+  box-sizing:border-box;
+  background:var(--station-track);
+}
+#farm-craft .progress i { display:block; width:0; height:100%; background:var(--station-fill); }
+#farm-ui #farm-craft #craft-leave {
+  width:132px;
+  min-height:46px;
+  border:0;
+  background:var(--station-back);
+  color:#fff2cb;
+  font-weight:700;
+}
+@media(max-width:380px) {
+  #farm-craft .bench { padding:30px 18px 23px; }
+  #farm-ui #lab-heading { font-size:15px; }
+  #farm-craft .blooms { gap:2px; }
+  #farm-craft .bloom .station-art { padding:3px; }
+}
 #farm-craft:has([data-stage=done]:not([hidden])) :is(#craft-leave, .progress) { display: none; }
