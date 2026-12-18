@@ -1597,6 +1597,7 @@ fn web_command() -> Option<Command> {
         "roll-product" => Some(Command::Roll(usize::MAX)),
         "cook-grill" => Some(Command::Cook(cooking::Order::Start(cooking::Method::Grill))),
         "cook-soup" => Some(Command::Cook(cooking::Order::Start(cooking::Method::Soup))),
+        "cook-tend" => Some(Command::Cook(cooking::Order::Tend)),
         "cook-close" => Some(Command::Cook(cooking::Order::Close)),
         name if name.starts_with("cook-fish-") => name[10..]
             .parse()
@@ -2086,14 +2087,15 @@ pub(crate) fn interact(
                 farm.kitchen_order(cooking::Order::Close);
                 return;
             }
-            let fanning = keys.any_pressed([KeyCode::Space, KeyCode::KeyF, KeyCode::KeyE])
-                || web_holding()
+            let pressed = keys.any_pressed([KeyCode::Space, KeyCode::KeyF, KeyCode::KeyE])
+                || matches!(web, Some(Command::Cook(cooking::Order::Tend)));
+            #[cfg(not(target_arch = "wasm32"))]
+            let pressed = pressed
                 || mouse.pressed(MouseButton::Left)
                 || touches
                     .as_ref()
                     .is_some_and(|touches| touches.iter().next().is_some());
-            farm.fanning = fanning;
-            farm.update_cooking(time.delta_secs(), fanning, now);
+            farm.update_cooking(time.delta_secs(), pressed, now);
             // The camera comes in on the cook.
             farm.tick_leisure(false, false, time.delta_secs());
             return;

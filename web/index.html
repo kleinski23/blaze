@@ -95,7 +95,7 @@
     @media (max-width: 920px) { #farm-ui #farm-stats { gap: 5px 9px; padding: 5px 8px 5px 10px; } #farm-stats > kbd, #farm-stats .pair.canvas { display: none; } }
     @media (max-width: 700px) { #farm-stats .pair.low { display: none; } #farm-stats #stats-fps { font-size: 18px; } #farm-stats .unit { margin-left: 0; } #farm-ui #farm-stats { gap: 4px 6px; padding: 4px 8px; } }
   </style>
-  <link rel="stylesheet" href="assets/farm/hud.css?v=catch-7">
+  <link rel="stylesheet" href="assets/farm/hud.css?v=kitchen-1">
   <link rel="preload" as="image" href="assets/farm/ui/farm-icons.webp" fetchpriority="low">
 </head>
 <body>
@@ -350,21 +350,21 @@
         <section id="farm-kitchen" aria-label="Cook at the fire" hidden>
           <div class="slots" role="group" aria-label="Fish to cook"></div>
           <div class="ways">
-            <button type="button" id="cook-grill" class="round" data-action="cook-grill" aria-label="Grill it" title="Grill (E)" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18M5 11a7 6 0 0 0 14 0M8 17l-2 4m10-4 2 4M9 7q-2-2 0-4m4 4q-2-2 0-4"/></svg><kbd>E</kbd></button>
-            <button type="button" id="cook-soup" class="round" data-action="cook-soup" aria-label="Make soup" title="Soup, uses one water (Q)" aria-keyshortcuts="Q"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16M5 10v5a5 5 0 0 0 5 5h4a5 5 0 0 0 5-5v-5M2 12h3m14 0h3M9 6q-1-1.5 0-3m4 3q-1-1.5 0-3"/></svg><kbd>Q</kbd></button>
+            <button type="button" id="cook-grill" data-action="cook-grill" aria-keyshortcuts="E"><i class="station-art" aria-hidden="true"></i>Grill<kbd>E</kbd></button>
+            <button type="button" id="cook-soup" data-action="cook-soup" aria-keyshortcuts="Q" title="Uses one water"><i class="station-art" aria-hidden="true"></i>Soup<kbd>Q</kbd></button>
             <button type="button" class="round shut" data-action="cook-close" aria-label="Leave the fire" title="Leave (Esc)" aria-keyshortcuts="Escape">&times;</button>
           </div>
         </section>
         <div id="cook-game" hidden>
-          <button type="button" aria-label="Fan the coals: hold" aria-keyshortcuts="Space">
-            <span class="needle" aria-hidden="true"></span>
-            <span class="pan grill" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18M5 11a7 6 0 0 0 14 0M8 17l-2 4m10-4 2 4M9 7q-2-2 0-4m4 4q-2-2 0-4"/></svg></span>
-            <span class="pan soup" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16M5 10v5a5 5 0 0 0 5 5h4a5 5 0 0 0 5-5v-5M2 12h3m14 0h3M9 6q-1-1.5 0-3m4 3q-1-1.5 0-3"/></svg></span>
+          <button type="button" id="cook-tend" data-action="cook-tend" aria-keyshortcuts="Space" aria-disabled="true">
+            <i class="station-art" aria-hidden="true"></i>
             <strong id="cook-state" aria-live="polite"></strong>
+            <kbd>Space</kbd>
           </button>
           <button type="button" class="round shut" data-action="cook-close" aria-label="Take it off the fire" title="Take it off (Esc)">&times;</button>
         </div>
         <section id="farm-meal" role="status" hidden>
+          <i class="station-art" aria-hidden="true"></i>
           <b id="meal-name"></b>
           <span id="meal-note"></span>
         </section>
@@ -429,10 +429,10 @@
         <div id="farm-craft" popover="manual" role="dialog" aria-modal="true" aria-labelledby="craft-step" tabindex="-1" hidden>
           <div class="bench">
             <h2 id="craft-step"></h2>
-            <div class="stage" data-stage="crush"><svg class="art" data-art="craft-mortar" viewBox="0 0 120 100" aria-hidden="true"><path d="M22 46h76c0 26-16 40-38 40S22 72 22 46z"/><path d="M40 86h40v8H40z"/><path class="tool" d="M70 8l12 8-20 38-12-7z"/></svg><div class="gauge"><i class="band"></i><i class="mark"></i></div></div>
-            <div class="stage" data-stage="warm" hidden><svg class="art" data-art="craft-flask" viewBox="0 0 120 100" aria-hidden="true"><path d="M48 8h24v26l22 40a10 10 0 0 1-9 15H35a10 10 0 0 1-9-15l22-40z"/><path class="brew" d="M36 62h48l8 16a5 5 0 0 1-4 7H32a5 5 0 0 1-4-7z"/></svg><div class="gauge"><i class="band"></i><i class="mark"></i></div></div>
-            <div class="stage" data-stage="dust" hidden><div class="blooms"><button type="button" class="bloom" data-bloom="0" aria-label="Flower 1"><svg class="art" data-art="craft-bloom" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44V26M24 26C10 30 4 22 6 16c8 0 14 4 18 10zm0 0c14 4 20-4 18-10-8 0-14 4-18 10zm0 0C14 18 16 8 24 4c8 4 10 14 0 22z"/></svg><kbd>1</kbd></button><button type="button" class="bloom" data-bloom="1" aria-label="Flower 2"><svg class="art" data-art="craft-bloom" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44V26M24 26C10 30 4 22 6 16c8 0 14 4 18 10zm0 0c14 4 20-4 18-10-8 0-14 4-18 10zm0 0C14 18 16 8 24 4c8 4 10 14 0 22z"/></svg><kbd>2</kbd></button><button type="button" class="bloom" data-bloom="2" aria-label="Flower 3"><svg class="art" data-art="craft-bloom" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44V26M24 26C10 30 4 22 6 16c8 0 14 4 18 10zm0 0c14 4 20-4 18-10-8 0-14 4-18 10zm0 0C14 18 16 8 24 4c8 4 10 14 0 22z"/></svg><kbd>3</kbd></button><button type="button" class="bloom" data-bloom="3" aria-label="Flower 4"><svg class="art" data-art="craft-bloom" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44V26M24 26C10 30 4 22 6 16c8 0 14 4 18 10zm0 0c14 4 20-4 18-10-8 0-14 4-18 10zm0 0C14 18 16 8 24 4c8 4 10 14 0 22z"/></svg><kbd>4</kbd></button><button type="button" class="bloom" data-bloom="4" aria-label="Flower 5"><svg class="art" data-art="craft-bloom" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44V26M24 26C10 30 4 22 6 16c8 0 14 4 18 10zm0 0c14 4 20-4 18-10-8 0-14 4-18 10zm0 0C14 18 16 8 24 4c8 4 10 14 0 22z"/></svg><kbd>5</kbd></button></div></div>
-            <div class="stage" data-stage="done" hidden><p id="craft-result" aria-live="polite"></p></div>
+            <div class="stage" data-stage="crush"><i class="station-art" aria-hidden="true"></i><div class="gauge"><i class="band"></i><i class="mark"></i></div></div>
+            <div class="stage" data-stage="warm" hidden><i class="station-art" aria-hidden="true"></i><div class="gauge"><i class="band"></i><i class="mark"></i></div></div>
+            <div class="stage" data-stage="dust" hidden><div class="blooms"><button type="button" class="bloom" data-bloom="0" aria-label="Flower 1"><i class="station-art" aria-hidden="true"></i><kbd>1</kbd></button><button type="button" class="bloom" data-bloom="1" aria-label="Flower 2"><i class="station-art" aria-hidden="true"></i><kbd>2</kbd></button><button type="button" class="bloom" data-bloom="2" aria-label="Flower 3"><i class="station-art" aria-hidden="true"></i><kbd>3</kbd></button><button type="button" class="bloom" data-bloom="3" aria-label="Flower 4"><i class="station-art" aria-hidden="true"></i><kbd>4</kbd></button><button type="button" class="bloom" data-bloom="4" aria-label="Flower 5"><i class="station-art" aria-hidden="true"></i><kbd>5</kbd></button></div></div>
+            <div class="stage" data-stage="done" hidden><i class="station-art" aria-hidden="true"></i><p id="craft-result" aria-live="polite"></p></div>
             <div class="progress" role="progressbar" aria-label="Step progress"><i></i></div>
             <button type="button" id="craft-work"></button>
             <button type="button" id="craft-leave">Abandon</button>
@@ -1355,21 +1355,11 @@
         }));
       }
       for (const slot of larder.children) slot.setAttribute("aria-pressed", slot.dataset.action === `cook-fish-${kitchen.dataset.picked}`);
-      kitchen.querySelector("#cook-soup").setAttribute("aria-disabled", kitchen.dataset.water !== "true");
+      const soup = kitchen.querySelector("#cook-soup");
+      soup.disabled = kitchen.dataset.water !== "true";
+      soup.title = soup.disabled ? "Fill your can to make soup" : "Uses one water";
     }
     new MutationObserver(paintKitchen).observe(kitchen, { attributes: true, attributeFilter: ["data-fish", "data-picked", "data-water"] });
-    // Holding the dial fans the coals.
-    const bellows = controls.querySelector("#cook-game > button");
-    bellows.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0) return;
-      event.preventDefault();
-      bellows.setPointerCapture(event.pointerId);
-      controls.dataset.hold = "";
-    });
-    for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-      bellows.addEventListener(type, () => delete controls.dataset.hold);
-    }
-    bellows.addEventListener("contextmenu", event => event.preventDefault());
     // F is held to throw farther and to reel, so its button acts as soon as it is pressed.
     const forage = controls.querySelector("[data-action=forage]");
     const helm = controls.querySelector("#helm");
@@ -1422,7 +1412,7 @@
       const work = craft.querySelector("#craft-work"), leave = craft.querySelector("#craft-leave");
       const blooms = [...craft.querySelectorAll(".bloom")];
       const bar = craft.querySelector(".progress i");
-      const NAMES = { crush: "Crush the pollen", warm: "Keep it warm", dust: "Dust the open flowers", done: "" };
+      const NAMES = { crush: "Crush the pollen", warm: "Keep it warm", dust: "Pollinate", done: "Cross result" };
       let stage, scores, started, last, held = false, frame = 0;
       let strikes, heat, inBand, ripe, ripeSince, tries, hits;
       const gauge = () => craft.querySelector(`[data-stage=${stage}] .gauge`);
@@ -1434,7 +1424,7 @@
         craft.querySelector("#craft-step").textContent = NAMES[next];
         bar.style.width = "0";
         work.hidden = next === "dust";
-        work.textContent = { crush: "Strike", warm: "Hold to heat", done: "Done" }[next] ?? "";
+        work.textContent = { crush: "Crush", warm: "Hold to heat", done: "Done" }[next] ?? "";
         if (next === "crush") strikes = [];
         if (next === "warm") { heat = 0.2; inBand = 0; }
         if (next === "dust") { tries = hits = 0; ripe = -1; ripen(); }
@@ -1457,6 +1447,7 @@
         if (tries === 6) return finish(hits / 6);
         ripe = (ripe + 1 + Math.floor(Math.random() * 4)) % 5;
         blooms[ripe].setAttribute("data-ripe", "");
+        blooms.forEach((button, i) => button.setAttribute("aria-label", `Flower ${i + 1}${i === ripe ? ", open" : ""}`));
         ripeSince = performance.now();
         bar.style.width = `${tries / 6 * 100}%`;
       }
@@ -1499,21 +1490,31 @@
       blooms.forEach((bloom, i) => {
         bloom.addEventListener("pointerdown", event => {
           event.preventDefault();
-          bloom.releasePointerCapture(event.pointerId);
+          if (bloom.hasPointerCapture(event.pointerId)) bloom.releasePointerCapture(event.pointerId);
           brush(i);
         });
         // A finger or button held down sweeps from flower to flower.
         bloom.addEventListener("pointerenter", event => { if (event.buttons && i === ripe) brush(i); });
       });
-      leave.addEventListener("click", () => controls.dataset.command = "lab-abandon");
+      leave.addEventListener("click", () => {
+        const paused = performance.now();
+        if (confirm("Abandon this cross and lose both seeds?")) controls.dataset.command = "lab-abandon";
+        const delay = performance.now() - paused;
+        started += delay;
+        ripeSince += delay;
+        last += delay;
+      });
       craft.addEventListener("keydown", event => {
         event.stopPropagation();
-        if (event.code === "Escape" && stage !== "done") leave.click();
+        if (event.code === "Escape" && !event.repeat && stage !== "done") leave.click();
         const digit = /^(?:Digit|Numpad)([1-5])$/.exec(event.code);
         if (digit && !event.repeat) brush(digit[1] - 1);
         if ((event.code === "Space" || event.code === "Enter") && event.target !== leave) {
           event.preventDefault();
-          if (!event.repeat) press();
+          if (!event.repeat) {
+            if (stage === "dust" && blooms.includes(event.target)) brush(blooms.indexOf(event.target));
+            else press();
+          }
         }
       });
       craft.addEventListener("keyup", event => { if (event.code === "Space" || event.code === "Enter") held = false; });
@@ -1536,6 +1537,7 @@
     }
     controls.addEventListener("click", (event) => {
       const button = event.target.closest("button[data-action]");
+      if (button?.matches('#cook-tend[aria-disabled="true"]')) return;
       if (!button || ((button === forage || button === fishGame) && event.detail > 0)) return;
       if (settings.contains(button)) settings.hidden = true;
       controls.dataset.command = button.dataset.action;
