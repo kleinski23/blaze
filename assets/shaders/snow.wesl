@@ -35,7 +35,7 @@ fn vertex(in: Vertex) -> VertexOutput {
     // Sunk a little below the ground, so that a thin or bare spot shows none. A print never
     // goes under the ground itself, which would show through it as if nothing had trodden.
     let lying = depth.x * in.cover.x;
-    let left = max(lying * (1.0 - 0.6 * pressed(world.xz)), min(lying, 0.05));
+    let left = max(lying * (1.0 - 0.8 * pressed(world.xz)), min(lying, 0.05));
     world.y += left - 0.025;
     var out: VertexOutput;
     out.position = position_world_to_clip(world);
@@ -60,10 +60,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pressed(at + vec2<f32>(step, 0.0)) - pressed(at - vec2<f32>(step, 0.0)),
         pressed(at + vec2<f32>(0.0, step)) - pressed(at - vec2<f32>(0.0, step)),
     ) * min(depth.x * 5.0, 1.0);
-    pbr_input.N = normalize(pbr_input.N + vec3<f32>(lean.x, 0.0, lean.y) * 1.2);
+    pbr_input.N = normalize(pbr_input.N + vec3<f32>(lean.x, 0.0, lean.y) * 2.0);
+    // The lip of a print keeps a pale edge, so it reads by night as well as by day.
+    let lip = clamp(length(lean) * 3.0, 0.0, 1.0) * (1.0 - here);
     // Blue gathers in the hollows.
     pbr_input.material.base_color = vec4<f32>(
-        pbr_input.material.base_color.rgb * mix(vec3<f32>(1.0), vec3<f32>(0.50, 0.59, 0.80), here),
+        pbr_input.material.base_color.rgb * mix(vec3<f32>(1.0), vec3<f32>(0.34, 0.43, 0.72), here) * (1.0 + 0.35 * lip),
         pbr_input.material.base_color.a,
     );
     var out: FragmentOutput;

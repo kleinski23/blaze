@@ -33,10 +33,10 @@ const DEEPEST: f32 = 0.14;
 /// Seconds of snowfall to reach it, and seconds to melt away.
 const PILING: f32 = 180.0;
 const MELTING: f32 = 25.0;
-/// How often fresh snow settles into the marks, and by how much: a print lasts a minute and
-/// a half.
+/// How often fresh snow settles into the marks, and by how much: a print lasts about
+/// two and a half minutes.
 const SETTLING: f32 = 1.8;
-const SETTLES: u8 = 5;
+const SETTLES: u8 = 3;
 /// How many sheets are built a frame, so that the first fall does not stall the game.
 const BUILDS: usize = 16;
 /// Quads along each side of a chunk, a quarter of a metre each.
