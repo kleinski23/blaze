@@ -225,7 +225,7 @@ impl Farm {
                     ),
                     chopping: matches!(
                         self.plots[bed].obstacle,
-                        Some(Obstacle::Tree | Obstacle::Stump | Obstacle::Log)
+                        Some(Obstacle::Tree | Obstacle::Trunk | Obstacle::Stump | Obstacle::Log)
                     ),
                     stand,
                     elapsed: None,

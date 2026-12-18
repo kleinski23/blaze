@@ -72,14 +72,16 @@ pub(crate) struct Burst {
 #[derive(Component)]
 pub(crate) struct Felled {
     tree: bool,
+    rock: bool,
     age: f32,
     rest: Option<(Quat, Vec3)>,
 }
 
 impl Felled {
-    pub(super) fn new(tree: bool) -> Self {
+    pub(super) fn new(kind: Obstacle) -> Self {
         Self {
-            tree,
+            tree: kind == Obstacle::Tree,
+            rock: kind == Obstacle::Rock,
             age: 0.0,
             rest: None,
         }
@@ -98,11 +100,20 @@ pub(crate) fn topple(
         felled.age += time.delta_secs();
         let (fall, fade) = if felled.tree {
             ((felled.age / 0.9).min(1.0), (felled.age - 1.0) / 0.3)
+        } else if felled.rock {
+            (0.0, felled.age / 0.4)
         } else {
             (0.0, felled.age / 0.25)
         };
         if fade >= 1.0 {
             commands.entity(entity).despawn();
+            continue;
+        }
+        if felled.rock {
+            // Cracks apart: a hard jolt, then it slumps and sinks into the ground.
+            let jolt = (felled.age * 60.0).sin() * 0.05 * (1.0 - fade);
+            transform.rotation = Quat::from_rotation_z(jolt) * turn;
+            transform.scale = scale * Vec3::new(1.0 + 0.25 * fade, 1.0 - fade, 1.0 + 0.25 * fade);
             continue;
         }
         // Slow to give way, then fast.
@@ -670,12 +681,13 @@ pub(crate) fn burst(
     let soil = &flecks.soil;
     if let Some(kind) = cleared {
         let chips = match kind {
-            Obstacle::Tree | Obstacle::Stump | Obstacle::Log => &flecks.wood,
+            Obstacle::Tree | Obstacle::Trunk | Obstacle::Stump | Obstacle::Log => &flecks.wood,
             Obstacle::Rock => &flecks.stone,
             Obstacle::Weeds | Obstacle::TallGrass | Obstacle::Thicket => &flecks.leaf,
         };
         let from = ground + Vec3::Y * 0.2;
-        spray(&mut commands, &flecks, chips, from, 24, 2.4, 1.6, 0.095);
+        let count = if kind == Obstacle::Rock { 44 } else { 24 };
+        spray(&mut commands, &flecks, chips, from, count, 2.8, 1.9, 0.11);
     }
     match tool {
         Tool::Hoe => spray(&mut commands, &flecks, soil, ground, 18, 1.5, 0.8, 0.075),
