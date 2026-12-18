@@ -249,13 +249,13 @@ fn course(paving: &mut Paving, at: Vec2, ahead: Vec2, key: u32) {
     // Both verges: an edging stone, grit, or grass creeping over.
     for (n, sign) in [(20, -1.0), (21, 1.0)] {
         let key = key.wrapping_mul(31).wrapping_add(n);
-        let edge = at + across * sign * (0.44 + random(key, 1) * 0.1);
+        let edge = at + across * sign * (0.41 + random(key, 1) * 0.19);
         // Where another path crosses, the way stays open.
         if paths::distance(edge) < 0.34 {
             continue;
         }
         let what = random(key, 2);
-        if what < 0.36 {
+        if what < 0.43 {
             let radius = Vec2::new(0.07 + random(key, 3) * 0.07, 0.06 + random(key, 4) * 0.035);
             let color = pick(&STONES, random(key, 5), random(key, 6));
             paving.lay(
@@ -266,7 +266,7 @@ fn course(paving: &mut Paving, at: Vec2, ahead: Vec2, key: u32) {
                 color,
                 key,
             );
-        } else if what < 0.66 {
+        } else if what < 0.80 {
             paving.tuft(edge, key);
         }
         if random(key, 14) < 0.14 {

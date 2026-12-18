@@ -123,7 +123,8 @@ impl<'a> Field<'a> {
         // Painted turf grows over the lane and swept ground it covers.
         let turf = tile.is_some_and(Tile::is_turf);
         let worn = if turf { 0.0 } else { worn };
-        if tile.is_some_and(|tile| !tile.is_turf())
+        let verge = tile == Some(Tile::CrazyPaving);
+        if tile.is_some_and(|tile| !tile.is_turf() && !verge)
             || worn >= 1.0
             // A ragged edge where the turf gives way to the beach.
             || past_coast(at.x, at.y) - 6.0 * sculpt::dry(at) > -0.95 + (mottle(at.x * 2.3, at.y * 2.3) - 0.5) * 0.5
@@ -151,6 +152,22 @@ impl<'a> Field<'a> {
         {
             return 0.0;
         }
+        // Short, uneven clumps can root just inside exposed flagstone edges.
+        let fringe = if verge {
+            let patch = mottle(at.x * 3.4, at.y * 3.4);
+            let reach = 0.05 + 0.14 * patch;
+            if !farm::grid::SIDES.iter().any(|&side| {
+                self.cleared
+                    .painted
+                    .at(at + side * reach)
+                    .is_none_or(Tile::is_turf)
+            }) {
+                return 0.0;
+            }
+            0.45 + 0.45 * patch
+        } else {
+            1.0
+        };
         // Short, dense turf meets the soil instead of a bare ring around every bed.
         let edge = if self.cleared.beds.is_empty() {
             f32::INFINITY
@@ -159,7 +176,7 @@ impl<'a> Field<'a> {
         };
         let border = ((edge - 0.025) / 0.55).clamp(0.0, 1.0);
         let border = border * border * (3.0 - 2.0 * border);
-        border * (1.0 - worn).powi(2)
+        fringe * border * (1.0 - worn).powi(2)
     }
 
     #[cfg(test)]
@@ -283,10 +300,10 @@ impl Blades {
         };
         // Broad swathes run sun-bleached and straw, others deep and blue-green.
         let swathe = mottle(at.x * 0.23 + 19.0, at.y * 0.23) - 0.5;
-        let root = shade(0.70, -0.05);
-        let middle = shade(1.14 + swathe * 0.22, dry * 0.10 + swathe * 0.20 - 0.06);
+        let root = shade(0.82, -0.05);
+        let middle = shade(1.13 + swathe * 0.38, dry * 0.10 + swathe * 0.20 - 0.06);
         let tip = shade(
-            1.32 + swathe * 0.25 + 0.18 * random(5.0),
+            1.30 + swathe * 0.42 + 0.10 * random(5.0),
             dry * 0.30 + swathe * 0.34 - 0.04,
         );
         let base = height(at.x, at.y);
@@ -294,8 +311,8 @@ impl Blades {
             let b = blade as f32;
             let way = Vec2::from_angle(b * 2.4 + random(6.0) * 6.3 + random(7.0 + b) * 0.8);
             let long = tall * (0.65 + 0.55 * random(12.0 + b));
-            let wide = way.perp() * (0.005 + long * 0.018) * (tall / 0.2).min(1.0) * fullness;
-            let foot = at + way * long * random(28.0 + b) * 0.15;
+            let wide = way.perp() * (0.006 + long * 0.021) * (tall / 0.2).min(1.0) * fullness;
+            let foot = at + way * long * random(28.0 + b) * 0.23;
             let bend = foot + way * long * 0.22;
             let end = foot + way * long * 0.46;
             let up = |p: Vec2, y: f32| Vec3::new(p.x, base + y, p.y);
@@ -677,6 +694,32 @@ mod tests {
     }
 
     #[test]
+    fn grass_reaches_the_open_verge_but_not_the_path_centre() {
+        let cleared = Cleared {
+            painted: serde_json::from_str(r#"[[-10,4,"CrazyPaving"],[-9,4,"CrazyPaving"]]"#)
+                .unwrap(),
+            ..default()
+        };
+        let field = field(&cleared);
+        let at = farm::PLOT_ORIGIN + farm::grid::center(IVec2::new(-10, 4));
+        let offset = Vec2::X * (farm::grid::WIDTH * 0.5 - 0.02);
+        assert!(field.growth_with_wear(at - offset, 0.0) > 0.0);
+        assert_eq!(field.growth_with_wear(at, 0.0), 0.0);
+        assert_eq!(field.growth_with_wear(at + offset, 0.0), 0.0);
+    }
+
+    #[test]
+    fn cloud_cover_changes_without_disturbing_wet_grass_or_snow() {
+        let mut materials = Assets::<Meadow>::default();
+        let handle = materials.add(Meadow::default());
+        soak(&mut materials, 0.2, 0.5, 0.75);
+        soak(&mut materials, 0.2, 0.5, 0.0);
+        let breeze = &materials.get(&handle).unwrap().extension;
+        assert_eq!(breeze.stir.w, 0.2);
+        assert_eq!(breeze.snow.xy(), Vec2::new(0.5, 0.0));
+    }
+
+    #[test]
     fn open_meadow_has_continuous_dense_cover() {
         let cleared = Cleared::default();
         let mesh = field(&cleared).mesh(Vec2::new(-12.0, 10.0)).unwrap();
@@ -693,7 +736,7 @@ mod tests {
         for blade in blades.positions.as_chunks::<5>().0 {
             let points: Vec<Vec3> = blade.iter().copied().map(Vec3::from_array).collect();
             let width = points[0].distance(points[1]);
-            assert!(width < 0.025);
+            assert!((0.021..0.025).contains(&width));
             assert!(points[2].distance(points[3]) < width);
             assert!(points[4].y - points[0].y > width * 10.0);
         }
