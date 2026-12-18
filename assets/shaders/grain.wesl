@@ -1,3 +1,4 @@
+import package::shaders::cloud::cloud_mask;
 // A hand-painted surface grain laid over the standard material, fixed in world space so it
 // stays the same size on every prop and never crawls with the camera.
 import bevy_pbr::render::{
@@ -50,13 +51,6 @@ fn noise(p: vec3<f32>) -> f32 {
         s.y,
     );
     return mix(low, high, s.z);
-}
-
-// Where a drifting cloud's shadow falls on the ground, 0 to 1. The clouds travel with the wind.
-fn cloud_mask(ground: vec2<f32>, time: f32) -> f32 {
-    let q = (ground - vec2<f32>(time * 0.55, time * 0.21)) * 0.055;
-    let cover = noise(vec3<f32>(q.x, 3.7, q.y)) * 0.65 + noise(vec3<f32>(q.x * 2.3, 8.1, q.y * 2.3)) * 0.35;
-    return smoothstep(0.46, 0.70, cover);
 }
 
 // Interleaved gradient noise: a steady, even dither for fading a surface out pixel by pixel.
