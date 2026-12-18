@@ -1,0 +1,92 @@
+name: Publish web build
+
+# Manual on purpose: a release build takes a long time and the result goes to a public address.
+# The site holds both renderers. WebGL 2 loads by default; add ?renderer=webgpu to the address to try WebGPU.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  # Must match the wasm-bindgen version locked in Cargo.lock.
+  WASM_BINDGEN: 0.2.130
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - renderer: webgl2
+            flags: ''
+            # The whole site: page, assets and the WebGL 2 build.
+            artifact: target/web
+          - renderer: webgpu
+            flags: -WebGpu
+            artifact: target/web/pkg-gpu
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.renderer }}
+
+      - name: Cache wasm-bindgen
+        id: bindgen
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-${{ env.WASM_BINDGEN }}
+
+      - name: Install wasm-bindgen
+        if: steps.bindgen.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version ${{ env.WASM_BINDGEN }} --locked
+
+      - name: Build
+        shell: pwsh
+        run: ./scripts/build-web.ps1 ${{ matrix.flags }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.renderer }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error
+          compression-level: 0
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: webgl2
+          path: site
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: webgpu
+          path: site/pkg-gpu
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

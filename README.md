@@ -160,6 +160,8 @@ pwsh -File scripts/build-web.ps1
 python -m http.server 8000 --bind 127.0.0.1 --directory target/web
 ```
 
+Add `-WebGpu` to the build script for a WebGPU build in `target/web-gpu`. Setting up on a Mac: [Mac setup](doc/mac-setup.md).
+
 Open [the local farm](http://127.0.0.1:8000) in a browser with WebGL 2. Click the farm or press Tab to focus it. The browser also provides buttons for the tools and farm actions.
 
 On Windows, run `Orchard Farm Workspace.cmd` or `pwsh -File scripts/start-workspace.ps1` to open the desktop workspace. The launcher uses Node.js 22.12 or newer with npm and Python, installs the pinned desktop dependencies on first use, and serves the workspace on port 8037. It rebuilds the web game when the source, Cargo manifest, lockfile or game HTML is newer than the WebAssembly build.

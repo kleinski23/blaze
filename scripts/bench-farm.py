@@ -440,7 +440,7 @@ def main():
     parser.add_argument("--web-dir", type=Path, help="Folder holding the build, default target/web")
     parser.add_argument(
         "--webgpu", action="store_true",
-        help="The build draws through WebGPU: report frame times only, as the draw probe hooks WebGL",
+        help="Run the WebGPU build (scripts/build-web.ps1 -WebGpu): frame times only, as the draw probe hooks WebGL",
     )
     parser.add_argument("--runs", type=int, default=3, help="Fresh-browser passes or startup pairs")
     parser.add_argument("--seconds", type=int, default=10, help="Length of each sample")
@@ -456,14 +456,17 @@ def main():
     if (args.cpu_profile or args.pipeline_profile) and not args.startup:
         parser.error("Profiling options require --startup.")
     directory = args.web_dir or Path(__file__).resolve().parents[1] / "target" / "web"
-    if not (directory / "pkg" / "bevy_horde_bg.wasm").is_file():
-        parser.error("Build target/web with scripts/build-web.ps1 first, or pass --web-dir.")
+    package = "pkg-gpu" if args.webgpu else "pkg"
+    if not (directory / package / "bevy_horde_bg.wasm").is_file():
+        parser.error(f"Build {package} with scripts/build-web.ps1{' -WebGpu' if args.webgpu else ''} first, or pass --web-dir.")
     with BenchmarkServer(
         ("127.0.0.1", 0), partial(QuietHandler, directory=directory)
     ) as server, sync_playwright() as playwright:
         Thread(target=server.serve_forever, daemon=True).start()
         viewport = {"width": args.width, "height": args.height}
         url = f"http://127.0.0.1:{server.server_port}/?dev&stats"
+        if args.webgpu:
+            url += "&renderer=webgpu"
         if args.pipeline_profile:
             url += "&pipeline-stats"
         try:
