@@ -14,7 +14,7 @@ const SAVE_CHANGED: &str =
     "The saved farm changed in another window. Refresh or reopen to load it.";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct Snapshot {
+pub(super) struct Snapshot {
     version: u32,
     day: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -160,7 +160,7 @@ fn every_bed<'de, D: Deserializer<'de>>(deserializer: D) -> Result<[Plot; BEDS],
 }
 
 impl Snapshot {
-    fn capture(farm: &Farm) -> Self {
+    pub(super) fn capture(farm: &Farm) -> Self {
         Self {
             version: VERSION,
             day: farm.day,
@@ -181,7 +181,7 @@ impl Snapshot {
             paint: farm.paint.clone(),
             sculpt: farm.sculpt.clone(),
             pipes: farm.pipes.clone(),
-            houses: farm.houses.clone(),
+            houses: farm.kept_houses(),
             trees_planted: true,
             gate_placed: true,
             port_moved: true,
@@ -216,7 +216,7 @@ impl Snapshot {
         }
     }
 
-    fn restore(self, farm: &mut Farm) {
+    pub(super) fn restore(self, farm: &mut Farm) {
         farm.day = self.day;
         farm.recap_day = self.recap_day;
         farm.plots = self.plots;
@@ -238,7 +238,7 @@ impl Snapshot {
             !super::terraform::by_the_piers(super::PLOT_ORIGIN + super::grid::center(cell))
         });
         farm.pipes = self.pipes.clamped();
-        farm.houses = self.houses;
+        farm.houses = self.houses.clamped();
         if !self.square_grid {
             farm.join_upright_fences();
         }
@@ -292,7 +292,7 @@ impl Snapshot {
         farm.joints = self.joints;
     }
 
-    fn decode(value: &str) -> Option<Self> {
+    pub(super) fn decode(value: &str) -> Option<Self> {
         if value.len() > MAX_BYTES {
             return None;
         }
