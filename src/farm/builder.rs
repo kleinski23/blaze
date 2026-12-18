@@ -29,7 +29,7 @@ pub(super) enum Choice {
     /// A floor, wall, window, door or roof in one material.
     Style(house::Style),
     /// Raises the building piece pressed to its next material.
-    Upgrade,
+    Raise,
     /// The trash, held while working on the pipes.
     PipeLift,
     /// Takes down whatever is pressed.
@@ -62,7 +62,7 @@ impl Choice {
                                     .map(Self::Style)
                                     .or_else(|| {
                                         (after == house::Style::all().count() + 1)
-                                            .then_some(Self::Upgrade)
+                                            .then_some(Self::Raise)
                                     }),
                             })
                     })
@@ -98,7 +98,7 @@ impl Choice {
                     .position(|other| other == style)
                     .map(|at| after + at)
             }
-            Self::Upgrade => Some(Self::Pipe.index()? + 1 + house::Style::all().count()),
+            Self::Raise => Some(Self::Pipe.index()? + 1 + house::Style::all().count()),
             Self::PipeLift | Self::Clear | Self::Select => None,
         }
     }
@@ -115,7 +115,7 @@ impl Choice {
             Self::Shape(shape) => shape.name().to_owned(),
             Self::Pipe => "Water pipe".to_owned(),
             Self::Style(style) => style.name().to_owned(),
-            Self::Upgrade => "Upgrade".to_owned(),
+            Self::Raise => "Upgrade".to_owned(),
             Self::PipeLift => "Remove pipe".to_owned(),
             Self::Clear => "Remove".to_owned(),
             Self::Select => "Select".to_owned(),
@@ -136,7 +136,7 @@ impl Choice {
             Self::Shape(shape) => shape.picture(),
             Self::Pipe => "water-pipe",
             Self::Style(style) => style.picture(),
-            Self::Upgrade => "house-upgrade",
+            Self::Raise => "house-upgrade",
             Self::PipeLift | Self::Clear | Self::Select => "",
         }
     }
@@ -146,7 +146,7 @@ impl Choice {
             Self::Kit(kit) => kit == Kit::Fence,
             Self::Decor(item) => item.joins(),
             Self::Tile(_) | Self::Shape(_) | Self::Pipe => false,
-            Self::Style(_) | Self::Upgrade => false,
+            Self::Style(_) | Self::Raise => false,
             Self::PipeLift | Self::Clear | Self::Select => false,
         }
     }
@@ -235,7 +235,7 @@ impl Build {
 
     /// The hexes letting go now would build on.
     fn plan(self) -> Vec<IVec2> {
-        let house = matches!(self.choice, Choice::Style(_) | Choice::Upgrade);
+        let house = matches!(self.choice, Choice::Style(_) | Choice::Raise);
         if self.road.is_some() || house {
             return Vec::new();
         }
@@ -669,7 +669,7 @@ impl Farm {
                 Choice::Pipe => self.pipes.takes(cell) || self.pipes.has(cell),
                 Choice::PipeLift => self.pipes.has(cell),
                 Choice::Select => true,
-                Choice::Style(_) | Choice::Upgrade => false,
+                Choice::Style(_) | Choice::Raise => false,
             })
             .collect()
     }
@@ -836,7 +836,7 @@ impl Farm {
                 Choice::PipeLift => {
                     self.lift_pipe(cell);
                 }
-                Choice::Select | Choice::Style(_) | Choice::Upgrade => (),
+                Choice::Select | Choice::Style(_) | Choice::Raise => (),
             }
         }
     }
@@ -911,7 +911,7 @@ impl Farm {
             }
             return;
         }
-        if matches!(build.choice, Choice::Style(_) | Choice::Upgrade) {
+        if matches!(build.choice, Choice::Style(_) | Choice::Raise) {
             self.piece_input(build, keys, command, pointer, farmer);
             return;
         }
@@ -1348,7 +1348,7 @@ impl Farm {
                 let fits = self.piece_fits(style, square, edge, Vec2::INFINITY);
                 (sections, fits && self.afford(&after).is_ok())
             }
-            Choice::Upgrade => {
+            Choice::Raise => {
                 let found = build.aim?;
                 let mut after = self.houses.clone();
                 let better = after.upgrade(found) && self.afford(&after).is_ok();
@@ -1630,7 +1630,7 @@ pub(crate) fn preview(
                 | Choice::Shape(_)
                 | Choice::Pipe
                 | Choice::Style(_)
-                | Choice::Upgrade
+                | Choice::Raise
                 | Choice::PipeLift
                 | Choice::Clear
                 | Choice::Select => break,
@@ -1773,7 +1773,7 @@ fn catalogue() -> Vec<(String, String, &'static str, u32, &'static str)> {
                 Choice::Shape(shape) => (shape.name(), 0),
                 Choice::Pipe => ("Water pipe", 0),
                 Choice::Style(style) => (style.name(), 0),
-                Choice::Upgrade => ("Upgrade", 0),
+                Choice::Raise => ("Upgrade", 0),
                 Choice::PipeLift | Choice::Clear | Choice::Select => return None,
             };
             if matches!(choice, Choice::Decor(item) if item.retired()) {
@@ -1793,7 +1793,7 @@ fn catalogue() -> Vec<(String, String, &'static str, u32, &'static str)> {
                 Choice::Tile(_) => "ground",
                 Choice::Shape(_) => "land",
                 Choice::Pipe => "water",
-                Choice::Style(_) | Choice::Upgrade => "house",
+                Choice::Style(_) | Choice::Raise => "house",
                 _ => "false",
             };
             let name = match choice {
