@@ -10,12 +10,12 @@ use crate::farm::{Painted, Sites, coast, dock_at, harbour, in_field, pond};
 const COURSE: f32 = 0.34;
 
 const STONES: [[f32; 3]; 6] = [
-    [0.60, 0.56, 0.48],
-    [0.56, 0.53, 0.47],
-    [0.64, 0.59, 0.50],
-    [0.53, 0.51, 0.46],
-    [0.59, 0.54, 0.46],
-    [0.58, 0.56, 0.48],
+    [0.58, 0.56, 0.62],
+    [0.62, 0.60, 0.66],
+    [0.55, 0.54, 0.60],
+    [0.66, 0.62, 0.64],
+    [0.60, 0.58, 0.57],
+    [0.52, 0.52, 0.58],
 ];
 const GRAVEL: [[f32; 3]; 3] = [[0.58, 0.50, 0.39], [0.44, 0.39, 0.32], [0.70, 0.62, 0.49]];
 const GRASS: [[f32; 3]; 3] = [[0.36, 0.48, 0.22], [0.47, 0.56, 0.25], [0.29, 0.41, 0.20]];
@@ -215,19 +215,27 @@ fn course(paving: &mut Paving, at: Vec2, ahead: Vec2, key: u32) {
         paving.lay(at, radius, turn, high, color, key);
     };
     match laid(at) {
-        Laid::Flags => {
-            if roll(0) < 0.34 {
-                let radius = Vec2::new(0.19, 0.26 + roll(1) * 0.06);
-                put(paving, 0, (roll(2) - 0.5) * 0.14, radius, 0.046);
+        Laid::Flags | Laid::Trail => {
+            // Big irregular flagstones laid tight, each course staggered on the last,
+            // with a stone now and then missing so the edge stays ragged.
+            let stagger = key.is_multiple_of(2);
+            let (count, first, step) = if stagger {
+                (3, -0.3, 0.3)
             } else {
-                let split = (roll(1) - 0.5) * 0.16;
-                for (n, side, wide) in [
-                    (0, split - 0.19, 0.19 + split * 0.6),
-                    (1, split + 0.19, 0.19 - split * 0.6),
-                ] {
-                    let radius = Vec2::new(0.15 + roll(3 + n) * 0.05, wide);
-                    put(paving, n, side, radius, 0.036 + roll(5 + n) * 0.024);
+                (2, -0.15, 0.3)
+            };
+            let missing = if matches!(laid(at), Laid::Flags) {
+                0.04
+            } else {
+                0.16
+            };
+            for n in 0..count {
+                if roll(30 + n) < missing {
+                    continue;
                 }
+                let radius = Vec2::new(0.15 + roll(n) * 0.06, 0.15 + roll(8 + n) * 0.05);
+                let side = first + step * n as f32 + (roll(16 + n) - 0.5) * 0.04;
+                put(paving, n, side, radius, 0.05 + roll(24 + n) * 0.03);
             }
         }
         Laid::Cobbles => {
@@ -235,24 +243,6 @@ fn course(paving: &mut Paving, at: Vec2, ahead: Vec2, key: u32) {
                 let radius = Vec2::new(0.085 + roll(n) * 0.045, 0.08 + roll(8 + n) * 0.035);
                 let side = (n as f32 - 2.0) * 0.185;
                 put(paving, n, side, radius, 0.045 + roll(16 + n) * 0.032);
-            }
-        }
-        Laid::Trail => {
-            if roll(0) < 0.42 {
-                let radius = Vec2::new(0.10 + roll(1) * 0.07, 0.09 + roll(2) * 0.08);
-                put(
-                    paving,
-                    0,
-                    (roll(3) - 0.5) * 0.36,
-                    radius,
-                    0.032 + roll(4) * 0.034,
-                );
-            }
-            for n in 1..4 {
-                if roll(8 + n) < 0.55 {
-                    let radius = Vec2::splat(0.045 + roll(12 + n) * 0.045);
-                    put(paving, n, (roll(16 + n) - 0.5) * 0.8, radius, 0.038);
-                }
             }
         }
     }
