@@ -26,7 +26,7 @@ impl Obstacle {
     pub(super) fn swings(self) -> usize {
         match self {
             Self::Tree | Self::Rock => 3,
-            Self::Log | Self::Stump => 2,
+            Self::Log | Self::Trunk | Self::Stump => 2,
             Self::Weeds | Self::TallGrass | Self::Thicket => 1,
         }
     }
