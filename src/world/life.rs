@@ -20,6 +20,7 @@ pub(crate) struct Sway {
     /// How far it leans out of the way.
     give: f32,
     shake: f32,
+    bend: Vec3,
 }
 
 impl Sway {
@@ -32,11 +33,12 @@ impl Sway {
             breeze,
             give,
             shake: 0.0,
+            bend: Vec3::ZERO,
         }
     }
 
     pub(crate) fn tree(foot: Vec3, phase: f32) -> Self {
-        Self::new(foot, phase, 0.75, 0.012, 0.025)
+        Self::new(foot, phase, 1.12, 0.012, 0.025)
     }
 
     pub(crate) fn plant(foot: Vec3, phase: f32) -> Self {
@@ -65,9 +67,11 @@ pub(crate) fn rustle(
         let mut away = Vec3::ZERO;
         if let Some(walker) = walker {
             let from = (sway.foot - walker).with_y(0.0);
-            if from.length() < sway.reach {
-                away = from.normalize_or_zero();
-                sway.shake = 1.0;
+            let distance = from.length();
+            if distance < sway.reach {
+                let contact = (1.0 - distance / sway.reach).sqrt();
+                away = from.normalize_or_zero() * contact;
+                sway.shake = sway.shake.max(contact);
             }
         }
         sway.shake *= settle;
@@ -77,14 +81,31 @@ pub(crate) fn rustle(
         let breeze = sway.breeze * (now * 1.3 + sway.phase).sin();
         let tremble = sway.shake * sway.give * 0.5 * (now * 13.0 + sway.phase).sin();
         // Tip the top away from whoever is pushing through.
-        let axis = Vec3::Y.cross(away).try_normalize().unwrap_or(Vec3::X);
-        let lean = if away == Vec3::ZERO {
-            0.0
-        } else {
-            sway.give * sway.shake
+        sway.bend = sway
+            .bend
+            .lerp(away, 1.0 - (-10.0 * time.delta_secs()).exp());
+        transform.rotation = Quat::from_scaled_axis(Vec3::Y.cross(sway.bend) * sway.give)
+            * Quat::from_rotation_z(breeze + tremble)
+            * rest;
+    }
+}
+
+pub(crate) fn flutter_tips(
+    time: Res<Time>,
+    plants: Query<&Sway>,
+    mut tips: Query<(&ChildOf, &crate::canopy::Tips, &mut Transform)>,
+) {
+    for (parent, tips, mut transform) in &mut tips {
+        let now = time.elapsed_secs() - tips.0;
+        let Ok(sway) = plants.get(parent.parent()) else {
+            continue;
         };
+        let gust = now * 2.1 + sway.foot.x * 0.47 + sway.foot.z * 0.31;
+        let flutter = (now * 5.3 + sway.phase).sin();
+        let shake = sway.shake * (now * 13.0 + sway.phase - 0.8).sin();
         transform.rotation =
-            Quat::from_axis_angle(axis, lean) * Quat::from_rotation_z(breeze + tremble) * rest;
+            Quat::from_rotation_z(0.005 * gust.sin() + 0.002 * flutter + 0.012 * shake)
+                * Quat::from_rotation_y(0.009 * gust.cos() + 0.018 * shake);
     }
 }
 
@@ -360,6 +381,41 @@ mod tests {
     use super::*;
     use bevy::ecs::system::RunSystemOnce;
     use std::time::Duration;
+
+    #[test]
+    fn picking_fruit_moves_the_tips_then_returns_them_to_the_breeze() {
+        let mut world = World::new();
+        let mut time = Time::<()>::default();
+        time.advance_by(Duration::from_millis(50));
+        world.insert_resource(time);
+        let tree = world
+            .spawn((Sway::tree(Vec3::ZERO, 0.5), Transform::default()))
+            .id();
+        let tips = [0.0, 0.14].map(|delay| {
+            world
+                .spawn((
+                    crate::canopy::Tips(delay),
+                    ChildOf(tree),
+                    Transform::default(),
+                ))
+                .id()
+        });
+        let rotations =
+            |world: &World| tips.map(|entity| world.get::<Transform>(entity).unwrap().rotation);
+        world.run_system_once(flutter_tips).unwrap();
+        let breeze = rotations(&world);
+        assert_ne!(breeze[0], breeze[1]);
+        world.get_mut::<Sway>(tree).unwrap().shake();
+        world.run_system_once(flutter_tips).unwrap();
+        for (shaken, rest) in rotations(&world).into_iter().zip(breeze) {
+            assert_ne!(shaken, rest);
+        }
+        for _ in 0..40 {
+            world.run_system_once(rustle).unwrap();
+        }
+        world.run_system_once(flutter_tips).unwrap();
+        assert_eq!(rotations(&world), breeze);
+    }
 
     #[test]
     fn a_butterfly_flies_off_and_drifts_back_later() {
