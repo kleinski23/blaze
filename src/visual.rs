@@ -114,7 +114,11 @@ pub(crate) fn scene(
     let path = path.into();
     let seat = path.path().to_str().and_then(Seat::of_model);
     let house = path.path().to_str().is_some_and(is_house);
-    let mut model = commands.spawn((WorldAssetRoot(assets.load(path)), transform));
+    let mut model = if let Some(tree) = crate::canopy::Tree::model(path.path()) {
+        commands.spawn((tree, transform, Visibility::default()))
+    } else {
+        commands.spawn((WorldAssetRoot(assets.load(path)), transform))
+    };
     if house {
         model.insert(Tall);
     }
