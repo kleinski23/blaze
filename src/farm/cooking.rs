@@ -1,5 +1,4 @@
-//! Cooking at the campfire: a fish over the grill, or in the soup pot. Hold to fan the coals,
-//! let go to ease them, and keep the heat in the good band until it is done.
+//! Campfire cooking. Turn or stir once, then serve. Missed steps finish automatically.
 
 use bevy::{gltf::GltfAssetLabel, light::NotShadowCaster, prelude::*};
 
@@ -13,14 +12,12 @@ use crate::{
 const REACH: f32 = 2.6;
 /// Where the cook stands, behind the pit so the grill and pot stay in view.
 pub(super) const COOK_AT: Vec2 = Vec2::new(0.65, -1.2);
-/// Seconds of good heat that cook a dish through.
-const COOK: f32 = 8.0;
+const WARM_UP: f32 = 1.5;
+const STEP_TIMEOUT: f32 = WARM_UP + 5.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub(crate) enum Method {
-    /// The coals answer at once, and dripping fat flares them.
     Grill,
-    /// The pot is slow to warm and slow to cool, and its good heat drifts.
     Soup,
 }
 
@@ -29,6 +26,8 @@ pub(crate) enum Order {
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     Pick(usize),
     Start(Method),
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    Tend,
     Close,
 }
 
@@ -36,13 +35,11 @@ pub(crate) enum Order {
 pub(super) struct Cook {
     pub(super) method: Method,
     pub(super) species: usize,
-    pub(super) heat: f32,
     pub(super) done: f32,
-    /// Fills while it is too hot; full is burnt.
-    pub(super) scorch: f32,
-    /// Seconds spent cooking, and how many of them in the good band.
+    stage: u8,
     elapsed: f32,
-    good: f32,
+    held: bool,
+    quality: u8,
 }
 
 /// The dish just finished, for its card.
@@ -62,68 +59,39 @@ impl Cook {
         Self {
             method,
             species,
-            heat: 0.4,
             done: 0.0,
-            scorch: 0.0,
+            stage: 0,
             elapsed: 0.0,
-            good: 0.0,
+            held: false,
+            quality: 0,
         }
     }
 
-    /// The good band of heat, low and high.
-    pub(super) fn band(&self) -> (f32, f32) {
-        match self.method {
-            Method::Grill => (0.45, 0.75),
-            Method::Soup => {
-                let middle = 0.56 + 0.12 * (self.elapsed * 0.7).sin();
-                (middle - 0.14, middle + 0.14)
-            }
+    fn ready(&self) -> bool {
+        self.elapsed >= WARM_UP
+    }
+
+    fn prompt(&self) -> &'static str {
+        match (self.stage, self.method, self.ready()) {
+            (_, Method::Grill, false) => "Grilling",
+            (_, Method::Soup, false) => "Simmering",
+            (0, Method::Grill, true) => "Flip",
+            (0, Method::Soup, true) => "Stir",
+            _ => "Serve",
         }
     }
 
-    /// Fat drips and the grill flares for a moment, every few seconds.
-    pub(super) fn flaring(&self) -> bool {
-        self.method == Method::Grill && self.elapsed % 3.4 > 2.95
-    }
-
-    fn step(&mut self, dt: f32, fanning: bool) {
+    fn step(&mut self, dt: f32, pressed: bool) {
         self.elapsed += dt;
-        match self.method {
-            Method::Grill => {
-                let flare = if self.flaring() { 0.45 } else { 0.0 };
-                self.heat += (if fanning { 0.45 } else { -0.35 } + flare) * dt;
-            }
-            Method::Soup => {
-                let toward = if fanning { 1.0 } else { 0.0 };
-                self.heat += (toward - self.heat) * 0.6 * dt;
-            }
+        let tended = self.ready() && pressed && !self.held;
+        self.held = pressed;
+        if tended || self.elapsed >= STEP_TIMEOUT {
+            self.quality += u8::from(tended);
+            self.stage += 1;
+            self.elapsed = 0.;
         }
-        self.heat = self.heat.clamp(0.0, 1.0);
-        let (low, high) = self.band();
-        if self.heat > high {
-            self.done += dt / (COOK * 1.6);
-            self.scorch += (self.heat - high) * 1.2 * dt;
-        } else if self.heat >= low {
-            self.done += dt / COOK;
-            self.good += dt;
-        } else {
-            self.done += dt / (COOK * 4.0);
-        }
-    }
-
-    fn finished(&self) -> bool {
-        self.done >= 1.0 || self.scorch >= 1.0
-    }
-
-    pub(super) fn quality(&self) -> u8 {
-        let share = self.good / self.elapsed.max(f32::EPSILON);
-        if self.scorch >= 0.5 || share < 0.35 {
-            0
-        } else if self.scorch < 0.12 && share >= 0.7 {
-            2
-        } else {
-            1
-        }
+        // Start the fish turn exactly when the first step ends.
+        self.done = (f32::from(self.stage) + (self.elapsed / WARM_UP).min(1.)) * 0.5;
     }
 }
 
@@ -186,6 +154,8 @@ impl Farm {
 
     pub(super) fn close_kitchen(&mut self) {
         self.kitchen = false;
+        self.fanning = false;
+        self.message = "";
         self.cooking = None;
     }
 
@@ -213,7 +183,7 @@ impl Farm {
                 self.pantry = species;
                 self.message = "";
             }
-            Order::Pick(_) => (),
+            Order::Pick(_) | Order::Tend => (),
             Order::Start(method) => {
                 if self.fish_held(self.pantry) == 0 {
                     self.message = "Catch a fish first, then cook it here.";
@@ -230,10 +200,20 @@ impl Farm {
 
     /// Cooks on. The fish and water are only used once the dish comes off the fire, so
     /// nothing is lost by walking away or closing the game.
-    pub(super) fn update_cooking(&mut self, dt: f32, fanning: bool, now: f32) -> Option<u8> {
+    pub(super) fn update_cooking(&mut self, dt: f32, pressed: bool, now: f32) -> Option<u8> {
         let mut cook = self.cooking?;
-        cook.step(dt.min(0.1), fanning);
-        if !cook.finished() {
+        cook.step(dt.min(0.1), pressed);
+        self.fanning = cook.stage == 1 && cook.elapsed < 0.45 && cook.quality == 1;
+        if cook.stage < 2 {
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                self.message = match cook.prompt() {
+                    "Flip" => "Space to flip",
+                    "Stir" => "Space to stir",
+                    "Serve" => "Space to serve",
+                    status => status,
+                };
+            }
             self.cooking = Some(cook);
             return None;
         }
@@ -242,11 +222,7 @@ impl Farm {
             self.can = self.can.checked_sub(1)?;
         }
         let raw = self.take_fish(cook.species)?;
-        let quality = if cook.scorch >= 1.0 {
-            0
-        } else {
-            cook.quality()
-        };
+        let quality = cook.quality;
         let coins = worth(cook.method, quality, raw);
         self.waters.meals = self.waters.meals.saturating_add(1);
         self.waters.meals_value = self.waters.meals_value.saturating_add(coins);
@@ -352,12 +328,9 @@ pub(crate) fn serve(
         .with_scale(Vec3::splat(1.35));
     mesh.set_if_neq(Mesh3d(meshes[cook.species].clone()));
     visibility.set_if_neq(Visibility::Inherited);
-    // Browned as it cooks, blackened as it scorches; written in steps to spare uploads.
+    // Quantize browning to avoid a material upload every frame.
     let brown = (cook.done * 10.0).floor() / 10.0;
-    let black = (cook.scorch.min(1.0) * 10.0).floor() / 10.0;
-    let shade = Vec3::ONE
-        .lerp(Vec3::new(0.80, 0.52, 0.26), brown)
-        .lerp(Vec3::splat(0.10), black);
+    let shade = Vec3::ONE.lerp(Vec3::new(0.80, 0.52, 0.26), brown);
     let color = Color::srgb(shade.x, shade.y, shade.z);
     if materials
         .get(&*material)
@@ -368,7 +341,7 @@ pub(crate) fn serve(
     }
 }
 
-/// Feeds the page the fish to pick from, the fire's dial and the dish card.
+/// Feeds the page the fish to pick from, the fire's panel and the dish card.
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn kitchen_hud(
     farm: Res<Farm>,
@@ -415,47 +388,34 @@ pub(crate) fn kitchen_hud(
             if farm.can > 0 { "true" } else { "false" },
         );
     }
-    if let Some(dial) = find("cook-game") {
-        show(&dial, farm.cooking.is_some());
+    if let Some(panel) = find("cook-game") {
+        show(&panel, farm.cooking.is_some());
         if let Some(cook) = farm.cooking {
-            let (low, high) = cook.band();
-            let word = if cook.flaring() {
-                "Flare!"
-            } else if cook.heat > high {
-                "Ease off"
-            } else if cook.heat < low {
-                "Hold to fan"
-            } else {
-                "Just right"
-            };
-            let state = if cook.heat > high {
-                "hot"
-            } else if cook.heat < low {
-                "cold"
-            } else {
-                "good"
-            };
-            let percent = |value: f32| format!("{:.2}", value.clamp(0.0, 1.0));
-            set(&dial, "data-state", state);
+            let word = cook.prompt();
             set(
-                &dial,
+                &panel,
+                "data-ready",
+                if cook.ready() { "true" } else { "false" },
+            );
+            set(
+                &panel,
+                "data-step",
+                if cook.stage == 0 { "first" } else { "last" },
+            );
+            if let Some(action) = find("cook-tend") {
+                set(
+                    &action,
+                    "aria-disabled",
+                    if cook.ready() { "false" } else { "true" },
+                );
+            }
+            set(
+                &panel,
                 "data-method",
                 match cook.method {
                     Method::Grill => "grill",
                     Method::Soup => "soup",
                 },
-            );
-            set(
-                &dial,
-                "style",
-                &format!(
-                    "--heat:{};--low:{};--high:{};--done:{};--scorch:{}",
-                    percent(cook.heat),
-                    percent(low),
-                    percent(high),
-                    percent(cook.done),
-                    percent(cook.scorch)
-                ),
             );
             if let Some(label) = find("cook-state")
                 && label.text_content().as_deref() != Some(word)
@@ -472,6 +432,15 @@ pub(crate) fn kitchen_hud(
     let Some(meal) = meal else {
         return;
     };
+    set(
+        &card,
+        "data-method",
+        if meal.method == Method::Grill {
+            "grill"
+        } else {
+            "soup"
+        },
+    );
     let dish = super::dining::dish_name(meal.method, meal.species);
     let note = ["Charred or thin", "Tasty", "Perfect"][usize::from(meal.quality.min(2))];
     let note = format!("{note} · {} coins", meal.coins);
@@ -498,13 +467,13 @@ mod tests {
         farm
     }
 
-    /// Cooks to the end, fanning whenever `fan` says to.
-    fn cook(farm: &mut Farm, method: Method, fan: impl Fn(&Cook) -> bool) -> u8 {
+    /// Cooks to the end, acting whenever `act` says to.
+    fn cook(farm: &mut Farm, method: Method, act: impl Fn(&Cook) -> bool) -> u8 {
         farm.open_kitchen();
         farm.kitchen_order(Order::Start(method));
         for _ in 0..6000 {
-            let fanning = farm.cooking.is_some_and(|cook| fan(&cook));
-            if let Some(quality) = farm.update_cooking(FRAME, fanning, 0.0) {
+            let pressed = farm.cooking.is_some_and(|cook| act(&cook));
+            if let Some(quality) = farm.update_cooking(FRAME, pressed, 0.0) {
                 return quality;
             }
         }
@@ -512,15 +481,26 @@ mod tests {
     }
 
     fn tended(cook: &Cook) -> bool {
-        let (low, high) = cook.band();
-        // The pot lags, so it is eased early.
-        cook.heat
-            < (low + high) * 0.5
-                + if cook.method == Method::Soup {
-                    0.05
-                } else {
-                    0.0
-                }
+        cook.ready()
+    }
+
+    #[test]
+    fn early_input_does_not_skip_a_step_and_one_missed_step_is_tasty() {
+        for (method, cue) in [(Method::Grill, "Flip"), (Method::Soup, "Stir")] {
+            let mut dish = Cook::new(method, 0);
+            dish.step(0.1, true);
+            dish.step(WARM_UP, true);
+            assert_eq!(dish.prompt(), cue);
+            dish.step(0.1, false);
+            dish.step(0.1, true);
+            assert_eq!(dish.done, 0.5);
+            dish.step(WARM_UP, true);
+            assert_eq!(dish.prompt(), "Serve");
+            assert_eq!(
+                cook(&mut angler(1), method, |c| c.stage == 1 && c.ready()),
+                1
+            );
+        }
     }
 
     #[test]
@@ -539,7 +519,7 @@ mod tests {
     }
 
     #[test]
-    fn a_dish_left_alone_or_fanned_without_rest_turns_out_poor() {
+    fn a_dish_left_alone_or_held_without_release_turns_out_poor() {
         for method in [Method::Grill, Method::Soup] {
             assert_eq!(cook(&mut angler(1), method, |_| false), 0, "{method:?}");
             assert_eq!(cook(&mut angler(1), method, |_| true), 0, "{method:?}");
