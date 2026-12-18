@@ -2,7 +2,7 @@
 //! winter and thins again after. Each vertex says how much may settle on its spot; how deep
 //! the fall is so far is one number for the whole map, so lying snow costs nothing to keep.
 
-use std::collections::HashMap;
+use std::collections::VecDeque;
 
 use bevy::{
     asset::RenderAssetUsages,
@@ -20,7 +20,7 @@ use bevy::{
 
 use super::{
     CHUNK, Cleared, Field, changed_chunks, corners,
-    tracks::{self, Snowpack},
+    tracks::Snowpack,
 };
 use crate::{
     character::Player,
@@ -35,8 +35,11 @@ const PILING: f32 = 180.0;
 const MELTING: f32 = 25.0;
 /// How often fresh snow settles into the marks, and by how much: a print lasts about
 /// two and a half minutes.
-const SETTLING: f32 = 1.8;
-const SETTLES: u8 = 3;
+const SETTLING: f32 = 4.0;
+const SETTLES: u8 = 7;
+/// How many squares have their marks uploaded a frame, so that a long trail filling in does
+/// not stall the game.
+const UPLOADS: usize = 6;
 /// How many sheets are built a frame, so that the first fall does not stall the game.
 const BUILDS: usize = 16;
 /// Quads along each side of a chunk, a quarter of a metre each.
@@ -187,6 +190,169 @@ impl Field<'_> {
     }
 }
 
+/// A boot print lying on the snow, which fills in and goes.
+#[derive(Component)]
+pub(crate) struct Print {
+    age: f32,
+}
+
+/// Prints stand this many seconds, shrinking away over the last few.
+const PRINT_LIFE: f32 = 150.0;
+const PRINT_FADE: f32 = 25.0;
+/// The most prints kept at once, and the least snow that takes one.
+const PRINTS: usize = 500;
+const PRINTS_FROM: f32 = 0.03;
+
+/// A boot's sole pressed into the snow, long on x: snow banked in a low lip all round, walls
+/// that slope down into a hollow floor, and a fringe that melts into the ground about it.
+fn shoe() -> Mesh {
+    const POINTS: usize = 28;
+    // The sole's outline: broad at the forefoot, narrower at the heel.
+    let outline = |angle: f32, grow: f32| {
+        let along = angle.cos() * 0.145 * grow;
+        let broad = 0.040 + 0.016 * ((along / grow + 0.05) / 0.19).clamp(0.0, 1.0);
+        [along - 0.012 * grow, angle.sin() * broad * grow]
+    };
+    // How far out from the outline, how high above the snow's surface, and the colour.
+    let rings = [
+        (1.60, 0.000, [0.86, 0.90, 1.0, 0.0]),
+        (1.22, 0.032, [0.98, 0.99, 1.0, 0.96]),
+        (0.95, 0.014, [0.66, 0.74, 0.95, 1.0]),
+        (0.78, 0.003, [0.36, 0.45, 0.76, 1.0]),
+    ];
+    let mut positions: Vec<[f32; 3]> = vec![[-0.012, 0.003, 0.0]];
+    let mut colors: Vec<[f32; 4]> = vec![[0.34, 0.43, 0.74, 1.0]];
+    for (grow, height, color) in rings.iter().rev() {
+        for point in 0..POINTS {
+            let [x, z] = outline(point as f32 / POINTS as f32 * std::f32::consts::TAU, *grow);
+            positions.push([x, *height, z]);
+            colors.push(*color);
+        }
+    }
+    let ring = |index: usize| 1 + index * POINTS;
+    let mut indices: Vec<u32> = Vec::new();
+    // The floor, as a fan, then a band between each pair of rings.
+    for point in 0..POINTS {
+        let next = (point + 1) % POINTS;
+        indices.extend([0, (ring(0) + next) as u32, (ring(0) + point) as u32]);
+    }
+    for index in 0..rings.len() - 1 {
+        for point in 0..POINTS {
+            let next = (point + 1) % POINTS;
+            let (inner, outer) = (ring(index), ring(index + 1));
+            let quad = [
+                (inner + point) as u32,
+                (inner + next) as u32,
+                (outer + point) as u32,
+                (outer + next) as u32,
+            ];
+            indices.extend([quad[0], quad[1], quad[2], quad[1], quad[3], quad[2]]);
+        }
+    }
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+    mesh.insert_indices(Indices::U32(indices));
+    mesh.compute_smooth_normals();
+    mesh
+}
+
+fn trodden_snow() -> StandardMaterial {
+    StandardMaterial {
+        base_color: Color::WHITE,
+        alpha_mode: AlphaMode::Blend,
+        perceptual_roughness: 0.9,
+        reflectance: 0.1,
+        depth_bias: 4.0,
+        ..default()
+    }
+}
+
+/// Ages the prints, shrinks them away at the end, and clears them when the snow has gone.
+pub(crate) fn wear_off(
+    time: Res<Time>,
+    pack: Res<Snowpack>,
+    mut commands: Commands,
+    mut prints: Query<(Entity, &mut Print, &mut Transform)>,
+) {
+    let melted = pack.depth <= 0.0;
+    for (entity, mut print, mut at) in &mut prints {
+        print.age += time.delta_secs();
+        if melted || print.age >= PRINT_LIFE {
+            commands.entity(entity).despawn();
+        } else if print.age > PRINT_LIFE - PRINT_FADE {
+            at.scale = Vec3::splat((PRINT_LIFE - print.age) / PRINT_FADE);
+        }
+    }
+}
+
+/// A fleck of snow thrown up by a boot.
+#[derive(Component)]
+pub(crate) struct Puff {
+    age: f32,
+    drift: Vec3,
+}
+
+/// How long a fleck flies, in seconds.
+const PUFFING: f32 = 0.45;
+
+/// Kicks a few flecks up and back from every foot that has come down, and lets them fall.
+pub(crate) fn kick_up(
+    time: Res<Time>,
+    mut pack: ResMut<Snowpack>,
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut shared: Local<Option<(Handle<Mesh>, Handle<StandardMaterial>)>>,
+    mut flecks: Query<(Entity, &mut Puff, &mut Transform)>,
+) {
+    let dt = time.delta_secs();
+    for (entity, mut fleck, mut at) in &mut flecks {
+        fleck.age += dt;
+        if fleck.age >= PUFFING {
+            commands.entity(entity).despawn();
+            continue;
+        }
+        let drift = fleck.drift;
+        at.translation += drift * dt;
+        fleck.drift.y -= 2.4 * dt;
+        at.scale = Vec3::splat(1.0 - fleck.age / PUFFING);
+    }
+    let kicks = std::mem::take(&mut pack.puffs);
+    if kicks.is_empty() {
+        return;
+    }
+    let (mesh, material) = shared.get_or_insert_with(|| {
+        (
+            meshes.add(Sphere::new(0.018).mesh().ico(1).unwrap()),
+            materials.add(StandardMaterial {
+                base_color: Color::srgb(0.92, 0.95, 1.0),
+                unlit: true,
+                ..default()
+            }),
+        )
+    });
+    for (foot, way) in kicks.into_iter().rev().take(2) {
+        for fleck in 0..5 {
+            let spread = (fleck as f32 - 2.0) * 0.5;
+            let out = way.perp() * spread * 0.12 - way * (0.3 + 0.05 * fleck as f32);
+            commands.spawn((
+                Puff {
+                    age: 0.0,
+                    drift: Vec3::new(out.x, 0.55 + 0.08 * (fleck % 3) as f32, out.y),
+                },
+                NotShadowCaster,
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(material.clone()),
+                Transform::from_xyz(foot.x, height(foot.x, foot.y) + 0.1, foot.y),
+            ));
+        }
+    }
+}
+
 /// The depth after `seconds` more of winter, or of thaw.
 fn pile(depth: f32, winter: bool, seconds: f32) -> f32 {
     if winter {
@@ -221,8 +387,9 @@ pub(crate) struct Lying {
     drawn: Option<(Cleared, Handle<SnowCover>)>,
     /// The sheets still to build, the nearest to the farmer last.
     waiting: Vec<Vec2>,
-    /// The squares that have been walked, each with its own material to carry its marks.
-    trodden: HashMap<IVec2, (Handle<SnowCover>, Handle<Image>)>,
+    /// The boots' prints standing now, oldest first, and the mesh and paint they share.
+    prints: VecDeque<Entity>,
+    shoe: Option<(Handle<Mesh>, Handle<StandardMaterial>)>,
 }
 
 /// Piles the snow up and melts it, presses the farmer's steps into it, and keeps the sheets
@@ -237,6 +404,7 @@ pub(crate) fn snow(
     mut meshes: ResMut<Assets<Mesh>>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<SnowCover>>,
+    mut paints: ResMut<Assets<StandardMaterial>>,
     mut lying: Local<Lying>,
     mut sheets: Query<(Entity, &Sheet, &mut MeshMaterial3d<SnowCover>)>,
 ) {
@@ -254,27 +422,12 @@ pub(crate) fn snow(
             for (entity, ..) in &sheets {
                 commands.entity(entity).despawn();
             }
-            lying.trodden.clear();
             lying.waiting.clear();
             *pack = Snowpack::default();
         }
         return;
     }
 
-    // The farmer's steps, wherever their feet are on the ground and not on a deck or seat.
-    let afoot = !farm.is_diving() && !farm.is_sailing() && !farm.is_indoors();
-    match farmer.single() {
-        Ok(farmer) if afoot => {
-            let at = farmer.translation.xz();
-            if (farmer.translation.y - height(at.x, at.y)).abs() < 0.12 {
-                let paved = farm.painted().at(at).is_some_and(|tile| !tile.is_turf());
-                pack.walk(at, paved);
-            } else {
-                pack.lift();
-            }
-        }
-        _ => pack.lift(),
-    }
     if winter {
         lying.settling += time.delta_secs();
         if lying.settling >= SETTLING {
@@ -300,45 +453,6 @@ pub(crate) fn snow(
         Some((_, blank)) => blank.clone(),
         None => materials.add(cover(depth, Vec2::ZERO, images.add(map(1, vec![0])))),
     };
-
-    // Squares that have filled in go back to sharing the blank map.
-    let filled: Vec<_> = lying
-        .trodden
-        .keys()
-        .filter(|&key| !pack.marks.contains_key(key))
-        .copied()
-        .collect();
-    for key in filled {
-        lying.trodden.remove(&key);
-        for (_, sheet, mut material) in &mut sheets {
-            if tracks::key(sheet.0) == key {
-                material.0 = blank.clone();
-            }
-        }
-    }
-    for key in std::mem::take(&mut pack.stale) {
-        let Some(marks) = pack.marks.get(&key) else {
-            continue;
-        };
-        if let Some((material, image)) = lying.trodden.get(&key) {
-            if let Some(mut image) = images.get_mut(image) {
-                image.data = Some(marks.clone());
-            }
-            // The material holds the old upload until it is written to.
-            if let Some(mut cover) = materials.get_mut(material) {
-                let _: &mut SnowCover = &mut cover;
-            }
-        } else {
-            let image = images.add(map(tracks::SIDE, marks.clone()));
-            let material = materials.add(cover(depth, tracks::corner(key), image.clone()));
-            for (_, sheet, mut worn) in &mut sheets {
-                if tracks::key(sheet.0) == key {
-                    worn.0 = material.clone();
-                }
-            }
-            lying.trodden.insert(key, (material, image));
-        }
-    }
 
     if lying.drawn.is_none() || farm.is_changed() {
         let cleared = Cleared {
@@ -367,6 +481,43 @@ pub(crate) fn snow(
         lying.drawn = Some((cleared, blank.clone()));
     }
 
+    // Each step the gait has just taken leaves a print at the foot, level with the snow there.
+    let kicks = std::mem::take(&mut pack.kicks);
+    let state = &mut *lying;
+    if let (Some((cleared, _)), false) = (&state.drawn, kicks.is_empty()) {
+        let field = Field::new(cleared);
+        let (mesh, paint) = state
+            .shoe
+            .get_or_insert_with(|| (meshes.add(shoe()), paints.add(trodden_snow())))
+            .clone();
+        let mut made = Vec::new();
+        for (foot, way) in kicks {
+            let lie = state.depth * field.settles(foot);
+            if lie < PRINTS_FROM {
+                continue;
+            }
+            let turn = Quat::from_rotation_y(-way.y.atan2(way.x));
+            made.push(
+                commands
+                    .spawn((
+                        Print { age: 0.0 },
+                        NotShadowCaster,
+                        Mesh3d(mesh.clone()),
+                        MeshMaterial3d(paint.clone()),
+                        Transform::from_xyz(foot.x, height(foot.x, foot.y) + lie - 0.012, foot.y)
+                            .with_rotation(turn),
+                    ))
+                    .id(),
+            );
+        }
+        state.prints.extend(made);
+        while state.prints.len() > PRINTS {
+            if let Some(old) = state.prints.pop_front() {
+                commands.entity(old).despawn();
+            }
+        }
+    }
+
     // A few sheets a frame, those about the farmer first.
     let next = lying.waiting.len().saturating_sub(BUILDS);
     let building = lying.waiting.split_off(next);
@@ -381,10 +532,7 @@ pub(crate) fn snow(
         let field = Field::new(cleared);
         for corner in building {
             if let Some(mesh) = field.snow_mesh(corner) {
-                let material = lying
-                    .trodden
-                    .get(&tracks::key(corner))
-                    .map_or_else(|| blank.clone(), |(material, _)| material.clone());
+                let material = blank.clone();
                 commands.spawn((
                     Land,
                     Sheet(corner),
@@ -396,7 +544,7 @@ pub(crate) fn snow(
         }
     }
 
-    for handle in std::iter::once(&blank).chain(lying.trodden.values().map(|(cover, _)| cover)) {
+    for handle in std::iter::once(&blank) {
         if materials
             .get(handle)
             .is_some_and(|cover| cover.extension.depth.x != depth)

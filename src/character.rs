@@ -382,7 +382,7 @@ pub(crate) fn move_player(
     time: Res<Time>,
     farm: Option<Res<crate::farm::Farm>>,
     custom: Option<Res<crate::custom_world::Custom>>,
-    snow: Option<Res<crate::world::Snowpack>>,
+    mut snow: Option<ResMut<crate::world::Snowpack>>,
     mut players: Query<(&mut Transform, &mut Player)>,
 ) {
     if farm
@@ -522,7 +522,29 @@ pub(crate) fn move_player(
             let blend = 1.0 - (-12.0 * dt).exp();
             player.gait_blend += (speed_ratio - player.gait_blend) * blend;
             let stride_speed = player.velocity.length().max(player.gait_blend * 0.52);
-            player.gait_phase = (player.gait_phase + stride_speed * dt / CYCLE_METERS).fract();
+            let before = player.gait_phase;
+            player.gait_phase = (before + stride_speed * dt / CYCLE_METERS).fract();
+            // A foot lies flat under the farmer a quarter of the way through each half turn.
+            let (early, late) = ((before + 0.75).fract(), (player.gait_phase + 0.75).fract());
+            let landed = (early * 2.0).floor() != (late * 2.0).floor();
+            if let (Some(snow), Some(farm)) = (snow.as_deref_mut(), farm.as_deref()) {
+                let at = transform.translation.xz();
+                let grounded = ashore
+                    && !farm.is_indoors()
+                    && player.sit_blend < 0.1
+                    && (transform.translation.y - crate::world::relief::footing(at)).abs() < 0.05;
+                if grounded && landed && player.gait_blend > 0.3 {
+                    let paved = farm.painted().at(at).is_some_and(|tile| !tile.is_turf());
+                    snow.footfall(
+                        at,
+                        player.velocity.xz(),
+                        late < 0.5,
+                        paved,
+                    );
+                } else if !grounded {
+                    snow.lift();
+                }
+            }
         }
         let steering = if direction == Vec3::ZERO {
             Vec3::ZERO
