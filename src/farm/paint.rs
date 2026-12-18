@@ -1,11 +1,11 @@
-//! The ground tiles painted from build mode: one surface to a hex, over whatever grew there.
+//! The ground tiles painted from build mode: one surface to a cell, over whatever grew there.
 
 use std::collections::BTreeMap;
 
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use super::{Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, bed_at, coast, hex, pond, raised, road::Road};
+use super::{Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, bed_at, coast, grid, pond, raised, road::Road};
 use crate::world::relief;
 
 /// As many hexes as one save keeps.
@@ -214,24 +214,20 @@ impl Painted {
             .or_else(|| self.surface(at))
     }
 
-    /// The brushed surface at `at`. Its outline runs through the middles of the hexes' sides,
-    /// so a brushed row has straight edges: by each point where three hexes meet, two of
-    /// a kind outvote the third.
+    /// The brushed surface at `at`. Each corner of a cell is cut on the slant, and goes to
+    /// whatever lies along both its sides, so a stair of cells reads as a diagonal.
     pub(crate) fn surface(&self, at: Vec2) -> Option<Tile> {
         let at = at - PLOT_ORIGIN;
-        let cell = hex::cell_at(at);
-        let from = at - hex::center(cell);
-        // Past the line between the middles of the two sides at a corner.
-        let corner = (0..6).find(|&corner| {
-            let way = (hex::SIDES[corner] + hex::SIDES[(corner + 1) % 6]).normalize();
-            from.dot(way) > hex::WIDTH * 3f32.sqrt() / 4.0
-        });
+        let cell = grid::cell_at(at);
+        let from = (at - grid::center(cell)) / grid::SIZE;
+        let corner = (0..4)
+            .find(|&corner| from.dot(grid::SIDES[corner] + grid::SIDES[(corner + 1) % 4]) > 0.75);
         corner.map_or_else(|| self.on(cell), |corner| self.corner(cell, corner))
     }
 
     /// What lies in the corner of `cell` between side `corner` and the next one.
     pub(crate) fn corner(&self, cell: IVec2, corner: usize) -> Option<Tile> {
-        let [a, b] = [corner, corner + 1].map(|side| self.on(hex::beside(cell, side)));
+        let [a, b] = [corner, corner + 1].map(|side| self.on(grid::beside(cell, side)));
         if a == b { a } else { self.on(cell) }
     }
 
@@ -304,7 +300,7 @@ impl Farm {
                     || plot.cover.is_some()
                     || plot.irrigator
             });
-        let at = PLOT_ORIGIN + hex::center(cell);
+        let at = PLOT_ORIGIN + grid::center(cell);
         at.x >= LAND_MIN.x + 0.5
             && (at.x <= coast(at.y) - 0.45
                 || self.sculpt.level(cell).is_some_and(|level| level >= 0))
@@ -362,10 +358,9 @@ mod tests {
         for column in 0..6 {
             assert!(painted.set(IVec2::new(column, 0), Tile::Brick));
         }
-        // Three quarters of the way from the middle to a corner, all along the row.
-        let side = hex::WIDTH * 3f32.sqrt() / 4.0;
+        let side = grid::ROW / 2.0;
         for step in 0..40 {
-            let along = PLOT_ORIGIN + Vec2::new(hex::WIDTH * (1.0 + step as f32 * 0.1), 0.0);
+            let along = PLOT_ORIGIN + Vec2::new(grid::WIDTH * (1.0 + step as f32 * 0.1), 0.0);
             for way in [-1.0, 1.0] {
                 let inside = along + Vec2::Y * way * (side - 0.01);
                 let outside = along + Vec2::Y * way * (side + 0.01);

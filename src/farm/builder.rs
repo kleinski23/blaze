@@ -5,9 +5,10 @@ use bevy::{input::mouse::AccumulatedMouseScroll, prelude::*};
 
 use super::house;
 use super::pipes;
+use super::plots;
 use super::sites::Site;
 use super::{
-    BASE_BEDS, Command, FIELD_BEDS, Farm, Kit, PLOT_ORIGIN, Tile, bed_at, bed_top, build, hex,
+    BASE_BEDS, Command, FIELD_BEDS, Farm, Kit, PLOT_ORIGIN, Tile, bed_at, bed_top, build, grid,
     horizontal, plot_cell, plot_center, pointer, raised, relocate,
     road::{self, Road},
     terraform::Shape,
@@ -21,6 +22,8 @@ use std::sync::LazyLock;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Choice {
     Kit(Kit),
+    /// The next upgrade of the field plot pressed.
+    Upgrade,
     Decor(yard::Item),
     Tile(Tile),
     Shape(Shape),
@@ -46,7 +49,9 @@ impl Choice {
         match Kit::ALL.get(index) {
             Some(kit) => Some(Self::Kit(*kit)),
             None => {
-                let index = index - Kit::ALL.len();
+                let Some(index) = (index - Kit::ALL.len()).checked_sub(1) else {
+                    return Some(Self::Upgrade);
+                };
                 yard::Item::at(index).map(Self::Decor).or_else(|| {
                     let tile = index.checked_sub(yard::CATALOG.len())?;
                     Tile::ALL.get(tile).copied().map(Self::Tile).or_else(|| {
@@ -74,23 +79,24 @@ impl Choice {
     fn index(self) -> Option<usize> {
         match self {
             Self::Kit(kit) => Kit::ALL.iter().position(|other| *other == kit),
-            Self::Decor(item) => Some(Kit::ALL.len() + item.index()),
+            Self::Upgrade => Some(Kit::ALL.len()),
+            Self::Decor(item) => Some(Kit::ALL.len() + 1 + item.index()),
             Self::Tile(tile) => {
-                let after = Kit::ALL.len() + yard::CATALOG.len();
+                let after = Kit::ALL.len() + 1 + yard::CATALOG.len();
                 Tile::ALL
                     .iter()
                     .position(|other| *other == tile)
                     .map(|at| after + at)
             }
             Self::Shape(shape) => {
-                let after = Kit::ALL.len() + yard::CATALOG.len() + Tile::ALL.len();
+                let after = Kit::ALL.len() + 1 + yard::CATALOG.len() + Tile::ALL.len();
                 Shape::ALL
                     .iter()
                     .position(|other| *other == shape)
                     .map(|at| after + at)
             }
             Self::Pipe => {
-                Some(Kit::ALL.len() + yard::CATALOG.len() + Tile::ALL.len() + Shape::ALL.len())
+                Some(Kit::ALL.len() + 1 + yard::CATALOG.len() + Tile::ALL.len() + Shape::ALL.len())
             }
             Self::Style(style) => {
                 let after = Self::Pipe.index()? + 1;
@@ -110,6 +116,7 @@ impl Choice {
     pub(super) fn label(self) -> String {
         match self {
             Self::Kit(kit) => kit.label(),
+            Self::Upgrade => "Plot upgrade".to_owned(),
             Self::Decor(item) => item.entry().name.to_owned(),
             Self::Tile(tile) => tile.name().to_owned(),
             Self::Shape(shape) => shape.name().to_owned(),
@@ -131,6 +138,7 @@ impl Choice {
             Self::Kit(Kit::Battery) => "solar-battery",
             Self::Kit(Kit::Led) => "led-light",
             Self::Kit(Kit::Greenhouse) => "greenhouse",
+            Self::Upgrade => "plot-upgrade",
             Self::Decor(item) => item.entry().key,
             Self::Tile(tile) => tile.picture(),
             Self::Shape(shape) => shape.picture(),
@@ -146,7 +154,7 @@ impl Choice {
             Self::Kit(kit) => kit == Kit::Fence,
             Self::Decor(item) => item.joins(),
             Self::Tile(_) | Self::Shape(_) | Self::Pipe => false,
-            Self::Style(_) | Self::Raise => false,
+            Self::Style(_) | Self::Raise | Self::Upgrade => false,
             Self::PipeLift | Self::Clear | Self::Select => false,
         }
     }
@@ -255,7 +263,7 @@ impl Build {
             };
         }
         match (self.hover, self.anchor) {
-            (Some(to), Some(from)) if self.choice.joins() => hex::line(from, to),
+            (Some(to), Some(from)) if self.choice.joins() => grid::line(from, to),
             (Some(to), _) => vec![to],
             (None, _) => Vec::new(),
         }
@@ -341,25 +349,28 @@ impl Farm {
             self.sculpt.clone(),
             self.pipes.run.clone(),
             None,
+            self.tiers,
             self.houses.clone(),
         ));
     }
 
     /// Walks back the last placing, moving or removing of a decoration or building.
     pub(super) fn undo(&mut self) {
-        let Some((yard, sites, paint, sculpt, run, bed, houses)) = self.past.pop() else {
+        let Some((yard, sites, paint, sculpt, run, bed, tiers, houses)) = self.past.pop() else {
             self.message = "Nothing to undo.";
             return;
         };
         // Undo trades coins back the same way, so removing and undoing pays for itself.
-        let (standing, before) = (self.kept_yard().value(), yard.value());
+        let standing = self.kept_yard().value() + self.tiers.value();
+        let before = yard.value() + tiers.value();
         let Some(coins) = self
             .market
             .coins
             .saturating_add(standing)
             .checked_sub(before)
         else {
-            self.past.push((yard, sites, paint, sculpt, run, bed, houses));
+            self.past
+                .push((yard, sites, paint, sculpt, run, bed, tiers, houses));
             self.message = "Sell produce to earn more coins.";
             return;
         };
@@ -367,7 +378,7 @@ impl Farm {
         let materials = match self.afford(&houses) {
             Ok(materials) => materials,
             Err(short) => {
-                self.past.push((yard, sites, paint, sculpt, run, bed, houses));
+                self.past.push((yard, sites, paint, sculpt, run, bed, tiers, houses));
                 self.message = short;
                 return;
             }
@@ -382,6 +393,7 @@ impl Farm {
         self.sculpt = sculpt;
         self.pipes.run = run;
         self.houses = houses;
+        self.tiers = tiers;
         if let Some((bed, plot)) = bed {
             self.plots[bed] = plot;
             if raised(bed) {
@@ -662,6 +674,9 @@ impl Farm {
                         None => false,
                     }
                 }
+                Choice::Upgrade => self
+                    .plot_offer(cell)
+                    .is_ok_and(|(.., price)| coins >= price),
                 Choice::Clear => self.built_on(cell),
                 Choice::Tile(_) => self.paintable(cell),
                 Choice::Shape(Shape::Boulder) => self.boulderable(cell, farmer),
@@ -738,7 +753,7 @@ impl Farm {
     }
 
     fn road_on(&self, cell: IVec2) -> Option<usize> {
-        self.paint.road_at(PLOT_ORIGIN + hex::center(cell))
+        self.paint.road_at(PLOT_ORIGIN + grid::center(cell))
     }
 
     pub(super) fn take_down(&mut self, cell: IVec2, dragged: bool) {
@@ -826,6 +841,7 @@ impl Farm {
                         self.message = "It does not fit there.";
                     }
                 }
+                Choice::Upgrade => self.upgrade_plot(cell),
                 Choice::Clear => self.take_down(cell, dragged),
                 Choice::Tile(tile) => self.paint_tile(cell, tile),
                 Choice::Shape(shape) => {
@@ -871,9 +887,9 @@ impl Farm {
         };
         if step != 0 {
             let count =
-                (Kit::ALL.len() + yard::CATALOG.len() + Tile::ALL.len() + Shape::ALL.len())
+                (Kit::ALL.len() + 1 + yard::CATALOG.len() + Tile::ALL.len() + Shape::ALL.len() + 1)
                     as isize
-                    + 2
+                    + 1
                     + house::Style::all().count() as isize;
             let from = build.choice.index().unwrap_or_default() as isize;
             if let Some(choice) = Choice::at((from + step).rem_euclid(count) as usize) {
@@ -895,7 +911,7 @@ impl Farm {
         } else {
             pointer.wheel
         };
-        build.turn = (i32::from(build.turn) + turn).rem_euclid(6) as u8;
+        build.turn = (i32::from(build.turn) + turn).rem_euclid(4) as u8;
         build.hover = pointer.cell.or(build.hover);
         if let (Choice::Tile(tile), Some(draft)) = (build.choice, build.road) {
             let free = held(KeyCode::ShiftLeft, KeyCode::ShiftRight);
@@ -973,7 +989,7 @@ impl Farm {
         if by_key {
             build.hover = build
                 .hover
-                .or(Some(hex::cell_at(plot_center(self.target) - PLOT_ORIGIN)));
+                .or(Some(grid::cell_at(plot_center(self.target) - PLOT_ORIGIN)));
         }
         let place = by_key || (pointer.released && build.anchor.is_some());
         // Written only on a change, so a still pointer leaves the farm untouched.
@@ -1173,7 +1189,7 @@ impl Farm {
         }
         let by_key = keys.just_pressed(KeyCode::KeyE) || keys.just_pressed(KeyCode::Enter);
         if by_key {
-            let here = PLOT_ORIGIN + hex::center(hex::cell_at(farmer - PLOT_ORIGIN));
+            let here = PLOT_ORIGIN + grid::center(grid::cell_at(farmer - PLOT_ORIGIN));
             build.square = build.square.or(Some(house::square(here)));
             build.edge = build.edge.or(Some(house::Edge::near(here)));
         }
@@ -1295,12 +1311,12 @@ impl Farm {
 
     /// Level grass with nothing on it over a box of ground and a little round it.
     fn clear_ground(&self, middle: Vec2, half: Vec2) -> bool {
-        let reach = ((half.max_element() + 0.4) / hex::ROW).ceil() as i32 + 1;
-        let near = hex::cell_at(middle - PLOT_ORIGIN);
+        let reach = ((half.max_element() + 0.4) / grid::ROW).ceil() as i32 + 1;
+        let near = grid::cell_at(middle - PLOT_ORIGIN);
         yard::open_lane(middle)
             && (-reach..=reach)
                 .flat_map(|x| (-reach..=reach).map(move |y| near + IVec2::new(x, y)))
-                .map(|cell| (cell, PLOT_ORIGIN + hex::center(cell)))
+                .map(|cell| (cell, PLOT_ORIGIN + grid::center(cell)))
                 .filter(|(_, at)| (*at - middle).abs().cmple(half + 0.2).all())
                 .all(|(cell, at)| {
                     yard::open_lane(at)
@@ -1313,7 +1329,7 @@ impl Farm {
 
     /// The building piece on a hex, the topmost first.
     fn piece_on(&self, cell: IVec2) -> Option<house::Target> {
-        let at = PLOT_ORIGIN + hex::center(cell);
+        let at = PLOT_ORIGIN + grid::center(cell);
         let square = house::square(at);
         let over = house::centre(square);
         let above = Ray3d::new(Vec3::new(over.x, 40.0, over.y), Dir3::NEG_Y);
@@ -1368,7 +1384,7 @@ impl Farm {
         if self
             .past
             .last()
-            .is_some_and(|(.., run, _, _)| *run == self.pipes.run)
+            .is_some_and(|(.., run, _, _, _)| *run == self.pipes.run)
         {
             self.past.pop();
         }
@@ -1418,7 +1434,7 @@ impl Farm {
             let cells = if build.choice == Choice::PipeLift {
                 pipes::stroke(from, to)
             } else {
-                hex::line(from, to)
+                grid::line(from, to)
             };
             for cell in cells {
                 match build.choice {
@@ -1485,7 +1501,7 @@ impl Pointer {
             .zip(camera)
             .and_then(|(window, (camera, at))| pointer::ray(window, camera, at, finger));
         let at = ray.and_then(ground_point);
-        let cell = at.map(|at| hex::cell_at(at - PLOT_ORIGIN));
+        let cell = at.map(|at| grid::cell_at(at - PLOT_ORIGIN));
         let scroll = wheel.map_or(0.0, |wheel| wheel.delta.y);
         Self {
             cell,
@@ -1502,7 +1518,7 @@ impl Pointer {
     }
 }
 
-/// One direction's run of rail from a fence, numbered as [`hex::links`] counts them.
+/// One direction's run of rail from a fence, numbered as [`grid::links`] counts them.
 #[derive(Component, Clone, Copy)]
 pub(crate) struct Arm(pub(super) u8);
 
@@ -1519,6 +1535,8 @@ pub(crate) struct Ghosts {
     of: Option<Choice>,
     models: Vec<Entity>,
     tiles: Vec<Entity>,
+    /// The highlight over the plot about to be upgraded.
+    slab: Option<Entity>,
     paint: Option<(Handle<Mesh>, [Handle<StandardMaterial>; 2])>,
     /// The ghost of the road being drawn, and what it was last made from.
     road: Option<(Entity, Handle<Mesh>)>,
@@ -1563,15 +1581,8 @@ pub(crate) fn preview(
     let (mesh, colors) = shown
         .paint
         .get_or_insert_with(|| {
-            // Six sides, turned so a point faces north like the hexes of the ground.
-            let radius = hex::WIDTH / 3f32.sqrt() * 0.94;
-            let mesh = meshes.add(
-                Cylinder::new(radius, 0.004)
-                    .mesh()
-                    .resolution(6)
-                    .build()
-                    .rotated_by(Quat::from_rotation_y(std::f32::consts::FRAC_PI_6)),
-            );
+            let size = grid::SIZE * 0.94;
+            let mesh = meshes.add(Cuboid::new(size.x, 0.004, size.y));
             let colors = [
                 // Strong enough to read on warm paths under an evening sky.
                 Color::srgba(0.92, 0.08, 0.06, 0.72),
@@ -1626,7 +1637,8 @@ pub(crate) fn preview(
                 Choice::Decor(item) => {
                     yard::model(&mut commands, &assets, item, Transform::IDENTITY, 0)
                 }
-                Choice::Tile(_)
+                Choice::Upgrade
+                | Choice::Tile(_)
                 | Choice::Shape(_)
                 | Choice::Pipe
                 | Choice::Style(_)
@@ -1639,6 +1651,34 @@ pub(crate) fn preview(
             shown.models.push(model);
         }
     }
+    let plot = build
+        .filter(|build| build.choice == Choice::Upgrade)
+        .and_then(|_| plan.first())
+        .and_then(|&cell| bed_at(cell))
+        .and_then(plots::of);
+    if let Some(plot) = plot {
+        let at = plots::middle(plot);
+        let place = Transform::from_xyz(at.x, 0.12, at.y);
+        let color = colors[usize::from(fits[0])].clone();
+        if let Some(slab) = shown.slab {
+            if let Ok((mut transform, mut visibility)) = spots.get_mut(slab) {
+                transform.set_if_neq(place);
+                visibility.set_if_neq(Visibility::Inherited);
+            }
+            if let Ok(mut tint) = tints.get_mut(slab)
+                && tint.0 != color
+            {
+                tint.0 = color;
+            }
+        } else {
+            let size = plots::HALF * 2.0;
+            let slab = meshes.add(Cuboid::new(size.x, 0.004, size.y));
+            let slab = commands.spawn((Mesh3d(slab), MeshMaterial3d(color), place));
+            shown.slab = Some(slab.id());
+        }
+    } else if let Some((_, mut visibility)) = shown.slab.and_then(|slab| spots.get_mut(slab).ok()) {
+        visibility.set_if_neq(Visibility::Hidden);
+    }
     let mut tiles = shown.tiles.clone().into_iter();
     for (index, &cell) in plan.iter().enumerate() {
         let Some(build) = build else { break };
@@ -1647,13 +1687,15 @@ pub(crate) fn preview(
                 let piece = yard::Piece::new(item, cell, build.turn);
                 (piece.cells().collect(), piece.transform())
             }
+            // A plot lights up as one slab, below.
+            Choice::Upgrade => (Vec::new(), Transform::IDENTITY),
             _ => {
-                let at = PLOT_ORIGIN + hex::center(cell);
+                let at = PLOT_ORIGIN + grid::center(cell);
                 (vec![cell], Transform::from_xyz(at.x, 0.0, at.y))
             }
         };
         for cell in under {
-            let at = PLOT_ORIGIN + hex::center(cell);
+            let at = PLOT_ORIGIN + grid::center(cell);
             let y = crate::world::relief::footing(at) + 0.085;
             let place = Transform::from_xyz(at.x, y, at.y);
             let color = colors[usize::from(fits[index])].clone();
@@ -1768,6 +1810,7 @@ fn catalogue() -> Vec<(String, String, &'static str, u32, &'static str)> {
         .filter_map(|(index, choice)| {
             let (name, price) = match choice {
                 Choice::Kit(kit) => (kit.name(), kit.price()),
+                Choice::Upgrade => ("Plot upgrade · 40, 120, 240 coins", 0),
                 Choice::Decor(item) => (item.entry().name, item.price()),
                 Choice::Tile(tile) => (tile.name(), 0),
                 Choice::Shape(shape) => (shape.name(), 0),
@@ -1780,6 +1823,8 @@ fn catalogue() -> Vec<(String, String, &'static str, u32, &'static str)> {
                 return None;
             }
             let tab = match choice {
+                Choice::Kit(Kit::Fence) => "fences",
+                Choice::Kit(Kit::Lantern | Kit::Battery | Kit::Led) => "solar",
                 Choice::Decor(item) if item.of_town() => "town",
                 Choice::Decor(item) if item.of_lights() && !item.themed() => "lights",
                 Choice::Decor(item) if item.of_camp() => "camp",
@@ -2020,8 +2065,11 @@ mod tests {
             .unwrap();
         let at = PLACES[index].at;
         let farm = Farm::default();
-        assert!(at.x < PLOT_ORIGIN.x - 18.0 * hex::WIDTH, "west of the beds");
-        let cell = hex::cell_at(at - PLOT_ORIGIN);
+        assert!(
+            at.x < PLOT_ORIGIN.x - 18.0 * grid::WIDTH,
+            "west of the beds"
+        );
+        let cell = grid::cell_at(at - PLOT_ORIGIN);
         assert!(farm.can_stand(&PLACES, index, cell, Vec2::new(30.0, 30.0)));
     }
 
@@ -2036,7 +2084,7 @@ mod tests {
         farm.toggle_build_decor();
         let over = Pointer {
             ray: Some(Ray3d::new(Vec3::new(at.x, 20.0, at.y), Dir3::NEG_Y)),
-            cell: Some(hex::cell_at(at - PLOT_ORIGIN)),
+            cell: Some(grid::cell_at(at - PLOT_ORIGIN)),
             ..default()
         };
         frame(
@@ -2208,10 +2256,10 @@ mod tests {
             .unwrap();
         farm.choose(Choice::Tile(Tile::Brick));
         farm.toggle_road();
-        let start = PLOT_ORIGIN + hex::center(cell);
+        let start = PLOT_ORIGIN + grid::center(cell);
         let press = |at: Vec2| Pointer {
             at: Some(at),
-            cell: Some(hex::cell_at(at - PLOT_ORIGIN)),
+            cell: Some(grid::cell_at(at - PLOT_ORIGIN)),
             pressed: true,
             ..default()
         };
@@ -2220,7 +2268,7 @@ mod tests {
             remove: true,
             ..press(at)
         };
-        let far = start + Vec2::new(3.0 * hex::WIDTH, 0.0);
+        let far = start + Vec2::new(3.0 * grid::WIDTH, 0.0);
         frame(&mut farm, press(start));
         frame(&mut farm, press(far));
         assert!(
@@ -2315,7 +2363,7 @@ mod tests {
         farm.market.coins = 20;
         let from = IVec2::new(-9, 14);
         let to = from + IVec2::new(0, 6);
-        for bed in [0, 2, 4, 6].map(|row| bed_at(from + IVec2::new(0, row)).unwrap()) {
+        for bed in [0, 1, 2, 3, 4, 5, 6].map(|row| bed_at(from + IVec2::new(0, row)).unwrap()) {
             farm.plots[bed] = default();
         }
         let bed = |row| bed_at(from + IVec2::new(0, row)).unwrap();
@@ -2334,14 +2382,14 @@ mod tests {
                 ..at(to)
             },
         );
-        for row in [0, 2, 4, 6] {
+        for row in 0..=6 {
             assert_eq!(farm.plots[bed(row)].fixture, Some(Kit::Fence), "{row}");
         }
-        assert_eq!(farm.market.coins, 12);
+        assert_eq!(farm.market.coins, 6);
         // North and south, and no rail leans off the line.
         assert_eq!(
             farm.fence_arms(from + IVec2::new(0, 2), &[]),
-            1 << 3 | 1 << 9
+            1 << 2 | 1 << 6
         );
         assert!(farm.building.is_some());
         frame(
@@ -2352,7 +2400,7 @@ mod tests {
             },
         );
         assert_eq!(farm.plots[bed(6)].fixture, None);
-        assert_eq!(farm.market.coins, 14);
+        assert_eq!(farm.market.coins, 8);
     }
 
     #[test]
@@ -2361,12 +2409,12 @@ mod tests {
             yard::CATALOG
                 .iter()
                 .position(|entry| entry.key == key)
-                .and_then(|index| Choice::at(Kit::ALL.len() + index))
+                .and_then(|index| Choice::at(Kit::ALL.len() + 1 + index))
                 .unwrap()
         };
         let mut farm = Farm::default();
         farm.yard = yard::Yard::default();
-        let cell = hex::cell_at(Vec2::new(-9.5, -11.5) - PLOT_ORIGIN);
+        let cell = grid::cell_at(Vec2::new(-9.5, -11.5) - PLOT_ORIGIN);
         let press = Pointer {
             pressed: true,
             released: true,
@@ -2402,11 +2450,11 @@ mod tests {
     #[test]
     fn a_decoration_places_on_release_and_turns_with_the_wheel() {
         let mut farm = Farm::default();
-        let cell = hex::cell_at(Vec2::new(-9.5, -11.5) - PLOT_ORIGIN);
+        let cell = grid::cell_at(Vec2::new(-9.5, -11.5) - PLOT_ORIGIN);
         let bird = yard::CATALOG
             .iter()
             .position(|entry| entry.key == "birdbath")
-            .and_then(|index| Choice::at(Kit::ALL.len() + index))
+            .and_then(|index| Choice::at(Kit::ALL.len() + 1 + index))
             .unwrap();
         farm.choose(bird);
         frame(
@@ -2416,7 +2464,7 @@ mod tests {
                 ..at(cell)
             },
         );
-        assert_eq!(farm.building.unwrap().turn, 5);
+        assert_eq!(farm.building.unwrap().turn, 3);
         frame(
             &mut farm,
             Pointer {
@@ -2462,11 +2510,11 @@ mod tests {
     #[test]
     fn the_remove_tool_takes_down_a_clicked_decoration_and_stays_in_hand() {
         let mut farm = Farm::default();
-        let cell = hex::cell_at(Vec2::new(-9.5, -11.5) - PLOT_ORIGIN);
+        let cell = grid::cell_at(Vec2::new(-9.5, -11.5) - PLOT_ORIGIN);
         let bird = yard::CATALOG
             .iter()
             .position(|entry| entry.key == "birdbath")
-            .and_then(|index| Choice::at(Kit::ALL.len() + index))
+            .and_then(|index| Choice::at(Kit::ALL.len() + 1 + index))
             .unwrap();
         farm.choose(bird);
         frame(

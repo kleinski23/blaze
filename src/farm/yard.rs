@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use super::builder::{Arm, arm_shown};
 use super::{
     Command, Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, POND, Sites, assembly, bed_at, boons, coast,
-    coop, dock_at, hex, horizontal, house_at, ladder, pointer, solid, stand_at,
+    coop, dock_at, grid, horizontal, house_at, ladder, pointer, solid, stand_at,
 };
 use crate::world::campfire_at;
 use crate::{character::Player, visual, world::YardCamera};
@@ -419,22 +419,22 @@ const HALOES: [(&str, Vec3, f32); 11] = [
     ("christmas-lantern", Vec3::new(0.0, 0.46, 0.0), 1.2),
 ];
 
-/// Where the camp's pieces stand at first: from the fire, and turned by sixths.
+/// Where the camp's pieces stand at first: from the fire, and turned by quarters.
 const CAMP_SET: [(&str, f32, f32, u8); 15] = [
     ("camp-bench", -2.1, 0.0, 1),
-    ("camp-bench", 2.1, 0.0, 5),
-    ("camp-bench", 0.0, 2.35, 3),
+    ("camp-bench", 2.1, 0.0, 3),
+    ("camp-bench", 0.0, 2.35, 2),
     ("camp-blanket", 1.7, 1.7, 0),
-    ("camp-table", 1.75, -1.65, 0),
+    ("camp-table", 1.75, -0.95, 0),
     ("camp-stump", -1.55, -1.55, 0),
-    ("camp-woodpile", -1.6, -2.6, 0),
-    ("camp-bedroll", -3.2, 0.4, 1),
+    ("camp-woodpile", -1.12, -2.8, 1),
+    ("camp-bedroll", -3.2, 0.0, 1),
     ("camp-tent", -2.6, 2.7, 1),
     ("camp-lantern", 1.6, 3.0, 0),
     ("pole-rope", -2.1, 0.85, 0),
     ("pole-birch", -2.3, -3.2, 0),
-    ("pole-hook", 2.55, -2.55, 3),
-    ("pole-paper", 2.55, 1.9, 2),
+    ("pole-hook", 3.45, -2.55, 2),
+    ("pole-paper", 2.55, 1.9, 1),
     ("pole-bunting", -3.6, -1.2, 0),
 ];
 
@@ -662,7 +662,7 @@ pub(super) enum Stored {
 
 /// The middle of a hex, in world metres.
 fn middle(cell: IVec2) -> Vec2 {
-    PLOT_ORIGIN + hex::center(cell)
+    PLOT_ORIGIN + grid::center(cell)
 }
 
 /// Where the town gate stands: across the boardwalk's mouth.
@@ -671,12 +671,17 @@ fn gate_at() -> Vec2 {
 }
 
 fn cell_of(at: Vec2) -> IVec2 {
-    hex::cell_at(at - PLOT_ORIGIN)
+    grid::cell_at(at - PLOT_ORIGIN)
+}
+
+/// A turn saved in sixths, as the nearest quarter turn.
+pub(super) fn quarter(sixths: u8) -> u8 {
+    [0, 1, 1, 2, 3, 3][usize::from(sixths % 6)]
 }
 
 /// The side a piece's footprint heads out through; turning it goes the way its model does.
 fn heading(turn: u8) -> usize {
-    (6 - usize::from(turn % 6)) % 6
+    (4 - usize::from(turn % 4)) % 4
 }
 
 impl Piece {
@@ -720,45 +725,39 @@ impl Piece {
 
     pub(super) fn cells(self) -> impl Iterator<Item = IVec2> {
         let entry = self.item.entry();
-        // A square lot of three or five covers rings of hexes about its middle.
+        // A square lot of three or five covers rings of cells about its middle.
         let rings = if entry.w == entry.d && entry.w >= 3 {
             (entry.w - 1) / 2
         } else {
             0
         };
-        let mut about = if rings > 0 {
-            vec![self.cell()]
-        } else {
-            Vec::new()
-        };
+        let mut about = vec![self.cell()];
         for _ in 0..rings {
             for cell in about.clone() {
-                for side in 0..6 {
-                    let next = hex::beside(cell, side);
+                for next in grid::around(cell) {
                     if !about.contains(&next) {
                         about.push(next);
                     }
                 }
             }
         }
-        let count = match (entry.w, entry.d) {
-            _ if rings > 0 => 0,
-            (1, 1) => 1,
-            (2, 2) => 3,
-            _ => entry.w.max(entry.d) as usize,
-        };
-        let (cell, side) = (self.cell(), heading(self.turn));
-        std::iter::successors(Some(cell), move |at| Some(hex::beside(*at, side)))
-            .take(count)
-            .enumerate()
-            .map(move |(step, at)| {
-                if entry.w == 2 && entry.d == 2 && step == 2 {
-                    hex::beside(cell, side + 5)
-                } else {
-                    at
-                }
-            })
-            .chain(about.into_iter().filter(move |_| rings > 0))
+        if rings == 0 {
+            let (cell, side) = (self.cell(), heading(self.turn));
+            if entry.w == 2 && entry.d == 2 {
+                let next = grid::beside(cell, side);
+                about.extend([
+                    next,
+                    grid::beside(cell, side + 3),
+                    grid::beside(next, side + 3),
+                ]);
+            } else {
+                let count = entry.w.max(entry.d) as usize;
+                let row =
+                    std::iter::successors(Some(cell), move |at| Some(grid::beside(*at, side)));
+                about.extend(row.take(count).skip(1));
+            }
+        }
+        about.into_iter()
     }
 
     /// Where the two posts of a gate stand, for the pieces that span a way.
@@ -783,7 +782,7 @@ impl Piece {
     pub(super) fn transform(self) -> Transform {
         let centre = self.centre();
         let entry = self.item.entry();
-        let turn = f32::from(self.turn) * std::f32::consts::FRAC_PI_3;
+        let turn = f32::from(self.turn) * std::f32::consts::FRAC_PI_2;
         // A fence's arms each take their own heading; a deep piece runs along its Z.
         let turn = if self.item.joins() {
             0.0
@@ -826,13 +825,13 @@ impl Piece {
                 Vec2::X
             } else {
                 Vec2::Y
-            } * hex::WIDTH
+            } * grid::WIDTH
                 / 2.0;
             return [centre - along, centre + along]
                 .map(|at| Self::new(item, cell_of(at), 0))
                 .to_vec();
         }
-        let turn = [0, 2, 3, 5][usize::from(turn % 4)];
+        let turn = turn % 4;
         let origin = Self::new(item, IVec2::ZERO, turn);
         let offset = origin.centre() - middle(IVec2::ZERO);
         vec![Self::new(item, cell_of(centre - offset), turn)]
@@ -859,12 +858,14 @@ impl TryFrom<Vec<Stored>> for Yard {
         for stored in stored {
             match stored {
                 Stored::Hex(piece) => {
-                    if piece.item.is_tree() && !piece.movable && piece.turn < 6 {
-                        yard.plant_tree(piece);
-                    } else if piece.turn < 6
-                        && (piece.item.of_town() || !yard.occupied(piece.cells()))
+                    if piece.turn >= 6 {
+                    } else if piece.item.is_tree()
+                        && !piece.movable
+                        && !crate::world::town::tree_clear(piece.centre())
                     {
-                        yard.add(piece);
+                        yard.plant_tree(piece);
+                    } else {
+                        yard.0.push(piece);
                     }
                 }
                 // Squares and hexes never line up, so a crowded piece shuffles over.
@@ -890,6 +891,38 @@ impl TryFrom<Vec<Stored>> for Yard {
 }
 
 impl Yard {
+    /// Fits a loaded yard to the square grid. One saved on hexes has its turns in sixths
+    /// and its upright fences two rows apart. Nothing is taken away: a piece crowded by a
+    /// larger footprint moves to the nearest room.
+    pub(super) fn regrid(&mut self, hexes: bool) {
+        let loaded = std::mem::take(&mut self.0);
+        for mut piece in loaded.iter().copied() {
+            if hexes {
+                piece.turn = quarter(piece.turn);
+            }
+            piece.turn %= 4;
+            if !piece.item.of_town() && self.occupied(piece.cells()) {
+                piece = self.nearest_room(piece).unwrap_or(piece);
+            }
+            self.0.push(piece);
+        }
+        if !hexes {
+            return;
+        }
+        let gaps: Vec<Piece> = self
+            .pieces()
+            .filter(|piece| piece.joins())
+            .filter_map(|piece| {
+                let [middle, far] = [1, 2].map(|row| piece.cell() + IVec2::Y * row);
+                (self.fence_on(piece.item, far) && self.on(middle).is_none())
+                    .then(|| Piece::new(piece.item, middle, piece.turn))
+            })
+            .collect();
+        for piece in gaps {
+            self.add(piece);
+        }
+    }
+
     /// The grounds as a new farm finds them.
     pub(super) fn planted() -> Self {
         let mut yard = Self::default();
@@ -970,7 +1003,7 @@ impl Yard {
         };
         let column = |x: f32, from: f32, to: f32| {
             let (a, b) = (cell_of(Vec2::new(x, from)), cell_of(Vec2::new(x, to)));
-            (a.y..=b.y).step_by(2).map(move |y| IVec2::new(a.x, y))
+            (a.y..=b.y).map(move |y| IVec2::new(a.x, y))
         };
         // The side toward the drying station stays open, and so does the foot of the tower's ladder.
         let fence = column(-2.2, -13.6, -8.8)
@@ -1017,7 +1050,20 @@ impl Yard {
             .all(|piece| sites.tree_clear(piece.centre()))
     }
 
-    fn plant_tree(&mut self, piece: Piece) {
+    fn plant_tree(&mut self, mut piece: Piece) {
+        // A trunk that would land in a bed stands just outside the field instead.
+        if bed_at(piece.cell()).is_some() {
+            let free = grid::around(piece.cell())
+                .into_iter()
+                .filter(|&cell| bed_at(cell).is_none())
+                .map(|cell| Piece {
+                    col: cell.x,
+                    row: cell.y,
+                    ..piece
+                })
+                .find(|moved| !self.occupied(moved.cells()));
+            piece = free.unwrap_or(piece);
+        }
         if crate::world::town::tree_clear(piece.centre()) {
             if !self.occupied(piece.cells()) {
                 self.add(piece);
@@ -1044,7 +1090,7 @@ impl Yard {
         let Some(item) = Item::named("town-gate") else {
             return;
         };
-        let piece = Piece::new(item, cell_of(gate_at()), 3);
+        let piece = Piece::new(item, cell_of(gate_at()), 2);
         if !self.occupied(piece.cells()) {
             self.add(piece);
         }
@@ -1077,8 +1123,8 @@ impl Yard {
                 } else {
                     ["apple-tree", "pear-tree"][kind]
                 };
-                let turn = (turn / std::f32::consts::FRAC_PI_3).round() as i32;
-                (key, Vec2::new(x, z), turn.rem_euclid(6) as u8)
+                let turn = (turn / std::f32::consts::FRAC_PI_2).round() as i32;
+                (key, Vec2::new(x, z), turn.rem_euclid(4) as u8)
             })
             .collect::<Vec<_>>();
         let fruit = FRUIT_TREES.map(|(key, at)| (key, at, 0));
@@ -1182,8 +1228,7 @@ impl Yard {
         let mut near = vec![piece.cell()];
         for _ in 0..3 {
             for cell in near.clone() {
-                for side in 0..6 {
-                    let next = hex::beside(cell, side);
+                for next in grid::around(cell) {
                     if !near.contains(&next) {
                         near.push(next);
                     }
@@ -1209,7 +1254,7 @@ impl Yard {
     /// The directions a fence or hedge on `cell` reaches in, counting those `planned`.
     pub(super) fn fence_arms(&self, item: Item, cell: IVec2, turn: u8, planned: &[IVec2]) -> u16 {
         let fenced = |cell| planned.contains(&cell) || self.fence_on(item, cell);
-        hex::arms(hex::links(cell, fenced), heading(turn))
+        grid::arms(grid::links(cell, fenced), heading(turn))
     }
 
     /// The hexes a picket fence leaps, which block like the fence itself.
@@ -1217,11 +1262,11 @@ impl Yard {
         self.pieces()
             .filter(|piece| piece.item.joins())
             .flat_map(|piece| {
-                let links = hex::links(piece.cell(), |cell| self.fence_on(piece.item, cell));
-                [1, 3, 5]
+                let links = grid::links(piece.cell(), |cell| self.fence_on(piece.item, cell));
+                [1, 3]
                     .into_iter()
                     .filter(move |direction| links & 1 << direction != 0)
-                    .map(move |direction| (middle(piece.cell()) + hex::run(direction) / 2.0, 0.35))
+                    .map(move |direction| (middle(piece.cell()) + grid::run(direction) / 2.0, 0.35))
             })
     }
 
@@ -1236,7 +1281,7 @@ impl Yard {
             // Walked over.
             0.0
         } else {
-            hex::WIDTH / 2.0
+            grid::WIDTH / 2.0
         };
         let off = Vec2::new(f32::from(piece.nudge[0]), f32::from(piece.nudge[1])) / 100.0;
         // A house is two wide circles rather than every hex of its lot, which paths
@@ -1284,7 +1329,7 @@ impl Yard {
 
     pub(super) fn fits(&self, piece: Piece, sites: &Sites, farmer: Vec2) -> bool {
         let cells: Vec<IVec2> = piece.cells().collect();
-        piece.turn < 6
+        piece.turn < 4
             && self.0.len() < YARD_FOR
             && !self.occupied(cells.iter().copied())
             // One fruit tree of each kind, so the day's fruit hangs in one place.
@@ -1344,7 +1389,7 @@ impl Yard {
     }
 
     pub(super) fn add(&mut self, piece: Piece) -> bool {
-        let fits = piece.turn < 6 && self.0.len() < YARD_FOR;
+        let fits = piece.turn < 4 && self.0.len() < YARD_FOR;
         if fits {
             self.0.push(piece);
         }
@@ -1378,7 +1423,7 @@ impl Yard {
                 let half = if piece.item.is_tree() {
                     0.7
                 } else {
-                    hex::WIDTH / 2.0
+                    grid::WIDTH / 2.0
                 };
                 let foot = crate::world::relief::lift(at.x, at.y);
                 let low = Vec3::new(at.x - half, foot, at.y - half);
@@ -1535,7 +1580,7 @@ impl Farm {
 
     fn rotate_yard(&mut self, sixths: u8) {
         if let Some(held) = &mut self.yard_held {
-            held.turn = (held.turn + sixths) % 6;
+            held.turn = (held.turn + sixths) % 4;
         }
     }
 
@@ -1799,8 +1844,8 @@ pub(super) fn model(
         return scene;
     }
     let root = commands.spawn((transform, Visibility::Inherited)).id();
-    for direction in 0..12u8 {
-        let turn = -f32::from(direction) * std::f32::consts::FRAC_PI_6;
+    for direction in 0..8u8 {
+        let turn = -grid::run(direction.into()).to_angle();
         // The leaps between sides are longer, and have their own model.
         let path = if direction.is_multiple_of(2) {
             item.path()
@@ -1997,15 +2042,8 @@ pub(crate) fn show(
         let cells = Piece::new(held.item, IVec2::ZERO, held.turn)
             .cells()
             .count();
-        // Six sides, turned so a point faces north like the hexes of the ground.
-        let radius = hex::WIDTH / 3f32.sqrt() * 0.94;
-        let mesh = meshes.add(
-            Cylinder::new(radius, 0.004)
-                .mesh()
-                .resolution(6)
-                .build()
-                .rotated_by(Quat::from_rotation_y(std::f32::consts::FRAC_PI_6)),
-        );
+        let size = grid::SIZE * 0.94;
+        let mesh = meshes.add(Cuboid::new(size.x, 0.004, size.y));
         for ok in [true, false] {
             let color = if ok {
                 Color::srgba(0.36, 0.9, 0.86, 0.4)
@@ -2192,12 +2230,13 @@ mod tests {
         for length in [1, 2, 3, 5] {
             let key = format!("hedge-1x{length}");
             let item = item(&key);
-            for turn in 0..6 {
+            for turn in 0..4 {
                 let piece = Piece::new(item, IVec2::new(-12, -20), turn);
                 let cells: Vec<_> = piece.cells().collect();
                 assert_eq!(cells.len(), length);
                 for pair in cells.windows(2) {
-                    assert!((middle(pair[0]).distance(middle(pair[1])) - hex::WIDTH).abs() < 1e-4);
+                    let off = middle(pair[0]) - middle(pair[1]);
+                    assert!(grid::reach(off) < grid::WIDTH + 1e-4);
                 }
                 let decoded: Piece =
                     serde_json::from_str(&serde_json::to_string(&piece).unwrap()).unwrap();
@@ -2240,10 +2279,10 @@ mod tests {
         let corner = IVec2::new(-12, -20);
         // East along the row, then north by two rows.
         let mut yard = Yard::default();
-        for cell in [corner, hex::beside(corner, 0), hex::toward(corner, 3)] {
+        for cell in [corner, grid::beside(corner, 0), grid::toward(corner, 3)] {
             yard.add(Piece::new(hedge, cell, 0));
         }
-        yard.add(Piece::new(item(FENCE), hex::beside(corner, 3), 0));
+        yard.add(Piece::new(item(FENCE), grid::beside(corner, 3), 0));
         assert_eq!(yard.fence_arms(hedge, corner, 0, &[]), 1 | 1 << 3);
     }
 
@@ -2382,32 +2421,53 @@ mod tests {
     }
 
     #[test]
-    fn a_saved_yard_drops_pieces_that_no_longer_fit() {
+    fn a_loaded_yard_moves_crowded_pieces_and_drops_impossible_turns() {
         let bird = item("birdbath");
         let pieces = vec![
             Stored::Hex(Piece::new(bird, IVec2::new(1, 1), 0)),
             Stored::Hex(Piece::new(bird, IVec2::new(1, 1), 0)),
             Stored::Hex(Piece::new(bird, IVec2::new(2, 2), 8)),
         ];
-        // The duplicate and the impossible turn are dropped.
-        assert_eq!(Yard::try_from(pieces).unwrap().pieces().count(), 1);
+        // The impossible turn is dropped; the duplicate moves over.
+        let mut yard = Yard::try_from(pieces).unwrap();
+        yard.regrid(false);
+        let cells: Vec<_> = yard.pieces().flat_map(Piece::cells).collect();
+        assert_eq!(yard.pieces().count(), 2);
+        assert_ne!(cells[0], cells[1]);
     }
 
     #[test]
-    fn six_turns_bring_a_piece_home_and_footprints_touch() {
+    fn a_hex_save_turns_by_quarters_and_closes_its_upright_fences() {
+        let (fence, bench) = (item(FENCE), item("garden-bench"));
+        let start = IVec2::new(-12, -20);
+        let mut yard = Yard::try_from(vec![
+            Stored::Hex(Piece::new(fence, start, 0)),
+            Stored::Hex(Piece::new(fence, start + IVec2::new(0, 2), 0)),
+            Stored::Hex(Piece::new(bench, IVec2::new(-6, -20), 5)),
+        ])
+        .unwrap();
+        yard.regrid(true);
+        assert!(yard.fence_on(fence, start + IVec2::Y));
+        assert_eq!(yard.pieces().count(), 4);
+        assert_eq!(yard.pieces().find(|p| p.item == bench).unwrap().turn, 3);
+    }
+
+    #[test]
+    fn four_turns_bring_a_piece_home_and_footprints_touch() {
         for key in ["birdbath", "garden-bench", "picnic-table", "wheelbarrow"] {
-            for turn in 0..6 {
+            for turn in 0..4 {
                 let piece = Piece::new(item(key), IVec2::new(-12, -20), turn);
                 let cells: Vec<_> = piece.cells().collect();
                 for pair in cells.windows(2) {
                     let gap = middle(pair[0]).distance(middle(pair[1]));
-                    assert!((gap - hex::WIDTH).abs() < 1e-4);
+                    let off = middle(pair[0]) - middle(pair[1]);
+                    assert!(grid::reach(off) < grid::WIDTH + 1e-4 && gap > 0.0);
                 }
             }
         }
         let mut farm = Farm::default();
         farm.carry_yard(item("garden-bench"));
-        for _ in 0..6 {
+        for _ in 0..4 {
             farm.rotate_yard(1);
         }
         assert_eq!(farm.carried_yard_turn(), Some(0));
@@ -2419,10 +2479,10 @@ mod tests {
         let start = IVec2::new(-12, -20);
         let fence = item(FENCE);
         farm.yard.add(Piece::new(fence, start, 0));
-        assert_eq!(farm.yard.fence_arms(fence, start, 0, &[]), 1 | 1 << 6);
-        let north = start + IVec2::new(0, 2);
+        assert_eq!(farm.yard.fence_arms(fence, start, 0, &[]), 1 | 1 << 4);
+        let north = start + IVec2::new(0, 1);
         farm.yard.add(Piece::new(fence, north, 0));
-        assert_eq!(farm.yard.fence_arms(fence, start, 0, &[]), 1 << 3 | 1 << 9);
+        assert_eq!(farm.yard.fence_arms(fence, start, 0, &[]), 1 << 2 | 1 << 6);
         // The leapt ground is closed too.
         assert!(farm.yard.blocks((middle(start) + middle(north)) / 2.0));
     }

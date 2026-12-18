@@ -306,6 +306,12 @@ pub(crate) fn hour(
     let held = held_time();
     let lit_by = held.map_or_else(|| Sky::at(dusk(now - start)), |(_, sky)| sky);
     let late = lit_by.late;
+    let dark = crate::farm::eclipse(day, minutes(now - start));
+    let (dim, copper) = if dark {
+        (0.3, Vec3::new(1.0, 0.6, 0.4))
+    } else {
+        (1.0, Vec3::ONE)
+    };
     #[cfg(target_arch = "wasm32")]
     update_clock(held.map_or_else(|| clock_minutes(now - start), |(minutes, _)| minutes));
     let weather = crate::weather::at(time.elapsed_secs_wrapped());
@@ -339,12 +345,12 @@ pub(crate) fn hour(
                 .rotation;
             continue;
         }
-        sun.color = color(overcast(lit_by.sun));
-        sun.illuminance = lit_by.lux * (1.0 - 0.55 * weather.cloud);
+        sun.color = color(overcast(lit_by.sun) * copper);
+        sun.illuminance = lit_by.lux * (1.0 - 0.55 * weather.cloud) * dim;
         transform.rotation = Quat::from_euler(EulerRot::XYZ, lit_by.angle.0, lit_by.angle.1, 0.0);
     }
-    ambient.color = color(chill(lit_by.ambient));
-    ambient.brightness = lit_by.brightness;
+    ambient.color = color(chill(lit_by.ambient) * copper);
+    ambient.brightness = lit_by.brightness * if dark { 0.55 } else { 1.0 };
     if farm.is_diving() {
         ambient.color = Color::srgb(0.45, 0.78, 0.95);
         ambient.brightness = 420.0;
@@ -358,7 +364,7 @@ pub(crate) fn hour(
     } else if farm.is_diving() {
         Color::srgb(0.17, 0.40, 0.46)
     } else {
-        color(overcast(lit_by.air) * (1.0 - 0.35 * weather.cloud))
+        color(overcast(lit_by.air) * copper * dim * (1.0 - 0.35 * weather.cloud))
     };
     let calm = crate::farm::calm();
     let unrest = if calm { 0.2 } else { 1.0 };

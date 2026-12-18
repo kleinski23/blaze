@@ -521,7 +521,7 @@ pub(crate) fn reshape_ground(
     };
     let shifted: Vec<Vec2> = reshaped
         .iter()
-        .map(|&cell| crate::farm::PLOT_ORIGIN + crate::farm::hex::center(cell))
+        .map(|&cell| crate::farm::PLOT_ORIGIN + crate::farm::grid::center(cell))
         .collect();
     #[cfg(target_arch = "wasm32")]
     crate::startup::mark_latest("orchard:ground-rebuild-start");

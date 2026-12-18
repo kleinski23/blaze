@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use bevy::{ecs::system::SystemParam, prelude::*};
 use serde::{Deserialize, Serialize};
 
-use super::{Farm, PLOT_ORIGIN, assembly, clearing::Materials, hex, pointer, solid, yard};
+use super::{Farm, PLOT_ORIGIN, assembly, clearing::Materials, grid, pointer, solid, yard};
 use crate::world::relief;
 
 /// The side of one square of floor.
@@ -754,7 +754,7 @@ impl Farm {
     pub(super) fn clear_of_walls(&self, piece: yard::Piece) -> bool {
         piece
             .cells()
-            .all(|cell| !self.houses.in_wall(PLOT_ORIGIN + hex::center(cell), 0.3))
+            .all(|cell| !self.houses.in_wall(PLOT_ORIGIN + grid::center(cell), 0.3))
     }
 }
 

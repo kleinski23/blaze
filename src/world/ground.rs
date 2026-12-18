@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use bevy::prelude::*;
 
 use super::{aprons, earth, height, in_camp, land_mesh, mottle, past_coast, paths, sculpt};
-use crate::farm::{PLOT_ORIGIN as FARM_ORIGIN, Painted, Sites, Tile, hex, road};
+use crate::farm::{PLOT_ORIGIN as FARM_ORIGIN, Painted, Sites, Tile, grid, road};
 const PLOT_ORIGIN: Vec2 = Vec2::new(-1.55, 0.64);
 
 /// How far a tile's soft rim reaches into the grass.
@@ -13,11 +13,11 @@ const RIM: f32 = 0.18;
 
 /// The hex holding `at`, on the same grid as the garden beds.
 fn cell(at: Vec2) -> IVec2 {
-    hex::cell_at(at - PLOT_ORIGIN)
+    grid::cell_at(at - PLOT_ORIGIN)
 }
 
 fn middle(cell: IVec2) -> Vec2 {
-    PLOT_ORIGIN + hex::center(cell)
+    PLOT_ORIGIN + grid::center(cell)
 }
 
 /// The hexes a path runs through, in the order it meets them.
@@ -42,7 +42,7 @@ pub(super) fn walk(path: &[(f32, f32)]) -> Vec<Vec2> {
     let mut points = Vec::new();
     for leg in path.windows(2) {
         let (a, b) = (Vec2::from(leg[0]), Vec2::from(leg[1]));
-        let count = (a.distance(b) / hex::WIDTH).round().max(1.0) as u32;
+        let count = (a.distance(b) / grid::WIDTH).round().max(1.0) as u32;
         points.extend((0..count).map(|i| a.lerp(b, i as f32 / count as f32)));
     }
     points.extend(path.last().copied().map(Vec2::from));
@@ -94,8 +94,8 @@ impl Ground {
     /// Whether the town laid stones or litter on or beside the hex.
     pub(super) fn stony(&self, cell: IVec2) -> bool {
         std::iter::once(Vec2::ZERO)
-            .chain(hex::SIDES)
-            .map(|side| painted_middle(cell) + side * hex::WIDTH)
+            .chain(grid::SIDES)
+            .map(|side| painted_middle(cell) + side * grid::SIZE)
             .any(|at| self.on_path(at) || self.apron_at(at))
     }
 
@@ -114,7 +114,6 @@ impl Ground {
                 mottle(at.x * 3.1 + 19.0, at.y * 3.1) - 0.5,
             ) * 0.09
         };
-        let circumradius = hex::WIDTH / 3f32.sqrt();
         let (low, high) = (cell(Vec2::new(-31.0, -30.0)), cell(Vec2::new(8.0, 30.0)));
         for row in low.y..=high.y {
             for column in low.x - 1..=high.x + 1 {
@@ -125,14 +124,14 @@ impl Ground {
                 let centre = middle(here);
                 let tone = mottle(column as f32 * 7.3, row as f32 * 5.9) - 0.5;
                 let hub = vertex(centre, 0.007, 1.0, tone);
-                for side in hex::SIDES {
-                    let along = side.perp() * circumradius / 2.0;
-                    let edge = centre + side * hex::WIDTH / 2.0;
+                for side in grid::SIDES {
+                    let along = side.perp() * grid::SIZE / 2.0;
+                    let edge = centre + side * grid::SIZE / 2.0;
                     // Corner, middle, corner.
                     let points = [edge - along, edge, edge + along].map(ragged);
                     let inner = points.map(|at| vertex(at, 0.007, 1.0, tone));
                     indices.extend([hub, inner[1], inner[0], hub, inner[2], inner[1]]);
-                    if self.apron(cell(centre + side * hex::WIDTH)) {
+                    if self.apron(cell(centre + side * grid::SIZE)) {
                         continue;
                     }
                     let outer = points.map(|at| {
@@ -179,7 +178,7 @@ pub(super) fn water(sculpt: &sculpt::Sculpt) -> Option<Mesh> {
         for (ring, &out) in RINGS.iter().enumerate() {
             for spoke in 0..if ring == 0 { 1 } else { SPOKES } {
                 let turn = spoke as f32 * std::f32::consts::TAU / SPOKES as f32;
-                let at = centre + Vec2::from_angle(turn) * out * hex::WIDTH;
+                let at = centre + Vec2::from_angle(turn) * out * grid::WIDTH;
                 positions.push([at.x, SURFACE, at.y]);
                 colors.push(shade(at));
             }
@@ -202,7 +201,7 @@ pub(super) fn water(sculpt: &sculpt::Sculpt) -> Option<Mesh> {
 
 /// The middle of a painted hex, which is numbered as the farm numbers them.
 fn painted_middle(cell: IVec2) -> Vec2 {
-    FARM_ORIGIN + hex::center(cell)
+    FARM_ORIGIN + grid::center(cell)
 }
 
 /// The colour under a surface's loose pieces.
@@ -672,7 +671,7 @@ pub(super) fn painted(painted: &Painted, spurs: &[[(f32, f32); 2]]) -> Mesh {
     land_mesh(positions, colors, indices)
 }
 
-/// Part of a brushed surface: the middle of a hex, or one of its corners.
+/// Part of a brushed surface: the middle of a cell, or one of its corners.
 struct Shape {
     tile: Tile,
     points: Vec<Vec2>,
@@ -680,41 +679,47 @@ struct Shape {
     beyond: Vec<Option<Tile>>,
 }
 
-/// The brushed surfaces cut into convex parts, filed by the hex each is in.
+/// The brushed surfaces cut into convex parts, filed by the cell each is in.
 fn shapes(painted: &Painted) -> BTreeMap<(i32, i32), Vec<Shape>> {
     let near: BTreeSet<(i32, i32)> = painted
         .tiles()
-        .flat_map(|(cell, _)| {
-            std::iter::once(cell).chain((0..6).map(move |side| hex::beside(cell, side)))
-        })
+        .flat_map(|(cell, _)| std::iter::once(cell).chain(grid::around(cell)))
         .map(|cell| (cell.x, cell.y))
         .collect();
     near.into_iter()
         .map(|key| {
             let cell = IVec2::from(key);
             let centre = painted_middle(cell);
-            let middle = |side: usize| centre + hex::SIDES[side % 6] * hex::WIDTH / 2.0;
+            // A point on `side`, `along` quarters of the cell toward the next side.
+            let edge = |side: usize, along: f32| {
+                centre
+                    + (grid::SIDES[side % 4] / 2.0 + grid::SIDES[(side + 1) % 4] * along / 4.0)
+                        * grid::SIZE
+            };
             let own = painted.on(cell);
-            let corners: [_; 6] = std::array::from_fn(|i| painted.corner(cell, i));
+            let corners: [_; 4] = std::array::from_fn(|i| painted.corner(cell, i));
             let mut shapes = Vec::new();
             if let Some(tile) = own {
                 shapes.push(Shape {
                     tile,
-                    points: (0..6).map(middle).collect(),
-                    beyond: corners.to_vec(),
+                    points: (0..4)
+                        .flat_map(|i| [edge(i, 1.0), edge(i + 1, -1.0)])
+                        .collect(),
+                    beyond: (0..4)
+                        .flat_map(|i| [corners[i], painted.on(grid::beside(cell, i + 1))])
+                        .collect(),
                 });
             }
             for (i, &here) in corners.iter().enumerate() {
                 let Some(tile) = here else {
                     continue;
                 };
-                // The same corner as the hexes on its two sides see it.
-                let next = painted.corner(hex::beside(cell, i), (i + 2) % 6);
-                let last = painted.corner(hex::beside(cell, i + 1), (i + 4) % 6);
-                let along = hex::SIDES[i].perp() * hex::WIDTH / (2.0 * 3f32.sqrt());
+                // The same corner as the cells on its two sides see it.
+                let next = painted.corner(grid::beside(cell, i), (i + 1) % 4);
+                let last = painted.corner(grid::beside(cell, i + 1), (i + 3) % 4);
                 shapes.push(Shape {
                     tile,
-                    points: vec![middle(i), middle(i) + along, middle(i + 1)],
+                    points: vec![edge(i, 1.0), edge(i, 2.0), edge(i + 1, -1.0)],
                     beyond: vec![next, last, own],
                 });
             }
@@ -869,7 +874,7 @@ fn pieces(
     };
     let areas = painted
         .tiles()
-        .map(|(cell, tile)| (tile, painted_middle(cell), hex::WIDTH))
+        .map(|(cell, tile)| (tile, painted_middle(cell), grid::WIDTH))
         .chain(painted.roads().iter().flat_map(|road| {
             road.points()
                 .into_iter()
@@ -948,10 +953,8 @@ fn pieces(
                         continue;
                     }
                     // A brushed surface cuts them at its outline.
-                    let cell = hex::cell_at(at - FARM_ORIGIN);
-                    for near in
-                        std::iter::once(cell).chain((0..6).map(|side| hex::beside(cell, side)))
-                    {
+                    let cell = grid::cell_at(at - FARM_ORIGIN);
+                    for near in std::iter::once(cell).chain(grid::around(cell)) {
                         for shape in shapes.get(&(near.x, near.y)).into_iter().flatten() {
                             if shape.tile == tile {
                                 lay(&clip(&piece, &shape.points));
@@ -1164,11 +1167,11 @@ mod tests {
     }
 
     #[test]
-    fn paths_run_hex_to_touching_hex() {
+    fn paths_run_cell_to_touching_cell() {
         for path in paths::fixed() {
             for pair in crossed(path).windows(2) {
-                let gap = middle(pair[0]).distance(middle(pair[1]));
-                assert!((gap - hex::WIDTH).abs() < 0.01, "{pair:?}");
+                let gap = grid::reach(middle(pair[0]) - middle(pair[1]));
+                assert!(gap < grid::WIDTH + 0.01, "{pair:?}");
             }
         }
     }

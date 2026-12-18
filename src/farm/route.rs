@@ -6,7 +6,7 @@ use bevy::prelude::*;
 
 use super::{
     BUILDING_SCALE, Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, Sites, bed_at, coast, farmhouse_at,
-    harbour, hex, lighthouse_at, plot_center, shop, solid,
+    grid, harbour, lighthouse_at, plot_center, shop, solid,
 };
 use crate::world::{campfire_at, relief};
 
@@ -23,11 +23,11 @@ pub(super) fn built() -> [(Vec2, f32); 8] {
         (farmhouse_at(), 1.35 * BUILDING_SCALE),
     ]
 }
-/// Half the width of the hex a thicket fills. Neighbours overlap, so a patch is a wall.
+/// Half the width of the cell a thicket fills. Neighbours overlap, so a patch is a wall.
 pub(super) const THICKET: f32 = 0.47;
 const STEP: f32 = 0.2;
 
-/// What stands in the field just now: filled hexes, and trunks and rocks within them.
+/// What stands in the field just now: filled cells, and trunks and rocks within them.
 #[derive(Default)]
 struct Walls {
     hexes: Vec<Vec2>,
@@ -167,9 +167,9 @@ fn open(walls: &Walls, at: Vec2) -> bool {
         && walls
             .hexes
             .iter()
-            .all(|wall| at.distance_squared(*wall) > 0.31 || hex::reach(at - *wall) >= THICKET)
-        // A trunk never reaches out of its own hex, so only the one underfoot can be in the way.
-        && bed_at(hex::cell_at(at - PLOT_ORIGIN)).is_none_or(|bed| {
+            .all(|wall| at.distance_squared(*wall) > 0.39 || grid::reach(at - *wall) >= THICKET)
+        // A trunk never reaches out of its own cell, so only the one underfoot can be in the way.
+        && bed_at(grid::cell_at(at - PLOT_ORIGIN)).is_none_or(|bed| {
             let girth = walls.girths.get(bed).copied().unwrap_or_default();
             at.distance_squared(plot_center(bed)) >= girth * girth
         })

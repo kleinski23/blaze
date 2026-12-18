@@ -460,13 +460,13 @@ fn changed_chunks(old: &Cleared, new: &Cleared) -> Vec<Vec2> {
     areas.extend(
         old.sculpt
             .changes(&new.sculpt)
-            .map(|cell| farm::PLOT_ORIGIN + farm::hex::center(cell))
+            .map(|cell| farm::PLOT_ORIGIN + farm::grid::center(cell))
             .map(|at| (at - 1.4, at + 1.4)),
     );
     areas.extend(
         old.painted
             .changes(&new.painted)
-            .map(|cell| farm::PLOT_ORIGIN + farm::hex::center(cell))
+            .map(|cell| farm::PLOT_ORIGIN + farm::grid::center(cell))
             // A change reshapes the corners of the hexes beside it too.
             .map(|at| (at - 1.2, at + 1.2)),
     );
@@ -714,7 +714,7 @@ mod tests {
         assert!(!changed_chunks(&Cleared::default(), &cleared).is_empty());
         cleared.beds.insert(bed);
         assert_eq!(field(&cleared).growth(farm::bed_middle(bed)), 0.0);
-        for side in farm::hex::SIDES {
+        for side in farm::grid::SIDES {
             let growth = field(&cleared).growth(farm::bed_middle(bed) + side * 0.55);
             assert!((0.0..0.5).contains(&growth));
         }

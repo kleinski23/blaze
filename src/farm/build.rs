@@ -61,51 +61,25 @@ pub(super) fn lanes() -> Vec<IVec2> {
     for _ in 0..2 {
         edge = edge
             .into_iter()
-            .flat_map(|cell| (0..6).map(move |side| hex::beside(cell, side)))
+            .flat_map(|cell| grid::around(cell).into_iter())
             .filter(|cell| seen.insert(*cell))
             .collect();
         lanes.extend(&edge);
     }
-    lanes.retain(|cell| yard::open_lane(PLOT_ORIGIN + hex::center(*cell)));
+    lanes.retain(|cell| yard::open_lane(PLOT_ORIGIN + grid::center(*cell)));
     lanes
 }
 
-/// A tint over whole hexes, which tells build mode's two kinds of ground apart.
-pub(super) fn zone(cells: impl Iterator<Item = (Vec2, f32)>) -> Mesh {
+/// A tint over rectangles of ground, which tells build mode's two kinds apart.
+pub(super) fn slabs(middles: impl Iterator<Item = Vec2>, half: Vec2, y: f32) -> Mesh {
     let mut positions = Vec::new();
-    let radius = hex::WIDTH / 3f32.sqrt() * 0.94;
-    for (at, y) in cells {
-        let corner = |i: usize| {
-            let angle = std::f32::consts::TAU * (i as f32 + 0.5) / 6.0;
-            let point = at + Vec2::from_angle(angle) * radius;
+    for at in middles {
+        let corner = |x: f32, z: f32| {
+            let point = at + half * Vec2::new(x, z);
             [point.x, footing(point) + y, point.y]
         };
-        for i in 0..6 {
-            positions.extend([[at.x, footing(at) + y, at.y], corner(i + 1), corner(i)]);
-        }
-    }
-    Mesh::new(bevy::mesh::PrimitiveTopology::TriangleList, default())
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-}
-
-pub(super) fn grid() -> Mesh {
-    let mut positions = Vec::with_capacity(BEDS * 36);
-    for i in 0..BEDS {
-        if raised(i) {
-            continue;
-        }
-        let center = plot_center(i);
-        let y = if i < LEGACY_BEDS { 0.076 } else { 0.012 };
-        for side in hex::SIDES {
-            let edge = center + side * 0.44;
-            let along = side.perp() * 0.25;
-            let a = edge - along;
-            let b = edge + along;
-            let inset = side * 0.016;
-            for point in [a, b, a - inset, b, b - inset, a - inset] {
-                positions.push([point.x, footing(point) + y, point.y]);
-            }
-        }
+        positions.extend([corner(-1., -1.), corner(-1., 1.), corner(1., 1.)]);
+        positions.extend([corner(-1., -1.), corner(1., 1.), corner(1., -1.)]);
     }
     Mesh::new(bevy::mesh::PrimitiveTopology::TriangleList, default())
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
@@ -174,13 +148,29 @@ impl Farm {
 pub(crate) struct Fixture(usize, Kit, bool, u16);
 
 impl Farm {
+    /// A hex save ran upright cedar fences every other row; the rows between join them.
+    pub(super) fn join_upright_fences(&mut self) {
+        let fenced = |farm: &Self, bed: usize| farm.plots[bed].fixture == Some(Kit::Fence);
+        let gaps: Vec<usize> = (0..BEDS)
+            .filter(|&bed| fenced(self, bed))
+            .filter_map(|bed| {
+                let [middle, far] = [1, 2].map(|row| bed_at(plot_cell(bed) + IVec2::Y * row));
+                let middle = middle.filter(|&middle| self.plots[middle].vacant())?;
+                fenced(self, far?).then_some(middle)
+            })
+            .collect();
+        for bed in gaps {
+            self.plots[bed].fixture = Some(Kit::Fence);
+        }
+    }
+
     /// The directions the cedar fence on `cell` shows rails in, counting those `planned`.
     pub(super) fn fence_arms(&self, cell: IVec2, planned: &[IVec2]) -> u16 {
         let fenced = |cell| {
             planned.contains(&cell)
                 || bed_at(cell).is_some_and(|bed| self.plots[bed].fixture == Some(Kit::Fence))
         };
-        hex::arms(hex::links(cell, fenced), 0)
+        grid::arms(grid::links(cell, fenced), 0)
     }
 
     /// The middles of the hexes a cedar fence leaps, which block like the fence itself.
@@ -190,12 +180,12 @@ impl Farm {
         (0..BEDS)
             .filter(|bed| self.plots[*bed].fixture == Some(Kit::Fence))
             .flat_map(|bed| {
-                let links = hex::links(plot_cell(bed), fenced);
+                let links = grid::links(plot_cell(bed), fenced);
                 // Each leap once, from its southern or western end.
-                [1, 3, 5]
+                [1, 3]
                     .into_iter()
                     .filter(move |direction| links & 1 << direction != 0)
-                    .map(move |direction| (plot_center(bed) + hex::run(direction) / 2.0, 0.35))
+                    .map(move |direction| (plot_center(bed) + grid::run(direction) / 2.0, 0.35))
             })
             .collect()
     }
@@ -229,10 +219,10 @@ pub(super) fn model(
         }
         Kit::Fence => {
             stand(commands, root, "cedar-post", Transform::IDENTITY);
-            for direction in 0..12u8 {
+            for direction in 0..8u8 {
                 // Each rail runs halfway to the next fence that way.
-                let length = hex::run(direction.into()).length() / 2.;
-                let turn = -f32::from(direction) * std::f32::consts::FRAC_PI_6;
+                let length = grid::run(direction.into()).length() / 2.;
+                let turn = -grid::run(direction.into()).to_angle();
                 let arm = commands
                     .spawn((
                         Arm(direction),
@@ -360,20 +350,20 @@ mod tests {
     }
 
     #[test]
-    fn fences_join_along_the_hex_sides() {
+    fn fences_join_along_the_rows() {
         let mut farm = Farm::default();
         farm.market.coins = 100;
         let start = IVec2::new(-9, 16);
-        let next = hex::beside(start, 1);
+        let next = grid::beside(start, 0);
         let [a, b] = [start, next].map(|cell| bed_at(cell).unwrap());
         for bed in [a, b] {
             farm.plots[bed] = Plot::default();
         }
         farm.build(a, Kit::Fence, Vec2::ZERO);
-        assert_eq!(farm.fence_arms(start, &[]), 1 | 1 << 6);
+        assert_eq!(farm.fence_arms(start, &[]), 1 | 1 << 4);
         farm.build(b, Kit::Fence, Vec2::ZERO);
-        assert_eq!(farm.fence_arms(start, &[]), 1 << 2 | 1 << 8);
-        assert_eq!(farm.fence_arms(next, &[]), 1 << 2 | 1 << 8);
+        assert_eq!(farm.fence_arms(start, &[]), 1 | 1 << 4);
+        assert_eq!(farm.fence_arms(next, &[]), 1 | 1 << 4);
     }
 
     #[test]

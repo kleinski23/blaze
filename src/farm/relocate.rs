@@ -3,7 +3,7 @@
 
 use bevy::prelude::*;
 
-use super::{Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, coast, hex, in_field, pond, shop};
+use super::{Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, coast, grid, in_field, pond, shop};
 use crate::world::{CAMP_OAK, relief, town};
 
 /// Where a farmer starts after loading, which nothing may stand on.
@@ -22,7 +22,7 @@ fn half(place: &town::Place) -> Vec2 {
 
 /// Where `place` would stand if set down on `cell`. The dock keeps to the shore.
 pub(super) fn landing(place: &town::Place, cell: IVec2) -> Vec2 {
-    let at = PLOT_ORIGIN + hex::center(cell);
+    let at = PLOT_ORIGIN + grid::center(cell);
     let at = (at * 10.0).round() / 10.0;
     if place.key == Some("dock") {
         Vec2::new(coast(at.y) + place.at.x - coast(place.at.y), at.y)
@@ -34,11 +34,11 @@ pub(super) fn landing(place: &town::Place, cell: IVec2) -> Vec2 {
 /// The hexes under `place` when set down on `cell`.
 pub(super) fn footprint(place: &town::Place, cell: IVec2) -> Vec<IVec2> {
     let (middle, half) = (landing(place, cell), half(place));
-    let anchor = hex::cell_at(middle - PLOT_ORIGIN);
+    let anchor = grid::cell_at(middle - PLOT_ORIGIN);
     (-12..=12)
         .flat_map(|y| (-8..=8).map(move |x| anchor + IVec2::new(x, y)))
         .filter(|cell| {
-            let off = (PLOT_ORIGIN + hex::center(*cell) - middle).abs();
+            let off = (PLOT_ORIGIN + grid::center(*cell) - middle).abs();
             off.cmple(half).all()
         })
         .collect()
@@ -73,7 +73,7 @@ impl Farm {
         shop && others.into_iter().all(|(_, other)| apart(other))
             && (place.key == Some("campfire") || (at - CAMP_OAK).abs().cmpgt(half(place)).any())
             && footprint(place, cell).into_iter().all(|cell| {
-                let point = PLOT_ORIGIN + hex::center(cell);
+                let point = PLOT_ORIGIN + grid::center(cell);
                 point.x >= LAND_MIN.x + 0.5
                     && point.x <= coast(point.y) - 0.2
                     && point.y >= LAND_MIN.z + 0.5
