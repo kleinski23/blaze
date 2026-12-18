@@ -271,6 +271,46 @@ pub(super) fn solids(ground: &Ground) -> Vec<(Vec2, f32)> {
         .collect()
 }
 
+/// A soft dark patch under every trunk, rock and shrub, merged into one mesh so that all of them
+/// cost a single draw. It stands in for ambient occlusion, which the browser build cannot compute.
+pub(super) fn contact(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    material: Handle<StandardMaterial>,
+    ground: &Ground,
+) {
+    use bevy::{
+        asset::RenderAssetUsages,
+        mesh::{Indices, PrimitiveTopology},
+    };
+    let mut positions = Vec::new();
+    let mut uvs = Vec::new();
+    let mut indices = Vec::new();
+    for (at, radius) in solids(ground) {
+        let reach = (radius * 2.6).max(0.3);
+        let y = relief::lift(at.x, at.y) + 0.03;
+        let first = positions.len() as u32;
+        for (dx, dz, u, v) in [(-1.0, -1.0, 0.0, 0.0), (1.0, -1.0, 1.0, 0.0), (1.0, 1.0, 1.0, 1.0), (-1.0, 1.0, 0.0, 1.0)] {
+            positions.push([at.x + dx * reach, y, at.y + dz * reach]);
+            uvs.push([u, v]);
+        }
+        indices.extend([first, first + 2, first + 1, first, first + 3, first + 2]);
+    }
+    let normals = vec![[0.0, 1.0, 0.0]; positions.len()];
+    let mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
+        .with_inserted_indices(Indices::U32(indices));
+    commands.spawn((
+        farm::Unpainted,
+        bevy::light::NotShadowCaster,
+        Mesh3d(meshes.add(mesh)),
+        MeshMaterial3d(material),
+        Transform::default(),
+    ));
+}
+
 pub(super) fn scatter(commands: &mut Commands, assets: &AssetServer, ground: &Ground) {
     for (index, name, at, size) in borders(ground) {
         plant(commands, assets, name, at, size, index as f32 * 2.4);

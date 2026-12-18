@@ -28,6 +28,7 @@ use bevy::{
     camera::primitives::Aabb,
     camera::visibility::NoFrustumCulling,
     camera::Hdr,
+    pbr::{DistanceFog, FogFalloff},
     light::{
         CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap,
         NotShadowCaster, cluster::ClusterConfig,
@@ -81,8 +82,10 @@ pub(crate) fn hide_land(
 /// Over that, whole tiles lose their light and flicker.
 const WEB_CLUSTERS: u32 = 64;
 
+/// The fixed layout is for WebGL 2 only. On WebGPU it left the night lamps dim, and Bevy's own
+/// default matched WebGL 2 at midnight with no cost in frame time.
 fn lamp_clusters() -> ClusterConfig {
-    if cfg!(target_arch = "wasm32") {
+    if cfg!(target_arch = "wasm32") && !cfg!(feature = "webgpu") {
         ClusterConfig::FixedZ {
             total: WEB_CLUSTERS,
             // The view looks down on the farm: slicing by depth sorts nothing out.
@@ -101,11 +104,12 @@ pub(crate) fn spawn(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut burning: ResMut<Assets<Fire>>,
+    mut images: ResMut<Assets<Image>>,
 ) {
     #[cfg(target_arch = "wasm32")]
     crate::startup::mark("orchard:terrain-start");
     commands.insert_resource(ClearColor(SKY_COLOR));
-    commands.spawn((
+    let mut camera = commands.spawn((
         Camera3d::default(),
         YardCamera,
         Hdr,
@@ -129,6 +133,16 @@ pub(crate) fn spawn(
         }),
         Transform::from_translation(CAMERA_OFFSET).looking_at(CAMERA_TARGET, Vec3::Y),
     ));
+    // Distance fog is one more uniform buffer in every material's fragment stage, and WebGL 2
+    // allows only 12. Light.rs sets its colour and reach each frame.
+    if cfg!(feature = "webgpu") {
+        camera.insert(DistanceFog {
+            color: Color::NONE,
+            directional_light_color: Color::NONE,
+            directional_light_exponent: 8.0,
+            falloff: FogFalloff::Linear { start: 20.0, end: 60.0 },
+        });
+    }
     commands.insert_resource(GlobalAmbientLight {
         color: Color::srgb(0.72, 0.83, 1.0),
         brightness: 260.0,
@@ -201,6 +215,8 @@ pub(crate) fn spawn(
     relief::boulders(&mut commands, &assets);
     relief::plant_islands(&mut commands, &assets);
     flora::scatter(&mut commands, &assets, &ground);
+    let shade = crate::farm::contact_material(&mut materials, &mut images);
+    flora::contact(&mut commands, &mut meshes, shade, &ground);
     town::spawn(&mut commands, &assets);
     visual::scene(
         &mut commands,
@@ -809,6 +825,10 @@ pub(crate) fn follow_player(
     mut cameras: Query<(&mut Transform, &Projection), FollowCamera>,
     // How far the view looks ahead of the boat, and how far it has eased into sailing.
     mut voyage: Local<(Vec3, f32)>,
+    // Where the view is centred while the farmer walks: it trails them a little.
+    mut glide: Local<Option<Vec3>>,
+    shake: Option<ResMut<crate::farm::Shake>>,
+    mut jolt: Local<f32>,
 ) {
     if let (Ok((player, farmer)), Ok((mut camera, projection))) =
         (player.single(), cameras.single_mut())
@@ -903,8 +923,18 @@ pub(crate) fn follow_player(
                 Vec3::new(-2.6, 3.7, 8.0),
             )
         } else {
+            // The view eases after the farmer and looks a little ahead of the way they walk, so
+            // starts and stops are soft. A jump, such as a door, snaps; so does reduced motion.
+            let goal = player.translation + farmer.velocity().with_y(0.0) * 0.25;
+            let centre = match *glide {
+                Some(at) if !calm && at.distance(goal) < 2.5 => {
+                    at.lerp(goal, 1.0 - (-7.0 * dt).exp())
+                }
+                _ => goal,
+            };
+            *glide = Some(centre);
             (
-                player.translation
+                centre
                     + ahead
                     + CAMERA_TARGET.lerp(Vec3::Y * CHILL_HEIGHT.lerp(STAND_HEIGHT, upright), chill)
                     + Vec3::Y
@@ -916,9 +946,22 @@ pub(crate) fn follow_player(
                 CAMERA_OFFSET - CAMERA_TARGET,
             )
         };
+        if room.is_some() || boat_view.is_some() || farm.designing() {
+            *glide = None;
+        }
         // Each view picks the side to look from; the scale picks how far back.
         let offset = offset.normalize() * stand_off(lens, aspect);
-        *camera = Transform::from_translation(target + offset).looking_at(target, Vec3::Y);
+        // A tree landing jolts the view; the jolt dies away, and reduced motion has none.
+        let shaken = match shake {
+            Some(mut shake) if !calm => {
+                *jolt += dt * 70.0;
+                let size = shake.0;
+                shake.0 *= (-9.0 * dt).exp();
+                Vec3::new((*jolt).sin(), (*jolt * 0.77 + 1.3).sin(), 0.0) * size
+            }
+            _ => Vec3::ZERO,
+        };
+        *camera = Transform::from_translation(target + offset + shaken).looking_at(target, Vec3::Y);
     }
 }
 
@@ -998,6 +1041,49 @@ mod tests {
             let away = (CAMERA_OFFSET - CAMERA_TARGET).normalize() * stand_off(scale, 16.0 / 9.0);
             assert!(offset.abs_diff_eq(away, 1e-4), "{offset} {away}");
         }
+    }
+
+    #[test]
+    fn the_view_trails_a_walking_farmer_and_snaps_to_a_jump() {
+        let mut app = App::new();
+        app.init_resource::<crate::farm::Farm>()
+            .init_resource::<Time>()
+            .add_systems(Update, follow_player);
+        let farmer = app
+            .world_mut()
+            .spawn((Player::default(), Transform::from_translation(Vec3::ZERO)))
+            .id();
+        let camera = app
+            .world_mut()
+            .spawn((
+                YardCamera,
+                Transform::default(),
+                Projection::Perspective(PerspectiveProjection::default()),
+            ))
+            .id();
+        let away = (CAMERA_OFFSET - CAMERA_TARGET).normalize() * stand_off(3.15, 16.0 / 9.0);
+        let centre = |app: &App| {
+            app.world().entity(camera).get::<Transform>().unwrap().translation.x
+                - CAMERA_TARGET.x
+                - away.x
+        };
+        let step = |app: &mut App, to: f32| {
+            app.world_mut().entity_mut(farmer).get_mut::<Transform>().unwrap().translation.x = to;
+            app.world_mut()
+                .resource_mut::<Time>()
+                .advance_by(std::time::Duration::from_millis(16));
+            app.update();
+        };
+        step(&mut app, 0.0);
+        step(&mut app, 1.0);
+        let trailing = centre(&app);
+        assert!(trailing > 0.0 && trailing < 0.5, "{trailing}");
+        for _ in 0..120 {
+            step(&mut app, 1.0);
+        }
+        assert!((centre(&app) - 1.0).abs() < 0.01);
+        step(&mut app, 30.0);
+        assert!((centre(&app) - 30.0).abs() < 0.01);
     }
 }
 #[test]

@@ -63,9 +63,14 @@ pub(crate) const PALETTES: [Palette; 10] = [
 #[extract_app(RenderApp)]
 struct Grade {
     swatches: [Vec4; 5],
-    /// x: hue pull. y: saturation. z: black lift.
+    /// x: hue pull. y: saturation. z: black lift. w: how dark the corners fall.
     mix: Vec4,
 }
+
+/// How dark the corners of the picture fall, 0 to 1. The clock sets it: light by day, deeper
+/// at night, when the eye settles on the lamps.
+#[derive(Resource)]
+pub(crate) struct Vignette(pub(crate) f32);
 
 impl FullscreenMaterial for Grade {
     fn fragment_shader() -> ShaderRef {
@@ -83,6 +88,14 @@ impl FullscreenMaterial for Grade {
 }
 
 impl Grade {
+    /// The game's own colours: greys that pull nothing, so only the vignette shows.
+    fn plain() -> Self {
+        Self {
+            swatches: [Vec4::new(0.5, 0.5, 0.5, 1.0); 5],
+            mix: Vec4::new(0.0, 1.0, 0.0, 0.0),
+        }
+    }
+
     fn of(palette: &Palette) -> Self {
         Self {
             swatches: palette.swatches.map(|rgb| {
@@ -113,30 +126,36 @@ fn chosen() -> usize {
 
 fn apply(
     mut commands: Commands,
-    cameras: Query<(Entity, Has<Grade>), With<YardCamera>>,
-    mut shown: Local<usize>,
+    mut cameras: Query<(Entity, Option<&mut Grade>), With<YardCamera>>,
+    vignette: Res<Vignette>,
+    mut shown: Local<Option<usize>>,
 ) {
     let choice = chosen();
-    for (camera, graded) in &cameras {
-        let palette = choice.checked_sub(1).and_then(|index| PALETTES.get(index));
-        match palette {
-            Some(palette) if !graded || *shown != choice => {
-                commands.entity(camera).insert(Grade::of(palette));
+    for (camera, graded) in &mut cameras {
+        let mut wanted = choice
+            .checked_sub(1)
+            .and_then(|index| PALETTES.get(index))
+            .map_or_else(Grade::plain, Grade::of);
+        wanted.mix.w = vignette.0;
+        match graded {
+            None => {
+                commands.entity(camera).insert(wanted);
             }
-            None if graded => {
-                commands.entity(camera).remove::<Grade>();
+            Some(mut graded) if *shown != Some(choice) || graded.mix.w != vignette.0 => {
+                *graded = wanted;
             }
-            _ => (),
+            Some(_) => (),
         }
     }
-    *shown = choice;
+    *shown = Some(choice);
 }
 
 pub(crate) struct GradePlugin;
 
 impl Plugin for GradePlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(FullscreenMaterialPlugin::<Grade>::default())
+        app.insert_resource(Vignette(0.12))
+            .add_plugins(FullscreenMaterialPlugin::<Grade>::default())
             .add_systems(Update, apply);
     }
 }

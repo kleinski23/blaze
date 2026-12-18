@@ -1,6 +1,12 @@
 //! The hour of the day, and the fires that take over as it fades.
 
-use bevy::{camera::visibility::NoFrustumCulling, light::NotShadowCaster, prelude::*};
+use bevy::{
+    camera::visibility::NoFrustumCulling,
+    color::Alpha,
+    light::NotShadowCaster,
+    pbr::{DistanceFog, FogFalloff},
+    prelude::*,
+};
 
 use super::fire::{self, Fire};
 use crate::{
@@ -288,8 +294,13 @@ pub(crate) fn hour(
     mut morning: Local<Option<(u32, f32)>>,
     mut suns: Query<(&mut DirectionalLight, &mut Transform), With<Sun>>,
     mut ambient: ResMut<GlobalAmbientLight>,
+    mut vignette: ResMut<crate::grade::Vignette>,
     mut sky: ResMut<ClearColor>,
     mut glows: Query<(&mut PointLight, &Glow, &mut Transform), Without<Sun>>,
+    mut hazes: Query<
+        (&Transform, &mut DistanceFog),
+        (With<super::YardCamera>, Without<Sun>, Without<Glow>),
+    >,
     embers: Option<Res<Embers>>,
     mut fires: ResMut<Assets<Fire>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -349,6 +360,13 @@ pub(crate) fn hour(
         sun.illuminance = lit_by.lux * (1.0 - 0.55 * weather.cloud) * dim;
         transform.rotation = Quat::from_euler(EulerRot::XYZ, lit_by.angle.0, lit_by.angle.1, 0.0);
     }
+    vignette.0 = if farm.is_indoors() {
+        0.20
+    } else if farm.is_diving() {
+        0.10
+    } else {
+        0.12 + 0.16 * late
+    };
     ambient.color = color(chill(lit_by.ambient) * copper);
     ambient.brightness = lit_by.brightness * if dark { 0.55 } else { 1.0 };
     if farm.is_diving() {
@@ -366,6 +384,17 @@ pub(crate) fn hour(
     } else {
         color(overcast(lit_by.air) * copper * dim * (1.0 - 0.35 * weather.cloud))
     };
+    // Far ground fades toward the colour of the air, more so in mist: it parts the layers of the
+    // overview and hides what pops in at the edge.
+    let thin = farm.is_indoors() || farm.is_diving();
+    for (transform, mut haze) in &mut hazes {
+        let reach = transform.translation.y / (-transform.forward().y).max(0.25);
+        haze.color = sky.0.with_alpha(if thin { 0.0 } else { 0.12 + 0.25 * weather.mist });
+        haze.falloff = FogFalloff::Linear {
+            start: reach * 1.15,
+            end: reach * (2.4 - 0.8 * weather.mist),
+        };
+    }
     let calm = crate::farm::calm();
     let unrest = if calm { 0.2 } else { 1.0 };
     let burn = 1.0 + (fire::flicker(now, 0.0) - 1.0) * unrest;

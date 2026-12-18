@@ -12,7 +12,7 @@ import bevy_pbr::render::{
 struct GrainData {
     wet: vec4<f32>,
     drift: vec4<f32>,
-    /// x: how much snow lies on the surface.
+    /// x: how much snow lies on the surface. y: how strongly cloud shadows cross it.
     snow: vec4<f32>,
 }
 
@@ -50,6 +50,13 @@ fn noise(p: vec3<f32>) -> f32 {
         s.y,
     );
     return mix(low, high, s.z);
+}
+
+// Where a drifting cloud's shadow falls on the ground, 0 to 1. The clouds travel with the wind.
+fn cloud_mask(ground: vec2<f32>, time: f32) -> f32 {
+    let q = (ground - vec2<f32>(time * 0.55, time * 0.21)) * 0.055;
+    let cover = noise(vec3<f32>(q.x, 3.7, q.y)) * 0.65 + noise(vec3<f32>(q.x * 2.3, 8.1, q.y * 2.3)) * 0.35;
+    return smoothstep(0.46, 0.70, cover);
 }
 
 // Interleaved gradient noise: a steady, even dither for fading a surface out pixel by pixel.
@@ -145,6 +152,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var out: FragmentOutput;
     out.color = apply_pbr_lighting(pbr_input);
     out.color = vec4<f32>(toon(out.color.rgb, pbr_input.material.base_color.rgb), out.color.a);
+    // A cloud's shadow dims the light and cools it.
+    let shadow = cloud_mask(p.xz, globals.time) * data.snow.y;
+    out.color = vec4<f32>(out.color.rgb * mix(vec3<f32>(1.0), vec3<f32>(0.76, 0.84, 0.97), shadow * 0.8), out.color.a);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;
 }
