@@ -23,9 +23,9 @@ struct Vertex {
     @location(5) color: vec4<f32>,
 };
 
-/// A six metre square is 48 cells across, with one borrowed cell all round.
+/// A six metre square is 96 cells across, with one borrowed cell all round.
 fn pressed(at: vec2<f32>) -> f32 {
-    let uv = ((at - depth.yz) * 8.0 + vec2<f32>(1.0)) / 50.0;
+    let uv = ((at - depth.yz) * 16.0 + vec2<f32>(1.0)) / 98.0;
     return textureSampleLevel(marks, marks_sampler, uv, 0.0).r;
 }
 
@@ -55,7 +55,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // A print is barely wider than a cell, so even a lightly marked one has to read.
     let here = smoothstep(0.02, 0.5, pressed(at));
     // The walls of a print catch and lose the low sun.
-    let step = 0.06;
+    let step = 0.035;
     let lean = vec2<f32>(
         pressed(at + vec2<f32>(step, 0.0)) - pressed(at - vec2<f32>(step, 0.0)),
         pressed(at + vec2<f32>(0.0, step)) - pressed(at - vec2<f32>(0.0, step)),
