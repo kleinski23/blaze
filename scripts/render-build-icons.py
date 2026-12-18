@@ -288,6 +288,7 @@ def upgrade():
 
 built = assets / "house"
 pieces["house-upgrade"] = upgrade
+pieces["house-stairs"] = lambda: put("stairs-plank", 0, 0, 2.4)
 pieces |= {f"house-shape-{shape}": shaped(shape) for shape in ("gable", "hip", "flat")}
 pieces |= {f"house-floor-{p.stem[6:]}": floored(p.stem[6:]) for p in built.glob("floor-*.glb")}
 pieces |= {f"house-walls-{style}": walls(style)

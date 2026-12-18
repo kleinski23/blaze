@@ -356,6 +356,28 @@ FLOORS = {"plank": plank_floor, "walnut": walnut_floor, "flagstone": flagstone_f
           "brick": brick_floor, "tile": tile_floor}
 
 
+# ---- stairs: two squares long, rising one storey towards +z, in the material of a floor
+
+TREADS = 11
+STAIR_MATS = {
+    "plank": lambda k: k.plank,
+    "walnut": lambda k: paints(k, "6E4630", "5F3B28", "7C5138", name="Walnut"),
+    "flagstone": lambda k: k.stone,
+    "brick": bricks,
+    "tile": lambda k: k.teal,
+}
+
+
+def stairs(mats):
+    def build(k):
+        m = mats(k)
+        run = 2 * CELL / TREADS
+        for i in range(TREADS):
+            top = 0.06 + (i + 1) * WALL / TREADS
+            k.block((0, top / 2, -CELL + (i + 0.5) * run), (CELL - 0.02, top, run - 0.004), m, 0.012)
+    return build
+
+
 # ---- windows, set on a wall; the back pane is what shows indoors
 
 
@@ -681,6 +703,7 @@ def of(build, *given):
 
 PIECES = {"stub-post": stub_post}
 PIECES |= {f"floor-{name}": build for name, build in FLOORS.items()}
+PIECES |= {f"stairs-{name}": stairs(mats) for name, mats in STAIR_MATS.items()}
 # The doorways are cut as the parts are laid, and a leaf is moved to turn on its hinge.
 CUT, HUNG = set(), {}
 for style in WALLS:
