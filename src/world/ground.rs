@@ -234,7 +234,7 @@ fn base(tile: Tile, at: Vec2, tone: f32) -> [f32; 4] {
         Tile::SteppingStones => earth(at.x, at.y, 0.0, 0.0),
         Tile::Sleepers => [0.38, 0.33, 0.26, 1.0],
         Tile::Decking => [0.045, 0.025, 0.012, 1.0],
-        Tile::CrazyPaving => [0.17, 0.14, 0.10, 1.0],
+        Tile::CrazyPaving => [0.32, 0.21, 0.13, 1.0],
         Tile::Slate => [0.035, 0.040, 0.048, 1.0],
     }
 }
@@ -868,7 +868,7 @@ fn pieces(
         Tile::SteppingStones => Some((Vec2::new(0.44, 0.38), 0.0, 0.04)),
         Tile::Sleepers => Some((Vec2::new(0.6, 0.3), 0.0, 0.0)),
         Tile::Decking => Some((Vec2::new(0.46, 0.14), 0.0, 0.0)),
-        Tile::CrazyPaving => Some((Vec2::new(0.27, 0.23), 0.0, 0.0)),
+        Tile::CrazyPaving => Some((Vec2::new(0.36, 0.32), 0.0, 0.0)),
         Tile::Slate => Some((Vec2::new(0.42, 0.28), 0.0, 0.0)),
         _ => None,
     };
@@ -937,6 +937,28 @@ fn pieces(
                             indices.extend([corners[0], corners[i + 1], corners[i]]);
                         }
                     };
+                    // Keep flags whole along open verges, with smaller stones beyond.
+                    // Other paving still cuts them at the shared boundary.
+                    if tile == Tile::CrazyPaving
+                        && piece.len() >= 3
+                        && piece
+                            .iter()
+                            .all(|&p| painted.at(p).is_none_or(|t| t == tile || t.is_turf()))
+                    {
+                        let centre = piece.iter().sum::<Vec2>() / piece.len() as f32;
+                        if painted.at(centre) == Some(tile) {
+                            lay(&piece);
+                        } else if random(4.1) < 0.55
+                            && piece.iter().any(|&p| painted.at(p) == Some(tile))
+                        {
+                            let scale = 0.30 + random(5.7) * 0.35;
+                            for point in &mut piece {
+                                *point = centre.lerp(*point, scale);
+                            }
+                            lay(&piece);
+                        }
+                        continue;
+                    }
                     if let Some(road) = road {
                         // The road's sides trim its pieces, but not where another joins it.
                         for point in &mut piece {
@@ -1042,10 +1064,10 @@ fn slab(
                     mottle(grid.x * 23.0, grid.y * 19.0),
                     mottle(grid.x * 11.0 + 4.0, grid.y * 37.0),
                 );
-                grid + (off - 0.5) * 0.13
+                grid + (off - 0.5) * size * 0.72
             };
             let here = site(column, row);
-            let mut flag = centred(size);
+            let mut flag = centred(size * 1.5);
             for (across, along) in (-2..=2).flat_map(|x| (-2..=2).map(move |y| (x, y))) {
                 if (across, along) == (0, 0) {
                     continue;
@@ -1066,14 +1088,14 @@ fn slab(
             }
             let middle = flag.iter().sum::<Vec2>() / flag.len().max(1) as f32;
             for point in &mut flag {
-                *point += (middle - *point).clamp_length_max(0.012);
+                *point += (middle - *point).clamp_length_max(0.009);
             }
-            let warm = if mottle(here.x * 41.0, here.y) > 0.5 {
-                PALE
-            } else {
-                [0.40, 0.30, 0.20, 1.0]
+            let stone = match mottle(here.x * 41.0, here.y) {
+                hue if hue < 0.3 => [0.43, 0.42, 0.44, 1.0],
+                hue if hue > 0.7 => [0.51, 0.42, 0.32, 1.0],
+                _ => PALE,
             };
-            one(flag, shaded(warm, 0.85 + roll * 0.3))
+            one(flag, shaded(stone, 0.90 + roll * 0.20))
         }
         // Bricks twice as long as wide, turned about each other.
         Tile::Herringbone => {
@@ -1101,6 +1123,61 @@ fn tint(color: [f32; 4], by: [f32; 3]) -> [f32; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn flagstones_cross_the_open_verge_but_stop_at_dirt() {
+        let laid: Painted = serde_json::from_str(
+            r#"[[-1,0,"CrazyPaving"],[0,0,"CrazyPaving"],[1,0,"CrazyPaving"],
+                [-1,1,"Dirt"],[0,1,"Dirt"],[1,1,"Dirt"]]"#,
+        )
+        .unwrap();
+        let mesh = painted_mesh(&laid);
+        let positions = mesh
+            .attribute(Mesh::ATTRIBUTE_POSITION)
+            .unwrap()
+            .as_float3()
+            .unwrap();
+        let mut overhang = false;
+        // Shared vertices belong to both surfaces. Check inside each triangle.
+        let indices: Vec<_> = mesh.indices().unwrap().iter().collect();
+        for &[a, b, c] in indices.as_chunks::<3>().0 {
+            let [x, y, z] = positions[a];
+            if (y - height(x, z) - 0.043).abs() >= 0.0001 {
+                continue;
+            }
+            let points = [a, b, c].map(|i| Vec2::new(positions[i][0], positions[i][2]));
+            let centre = points.iter().sum::<Vec2>() / 3.0;
+            for point in points {
+                let at = point.lerp(centre, 0.01);
+                overhang |= laid.at(at).is_none();
+                assert_ne!(laid.at(at), Some(Tile::Dirt), "{at:?}");
+            }
+        }
+        assert!(overhang);
+    }
+
+    #[test]
+    fn fitted_flags_leave_narrow_joints_and_vary_in_shape() {
+        let size = Vec2::new(0.36, 0.32);
+        let mut area = 0.0;
+        let mut sides = HashSet::new();
+        for row in -8_i32..8 {
+            for column in -8..8 {
+                let x = column as f32 + row.rem_euclid(2) as f32 * 0.5;
+                let at = Vec2::new(x, row as f32) * size;
+                let parts = slab(Tile::CrazyPaving, at, size, column, row, 0.5).unwrap();
+                let flag = &parts[0].0;
+                assert!(flag.len() >= 3);
+                sides.insert(flag.len());
+                for (a, b) in flag.iter().zip(flag.iter().cycle().skip(1)) {
+                    area += (*a - at).perp_dot(*b - at) * 0.5;
+                }
+            }
+        }
+        let coverage = area / (256.0 * size.x * size.y);
+        assert!((0.90..0.97).contains(&coverage), "{coverage}");
+        assert!(sides.len() >= 4);
+    }
 
     #[test]
     fn bordered_surfaces_are_laid_and_face_up() {
