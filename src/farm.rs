@@ -1239,7 +1239,7 @@ impl Farm {
     }
 
     /// Keeps a walker off the bank and in the water-free part of the dock.
-    pub(crate) fn keep_ashore(&self, from: Vec3, to: Vec3) -> Vec3 {
+    pub(crate) fn keep_ashore(&self, from: Vec3, to: Vec3, height: f32) -> Vec3 {
         if self.is_indoors() {
             return self.keep_indoors(from, to);
         }
@@ -1277,7 +1277,7 @@ impl Farm {
                     && (!crate::world::relief::steep(horizontal(*at))
                         || crate::world::relief::steep(horizontal(from)))
                     && !self.sites.stops(horizontal(from), horizontal(*at))
-                    && !self.houses.stops(horizontal(from), horizontal(*at))
+                    && !self.houses.stops(horizontal(from), horizontal(*at), height)
                     && (!sculpt::wet(horizontal(*at)) || sculpt::wet(horizontal(from)))
                     && !(pond::water(horizontal(*at))
                         && pond::within(horizontal(*at)) > pond::within(horizontal(from)))
@@ -1510,6 +1510,8 @@ enum Command {
     Decorate,
     Rotate,
     RotateBack,
+    /// Builds a storey up or down: a house's floor, walls and roof go on that one.
+    Storey(i8),
     Undo,
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     Copy,
@@ -1632,6 +1634,8 @@ fn web_command() -> Option<Command> {
         "build-select" => Some(Command::Choose(builder::Choice::Select)),
         "build-road" => Some(Command::Road),
         "rotate-back" => Some(Command::RotateBack),
+        "storey-up" => Some(Command::Storey(1)),
+        "storey-down" => Some(Command::Storey(-1)),
         "undo" => Some(Command::Undo),
         "copy" => Some(Command::Copy),
         name if name.starts_with("build-") => name[6..]
@@ -2553,6 +2557,7 @@ pub(crate) fn interact(
         Command::Decorate
         | Command::Rotate
         | Command::RotateBack
+        | Command::Storey(_)
         | Command::Undo
         | Command::Copy
         | Command::Road

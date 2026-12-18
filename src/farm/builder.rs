@@ -1182,10 +1182,40 @@ impl Farm {
             Choice::Style(style) => Some(style),
             _ => None,
         };
-        // A wall is picked anywhere up its face, a bare edge or square on the ground.
-        let face = pointer.ray.and_then(|ray| self.houses.under(ray));
-        build.square = pointer.at.map(house::square).or(build.square);
-        build.edge = face.or(pointer.at.map(house::Edge::near)).or(build.edge);
+        let shift = if let Some(Command::Storey(by)) = command {
+            i16::from(by)
+        } else if keys.any_just_pressed([KeyCode::PageUp, KeyCode::Equal, KeyCode::NumpadAdd]) {
+            1
+        } else if keys.any_just_pressed([KeyCode::PageDown, KeyCode::Minus, KeyCode::NumpadSubtract]) {
+            -1
+        } else {
+            0
+        };
+        if shift != 0 {
+            let level = (i16::from(self.house_style.level) + shift).clamp(0, i16::from(house::STOREYS) - 1);
+            self.house_style.level = level as u8;
+            self.message = ["Ground floor", "Upper floor"][usize::from(self.house_style.level)];
+        }
+        let level = self.house_style.level;
+        let look = house::Look {
+            turn: build.turn,
+            ..self.house_style
+        };
+        // Above the ground, the pointer is taken where it meets the plane of that storey.
+        let at = match (pointer.ray, pointer.at) {
+            (Some(ray), Some(ground)) if level > 0 => {
+                let up = crate::world::relief::footing(ground) + house::lift(level) + 0.06;
+                let reach = (up - ray.origin.y) / ray.direction.y;
+                (reach > 0.0)
+                    .then(|| super::horizontal(ray.get_point(reach)))
+                    .or(Some(ground))
+            }
+            _ => pointer.at,
+        };
+        // A wall is picked anywhere up its face, a bare edge or square on its storey.
+        let face = pointer.ray.and_then(|ray| self.houses.under(ray, level));
+        build.square = at.map(house::square).or(build.square);
+        build.edge = face.or(at.map(house::Edge::near)).or(build.edge);
         let roofs = style.is_none_or(house::Style::roofing);
         if pointer.ray.is_some() || pointer.at.is_some() {
             build.aim = self.houses.aimed(pointer.ray, pointer.at, roofs);
@@ -1241,14 +1271,14 @@ impl Farm {
                 {
                     let edge = house::Edge::near(house::centre(to));
                     let mut after = self.houses.clone();
-                    if after.place(style, to, edge, from, self.house_style) {
+                    if after.place(style, to, edge, from, look) {
                         self.remember();
                         if self.rebuild(after) {
                             self.message = "";
                         } else {
                             self.past.pop();
                         }
-                    } else if from != to || !self.houses.roofed(to) {
+                    } else if from != to || !self.houses.roofed(to, level) {
                         self.message = "A roof goes over a floor with none on it yet.";
                     }
                 }
@@ -1259,12 +1289,20 @@ impl Farm {
                 {
                     if self.piece_fits(style, square, edge, farmer) {
                         let mut after = self.houses.clone();
-                        after.place(style, square, edge, square, self.house_style);
-                        if self.rebuild(after) {
+                        after.place(style, square, edge, square, look);
+                        if after == self.houses {
+                            if press && style == house::Style::Stairs {
+                                self.message = "Stairs need a floor, and an upper floor where they land.";
+                            }
+                        } else if self.rebuild(after) {
                             self.message = "";
                         }
                     } else if press {
-                        self.message = "That needs clear, level grass.";
+                        self.message = if level > 0 {
+                            "Upper floors go over a floor below, walls on an upper floor."
+                        } else {
+                            "That needs clear, level grass."
+                        };
                     }
                 }
             }
@@ -1293,20 +1331,25 @@ impl Farm {
         edge: house::Edge,
         farmer: Vec2,
     ) -> bool {
+        let level = self.house_style.level;
+        if level > 0 {
+            return self.houses.supported(style, square, edge, self.house_style);
+        }
         match style {
+            house::Style::Stairs => true,
             house::Style::Floor(_) => {
-                self.houses.floor(square).is_some()
+                self.houses.floor(square, 0).is_some()
                     || self.clear_ground(house::centre(square), Vec2::splat(house::CELL / 2.0))
             }
             house::Style::Walls(_) | house::Style::Window(_) => {
-                self.houses.walled(edge) || {
+                self.houses.walled(edge, 0) || {
                     let gap = (farmer - edge.middle()).abs() - edge.half();
                     gap.max_element() >= super::solid::BODY
                         && self.clear_ground(edge.middle(), edge.half())
                 }
             }
             house::Style::Door(_) => {
-                self.houses.walled(edge) || self.clear_ground(edge.middle(), edge.half())
+                self.houses.walled(edge, 0) || self.clear_ground(edge.middle(), edge.half())
             }
             house::Style::Roof(_) | house::Style::Shape(_) => true,
         }
@@ -1352,6 +1395,11 @@ impl Farm {
         self.houses.aimed(Some(above), Some(at), true)
     }
 
+    /// The storey being built on, while a floor, wall or fitting is in hand.
+    pub(super) fn shaping_level(&self) -> Option<u8> {
+        self.shaping_house().then_some(self.house_style.level)
+    }
+
     /// Whether a floor, wall or fitting is in hand, so roofs are lifted to see in.
     pub(super) fn shaping_house(&self) -> bool {
         self.building.is_some_and(
@@ -1371,11 +1419,13 @@ impl Farm {
                 } else {
                     square
                 };
-                let sections = self
-                    .houses
-                    .preview(style, square, edge, from, self.house_style);
+                let look = house::Look {
+                    turn: build.turn,
+                    ..self.house_style
+                };
+                let sections = self.houses.preview(style, square, edge, from, look);
                 let mut after = self.houses.clone();
-                after.place(style, square, edge, from, self.house_style);
+                after.place(style, square, edge, from, look);
                 // The walls are checked against the farmer only on setting down.
                 let fits = self.piece_fits(style, square, edge, Vec2::INFINITY);
                 (sections, fits && self.afford(&after).is_ok())
@@ -2326,6 +2376,20 @@ mod tests {
     }
 
     #[test]
+    fn an_upper_floor_waits_for_the_floor_below() {
+        let mut farm = Farm::default();
+        let floor = house::Style::Floor(house::Floors::Plank);
+        let square = IVec2::new(3, 3);
+        let edge = house::Edge::near(house::centre(square));
+        farm.house_style.level = 1;
+        assert!(!farm.piece_fits(floor, square, edge, Vec2::INFINITY));
+        farm.house_style.level = 0;
+        farm.houses.place(floor, square, edge, square, farm.house_style);
+        farm.house_style.level = 1;
+        assert!(farm.piece_fits(floor, square, edge, Vec2::INFINITY));
+    }
+
+    #[test]
     fn a_floor_and_wall_are_painted_walled_in_and_undone_a_stroke_at_a_time() {
         let mut farm = Farm::default();
         (farm.materials.wood, farm.materials.stone, farm.materials.fiber) = (50, 50, 50);
@@ -2352,21 +2416,21 @@ mod tests {
         frame(&mut farm, pointer(on(0), true, false));
         frame(&mut farm, pointer(on(1), false, false));
         frame(&mut farm, pointer(on(2), false, true));
-        assert!((0..3).all(|x| farm.houses.floor(spot + IVec2::new(x, 0)).is_some()));
+        assert!((0..3).all(|x| farm.houses.floor(spot + IVec2::new(x, 0), 0).is_some()));
 
         farm.choose(Choice::Style(house::Style::Walls(house::Walls::Brick)));
         let north = on(1) - Vec2::Y * house::CELL / 2.0;
         frame(&mut farm, pointer(north, true, true));
-        assert!(farm.houses.walled(house::Edge::near(north)));
+        assert!(farm.houses.walled(house::Edge::near(north), 0));
         assert!(!farm.walkable(north));
 
         farm.choose(Choice::Style(house::Style::Roof(house::Roofing::Red)));
         frame(&mut farm, pointer(on(1), true, false));
         frame(&mut farm, pointer(on(1), false, true));
-        assert!((0..3).all(|x| farm.houses.roofed(spot + IVec2::new(x, 0))));
+        assert!((0..3).all(|x| farm.houses.roofed(spot + IVec2::new(x, 0), 0)));
 
         farm.undo();
-        assert!(!farm.houses.roofed(spot));
+        assert!(!farm.houses.roofed(spot, 0));
         farm.undo();
         assert!(farm.walkable(north));
         farm.undo();

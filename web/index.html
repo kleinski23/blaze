@@ -481,6 +481,8 @@
             <button type="button" data-action="build-road" aria-label="Road" title="Road: click start, click end, bend, click. Shift for free angles" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21C4 11 13 13 13 3M11 21c0-6 9-6 9-18"/></svg></button>
             <button type="button" data-action="up-tower" hidden disabled></button>
             <span class="rule" aria-hidden="true"></span>
+            <button type="button" data-action="storey-up" aria-label="Build a floor up" title="Build a floor up (+ or Page Up)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+            <button type="button" data-action="storey-down" aria-label="Build a floor down" title="Build a floor down (- or Page Down)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
             <button type="button" data-action="rotate-back" aria-label="Turn left" title="Turn left (Shift+R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.5 9a8 8 0 1 1-.5 4"/></svg></button>
             <button type="button" data-action="rotate" aria-label="Turn right" title="Turn right (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v5h-5M19.5 9a8 8 0 1 0 .5 4"/></svg></button>
             <button type="button" data-action="copy" aria-label="Copy" title="Copy (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg></button>
@@ -1221,6 +1223,7 @@
       road.hidden = decorations !== "ground";
       tower.hidden = decorations !== "water";
       for (const button of builder.querySelectorAll("[data-action^=rotate], [data-action=copy]")) button.hidden = decorations === "water";
+      for (const button of builder.querySelectorAll("[data-action^=storey]")) button.hidden = decorations !== "house";
       for (const tab of kinds) tab.setAttribute("aria-pressed", tab.dataset.kind === decorations);
       for (const piece of stock.children) {
         piece.hidden = piece.dataset.decor !== decorations;

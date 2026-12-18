@@ -297,7 +297,7 @@ mod tests {
             assert!(farm.walkable(start.lerp(end, step as f32 / 44.0)));
         }
         let edge = Vec3::new(dock_at().x + 0.1, 0.0, dock_at().y);
-        assert_eq!(farm.keep_ashore(edge, edge + Vec3::X * 0.1), edge);
+        assert_eq!(farm.keep_ashore(edge, edge + Vec3::X * 0.1, 0.0), edge);
         assert!(hull_stops(dock_at() + Vec2::X, dock_at() + Vec2::X * 0.85));
         assert!(relief::footing(dock_at()) - super::shore::WATER_LEVEL > 0.6);
     }

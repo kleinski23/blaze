@@ -534,7 +534,7 @@ mod tests {
         assert!(!far_out(ROOT + Vec2::X * 4.0));
         assert!(far_out(ROOT + Vec2::X * 9.0) && far_out(end));
         let from = Vec3::new(end.x, 0.0, end.y);
-        assert_eq!(farm.keep_ashore(from, from + Vec3::X), from);
+        assert_eq!(farm.keep_ashore(from, from + Vec3::X, 0.0), from);
         assert!(!farm.walkable(end + Vec2::Y * 2.9));
         // Beside the boardwalk is open water.
         assert!(!farm.walkable(ROOT + Vec2::new(5.0, 1.2)));

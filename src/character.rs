@@ -59,6 +59,8 @@ pub(crate) struct Player {
     sit_blend: f32,
     /// How high what is being sat on stands.
     seat: f32,
+    /// How high above the ground floor of a building the farmer stands: up a storey or stairs.
+    storey: f32,
     /// Where to step to on getting up from it.
     off_seat: Option<Vec2>,
     crawling: bool,
@@ -485,7 +487,7 @@ pub(crate) fn move_player(
         let desired = old_position + velocity * dt;
         let bounded = desired.clamp(lower, upper);
         transform.translation = match farm.as_deref() {
-            Some(farm) if !diving => farm.keep_ashore(old_position, bounded),
+            Some(farm) if !diving => farm.keep_ashore(old_position, bounded, player.storey),
             _ => bounded,
         };
         // Over hills, down hollows and across the bridge.
@@ -495,8 +497,11 @@ pub(crate) fn move_player(
                 .is_some_and(|farm| farm.under_way() || farm.is_indoors())
         {
             let at = Vec2::new(transform.translation.x, transform.translation.z);
+            player.storey = farm
+                .as_deref()
+                .map_or(0.0, |farm| farm.houses().height(at, player.storey, dt));
             transform.translation.y =
-                crate::world::relief::footing(at) + player.seat * player.sit_blend;
+                crate::world::relief::footing(at) + player.storey + player.seat * player.sit_blend;
         } else if let Some(floor) = farm.as_deref().and_then(crate::farm::Farm::indoor_floor) {
             transform.translation.y = floor + player.seat * player.sit_blend;
         }

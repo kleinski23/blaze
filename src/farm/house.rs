@@ -23,6 +23,20 @@ const ACROSS: i32 = 6;
 const ALONG: i32 = 10;
 /// The most floors, walls and roofs on the farm.
 const MOST: [usize; 3] = [400, 600, 60];
+/// The most staircases.
+const MOST_STAIRS: usize = 24;
+/// The storeys that can be built, the ground one included.
+pub(super) const STOREYS: u8 = 2;
+
+/// How far up a storey's floor lies. A storey is as tall as a wall.
+pub(super) fn lift(level: u8) -> f32 {
+    f32::from(level) * WALL
+}
+
+/// The storey a height above the ground floor is on.
+pub(super) fn storey_of(height: f32) -> u8 {
+    (height / WALL).round().clamp(0.0, f32::from(STOREYS - 1)) as u8
+}
 
 /// A choice of how a piece is made, listed once: its key names the models in
 /// `assets/farm/house` and its picture in the build bar. The first is what building starts
@@ -181,6 +195,9 @@ impl Roofing {
     }
 }
 
+/// A flight of stairs.
+const STAIRS: Cost = [4, 0, 0];
+
 impl Fitting {
     /// On top of the wall it is set in.
     fn cost(self) -> Cost {
@@ -198,12 +215,16 @@ pub(crate) struct Look {
     pub(super) walls: Walls,
     pub(super) roof: Roofing,
     pub(super) shape: RoofShape,
+    /// The storey being built on, and the way a staircase is turned to start with.
+    pub(super) level: u8,
+    pub(super) turn: u8,
 }
 
 /// A piece as taken in hand from the build bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Style {
     Floor(Floors),
+    Stairs,
     Walls(Walls),
     Window(Windows),
     Door(Doors),
@@ -221,6 +242,7 @@ impl Style {
         let roofs = Roofing::ALL.iter().copied().map(Self::Roof);
         let shapes = RoofShape::ALL.iter().copied().map(Self::Shape);
         floors
+            .chain(std::iter::once(Self::Stairs))
             .chain(walls)
             .chain(windows)
             .chain(doors)
@@ -231,6 +253,7 @@ impl Style {
     pub(super) fn name(self) -> &'static str {
         match self {
             Self::Floor(floor) => floor.name(),
+            Self::Stairs => "Stairs",
             Self::Walls(walls) => walls.name(),
             Self::Window(window) => window.name(),
             Self::Door(door) => door.name(),
@@ -242,6 +265,7 @@ impl Style {
     pub(super) fn picture(self) -> &'static str {
         match self {
             Self::Floor(floor) => floor.picture(),
+            Self::Stairs => "house-stairs",
             Self::Walls(walls) => walls.picture(),
             Self::Window(window) => window.picture(),
             Self::Door(door) => door.picture(),
@@ -255,7 +279,7 @@ impl Style {
             Self::Walls(walls) => look.walls = walls,
             Self::Roof(roof) => look.roof = roof,
             Self::Shape(shape) => look.shape = shape,
-            Self::Floor(_) | Self::Window(_) | Self::Door(_) => {}
+            Self::Floor(_) | Self::Stairs | Self::Window(_) | Self::Door(_) => {}
         }
     }
 
@@ -264,6 +288,7 @@ impl Style {
     pub(super) fn price(self) -> String {
         let (cost, each) = match self {
             Self::Floor(floor) => (floor.cost(), ""),
+            Self::Stairs => (STAIRS, ""),
             Self::Walls(walls) => (walls.cost(), ""),
             Self::Window(window) => (Fitting::Window(window).cost(), ""),
             Self::Door(door) => (Fitting::Door(door).cost(), ""),
@@ -327,6 +352,11 @@ impl Edge {
     fn screens(self) -> IVec2 {
         self.node - self.way().perp().abs().as_ivec2()
     }
+
+    /// The two squares it stands between.
+    fn beside(self) -> [IVec2; 2] {
+        [self.screens(), self.node]
+    }
 }
 
 /// The square under a point of the ground.
@@ -342,6 +372,8 @@ pub(super) fn centre(square: IVec2) -> Vec2 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Floor {
     at: IVec2,
+    #[serde(default)]
+    level: u8,
     of: Floors,
 }
 
@@ -357,6 +389,8 @@ pub(crate) enum Fitting {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Wall {
     edge: Edge,
+    #[serde(default)]
+    level: u8,
     of: Walls,
     #[serde(default)]
     fitting: Fitting,
@@ -374,8 +408,49 @@ struct Roof {
     /// The north-west square.
     at: IVec2,
     size: IVec2,
+    #[serde(default)]
+    level: u8,
     of: Roofing,
     shape: RoofShape,
+}
+
+/// Two squares of stairs, rising one storey from the first towards the way it faces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Stair {
+    /// The square the foot is in.
+    at: IVec2,
+    /// 0 north, 1 east, 2 south, 3 west.
+    turn: u8,
+    #[serde(default)]
+    level: u8,
+}
+
+impl Stair {
+    fn way(self) -> IVec2 {
+        [IVec2::NEG_Y, IVec2::X, IVec2::Y, IVec2::NEG_X][usize::from(self.turn % 4)]
+    }
+
+    fn squares(self) -> [IVec2; 2] {
+        [self.at, self.at + self.way()]
+    }
+
+    /// Where the top lands, on the next storey.
+    fn top(self) -> IVec2 {
+        self.at + self.way() * 2
+    }
+
+    fn middle(self) -> Vec2 {
+        (centre(self.at) + centre(self.at + self.way())) / 2.0
+    }
+
+    /// How far up the flight, from none to one, a point of the ground is; none if it is off it.
+    fn climb(self, at: Vec2) -> Option<f32> {
+        let way = self.way().as_vec2();
+        let delta = at - centre(self.at);
+        let along = delta.dot(way) + CELL / 2.0;
+        let across = delta.dot(way.perp()).abs();
+        (across < CELL / 2.0 && (0.0..=CELL * 2.0).contains(&along)).then(|| along / (CELL * 2.0))
+    }
 }
 
 impl Roof {
@@ -402,6 +477,7 @@ pub(crate) struct Houses {
     floors: Vec<Floor>,
     walls: Vec<Wall>,
     roofs: Vec<Roof>,
+    stairs: Vec<Stair>,
 }
 
 /// How far outside a slab `at` is; below zero once inside.
@@ -448,34 +524,108 @@ impl Houses {
             let squares = roof.size.element_product().unsigned_abs();
             roof.of.cost().map(|each| each * squares)
         });
+        let stairs = self.stairs.iter().map(|_| STAIRS);
         floors
             .chain(walls)
             .chain(roofs)
+            .chain(stairs)
             .fold([0; 3], |sum, cost| std::array::from_fn(|i| sum[i] + cost[i]))
     }
 
     pub(super) fn is_empty(&self) -> bool {
-        self.floors.is_empty() && self.walls.is_empty() && self.roofs.is_empty()
+        self.floors.is_empty()
+            && self.walls.is_empty()
+            && self.roofs.is_empty()
+            && self.stairs.is_empty()
     }
 
-    pub(super) fn floor(&self, square: IVec2) -> Option<Floors> {
+    pub(super) fn floor(&self, square: IVec2, level: u8) -> Option<Floors> {
         self.floors
             .iter()
-            .find(|floor| floor.at == square)
+            .find(|floor| floor.at == square && floor.level == level)
             .map(|floor| floor.of)
     }
 
-    pub(super) fn walled(&self, edge: Edge) -> bool {
-        self.walls.iter().any(|wall| wall.edge == edge)
+    pub(super) fn walled(&self, edge: Edge, level: u8) -> bool {
+        self.walls
+            .iter()
+            .any(|wall| wall.edge == edge && wall.level == level)
     }
 
-    pub(super) fn roofed(&self, square: IVec2) -> bool {
-        self.roofs.iter().any(|roof| roof.holds(square))
+    pub(super) fn roofed(&self, square: IVec2, level: u8) -> bool {
+        self.roofs
+            .iter()
+            .any(|roof| roof.level == level && roof.holds(square))
+    }
+
+    /// The highest storey with a floor on `square`.
+    fn top(&self, square: IVec2) -> Option<u8> {
+        self.floors
+            .iter()
+            .filter(|floor| floor.at == square)
+            .map(|floor| floor.level)
+            .max()
+    }
+
+    /// Whether a staircase leaves this square of `level` open to come up through.
+    fn stairwell(&self, square: IVec2, level: u8) -> bool {
+        level > 0
+            && self
+                .stairs
+                .iter()
+                .any(|stair| stair.level + 1 == level && stair.squares().contains(&square))
+    }
+
+    /// Whether a floor may be laid on `square` of `level`: on the ground, or over a floor,
+    /// but never across a stairwell.
+    fn floorable(&self, square: IVec2, level: u8) -> bool {
+        level < STOREYS
+            && (level == 0 || self.floor(square, level - 1).is_some())
+            && !self.stairwell(square, level)
+    }
+
+    /// Whether a wall of `level` has a floor of that storey to stand on.
+    fn standable(&self, edge: Edge, level: u8) -> bool {
+        level == 0
+            || level < STOREYS && edge.beside().iter().any(|square| self.floor(*square, level).is_some())
+    }
+
+    /// Whether `stair` can go where it is: floors under both its squares, nothing over them
+    /// but open air, and a floor above where it lands.
+    fn climbable(&self, stair: Stair) -> bool {
+        let Stair { level, .. } = stair;
+        level + 1 < STOREYS
+            && stair
+                .squares()
+                .iter()
+                .all(|square| self.floor(*square, level).is_some() && self.floor(*square, level + 1).is_none())
+            && self.floor(stair.top(), level + 1).is_some()
+            && !self.stairs.iter().any(|other| {
+                other.level == level
+                    && other.squares().iter().any(|square| stair.squares().contains(square))
+            })
+    }
+
+    /// Whether the piece in hand can stand on a storey above the ground.
+    pub(super) fn supported(&self, style: Style, square: IVec2, edge: Edge, look: Look) -> bool {
+        let level = look.level;
+        match style {
+            Style::Floor(_) => self.floor(square, level).is_some() || self.floorable(square, level),
+            Style::Stairs => (0..4).any(|turn| self.climbable(Stair { at: square, turn, level })),
+            Style::Walls(_) | Style::Window(_) | Style::Door(_) => {
+                self.walled(edge, level) || self.standable(edge, level)
+            }
+            Style::Roof(_) | Style::Shape(_) => true,
+        }
     }
 
     /// The largest rectangle of floor round `square` that no roof covers yet.
-    fn fitted(&self, square: IVec2) -> Option<(IVec2, IVec2)> {
-        let bare = |at: IVec2| self.floor(at).is_some() && !self.roofed(at);
+    fn fitted(&self, square: IVec2, level: u8) -> Option<(IVec2, IVec2)> {
+        let bare = |at: IVec2| {
+            self.floor(at, level).is_some()
+                && self.floor(at, level + 1).is_none()
+                && !self.roofed(at, level)
+        };
         if !bare(square) {
             return None;
         }
@@ -501,9 +651,9 @@ impl Houses {
         Some(best)
     }
 
-    /// Sets down the piece in hand. A floor or wall goes on `square` or `edge`; a roof spans
-    /// from `from` to `square`, or, pressed without dragging, fits the floor or remakes the
-    /// roof there. False when nothing changed.
+    /// Sets down the piece in hand on the storey in `look`. A floor or wall goes on `square`
+    /// or `edge`; a roof spans from `from` to `square`, or, pressed without dragging, fits
+    /// the top floor or remakes the roof there. False when nothing changed.
     pub(super) fn place(
         &mut self,
         style: Style,
@@ -513,24 +663,55 @@ impl Houses {
         look: Look,
     ) -> bool {
         let before = self.clone();
+        let level = look.level;
         match style {
             Style::Floor(of) => {
                 let room = self.floors.len() < MOST[0];
-                match self.floors.iter_mut().find(|floor| floor.at == square) {
-                    Some(floor) => floor.of = of,
-                    None if room => self.floors.push(Floor { at: square, of }),
-                    None => {}
+                if let Some(floor) = self
+                    .floors
+                    .iter_mut()
+                    .find(|floor| floor.at == square && floor.level == level)
+                {
+                    floor.of = of;
+                } else if room && self.floorable(square, level) {
+                    // A ceiling closed over a roofed room takes the roof off.
+                    if level > 0 {
+                        self.roofs
+                            .retain(|roof| !(roof.level + 1 == level && roof.holds(square)));
+                    }
+                    self.floors.push(Floor { at: square, level, of });
                 }
             }
-            Style::Walls(of) => self.stand(edge, of, |wall| wall.of = of),
-            Style::Window(window) => self.stand(edge, look.walls, |wall| {
+            Style::Stairs => {
+                if self.stairs.len() < MOST_STAIRS {
+                    let found = (0..4)
+                        .map(|extra| Stair {
+                            at: square,
+                            turn: (look.turn + extra) % 4,
+                            level,
+                        })
+                        .find(|stair| self.climbable(*stair));
+                    self.stairs.extend(found);
+                }
+            }
+            Style::Walls(of) => self.stand(edge, level, of, |wall| wall.of = of),
+            Style::Window(window) => self.stand(edge, level, look.walls, |wall| {
                 wall.fitting = Fitting::Window(window);
             }),
-            Style::Door(door) => self.stand(edge, look.walls, |wall| {
+            Style::Door(door) => self.stand(edge, level, look.walls, |wall| {
                 wall.fitting = Fitting::Door(door);
             }),
             Style::Roof(_) | Style::Shape(_) => {
-                let standing = self.roofs.iter_mut().find(|roof| roof.holds(square));
+                // Pressed on a floor, a roof goes on the top of the building there.
+                let level = if from == square {
+                    self.top(square).unwrap_or(level)
+                } else {
+                    level
+                };
+                let standing = self
+                    .roofs
+                    .iter_mut()
+                    .find(|roof| roof.level == level && roof.holds(square));
                 if from == square
                     && let Some(roof) = standing
                 {
@@ -541,7 +722,7 @@ impl Houses {
                     }
                 } else {
                     let span = if from == square {
-                        self.fitted(square)
+                        self.fitted(square, level)
                     } else {
                         Some((from.min(square), (from - square).abs() + 1))
                     };
@@ -549,13 +730,19 @@ impl Houses {
                         let roof = Roof {
                             at,
                             size,
+                            level,
                             of: look.roof,
                             shape: look.shape,
                         };
                         let fits = size.min_element() <= ACROSS
                             && size.max_element() <= ALONG
-                            && between(at, at + size - 1).all(|at| self.floor(at).is_some())
-                            && !self.roofs.iter().any(|other| roof.overlaps(*other));
+                            && between(at, at + size - 1).all(|at| {
+                                self.floor(at, level).is_some() && self.floor(at, level + 1).is_none()
+                            })
+                            && !self
+                                .roofs
+                                .iter()
+                                .any(|other| other.level == level && roof.overlaps(*other));
                         if fits && self.roofs.len() < MOST[2] {
                             self.roofs.push(roof);
                         }
@@ -567,69 +754,152 @@ impl Houses {
     }
 
     /// Changes the wall on `edge`, standing one of `of` first where there is none.
-    fn stand(&mut self, edge: Edge, of: Walls, change: impl Fn(&mut Wall)) {
-        if !self.walled(edge) {
-            if self.walls.len() >= MOST[1] {
+    fn stand(&mut self, edge: Edge, level: u8, of: Walls, change: impl Fn(&mut Wall)) {
+        if !self.walled(edge, level) {
+            if self.walls.len() >= MOST[1] || !self.standable(edge, level) {
                 return;
             }
             self.walls.push(Wall {
                 edge,
+                level,
                 of,
                 fitting: Fitting::None,
             });
         }
-        if let Some(wall) = self.walls.iter_mut().find(|wall| wall.edge == edge) {
+        if let Some(wall) = self
+            .walls
+            .iter_mut()
+            .find(|wall| wall.edge == edge && wall.level == level)
+        {
             change(wall);
         }
     }
 
     /// The piece a line into the world, and the ground it ends on, points at: a roof when
-    /// those are showing, else a wall, else a floor.
+    /// those are showing, else the nearest wall, stairs or upper floor, else a ground floor.
     pub(super) fn aimed(&self, ray: Option<Ray3d>, at: Option<Vec2>, roofs: bool) -> Option<Target> {
         if let Some(ray) = ray {
             // Taken where it crosses the eaves, so the walls below stay reachable.
             let roof = roofs.then(|| self.roofs.iter()).into_iter().flatten().find(|roof| {
                 let low = roof.at.as_vec2() * CELL;
-                let eaves = relief::footing(low) + WALL + 0.25;
+                let eaves = relief::footing(low) + lift(roof.level) + WALL + 0.25;
                 let reach = (eaves - ray.origin.y) / ray.direction.y;
                 let hit = ray.get_point(reach);
                 reach > 0.0 && roof.holds(square(Vec2::new(hit.x, hit.z)))
             });
             if let Some(roof) = roof {
-                return Some(Target::Roof(roof.at));
+                return Some(Target::Roof(roof.at, roof.level));
+            }
+            let nearest = self
+                .hits(ray, None)
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .map(|(_, target)| target);
+            if nearest.is_some() {
+                return nearest;
             }
         }
-        ray.and_then(|ray| self.under(ray))
-            .map(Target::Wall)
-            .or_else(|| {
-                let at = at?;
-                let edge = Edge::near(at);
-                let close = gap(at - edge.middle(), edge.half()) < 0.15;
-                if close && self.walled(edge) {
-                    Some(Target::Wall(edge))
-                } else {
-                    self.floor(square(at)).map(|_| Target::Floor(square(at)))
-                }
-            })
+        let at = at?;
+        let edge = Edge::near(at);
+        let close = gap(at - edge.middle(), edge.half()) < 0.15;
+        if close && self.walled(edge, 0) {
+            Some(Target::Wall(edge, 0))
+        } else {
+            self.floor(square(at), 0).map(|_| Target::Floor(square(at), 0))
+        }
     }
 
-    /// The standing wall a line into the world meets first.
-    pub(super) fn under(&self, ray: Ray3d) -> Option<Edge> {
-        self.walls
+    /// Every wall, flight of stairs and upper floor a line meets, and how far along it is.
+    /// With a `level`, only that storey's walls.
+    fn hits(&self, ray: Ray3d, level: Option<u8>) -> impl Iterator<Item = (f32, Target)> + '_ {
+        let low = move |level: u8| Ray3d::new(ray.origin - Vec3::Y * lift(level), ray.direction);
+        let walls = self
+            .walls
             .iter()
-            .filter_map(|wall| {
-                let near = pointer::entry(ray, wall.edge.middle(), wall.edge.half(), WALL)?;
-                Some((near, wall.edge))
-            })
+            .filter(move |wall| level.is_none_or(|level| wall.level == level))
+            .filter_map(move |wall| {
+                let near = pointer::entry(low(wall.level), wall.edge.middle(), wall.edge.half(), WALL)?;
+                Some((near, Target::Wall(wall.edge, wall.level)))
+            });
+        let stairs = self
+            .stairs
+            .iter()
+            .filter(move |_| level.is_none())
+            .filter_map(move |stair| {
+                let half = if stair.way().x == 0 {
+                    Vec2::new(CELL / 2.0, CELL)
+                } else {
+                    Vec2::new(CELL, CELL / 2.0)
+                };
+                let near = pointer::entry(low(stair.level), stair.middle(), half, WALL)?;
+                Some((near, Target::Stairs(stair.at, stair.level)))
+            });
+        let floors = self
+            .floors
+            .iter()
+            .filter(move |floor| level.is_none() && floor.level > 0)
+            .filter_map(move |floor| {
+                let near = pointer::entry(
+                    low(floor.level),
+                    centre(floor.at),
+                    Vec2::splat(CELL / 2.0),
+                    0.06,
+                )?;
+                Some((near, Target::Floor(floor.at, floor.level)))
+            });
+        walls.chain(stairs).chain(floors)
+    }
+
+    /// The standing wall of a storey that a line into the world meets first.
+    pub(super) fn under(&self, ray: Ray3d, level: u8) -> Option<Edge> {
+        self.hits(ray, Some(level))
             .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|(_, edge)| edge)
+            .and_then(|(_, target)| match target {
+                Target::Wall(edge, _) => Some(edge),
+                _ => None,
+            })
     }
 
     pub(super) fn remove(&mut self, target: Target) {
         match target {
-            Target::Floor(at) => self.floors.retain(|floor| floor.at != at),
-            Target::Wall(edge) => self.walls.retain(|wall| wall.edge != edge),
-            Target::Roof(at) => self.roofs.retain(|roof| roof.at != at),
+            Target::Floor(at, level) => self
+                .floors
+                .retain(|floor| !(floor.at == at && floor.level == level)),
+            Target::Wall(edge, level) => self
+                .walls
+                .retain(|wall| !(wall.edge == edge && wall.level == level)),
+            Target::Roof(at, level) => self
+                .roofs
+                .retain(|roof| !(roof.at == at && roof.level == level)),
+            Target::Stairs(at, level) => self
+                .stairs
+                .retain(|stair| !(stair.at == at && stair.level == level)),
+        }
+        self.settle();
+    }
+
+    /// Takes down whatever no longer has anything holding it up.
+    fn settle(&mut self) {
+        loop {
+            let count = self.floors.len() + self.walls.len() + self.roofs.len() + self.stairs.len();
+            let held: HashSet<(IVec2, u8)> =
+                self.floors.iter().map(|floor| (floor.at, floor.level)).collect();
+            self.floors
+                .retain(|floor| floor.level == 0 || held.contains(&(floor.at, floor.level - 1)));
+            let held: HashSet<(IVec2, u8)> =
+                self.floors.iter().map(|floor| (floor.at, floor.level)).collect();
+            self.walls.retain(|wall| {
+                wall.level == 0 || wall.edge.beside().iter().any(|at| held.contains(&(*at, wall.level)))
+            });
+            self.roofs.retain(|roof| {
+                between(roof.at, roof.at + roof.size - 1).all(|at| held.contains(&(at, roof.level)))
+            });
+            self.stairs.retain(|stair| {
+                stair.squares().iter().all(|at| held.contains(&(*at, stair.level)))
+                    && held.contains(&(stair.top(), stair.level + 1))
+            });
+            if count == self.floors.len() + self.walls.len() + self.roofs.len() + self.stairs.len() {
+                break;
+            }
         }
     }
 
@@ -644,27 +914,29 @@ impl Houses {
             })
         }
         match target {
-            Target::Floor(at) => self
+            Target::Floor(at, level) => self
                 .floors
                 .iter_mut()
-                .find(|floor| floor.at == at)
+                .find(|floor| floor.at == at && floor.level == level)
                 .is_some_and(|floor| next(&mut floor.of, Floors::ALL, None)),
-            Target::Wall(edge) => self
+            Target::Wall(edge, level) => self
                 .walls
                 .iter_mut()
-                .find(|wall| wall.edge == edge)
+                .find(|wall| wall.edge == edge && wall.level == level)
                 .is_some_and(|wall| next(&mut wall.of, Walls::ALL, Some(Walls::Glass))),
-            Target::Roof(at) => self
+            Target::Roof(at, level) => self
                 .roofs
                 .iter_mut()
-                .find(|roof| roof.at == at)
+                .find(|roof| roof.at == at && roof.level == level)
                 .is_some_and(|roof| next(&mut roof.of, Roofing::ALL, Some(Roofing::Glass))),
+            Target::Stairs(..) => false,
         }
     }
 
-    /// Whether something `girth` round at `at` would stand in a wall or a doorway.
+    /// Whether something `girth` round at `at` would stand in a wall or a doorway of the
+    /// ground floor.
     pub(super) fn in_wall(&self, at: Vec2, girth: f32) -> bool {
-        self.walls.iter().any(|wall| {
+        self.walls.iter().filter(|wall| wall.level == 0).any(|wall| {
             if wall.door() {
                 at.distance(wall.edge.middle()) < girth + 0.2
             } else {
@@ -673,31 +945,74 @@ impl Houses {
         })
     }
 
-    /// The walls as slabs, middle then half size, leaving doorways open.
-    fn slabs(&self) -> impl Iterator<Item = (Vec2, Vec2)> + '_ {
+    /// The walls of a storey as slabs, middle then half size, leaving doorways open.
+    fn slabs(&self, level: u8) -> impl Iterator<Item = (Vec2, Vec2)> + '_ {
         self.walls
             .iter()
-            .filter(|wall| !wall.door())
+            .filter(move |wall| wall.level == level && !wall.door())
             .map(|wall| (wall.edge.middle(), wall.edge.half()))
     }
 
-    /// Whether a walker at `at` is in a wall.
+    /// Whether a walker at `at` on the ground floor is in a wall.
     pub(super) fn walls_cover(&self, at: Vec2) -> bool {
-        self.slabs()
+        self.slabs(0)
             .any(|(middle, half)| gap(at - middle, half) < solid::BODY)
     }
 
-    /// Whether a step goes further into a wall. Stepping back out is always allowed.
-    pub(super) fn stops(&self, from: Vec2, to: Vec2) -> bool {
-        self.slabs().any(|(middle, half)| {
+    /// Whether a step by a walker `height` up goes further into a wall of its storey.
+    /// Stepping back out is always allowed.
+    pub(super) fn stops(&self, from: Vec2, to: Vec2, height: f32) -> bool {
+        self.slabs(storey_of(height)).any(|(middle, half)| {
             let near = gap(to - middle, half);
             near < solid::BODY && near < gap(from - middle, half)
         })
     }
 
-    /// The floor joined to the square under `at`: the building someone there is inside.
-    fn around(&self, at: Vec2) -> HashSet<IVec2> {
-        let floors: HashSet<IVec2> = self.floors.iter().map(|floor| floor.at).collect();
+    /// How far above the ground floor a walker at `at` stands, having stood `was` up a moment
+    /// ago: on the floor or flight of stairs nearest to that, or the ground. Falls quickly.
+    pub(crate) fn height(&self, at: Vec2, was: f32, dt: f32) -> f32 {
+        let here = square(at);
+        let flights: Vec<f32> = self
+            .stairs
+            .iter()
+            .filter_map(|stair| Some(lift(stair.level) + WALL * stair.climb(at)?))
+            .collect();
+        // Under a flight of stairs the floor is solid; only the flight itself is walked on.
+        let top = flights.iter().fold(0.0_f32, |top, height| top.max(*height));
+        let mut options: Vec<f32> = self
+            .floors
+            .iter()
+            .filter(|floor| floor.at == here && (flights.is_empty() || lift(floor.level) > top))
+            .map(|floor| lift(floor.level))
+            .collect();
+        if flights.is_empty() {
+            options.push(0.0);
+        }
+        options.extend(flights);
+        let target = options
+            .into_iter()
+            .min_by(|a, b| (a - was).abs().total_cmp(&(b - was).abs()))
+            .unwrap_or(0.0);
+        was + (target - was).clamp(-9.0 * dt, 9.0 * dt)
+    }
+
+    /// The storey a flight of stairs under `at` starts from, if there is one.
+    fn flight_level(&self, at: Vec2) -> Option<u8> {
+        self.stairs
+            .iter()
+            .find(|stair| stair.climb(at).is_some())
+            .map(|stair| stair.level)
+    }
+
+    /// The floor of a storey joined to the square under `at`: the building someone there is
+    /// inside.
+    fn around(&self, at: Vec2, level: u8) -> HashSet<IVec2> {
+        let floors: HashSet<IVec2> = self
+            .floors
+            .iter()
+            .filter(|floor| floor.level == level)
+            .map(|floor| floor.at)
+            .collect();
         let mut found = HashSet::new();
         let mut next = vec![square(at)];
         while let Some(at) = next.pop() {
@@ -712,10 +1027,12 @@ impl Houses {
 /// A piece as pointed at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Target {
-    Floor(IVec2),
-    Wall(Edge),
+    Floor(IVec2, u8),
+    Wall(Edge, u8),
     /// The roof by its north-west square.
-    Roof(IVec2),
+    Roof(IVec2, u8),
+    /// The stairs by the square of their foot.
+    Stairs(IVec2, u8),
 }
 
 impl Farm {
@@ -790,6 +1107,9 @@ pub(super) struct Section {
     leaves: Vec<(String, f32)>,
     stub: Option<String>,
     cut: Cut,
+    /// The storey it stands on, and, above the ground one, the squares it stands over.
+    level: u8,
+    over: Vec<IVec2>,
 }
 
 impl Section {
@@ -802,7 +1122,17 @@ impl Section {
             leaves: Vec::new(),
             stub: None,
             cut,
+            level: 0,
+            over: Vec::new(),
         }
+    }
+
+    fn on(mut self, level: u8, over: impl IntoIterator<Item = IVec2>) -> Self {
+        self.level = level;
+        if level > 0 {
+            self.over = over.into_iter().collect();
+        }
+        self
     }
 
     /// Every model it is made of.
@@ -822,17 +1152,26 @@ impl Houses {
             .iter()
             .map(|floor| {
                 let model = path(format_args!("floor-{}", floor.of.key()));
-                Section::new(centre(floor.at), 0.0, model, Cut::Never)
+                Section::new(centre(floor.at), 0.0, model, Cut::Never).on(floor.level, [floor.at])
             })
             .collect();
-        let floored: HashSet<IVec2> = self.floors.iter().map(|floor| floor.at).collect();
+        for stair in &self.stairs {
+            let key = self.floor(stair.at, stair.level).map_or("plank", Floors::key);
+            let model = path(format_args!("stairs-{key}"));
+            let turn = turned(stair.way().as_vec2());
+            sections.push(
+                Section::new(stair.middle(), turn, model, Cut::Never).on(stair.level, stair.squares()),
+            );
+        }
+        let floored: HashSet<(IVec2, u8)> =
+            self.floors.iter().map(|floor| (floor.at, floor.level)).collect();
 
         // Glass can be seen through, so it stays standing.
         let screens = |wall: &Wall| {
             let square = wall.edge.screens();
-            (wall.of != Walls::Glass && floored.contains(&square)).then_some(square)
+            (wall.of != Walls::Glass && floored.contains(&(square, wall.level))).then_some(square)
         };
-        let mut posts: Vec<(IVec2, Walls, Vec<Option<IVec2>>)> = Vec::new();
+        let mut posts: Vec<((IVec2, u8), Walls, Vec<Option<IVec2>>)> = Vec::new();
         for wall in &self.walls {
             let walls = wall.of.key();
             let cut = screens(wall).map_or(Cut::Never, |square| Cut::Low(vec![square]));
@@ -843,7 +1182,8 @@ impl Houses {
                 turned(out),
                 path(format_args!("{walls}-{base}")),
                 cut.clone(),
-            );
+            )
+            .on(wall.level, wall.edge.beside());
             section.stub = (cut != Cut::Never).then(|| path(format_args!("{walls}-stub")));
             match wall.fitting {
                 // A glass wall is all window already, and a frame would only hide the room.
@@ -862,7 +1202,7 @@ impl Houses {
             }
             sections.push(section);
             for node in [wall.edge.node, wall.edge.node + wall.edge.way().as_ivec2()] {
-                match posts.iter_mut().find(|post| post.0 == node) {
+                match posts.iter_mut().find(|post| post.0 == (node, wall.level)) {
                     Some(post) => {
                         post.1 = if wall.of.rank() > post.1.rank() {
                             wall.of
@@ -871,16 +1211,17 @@ impl Houses {
                         };
                         post.2.push(screens(wall));
                     }
-                    None => posts.push((node, wall.of, vec![screens(wall)])),
+                    None => posts.push(((node, wall.level), wall.of, vec![screens(wall)])),
                 }
             }
         }
-        for (node, of, beside) in posts {
+        for ((node, level), of, beside) in posts {
             // A post stays up while any wall it holds does.
             let screened: Option<Vec<IVec2>> = beside.into_iter().collect();
             let cut = screened.map_or(Cut::Never, Cut::Low);
             let model = path(format_args!("{}-post", of.key()));
-            let mut section = Section::new(node.as_vec2() * CELL, 0.0, model, cut);
+            let round = [(-1, -1), (-1, 0), (0, -1), (0, 0)].map(|(x, y)| node + IVec2::new(x, y));
+            let mut section = Section::new(node.as_vec2() * CELL, 0.0, model, cut).on(level, round);
             section.stub = (section.cut != Cut::Never).then(|| path("stub-post"));
             sections.push(section);
         }
@@ -891,10 +1232,13 @@ impl Houses {
     }
 
     fn roof_sections(&self, roof: Roof, sections: &mut Vec<Section>) {
-        let Roof { at, size, of, shape } = roof;
+        let Roof { at, size, level, of, shape } = roof;
         let colour = of.key();
         let cut = Cut::Roof(at, size, of == Roofing::Glass);
-        let part = |at, turn, name: String| Section::new(at, turn, path(name), cut.clone());
+        let over: Vec<IVec2> = between(at, at + size - 1).collect();
+        let part = |at, turn, name: String| {
+            Section::new(at, turn, path(name), cut.clone()).on(level, over.iter().copied())
+        };
         let half = size.as_vec2() * CELL / 2.0;
         let middle = at.as_vec2() * CELL + half;
         // The ridge runs the longer way. A roof model's runs along z.
@@ -919,15 +1263,10 @@ impl Houses {
                     let end = middle + along * (way * long as f32 * CELL / 2.0);
                     // The gable is of the wall it stands on.
                     let below = Edge::near(end);
-                    let walls = self
-                        .walls
-                        .iter()
+                    let on = || self.walls.iter().filter(|wall| wall.level == level);
+                    let walls = on()
                         .find(|wall| wall.edge == below)
-                        .or_else(|| {
-                            self.walls.iter().find(|wall| {
-                                gap(wall.edge.middle() - end, half) < CELL
-                            })
-                        })
+                        .or_else(|| on().find(|wall| gap(wall.edge.middle() - end, half) < CELL))
                         .map_or(Walls::default(), |wall| wall.of);
                     let name = format!("{}-gable-{across}", walls.key());
                     let mut section = part(end, turned(along * way), name);
@@ -980,12 +1319,15 @@ impl Houses {
     ) -> Vec<Section> {
         let mut after = self.clone();
         after.place(style, square, edge, from, look);
+        let level = look.level;
         let only = Self {
             floors: after
                 .floors
                 .iter()
                 .copied()
-                .filter(|floor| matches!(style, Style::Floor(_)) && floor.at == square)
+                .filter(|floor| {
+                    matches!(style, Style::Floor(_)) && floor.at == square && floor.level == level
+                })
                 .collect(),
             walls: after
                 .walls
@@ -994,13 +1336,24 @@ impl Houses {
                 .filter(|wall| {
                     matches!(style, Style::Walls(_) | Style::Window(_) | Style::Door(_))
                         && wall.edge == edge
+                        && wall.level == level
                 })
                 .collect(),
             roofs: after
                 .roofs
                 .iter()
                 .copied()
-                .filter(|roof| style.roofing() && roof.holds(square))
+                .filter(|roof| {
+                    style.roofing() && roof.holds(square) && Some(roof.level) == after.top(square)
+                })
+                .collect(),
+            stairs: after
+                .stairs
+                .iter()
+                .copied()
+                .filter(|stair| {
+                    matches!(style, Style::Stairs) && stair.at == square && stair.level == level
+                })
                 .collect(),
         };
         only.sections()
@@ -1013,19 +1366,25 @@ impl Houses {
                 .floors
                 .iter()
                 .copied()
-                .filter(|floor| target == Target::Floor(floor.at))
+                .filter(|floor| target == Target::Floor(floor.at, floor.level))
                 .collect(),
             walls: self
                 .walls
                 .iter()
                 .copied()
-                .filter(|wall| target == Target::Wall(wall.edge))
+                .filter(|wall| target == Target::Wall(wall.edge, wall.level))
                 .collect(),
             roofs: self
                 .roofs
                 .iter()
                 .copied()
-                .filter(|roof| target == Target::Roof(roof.at))
+                .filter(|roof| target == Target::Roof(roof.at, roof.level))
+                .collect(),
+            stairs: self
+                .stairs
+                .iter()
+                .copied()
+                .filter(|stair| target == Target::Stairs(stair.at, stair.level))
                 .collect(),
         };
         only.sections()
@@ -1037,6 +1396,8 @@ impl Houses {
 pub(crate) struct Part {
     cut: Cut,
     stub: bool,
+    level: u8,
+    over: Vec<IVec2>,
 }
 
 #[derive(Component)]
@@ -1051,6 +1412,7 @@ pub(crate) struct Leaf {
     /// The side it hangs from: left or right of the doorway.
     side: f32,
     swing: f32,
+    level: u8,
 }
 
 #[derive(Default)]
@@ -1063,7 +1425,7 @@ pub(crate) struct Kit {
 
 /// Raises a section, returning its root.
 fn raise(commands: &mut Commands, assets: &AssetServer, section: &Section) -> Entity {
-    let ground = relief::footing(section.at);
+    let ground = relief::footing(section.at) + lift(section.level);
     let root = commands
         .spawn((
             Transform::from_xyz(section.at.x, ground, section.at.y)
@@ -1089,7 +1451,12 @@ fn raise(commands: &mut Commands, assets: &AssetServer, section: &Section) -> En
             Some(root),
         );
         commands.entity(entity).insert((
-            Part { cut, stub },
+            Part {
+                cut,
+                stub,
+                level: section.level,
+                over: section.over.clone(),
+            },
             if stub {
                 Visibility::Hidden
             } else {
@@ -1109,12 +1476,15 @@ fn raise(commands: &mut Commands, assets: &AssetServer, section: &Section) -> En
             Part {
                 cut: section.cut.clone(),
                 stub: false,
+                level: section.level,
+                over: section.over.clone(),
             },
             Leaf {
                 at: section.at,
                 out: Vec2::new(section.turn.sin(), section.turn.cos()),
                 side: *side,
                 swing: 0.0,
+                level: section.level,
             },
         ));
     }
@@ -1166,23 +1536,32 @@ pub(crate) fn show(farm: Res<Farm>, mut scene: Scene, mut kit: Local<Kit>) {
     // The roof and the near walls come away while the farmer is inside; with a floor, wall
     // or fitting in hand every roof does, to show the floor plan.
     let editing = farm.shaping_house();
-    let farmer = players
-        .single()
-        .ok()
-        .map(|player| super::horizontal(player.translation));
-    let inside = farmer.map_or_else(HashSet::new, |at| farm.houses.around(at));
+    let building = farm.shaping_level();
+    let farmer = players.single().ok().map(|player| {
+        let at = super::horizontal(player.translation);
+        (at, player.translation.y - relief::footing(at))
+    });
+    // Going up stairs, the farmer is still in the storey they began on, until they land.
+    let level = farmer.map_or(0, |(at, height)| {
+        farm.houses.flight_level(at).unwrap_or_else(|| storey_of(height))
+    });
+    let inside = farmer.map_or_else(HashSet::new, |(at, _)| farm.houses.around(at, level));
     for (part, mut visibility) in parts.iter_mut() {
+        let same = part.level == level;
         let lowered = match &part.cut {
-            Cut::Low(squares) => squares.iter().all(|square| inside.contains(square)),
+            Cut::Low(squares) => same && squares.iter().all(|square| inside.contains(square)),
             _ => false,
         };
         let gone = match part.cut {
             Cut::Roof(at, size, glass) => {
-                editing || !glass && between(at, at + size - 1).any(|at| inside.contains(&at))
+                editing || same && !glass && between(at, at + size - 1).any(|at| inside.contains(&at))
             }
             _ => false,
         };
-        visibility.set_if_neq(if gone || part.stub != lowered {
+        // Storeys over the farmer's head come away, as do those above the one being built.
+        let above = part.level > level && part.over.iter().any(|square| inside.contains(square))
+            || building.is_some_and(|built| part.level > built);
+        visibility.set_if_neq(if gone || above || part.stub != lowered {
             Visibility::Hidden
         } else {
             Visibility::Inherited
@@ -1191,7 +1570,9 @@ pub(crate) fn show(farm: Res<Farm>, mut scene: Scene, mut kit: Local<Kit>) {
 
     // A door opens away from whoever walks up to it, and shuts behind them.
     for (mut leaf, mut transform) in leaves.iter_mut() {
-        let near = farmer.filter(|at| at.distance(leaf.at) < 0.9);
+        let near = farmer
+            .filter(|(at, height)| at.distance(leaf.at) < 0.9 && storey_of(*height) == leaf.level)
+            .map(|(at, _)| at);
         let target = near.map_or(0.0, |at| {
             // Kept to the way it first swung while they pass through.
             if leaf.swing.abs() > 0.4 {
@@ -1232,7 +1613,8 @@ pub(crate) fn show(farm: Res<Farm>, mut scene: Scene, mut kit: Local<Kit>) {
                 .id();
             for section in &sections {
                 // A touch proud of whatever it would replace, so it shows over it.
-                let place = Transform::from_xyz(section.at.x, relief::footing(section.at) + 0.01, section.at.y)
+                let high = relief::footing(section.at) + lift(section.level) + 0.01;
+                let place = Transform::from_xyz(section.at.x, high, section.at.y)
                     .with_rotation(Quat::from_rotation_y(section.turn))
                     .with_scale(Vec3::new(1.02, 1.02, 1.1));
                 let root = commands
@@ -1311,8 +1693,8 @@ mod tests {
         assert!(set(&mut houses, Style::Walls(Walls::Log), IVec2::ZERO, edge));
         let at = edge.middle();
         assert!(houses.walls_cover(at));
-        assert!(houses.stops(at + Vec2::Y * 0.3, at));
-        assert!(!houses.stops(at, at + Vec2::Y * 0.3));
+        assert!(houses.stops(at + Vec2::Y * 0.3, at, 0.0));
+        assert!(!houses.stops(at, at + Vec2::Y * 0.3, 0.0));
         assert!(set(&mut houses, Style::Door(Doors::Plank), IVec2::ZERO, edge));
         assert!(!houses.walls_cover(at));
         // The wall keeps what it is made of when a door goes in, and the door when it changes.
@@ -1331,7 +1713,7 @@ mod tests {
         let shape = Style::Shape(RoofShape::Flat);
         assert!(set(&mut houses, shape, IVec2::ZERO, edge));
         assert_eq!((houses.roofs.len(), houses.roofs[0].shape), (1, RoofShape::Flat));
-        houses.remove(Target::Roof(IVec2::ZERO));
+        houses.remove(Target::Roof(IVec2::ZERO, 0));
         let dragged = IVec2::new(1, 1);
         assert!(houses.place(roof, dragged, edge, IVec2::ZERO, Look::default()));
         assert_eq!(houses.roofs[0].size, IVec2::splat(2));
@@ -1353,17 +1735,134 @@ mod tests {
         assert_eq!(farm.materials.wood, 3);
     }
 
+    fn on(level: u8) -> Look {
+        Look {
+            level,
+            ..Look::default()
+        }
+    }
+
+    #[test]
+    fn an_upper_floor_needs_a_floor_below_and_stops_at_the_top_storey() {
+        let edge = Edge::near(Vec2::ZERO);
+        let mut houses = floored(3, 3);
+        let plank = Style::Floor(Floors::Plank);
+        assert!(houses.place(plank, IVec2::ZERO, edge, IVec2::ZERO, on(1)));
+        assert!(!houses.place(plank, IVec2::new(7, 7), edge, IVec2::new(7, 7), on(1)));
+        assert!(!houses.place(plank, IVec2::ZERO, edge, IVec2::ZERO, on(2)));
+        // A wall on the upper floor needs a floor beside it, and keeps to its own storey.
+        let side = Edge::near(Vec2::new(0.0, 0.5) * CELL);
+        assert!(set_on(&mut houses, Style::Walls(Walls::Log), IVec2::ZERO, side, 1));
+        assert!(!set_on(&mut houses, Style::Walls(Walls::Log), IVec2::new(2, 2), Edge::near(centre(IVec2::new(2, 2))), 1));
+        assert!(houses.stops(Vec2::new(0.4, 0.2) * CELL, Vec2::new(-0.2, 0.2) * CELL, lift(1)));
+        assert!(!houses.stops(Vec2::new(0.4, 0.2) * CELL, Vec2::new(-0.2, 0.2) * CELL, 0.0));
+    }
+
+    fn set_on(houses: &mut Houses, style: Style, square: IVec2, edge: Edge, level: u8) -> bool {
+        houses.place(style, square, edge, square, on(level))
+    }
+
+    #[test]
+    fn stairs_climb_to_an_upper_floor_and_come_down_with_what_holds_them() {
+        let edge = Edge::near(Vec2::ZERO);
+        let mut houses = floored(4, 1);
+        let plank = Style::Floor(Floors::Plank);
+        let east = Look {
+            turn: 1,
+            ..Look::default()
+        };
+        // Nowhere to land yet.
+        assert!(!houses.place(Style::Stairs, IVec2::ZERO, edge, IVec2::ZERO, east));
+        for x in 2..4 {
+            assert!(houses.place(plank, IVec2::new(x, 0), edge, IVec2::new(x, 0), on(1)));
+        }
+        // Turned to start east, but whichever way it fits is taken.
+        let north = Look {
+            turn: 0,
+            ..Look::default()
+        };
+        assert!(houses.place(Style::Stairs, IVec2::ZERO, edge, IVec2::ZERO, north));
+        assert_eq!(houses.stairs[0].way(), IVec2::X);
+        // The well stays open overhead.
+        assert!(!houses.place(plank, IVec2::new(1, 0), edge, IVec2::new(1, 0), on(1)));
+        // Walking up: the foot is level with the ground, the head with the upper floor.
+        let foot = centre(IVec2::ZERO) - Vec2::X * (CELL * 0.4);
+        let head = centre(IVec2::new(1, 0)) + Vec2::X * (CELL * 0.4);
+        assert!(houses.height(foot, 0.0, 1.0) < 0.3);
+        assert!((houses.height(head, lift(1), 1.0) - lift(1)).abs() < 0.3);
+        assert!((houses.height(centre(IVec2::new(2, 0)), lift(1), 1.0) - lift(1)).abs() < 0.01);
+        // Take the landing away and the stairs go with it.
+        houses.remove(Target::Floor(IVec2::new(2, 0), 1));
+        assert!(houses.stairs.is_empty());
+    }
+
+    #[test]
+    fn taking_a_floor_down_takes_everything_above_it() {
+        let edge = Edge::near(Vec2::ZERO);
+        let mut houses = floored(2, 1);
+        let plank = Style::Floor(Floors::Plank);
+        assert!(houses.place(plank, IVec2::ZERO, edge, IVec2::ZERO, on(1)));
+        let side = Edge::near(Vec2::new(0.0, 0.5) * CELL);
+        assert!(set_on(&mut houses, Style::Walls(Walls::Log), IVec2::ZERO, side, 1));
+        houses.remove(Target::Floor(IVec2::ZERO, 0));
+        assert!(houses.floors.iter().all(|floor| floor.at != IVec2::ZERO));
+        assert!(houses.walls.is_empty());
+        // A roof goes on the top of whatever stands there.
+        let mut houses = floored(2, 1);
+        assert!(houses.place(plank, IVec2::ZERO, edge, IVec2::ZERO, on(1)));
+        assert!(houses.place(Style::Roof(Roofing::Slate), IVec2::ZERO, edge, IVec2::ZERO, Look::default()));
+        assert_eq!(houses.roofs[0].level, 1);
+        // Closing a ceiling over a roofed room takes its roof off.
+        let mut houses = floored(1, 1);
+        assert!(houses.place(Style::Roof(Roofing::Slate), IVec2::ZERO, edge, IVec2::ZERO, Look::default()));
+        assert!(houses.place(plank, IVec2::ZERO, edge, IVec2::ZERO, on(1)));
+        assert!(houses.roofs.is_empty());
+    }
+
+    /// Stairs, and the pieces of a house with a storey above, ask only for models that are there.
+    #[test]
+    fn stairs_and_upper_pieces_have_their_models() {
+        let edge = Edge::near(Vec2::ZERO);
+        let mut houses = floored(3, 1);
+        let plank = Style::Floor(Floors::Plank);
+        houses.place(plank, IVec2::new(2, 0), edge, IVec2::new(2, 0), on(1));
+        assert!(houses.place(Style::Stairs, IVec2::new(0, 0), edge, IVec2::ZERO, Look { turn: 1, ..Look::default() }));
+        let mut missing = Vec::new();
+        for floor in Floors::ALL {
+            let model = format!("assets/farm/house/stairs-{}.glb", floor.key());
+            if !std::path::Path::new(&model).is_file() {
+                missing.push(model);
+            }
+        }
+        for section in houses.sections() {
+            for model in section.models() {
+                let file = model.trim_start_matches("farm/").trim_end_matches("#Scene0");
+                if !std::path::Path::new(&format!("assets/farm/{file}")).is_file() {
+                    missing.push(file.to_owned());
+                }
+            }
+        }
+        assert!(missing.is_empty(), "{missing:?}");
+    }
+
+    #[test]
+    fn a_house_saved_before_storeys_loads_on_the_ground() {
+        let old = r#"{"floors":[{"at":[0,0],"of":"Plank"}],"walls":[],"roofs":[]}"#;
+        let houses: Houses = serde_json::from_str(old).unwrap();
+        assert_eq!((houses.floors[0].level, houses.stairs.len()), (0, 0));
+    }
+
     #[test]
     fn upgrading_goes_up_a_material_and_stops_short_of_glass() {
         let mut houses = floored(1, 1);
         let at = IVec2::ZERO;
         for _ in 1..Floors::ALL.len() {
-            assert!(houses.upgrade(Target::Floor(at)));
+            assert!(houses.upgrade(Target::Floor(at, 0)));
         }
-        assert!(!houses.upgrade(Target::Floor(at)));
+        assert!(!houses.upgrade(Target::Floor(at, 0)));
         let edge = Edge::near(Vec2::new(0.5, 0.0) * CELL);
         set(&mut houses, Style::Walls(Walls::Timber), at, edge);
-        while houses.upgrade(Target::Wall(edge)) {}
+        while houses.upgrade(Target::Wall(edge, 0)) {}
         assert_eq!(houses.walls[0].of, Walls::Bluestone);
         let saved = serde_json::to_string(&houses).unwrap();
         assert_eq!(serde_json::from_str::<Houses>(&saved).unwrap(), houses);
