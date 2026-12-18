@@ -148,7 +148,7 @@ fn main() {
     )
     .add_systems(
         Update,
-        (farm::furnish, farm::show_yard)
+        (farm::furnish, farm::show_yard, farm::show_greenhouses)
             .chain()
             .after(farm::interact)
             .in_set(YardSystems),

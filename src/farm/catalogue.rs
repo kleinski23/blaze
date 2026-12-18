@@ -41,7 +41,15 @@ pub(super) struct Entry {
 }
 
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-pub(super) const TABS: [&str; 6] = ["Floors", "Walls", "Furniture", "Storage", "Light", "Plants"];
+pub(super) const TABS: [&str; 7] = [
+    "Floors",
+    "Walls",
+    "Furniture",
+    "Storage",
+    "Light",
+    "Plants",
+    "Greenhouse",
+];
 /// Floor finishes, then wall finishes: model name and label.
 pub(super) const FINISHES: [[(&str, &str); 2]; 2] = [
     [("floor-planks", "Planks"), ("floor-tiles", "Stone tiles")],
@@ -81,7 +89,7 @@ const fn hangs(key: &'static str, model: &'static str, name: &'static str, tab: 
 }
 
 #[rustfmt::skip]
-pub(super) const CATALOG: [Entry; 83] = [
+pub(super) const CATALOG: [Entry; 91] = [
     // Floors.
     rug("rug", "home/rug", "Woven rug", 1.0, 2, 2),
     rug("runner", "home/runner", "Runner", 1.0, 3, 1),
@@ -182,4 +190,14 @@ pub(super) const CATALOG: [Entry; 83] = [
     stand("herb-steps", "home/herb-steps", "Herb stand", 5, 1.0, 1, 1),
     top("bell-jar", "home/bell-jar", "Bloom lantern", 4, 1.0),
     hangs("wreath", "home/wreath", "Rose wreath", 1, 1.0, 1.38),
+
+    // Greenhouse. Nursery tables stand only in a greenhouse, as many as its room has space for.
+    surface("nursery-table", "yard/nursery-table", "Nursery table", 6, 1.0, 2, 1, 0.95, 0.0),
+    stand("floor-planter", "yard/floor-planter", "Floor planter", 6, 1.0, 1, 1),
+    stand("seed-shelf", "yard/seed-shelf", "Seed shelf", 6, 1.0, 2, 1),
+    surface("potting-bench", "yard/potting-bench", "Potting bench", 6, 1.0, 2, 1, 0.92, 0.0),
+    stand("herb-cauldron", "yard/herb-cauldron", "Herb cauldron", 6, 1.0, 1, 1),
+    stand("bulb-lamp", "yard/bulb-lamp", "Bulb lamp", 4, 1.0, 1, 1),
+    stand("vine-trellis", "yard/vine-trellis", "Vine trellis", 6, 1.0, 1, 1),
+    stand("glazed-urn", "yard/glazed-urn", "Glazed urn", 6, 1.0, 1, 1),
 ];

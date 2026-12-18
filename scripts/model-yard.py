@@ -332,6 +332,155 @@ def grow_lamp(k):
         k.block((x, 1.47, 0), (0.52, 0.04, 0.24), buildings_glow("Grow light", "E9A8FF", 1.6), 0.01)
 
 
+def soil_mat():
+    return material("Potting soil", "3B2A1E")
+
+
+def sprout(k, at, height, mats=None):
+    """A seedling: a stem with a pair of leaves."""
+    x, y, z = at
+    k.rod((x, y, z), (x, y + height, z), 0.011, k.leaf)
+    for side in (-1, 1):
+        k.leaf_at((x, y + height, z), (side, 0.5, 0.2 * side), 0.06, mats or k.ivy)
+
+
+def nursery_table(k):
+    """2 by 1, a soil trough on legs for seedlings, with pots on the shelf below."""
+    soil = soil_mat()
+    for x in (-0.82, 0.82):
+        for z in (-0.28, 0.28):
+            box(k, (x, 0.42, z), (0.09, 0.84, 0.09), k.timber[1], 0.02)
+    box(k, (0, 0.24, 0), (1.74, 0.04, 0.5), k.plank, 0.01)
+    # The trough: a floor, four boards and the soil in it.
+    box(k, (0, 0.78, 0), (1.84, 0.05, 0.74), k.timber[0], 0.015)
+    for z in (-0.37, 0.37):
+        box(k, (0, 0.9, z), (1.88, 0.2, 0.05), k.timber[1], 0.015)
+    for x in (-0.92, 0.92):
+        box(k, (x, 0.9, 0), (0.05, 0.2, 0.74), k.timber[1], 0.015)
+    box(k, (0, 0.95, 0), (1.76, 0.04, 0.66), soil, 0.01)
+    for row, z in enumerate((-0.17, 0.17)):
+        for i in range(6):
+            sprout(k, ((i - 2.5) * 0.28, 0.97, z), 0.14 + 0.1 * k.rng.random())
+    box(k, (0.55, 1.0, 0.28), (0.04, 0.05, 0.22), k.iron, 0.01, yaw=0.6)
+    for i, x in enumerate((-0.6, -0.2, 0.3, 0.65)):
+        k.pot(x, 0.0, 0.8, 0.0 + 0.26)
+
+
+def floor_planter(k):
+    """1 by 1, a planter box with tall blue flowers."""
+    soil = soil_mat()
+    blue = material("Delphinium", "4C6FE0")
+    box(k, (0, 0.17, 0), (0.78, 0.34, 0.5), k.timber[1], 0.02)
+    box(k, (0, 0.34, 0), (0.7, 0.03, 0.42), soil, 0.008)
+    for i in range(5):
+        x = (i - 2) * 0.15
+        top = 0.8 + 0.2 * k.rng.random()
+        k.rod((x, 0.34, 0.02), (x, top, 0.02), 0.014, k.leaf)
+        for j in range(5):
+            k.blob((x, 0.45 + (top - 0.45) * j / 4, 0.02), (0.045, 0.05, 0.045), blue, 1, 0.3)
+        for turn in range(4):
+            a = turn * math.tau / 4 + i
+            k.leaf_at((x, 0.42, 0.02), (math.cos(a), 0.4, math.sin(a)), 0.09, k.ivy)
+
+
+def seed_shelf(k):
+    """2 by 1, a tall open shelf of jars, pots and seed tins."""
+    for x in (-0.85, 0.85):
+        box(k, (x, 0.78, 0), (0.07, 1.56, 0.34), k.timber[1], 0.015)
+    for y in (0.1, 0.5, 0.9, 1.3, 1.55):
+        box(k, (0, y, 0), (1.78, 0.05, 0.36), k.plank, 0.01)
+    box(k, (0, 0.8, -0.16), (1.7, 1.5, 0.03), k.timber[0], 0.01)
+    jar = material("Seed jar", "D7E4D0", 0.15)
+    for shelf, y in enumerate((0.125, 0.525, 0.925)):
+        for i in range(5):
+            x = (i - 2) * 0.34 + 0.05 * (shelf % 2)
+            k.lathe((x, y, 0.0), [(0, 0.07), (0.16, 0.08), (0.2, 0.05)],
+                    [k.clay if (i + shelf) % 2 else jar], 10)
+            box(k, (x, y + 0.2, 0), (0.09, 0.03, 0.09), k.brass, 0.008)
+    for i in range(4):
+        x = (i - 1.5) * 0.4
+        box(k, (x, 1.36, 0.02), (0.24, 0.12, 0.2), k.cream, 0.015)
+        box(k, (x, 1.37, 0.125), (0.16, 0.06, 0.01), k.bloom[i % 4], 0.004)
+
+
+def potting_bench(k):
+    """2 by 1, a work bench with stacked pots, a bag of soil and a trowel."""
+    soil = soil_mat()
+    for x in (-0.82, 0.82):
+        for z in (-0.25, 0.25):
+            box(k, (x, 0.43, z), (0.09, 0.86, 0.09), k.timber[1], 0.02)
+    box(k, (0, 0.88, 0), (1.9, 0.07, 0.68), k.plank, 0.02)
+    box(k, (0, 0.28, 0), (1.74, 0.05, 0.5), k.plank, 0.01)
+    box(k, (-0.66, 0.4, 0), (0.46, 0.2, 0.34), soil, 0.04)
+    for i in range(3):
+        k.pot(-0.25 + i * 0.01, 0.0, 0.85 - 0.1 * i, 0.92 + 0.14 * i)
+    for i, x in enumerate((0.25, 0.5, 0.75)):
+        k.pot(x, 0.1 - 0.1 * (i % 2), 0.7, 0.92)
+    box(k, (-0.62, 1.0, 0.05), (0.42, 0.2, 0.28), material("Soil sack", "B79B6B"), 0.05)
+    box(k, (0.1, 0.93, -0.22), (0.04, 0.02, 0.2), k.iron, 0.005, yaw=0.5)
+    for i in range(3):
+        box(k, (-0.4 + i * 0.4, 0.4, 0.04), (0.1, 0.12, 0.1), k.clay, 0.015)
+
+
+def herb_cauldron(k):
+    """1 by 1, an iron cauldron planted with herbs."""
+    soil = soil_mat()
+    k.lathe((0, 0.0, 0), [(0, 0.1), (0.07, 0.3), (0.22, 0.42), (0.4, 0.4), (0.46, 0.34)], k.iron, 16)
+    for x in (-0.36, 0.36):
+        box(k, (x, 0.34, 0), (0.06, 0.06, 0.1), k.iron, 0.01)
+    k.lathe((0, 0.44, 0), [(0, 0.34), (0.02, 0.33)], soil, 14)
+    for i in range(7):
+        a = i * 2.4
+        r = 0.05 + 0.04 * i
+        base = (math.sin(a) * r, 0.46, math.cos(a) * r)
+        k.rod(base, (base[0], 0.46 + 0.28 + 0.06 * (i % 3), base[2]), 0.014, k.leaf)
+        k.blob((base[0], 0.8 + 0.04 * (i % 3), base[2]), (0.09, 0.07, 0.09), k.leaf, 1, 0.3)
+    for i in range(3):
+        k.blob((math.sin(i * 2.1) * 0.15, 0.9, math.cos(i * 2.1) * 0.15), (0.045,) * 3, k.bloom, 1)
+
+
+def bulb_lamp(k):
+    """1 by 1, a pole with a woven bulb lantern hung from a hook."""
+    k.lathe((0, 0, 0), [(0, 0.2), (0.07, 0.16), (0.14, 0.05), (1.9, 0.045)], k.iron, 10)
+    k.path([(0, 1.9, 0), (0, 2.1, 0), (0.22, 2.2, 0), (0.3, 2.08, 0)], [0.03, 0.03, 0.03, 0.025], k.iron)
+    amber = buildings_glow("Bulb lamp", "FFC24A", 2.4)
+    k.lathe((0.3, 1.58, 0), [(0, 0.03), (0.1, 0.12), (0.26, 0.16), (0.4, 0.1), (0.5, 0.03)], amber, 12)
+    for i in range(8):
+        a = math.tau * i / 8
+        k.rod((0.3 + math.cos(a) * 0.03, 2.08, math.sin(a) * 0.03),
+              (0.3 + math.cos(a) * 0.14, 1.78, math.sin(a) * 0.14), 0.01, k.iron)
+    k.rod((0.3, 2.08, 0), (0.3, 2.02, 0), 0.02, k.brass)
+
+
+def vine_trellis(k):
+    """1 by 1, a wooden lattice with ivy and pink blooms."""
+    for x in (-0.42, 0.42):
+        box(k, (x, 0.95, 0), (0.07, 1.9, 0.07), k.timber[1], 0.015)
+    for y in (0.15, 0.7, 1.25, 1.85):
+        box(k, (0, y, 0), (0.9, 0.05, 0.05), k.timber[1], 0.01)
+    for i in range(4):
+        box(k, (-0.3 + i * 0.2, 1.0, 0), (0.03, 1.7, 0.03), k.plank, 0.005, roll=0.0)
+    box(k, (0, 0.04, 0), (1.0, 0.08, 0.34), k.stone[0], 0.02)
+    pink = material("Climbing rose", "D8567F")
+    for i in range(14):
+        x = k.rng.uniform(-0.4, 0.4)
+        y = 0.3 + 1.5 * i / 13
+        k.blob((x, y, 0.04), (0.12, 0.09, 0.07), k.ivy, 1, 0.3)
+        if i % 2:
+            k.blob((x + 0.08, y + 0.05, 0.08), (0.05, 0.05, 0.04), pink, 1, 0.2)
+
+
+def glazed_urn(k):
+    """1 by 1, a tall glazed urn with a woven brass band."""
+    glaze = material("Urn glaze", "8E5A3A", 0.4)
+    k.lathe((0, 0, 0), [(0, 0.14), (0.12, 0.22), (0.4, 0.3), (0.62, 0.26), (0.78, 0.14),
+                        (0.88, 0.17), (0.92, 0.2)], glaze, 16)
+    k.lathe((0, 0.36, 0), [(0, 0.302), (0.05, 0.304), (0.1, 0.3)], k.brass, 16)
+    for i in range(16):
+        a = math.tau * i / 16
+        box(k, (math.sin(a) * 0.3, 0.4, math.cos(a) * 0.3), (0.04, 0.04, 0.02), k.brass, 0.004, yaw=a)
+
+
 # The rest are made in model-garden.py.
 PIECES = (
     garden_arch,
@@ -342,6 +491,8 @@ PIECES = (
     town_gate,
     stone_column, balustrade, clock_post, police_lamp, flower_pots,
     grow_bench, grow_lamp,
+    nursery_table, floor_planter, seed_shelf, potting_bench,
+    herb_cauldron, bulb_lamp, vine_trellis, glazed_urn,
 )
 
 (assets / "yard").mkdir(exist_ok=True)
