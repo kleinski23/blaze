@@ -404,7 +404,8 @@ def steady_runs(playwright, url, viewport, args, assets):
         with chrome(playwright, args.headless, STEADY_ARGS) as browser:
             page = benchmark_page(browser, viewport)
             page.add_init_script(HOLD_SCENE % args.time)
-            page.add_init_script(DRAW_PROBE)
+            if not args.webgpu:
+                page.add_init_script(DRAW_PROBE)
             enter_farm(page, url)
             page.wait_for_function(
                 "Number(document.querySelector('#stats-fps').textContent) > 0",
@@ -417,7 +418,7 @@ def steady_runs(playwright, url, viewport, args, assets):
                 result = summarize(sample(page, args.seconds))
                 results[view].append(result)
                 print(json.dumps({"view": view, "run": run, **result}), flush=True)
-                if run == 1:
+                if run == 1 and not args.webgpu:
                     tally = page.evaluate("frames => window.orchardDraws(frames)", 30)
                     ranked = rank_draws(tally, 30, names, args.top)
                     print(json.dumps({"view": view, **ranked}), flush=True)
@@ -436,6 +437,11 @@ def main():
     parser.add_argument("--height", type=int, default=720)
     parser.add_argument("--startup", action="store_true", help="Measure cold and warm startup")
     parser.add_argument("--headless", action="store_true")
+    parser.add_argument("--web-dir", type=Path, help="Folder holding the build, default target/web")
+    parser.add_argument(
+        "--webgpu", action="store_true",
+        help="The build draws through WebGPU: report frame times only, as the draw probe hooks WebGL",
+    )
     parser.add_argument("--runs", type=int, default=3, help="Fresh-browser passes or startup pairs")
     parser.add_argument("--seconds", type=int, default=10, help="Length of each sample")
     parser.add_argument("--time", default="Noon", help="Hour to hold, as Settings names it")
@@ -445,11 +451,13 @@ def main():
     args = parser.parse_args()
     if min(args.width, args.height, args.runs) < 1:
         parser.error("Width, height and runs must be positive.")
+    if args.webgpu and (args.startup or args.cpu_profile or args.pipeline_profile):
+        parser.error("The startup and pipeline probes hook WebGL; use --webgpu for frame times only.")
     if (args.cpu_profile or args.pipeline_profile) and not args.startup:
         parser.error("Profiling options require --startup.")
-    directory = Path(__file__).resolve().parents[1] / "target" / "web"
+    directory = args.web_dir or Path(__file__).resolve().parents[1] / "target" / "web"
     if not (directory / "pkg" / "bevy_horde_bg.wasm").is_file():
-        parser.error("Build target/web with scripts/build-web.ps1 first.")
+        parser.error("Build target/web with scripts/build-web.ps1 first, or pass --web-dir.")
     with BenchmarkServer(
         ("127.0.0.1", 0), partial(QuietHandler, directory=directory)
     ) as server, sync_playwright() as playwright:

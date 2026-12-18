@@ -14,7 +14,7 @@ serde_json = "1.0.157"
 bevy = { version = "=0.20.1", default-features = false, features = ["bevy_audio", "vorbis"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-web-sys = { version = "=0.3.107", features = ["Window", "Document", "Element", "Location", "MediaQueryList", "Performance", "Storage", "HtmlAudioElement", "HtmlMediaElement"] }
+web-sys = { version = "=0.3.107", features = ["Window", "Document", "Element", "Location", "MediaQueryList", "Performance", "PerformanceMark", "Storage", "HtmlAudioElement", "HtmlMediaElement"] }
 
 [profile.release]
 lto = "fat"
@@ -34,3 +34,7 @@ inherits = "release"
 lto = false
 codegen-units = 16
 incremental = true
+
+[features]
+# Spike: draw through the browser's WebGPU instead of WebGL 2.
+webgpu = ["bevy/webgpu"]

@@ -68,14 +68,42 @@ fn add_levels(image: &mut Image) {
     });
 }
 
+/// Sixteen-bit textures (a PNG saved at 16 bits inside a model) have no WebGPU format and
+/// take twice the memory, so they are narrowed to eight bits, which keeps the same values.
+fn narrow(image: &mut Image) {
+    if image.texture_descriptor.format != TextureFormat::Rgba16Unorm {
+        return;
+    }
+    let Some(data) = &mut image.data else {
+        return;
+    };
+    let narrowed: Vec<u8> = data
+        .chunks_exact(2)
+        .map(|pair| {
+            let value = u32::from(u16::from_le_bytes([pair[0], pair[1]]));
+            ((value * 255 + 32_767) / 65_535) as u8
+        })
+        .collect();
+    *data = narrowed;
+    image.texture_descriptor.format = TextureFormat::Rgba8Unorm;
+}
+
 pub(crate) fn mipmap(
     mut events: MessageReader<AssetEvent<Image>>,
     mut images: ResMut<Assets<Image>>,
 ) {
     for event in events.read() {
-        let &AssetEvent::Added { id } = event else {
+        // A model's own textures announce themselves only once the model has loaded.
+        let (&AssetEvent::Added { id } | &AssetEvent::LoadedWithDependencies { id }) = event else {
             continue;
         };
+        if images
+            .get(id)
+            .is_some_and(|image| image.texture_descriptor.format == TextureFormat::Rgba16Unorm)
+            && let Some(mut image) = images.get_mut(id)
+        {
+            narrow(&mut image);
+        }
         let wanted = images.get(id).is_some_and(|image| {
             let descriptor = &image.texture_descriptor;
             descriptor.mip_level_count == 1
@@ -109,6 +137,21 @@ mod tests {
             &image.data.unwrap()[16..],
             [[20; 4], [100; 4], [60; 4]].concat()
         );
+    }
+
+    #[test]
+    fn sixteen_bit_texels_narrow_to_the_same_value() {
+        let mut image = Image::default();
+        image.texture_descriptor.format = TextureFormat::Rgba16Unorm;
+        image.data = Some(
+            [0u16, 65_535, 32_768, 257]
+                .iter()
+                .flat_map(|value| value.to_le_bytes())
+                .collect(),
+        );
+        narrow(&mut image);
+        assert_eq!(image.texture_descriptor.format, TextureFormat::Rgba8Unorm);
+        assert_eq!(image.data.unwrap(), [0, 255, 128, 1]);
     }
 
     #[test]
