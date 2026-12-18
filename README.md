@@ -34,7 +34,7 @@ The farm is bordered by higher and lower ground: hills and hollows to the west, 
 | L outdoors | Arrange the farm grounds: tap a decoration to move it |
 | N | End the day by the farmhouse door |
 | F | Pick fruit near its tree. On the boat, beside the sea or at the pond, hold to cast, press to hook, hold to reel |
-| F at the campfire | Cook a fish from the basket: E grills it, Q makes soup (uses one water). Hold Space or the dial to fan the coals and keep the heat in the green. Cooked dishes sell for more; a good one fills stamina, and you sit down to eat it (walk off to stop) |
+| F at the campfire | Cook a fish from the basket: E grills it, Q makes soup (uses one water). Tap Flip or Stir, then Serve, or press Space at each prompt. Missed steps finish automatically at lower quality. Cooked dishes sell for more; a good one fills stamina, and you sit down to eat it (walk off to stop) |
 | B | Board or moor the boat at the east dock |
 | U | Cycle A1–A9 while ashore at the dock. New farms start with A2. |
 | L | Decorate the moored boat. ↑/↓ choose a category, ←/→ preview, Delete resets the category, Enter applies all changes and Esc cancels. |
