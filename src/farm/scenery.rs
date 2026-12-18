@@ -633,7 +633,7 @@ pub(crate) fn present(
                     commands
                         .entity(entity)
                         .remove::<Layer>()
-                        .insert(super::Felled::new(kind == Obstacle::Tree));
+                        .insert(super::Felled::new(kind));
                     continue;
                 }
             }
