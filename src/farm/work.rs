@@ -514,7 +514,7 @@ mod tests {
         }
         // Two that shake it, and the third fells it.
         assert_eq!(blows, 2);
-        assert_eq!(farm.plots[4].obstacle, Some(Obstacle::Stump));
+        assert_eq!(farm.plots[4].obstacle, Some(Obstacle::Trunk));
     }
 
     #[test]
