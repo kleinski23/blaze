@@ -135,7 +135,7 @@ pub(crate) fn spawn(
     ));
     // Distance fog is one more uniform buffer in every material's fragment stage, and WebGL 2
     // allows only 12. Light.rs sets its colour and reach each frame.
-    if cfg!(feature = "webgpu") {
+    if cfg!(any(not(target_arch = "wasm32"), feature = "webgpu")) {
         camera.insert(DistanceFog {
             color: Color::NONE,
             directional_light_color: Color::NONE,

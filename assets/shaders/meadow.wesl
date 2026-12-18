@@ -1,3 +1,4 @@
+import package::shaders::cloud::cloud_mask;
 // The grassfield's vertex stage: blades stir in a travelling breeze and lean away from the
 // farmer. The mesh is built in world space, so its entity keeps an identity transform.
 import bevy_pbr::render::{
@@ -18,24 +19,6 @@ struct Vertex {
     @location(2) sway: vec2<f32>,
     @location(5) color: vec4<f32>,
 };
-
-fn hash(p: vec2<f32>) -> f32 {
-    return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
-}
-
-fn value(p: vec2<f32>) -> f32 {
-    let cell = floor(p);
-    let f = fract(p);
-    let s = f * f * (vec2<f32>(3.0) - 2.0 * f);
-    return mix(mix(hash(cell), hash(cell + vec2<f32>(1.0, 0.0)), s.x),
-        mix(hash(cell + vec2<f32>(0.0, 1.0)), hash(cell + vec2<f32>(1.0, 1.0)), s.x), s.y);
-}
-
-// Where a drifting cloud's shadow falls on the ground, 0 to 1. The clouds travel with the wind.
-fn cloud_mask(ground: vec2<f32>, time: f32) -> f32 {
-    let q = (ground - vec2<f32>(time * 0.55, time * 0.21)) * 0.055;
-    return smoothstep(0.46, 0.70, value(q) * 0.65 + value(q * 2.3 + vec2<f32>(5.2, 1.3)) * 0.35);
-}
 
 @vertex
 fn vertex(in: Vertex) -> VertexOutput {
