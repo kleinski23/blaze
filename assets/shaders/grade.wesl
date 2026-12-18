@@ -7,7 +7,7 @@ import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
 struct Grade {
     /// Shadow, cool, leaf, warm and light, as sRGB.
     swatches: array<vec4<f32>, 5>,
-    /// x: hue pull. y: saturation. z: black lift.
+    /// x: hue pull. y: saturation. z: black lift. w: how dark the corners fall.
     mix: vec4<f32>,
 };
 
@@ -58,5 +58,8 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let soft = mix(low, mix(vec3<f32>(1.0), high, 0.55), c);
     c = mix(c, soft, grade.mix.z * 1.7);
     let graded = pow(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(2.2));
-    return vec4<f32>(graded + excess, source.a);
+    // The corners fall away softly, so the eye stays on the farm.
+    let corner = length((in.uv - vec2<f32>(0.5)) * vec2<f32>(1.0, 0.85));
+    let falloff = 1.0 - grade.mix.w * smoothstep(0.3, 0.8, corner);
+    return vec4<f32>(graded * falloff + excess, source.a);
 }

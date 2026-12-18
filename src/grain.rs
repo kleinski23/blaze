@@ -26,7 +26,7 @@ pub(crate) struct Grain {
     /// xyz: how fast the farmer is moving. w: the clock time `wet` was written. The shader
     /// carries the farmer along from there, so a walk does not rewrite every material.
     pub(crate) drift: Vec4,
-    /// x: how much snow lies on the surface.
+    /// x: how much snow lies on the surface. y: how strongly cloud shadows cross it.
     pub(crate) snow: Vec4,
 }
 

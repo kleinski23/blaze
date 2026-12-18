@@ -2,6 +2,30 @@
 
 Source: the senior-dev term list in `Documents/gamedevterm.md`. This maps each group onto Orchard Farm (Bevy 0.20.1, WebGL 2 browser build plus Windows) and ranks what is worth building.
 
+## Progress
+
+Updated 2026-12-18. 11 of 29 done (38%), 2 in progress, 1 deferred, 15 not started.
+
+| Phase | Done | Open | Items |
+| --- | ---: | ---: | --- |
+| 0 WebGPU shippable | 4 | 2 | 0.1, 0.4, 0.5, 0.6 done. 0.2 in progress (Chrome tested). 0.3 in progress (automated pass done, night lighting fixed; snow recheck, interiors, sailing, diving left). |
+| 1 Atmosphere | 4 | 2 | 1.1, 1.2, 1.3 done (1.3 on WebGPU only). 1.4 deferred. 1.5 done. 1.6 open. |
+| 2 Life and game feel | 3 | 5 | 2.3, 2.4, 2.5 done. 2.1, 2.2, 2.6, 2.7, 2.8 open. |
+| 3 Performance | 0 | 8 | 3.1 to 3.8 |
+| 4 World-building craft | 0 | 1 | Review rubric, applies to every new scene |
+| **Total** | **11** | **18** | |
+
+- [x] 0.1 Release builds, both backends
+- [ ] 0.2 Runtime fallback (Safari, Firefox, phone left)
+- [ ] 0.3 Walk every scene on WebGPU (interiors, sailing, diving need a manual pass)
+- [x] 0.4 Startup compile time
+- [x] 0.5 Lamp budget per backend
+- [x] 0.6 Re-rank Phases 1 to 3
+- [x] Batch A: 1.1, 1.2, 1.3 (1.4 deferred: needs an environment map, WebGPU-only spike)
+- [x] Batch B: 2.3, 2.4, 2.5, 1.5
+- [ ] Batch C: 2.1, 2.2, 2.6, 1.6
+- [ ] Remaining: 2.7, 2.8, Phase 3, Phase 4
+
 ## WebGPU spike result (2026-12-18)
 
 Same commit, `web-quick` builds, headless Chrome, RTX 3060 Ti, 1280 x 720, noon held, 3 passes x 10 s, medians. Scratch script reusing `bench-farm.py` helpers. Screenshots of both builds match.
@@ -30,6 +54,38 @@ Wasm size is 55.96 MB on WebGL 2 and 56.10 MB on WebGPU. WebGL 2 draws 1,693 and
 | Close | 15.8 ms | 10.9 ms | -31% | 31.7 | 12.9 |
 
 The gain holds on release. WebGL 2 overview reads 22.7 ms against the 19.6 ms baseline below, so that baseline is not reproduced on this machine today; compare only the pair. WebGPU overview p95 had one 29.8 ms pass and needs a longer run.
+
+**Scene pass (2026-12-18, task 0.3).** Release builds, Chrome headless, 1280 x 720. Each scene screenshotted on both backends: 8 times of day, 4 palettes, close view, phone, tablet and desktop sizes, rain, winter snow, snow at night.
+
+- **No WebGPU validation errors** in the console. Only a 404 and a preload warning that WebGL 2 also shows, plus Chrome's `powerPreference` notice.
+- **Daytime, palettes, sizes, close view, rain:** match WebGL 2 (mean pixel difference 1.2 to 3.5 of 255).
+- **Night lighting, fixed.** Mean difference 5.0 at Night, 6.2 at Midnight, 3.5 at Evening: on WebGPU the lamp and campfire glow on the ground and buildings was much weaker. Cause: the fixed 64-tile `lamp_clusters()` layout meant for WebGL 2. WebGPU now uses Bevy's default clustering; midnight difference to WebGL 2 fell from 6.4 to 0.6, and p50 is unchanged (midnight overview 14.6 to 14.8 ms, close 12.6 to 11.8 ms).
+- **Snow:** difference 15.2, but the two frames sit at different points of the weather turn (WebGL 2 ran at 5 fps), so it proves nothing yet. Rerun with the weather held.
+- **Not covered:** interiors, sailing, diving, because each needs the player walked to a spot first.
+
+**Startup (2026-12-18, task 0.4).** Release builds, headless Chrome, 3 fresh browsers, medians. Time from navigation to the farm being revealed (`orchard:curtain-revealed`), with the sign-in and character-select keys pressed by the script, so it includes the script's waits. Cold is a new browser; warm is a second navigation in it.
+
+| Backend | Cold | Warm |
+| --- | ---: | ---: |
+| WebGL 2 | 54.0 s | 12.0 s |
+| WebGPU | 16.7 s | 15.8 s |
+
+WebGPU starts 3x faster cold. Warm WebGL 2 is a little faster than warm WebGPU. The cold WebGL 2 cost is the shader compile the [performance tracker](farm-performance-tasks.md) already points at; WebGPU does not pay it. Not measured: Safari, Firefox, a phone, and what the page shows while waiting.
+
+**Batch A (2026-12-18).** Release builds, same benchmark. No cost on either backend: WebGL 2 overview 22.3 ms (22.7 before), close 15.8 ms (15.8); WebGPU overview 13.5 ms (13.1 to 13.8 before), close 10.8 ms (10.3 to 10.9). Screenshots differ from before by 1 to 4 of 255 in the mean: soft corner darkening and gentle cloud patches, nothing heavy.
+
+- **1.1 Cloud shadows:** drifting cool shadow patches on the painted ground and the grass, strength from `Weather.cloud` with a small floor on fair days. Off indoors and under water. Both backends.
+- **1.2 Vignette:** corners darken softly, 0.12 by day to 0.28 at night, in the grade pass, which now always runs (neutral colours when no palette is chosen). No separate exposure value: the sun and ambient keyframes already carry the dusk-to-night exposure. Both backends.
+- **1.3 Distance fog, WebGPU only.** Kept faint on purpose: 12% at the far edge, up to 37% in mist, starting beyond the view's centre. WebGL 2 cannot have it: the fog uniform is a 13th fragment uniform buffer and WebGL 2 allows 12, so every pipeline failed and the farm never loaded. The sea, water and underwater shaders are not fogged.
+- **1.4 Hemisphere ambient, deferred.** Needs an environment map: two more textures per material, and WebGL 2 is already at its binding limits (see 1.3). A WebGPU-only spike, after Batch B.
+
+**Batch B (2026-12-18).** Release builds, same benchmark. No cost: WebGL 2 overview 22.7 ms, close 15.8 ms (both as before); WebGPU overview 13.9 ms, close 10.9 ms (13.5 and 10.8 before). The farmer walks and stops with no console errors on either backend.
+
+- **2.4 Camera:** the view eases after the farmer (about 0.14 s behind) and looks 0.25 s ahead of their walk. A jump of more than 2.5 m snaps, as does reduced motion. New test: `the_view_trails_a_walking_farmer_and_snaps_to_a_jump`. Shake added afterwards: 0.06 m when a tree lands, 0.03 m when a rock cracks, decaying in about 0.3 s.
+- **2.5 Input buffering:** one click or tap during a swing is replayed when it lands; walking cancels it. HUD buttons pressed mid-swing are kept the same way.
+- **2.3 Squash and stretch:** plant pops stretch tall, squash wide and settle, volume kept; reduced motion keeps the plain pop. Tool swings are rig clips and the game has no chest or door open animation, so nothing more to do.
+- **1.5 Contact shadow:** one soft quad under the farmer, one draw, hidden indoors, at sea and under water. Faint beside the sun's own shadow. Patches under every trunk, rock and shrub were added afterwards as one merged mesh. Not done: baked vertex AO in the Blender scripts.
+- **Not checked by eye:** the camera lag and the plant pop in motion, only screenshots and the console. Worth a play-through.
 
 What the spike needed:
 
@@ -73,21 +129,34 @@ Each item: what, why it fits, cost risk. Build in batches of three to five, then
 | # | Task | Done when |
 | --- | --- | --- |
 | 0.1 | **Done.** Release builds on both backends, benchmark run for both. `bench-farm.py` has `--webgpu` and `--web-dir` (frame times only; draws via Chrome tracing later). | Table above. |
-| 0.2 | Fallback: build with both backends and choose at runtime (WebGPU if `navigator.gpu` gives an adapter, else WebGL 2), or ship two wasm files and choose in `index.html`. Test that the choice works. | Safari, Firefox and a phone fall back and play. |
+| 0.2 | Fallback: two wasm files, chosen in `index.html` (`?renderer=webgpu` tries `pkg-gpu`, else `pkg`). **Tested in Chrome 2026-12-18** on release builds: default loads `pkg`; `?renderer=webgpu` loads `pkg-gpu`; no `navigator.gpu` and a missing `pkg-gpu` both fall back to `pkg` and enter the farm. Still to do: Safari, Firefox, a phone, and making WebGPU the default once 0.3 passes. | Safari, Firefox and a phone fall back and play. |
 | 0.3 | Walk every scene on WebGPU: night, rain, snow, interiors, sailing, diving, settings palettes, resize. Watch the console for validation errors. | No warnings; screenshots match WebGL 2. |
-| 0.4 | Startup: re-measure shader and pipeline compile time. | Gap against the 25 s baseline recorded. |
-| 0.5 | Re-evaluate the lamp budget in [lighting](lighting.md); with storage buffers the 204-lamp and 64-tile limits may not apply on WebGPU. | Limits documented per backend. |
-| 0.6 | Re-rank Phase 1 to 3: compute effects (SSAO, TAA, volumetric fog, auto-exposure) become real options on WebGPU only, as an optional quality tier. | Plan updated. |
+| 0.4 | **Done.** Startup measured on both backends (table above). | Gap against the 25 s baseline recorded. |
+| 0.5 | **Done.** Limits documented per backend in [lighting](lighting.md), from the Bevy source; a stress test on WebGPU is still to do. | Limits documented per backend. |
+| 0.6 | **Done.** See "WebGPU quality tier" below. | Plan updated. |
+
+### WebGPU quality tier (0.6)
+
+Phase 1 to 3 stay as written and ship on both backends first. WebGPU adds optional extras, each behind its own spike on Bevy 0.20.1 and a Settings toggle, never on by default until it passes the batch gate:
+
+| Extra | Replaces or adds to | Verdict |
+| --- | --- | --- |
+| Real ambient occlusion (SSAO or GTAO) | Fake AO (1.5) | Try after Batch B; keep 1.5 for WebGL 2 |
+| Auto-exposure | Keyframed exposure (1.2) | Skip: the keyframed curve is predictable and already enough |
+| Volumetric fog and light shafts | Fog (1.3), god-ray cards (2.2) | Try after Batch C; the cards stay for WebGL 2 |
+| Screen-space reflections | Wet pass (2.6) | Skip: water and puddles are small, the sky tint is enough |
+| GPU occlusion culling | Visibility ranges (3.2) | Try beside 3.1; may cut CPU draws, the close-view limit |
+| TAA | none | Still out: grass would ghost. Use SMAA (3.5) |
 
 ### Phase 1: Atmosphere and readability (cheap, no new draws)
 
 | # | Feature (terms) | Why | Risk |
 | --- | --- | --- | --- |
-| 1.1 | **Cloud shadows**: scroll a noise mask over the sun term in the grain/ground shaders, driven by `Weather.cloud` and wind. | Grain already works in world space and weather already knows cloud. Biggest "alive" gain for the least cost. | Per-pixel only. |
-| 1.2 | **Exposure curve + vignette**: hand-driven `Exposure` (EV100) per time-of-day keyframe, soft vignette in `grade.wesl`. | Auto-exposure needs compute; a keyframed curve gives the same dusk-to-night read. | None. |
-| 1.3 | **Height/distance fog and aerial perspective**: warm-to-cool fall-off with distance, tinted by sky keyframe, thicker in morning and mist. | Separates the overview layers and hides far pop-in, which lets LOD distances come in. | Must apply to the custom shaders too. |
-| 1.4 | **Hemisphere ambient**: sky colour above, ground bounce below (Spherical Harmonics-style, 2 colours) driven by the clock, replacing the flat `GlobalAmbientLight`. | Cheap fake of skylight and colour bleeding; undersides stop looking flat. | Check material variants. |
-| 1.5 | **Fake AO**: baked vertex AO in the Blender scripts, plus soft blob/contact decals under props and the farmer. | SSAO is not available; the grain already hides banding. | Decals add draws: batch them. |
+| 1.1 | **Done.** **Cloud shadows**: scroll a noise mask over the sun term in the grain/ground shaders, driven by `Weather.cloud` and wind. | Grain already works in world space and weather already knows cloud. Biggest "alive" gain for the least cost. | Per-pixel only. |
+| 1.2 | **Done as vignette only.** **Exposure curve + vignette**: hand-driven `Exposure` (EV100) per time-of-day keyframe, soft vignette in `grade.wesl`. | Auto-exposure needs compute; a keyframed curve gives the same dusk-to-night read. | None. |
+| 1.3 | **Done, WebGPU only.** **Height/distance fog and aerial perspective**: warm-to-cool fall-off with distance, tinted by sky keyframe, thicker in morning and mist. | Separates the overview layers and hides far pop-in, which lets LOD distances come in. | Must apply to the custom shaders too. |
+| 1.4 | **Deferred.** **Hemisphere ambient**: sky colour above, ground bounce below (Spherical Harmonics-style, 2 colours) driven by the clock, replacing the flat `GlobalAmbientLight`. | Cheap fake of skylight and colour bleeding; undersides stop looking flat. | Check material variants. |
+| 1.5 | **Done:** soft patches under the farmer and every trunk, rock and shrub; baked vertex AO in the Blender scripts is not done. **Fake AO**: baked vertex AO in the Blender scripts, plus soft blob/contact decals under props and the farmer. | SSAO is not available; the grain already hides banding. | Decals add draws: batch them. |
 | 1.6 | **Rim light and leaf backlight**: sun-facing rim in the foliage shader, two-sided translucency on canopies at low sun. | Foliage glows at golden hour, strengthens silhouettes. | Extra shader variants: check P1.4 compile time. |
 
 ### Phase 2: Life and game feel
@@ -96,9 +165,9 @@ Each item: what, why it fits, cost risk. Build in batches of three to five, then
 | --- | --- | --- | --- |
 | 2.1 | **Ambient particles**: fireflies at dusk, drifting leaves in autumn, pollen and dust motes in sun shafts. | Reuse the `effects.rs` particle path, seasonal and clock-gated. | Cap counts. |
 | 2.2 | **God rays as cards**: additive light-shaft cards from windows, tree gaps and the low sun (Crepuscular Rays, faked). | Real volumetric fog is not on WebGL 2. | Alpha overdraw: few, large, faded. |
-| 2.3 | **Squash and stretch, anticipation, follow-through** on harvest pop, planting, tool swings, chest and door opens; **easing curves** everywhere things move. | Core of the "Juice" and "Animation Canceling" terms and the clearest feel win for a farm sim. | Small per-effect code. |
-| 2.4 | **Camera lag, look-ahead, smoothing**: damped follow with a short look-ahead on movement, gentle shake on felling a tree. | Terms from Game Feel; the camera currently follows without these. | Keep motion sickness low: reduced-motion off switch. |
-| 2.5 | **Input buffering** for tool use and menu actions (queue one action during an animation). | Removes dropped clicks on the web. | Test with pointer and touch. |
+| 2.3 | **Done:** plant pop; the game has no door or chest open animation and tool swings are rig clips. **Squash and stretch, anticipation, follow-through** on harvest pop, planting, tool swings, chest and door opens; **easing curves** everywhere things move. | Core of the "Juice" and "Animation Canceling" terms and the clearest feel win for a farm sim. | Small per-effect code. |
+| 2.4 | **Done**, with a shake when a tree lands or a rock cracks. **Camera lag, look-ahead, smoothing**: damped follow with a short look-ahead on movement, gentle shake on felling a tree. | Terms from Game Feel; the camera currently follows without these. | Keep motion sickness low: reduced-motion off switch. |
+| 2.5 | **Done** for clicks, taps and HUD buttons. **Input buffering** for tool use and menu actions (queue one action during an animation). | Removes dropped clicks on the web. | Test with pointer and touch. |
 | 2.6 | **Wet and puddle pass**: rain darkens albedo, drops roughness, adds puddle masks with a cheap sky-tint reflection; dries on a timer. | Wetness, Reflections without SSR. Snow already does the same trick. | Per-pixel only. |
 | 2.7 | **Water polish**: shoreline foam band from depth, Fresnel sky tint, flow-map drift. | Terms already half there in `water.wesl`. | Audit first, ship only the gaps. |
 | 2.8 | **Adaptive music**: crossfade the BGM layers by time of day and weather. | Fits the music-only rule. | Web streams music off-thread: test. |

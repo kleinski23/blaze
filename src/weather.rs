@@ -165,16 +165,27 @@ fn sky(
     } else {
         (*lying * 40.0).round() / 40.0
     };
-    crate::world::soak(&mut meadows, soaked.x, snow);
+    // Cloud shadows drift over the land whenever the sky holds cloud, a little even on a fair day.
+    let shade = if hidden {
+        0.0
+    } else {
+        ((0.25 + weather.cloud * 1.2) * 40.0).round() / 40.0
+    };
+    crate::world::soak(&mut meadows, soaked.x, snow, shade);
     let stale: Vec<_> = painted
         .iter()
-        .filter(|(_, paint)| paint.extension.wet.x != soaked.x || paint.extension.snow.x != snow)
+        .filter(|(_, paint)| {
+            paint.extension.wet.x != soaked.x
+                || paint.extension.snow.x != snow
+                || paint.extension.snow.y != shade
+        })
         .map(|(id, _)| id)
         .collect();
     for id in stale {
         if let Some(mut paint) = painted.get_mut(id) {
             paint.extension.wet.x = soaked.x;
             paint.extension.snow.x = snow;
+            paint.extension.snow.y = shade;
         }
     }
     let look = Vec4::new(now, weather.mist, 0.0, 0.0);

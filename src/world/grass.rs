@@ -45,7 +45,7 @@ pub(crate) struct Breeze {
     /// x and y: where the farmer stands. z: how hard the wind blows. w: how wet it is.
     #[uniform(100)]
     stir: Vec4,
-    /// x: how much snow lies on the field.
+    /// x: how much snow lies on the field. y: how strongly cloud shadows cross it.
     #[uniform(101)]
     snow: Vec4,
 }
@@ -585,17 +585,23 @@ pub(crate) fn stir(farmer: Query<&Transform, With<Player>>, mut materials: ResMu
     }
 }
 
-/// Darkens the field in rain and frosts it in snow, along with the rest of the scenery.
-pub(crate) fn soak(materials: &mut Assets<Meadow>, wet: f32, snow: f32) {
+/// Darkens the field in rain, frosts it in snow and lets cloud shadows cross it, along with the
+/// rest of the scenery.
+pub(crate) fn soak(materials: &mut Assets<Meadow>, wet: f32, snow: f32, shade: f32) {
     let stale: Vec<_> = materials
         .iter()
-        .filter(|(_, meadow)| meadow.extension.stir.w != wet || meadow.extension.snow.x != snow)
+        .filter(|(_, meadow)| {
+            meadow.extension.stir.w != wet
+                || meadow.extension.snow.x != snow
+                || meadow.extension.snow.y != shade
+        })
         .map(|(id, _)| id)
         .collect();
     for id in stale {
         if let Some(mut meadow) = materials.get_mut(id) {
             meadow.extension.stir.w = wet;
             meadow.extension.snow.x = snow;
+            meadow.extension.snow.y = shade;
         }
     }
 }

@@ -120,8 +120,8 @@ mod wild;
 mod work;
 mod yard;
 pub(crate) use effects::{
-    Burst, Felled, bow_spray, burst, collect, drift, equip_tools, pop, prepare, ripen, show_tools,
-    splash, stream, topple,
+    Burst, Felled, bow_spray, burst, collect, contact_material, contact_shadow, drift, equip_tools, pop, prepare, ripen, show_tools,
+    Shake, splash, stream, topple,
 };
 pub(crate) use habitat::{Wildlife, covers};
 pub(crate) use home::furnish;
@@ -1456,6 +1456,10 @@ pub(crate) fn worked_edge(point: Vec2, worked: impl Fn(usize) -> bool) -> f32 {
         .fold(f32::INFINITY, f32::min)
 }
 
+/// A HUD button pressed while a swing is under way, for `interact` to act on once it lands.
+#[derive(Default)]
+pub(crate) struct Pending(Option<Command>);
+
 #[derive(Clone, Copy)]
 enum Command {
     /// Sit on the bench clicked: the middle of its seat and the way it faces.
@@ -1786,6 +1790,11 @@ pub(crate) fn interact(
     mut burst: ResMut<Burst>,
     wheel: Option<Res<bevy::input::mouse::AccumulatedMouseScroll>>,
     seats: Query<(&GlobalTransform, &Seat)>,
+    // A click made during a swing, kept for the moment it ends: `Some(None)` for the mouse,
+    // `Some(Some(at))` for a touch.
+    mut queued: Local<Option<Option<Vec2>>>,
+    // A HUD button pressed during a swing, kept the same way.
+    mut queued_button: Local<Pending>,
 ) {
     let Ok((mut transform, mut player)) = player.single_mut() else {
         return;
@@ -2172,6 +2181,8 @@ pub(crate) fn interact(
         .any(|key| keys.pressed(*key));
     if moving {
         farm.interrupt_job();
+        *queued = None;
+        queued_button.0 = None;
     }
     let errand = if farm.path.is_empty() && farm.errand.is_none() {
         None
@@ -2190,6 +2201,18 @@ pub(crate) fn interact(
         burst.struck = farm.struck.take();
     }
     if farm.is_working() {
+        // One click made during the swing is kept and acted on when it lands, so it is not dropped.
+        let touched = touches
+            .as_ref()
+            .and_then(|touches| touches.iter_just_pressed().next().map(|touch| touch.position()));
+        if web.is_some() {
+            queued_button.0 = web;
+        }
+        if mouse.just_pressed(MouseButton::Left) {
+            *queued = Some(None);
+        } else if touched.is_some() {
+            *queued = Some(touched);
+        }
         // Or a joint lit beside the bed would freeze, with the camera still close in.
         if farm.restless() {
             farm.tick_leisure(player.sitting(), false, time.delta_secs());
@@ -2200,13 +2223,18 @@ pub(crate) fn interact(
         farm.aim(transform.translation, transform.rotation * Vec3::Z);
     }
 
-    let touch = touches.as_ref().and_then(|touches| {
-        touches
-            .iter_just_pressed()
-            .next()
-            .map(|touch| touch.position())
-    });
-    let click = if (mouse.just_pressed(MouseButton::Left) || touch.is_some())
+    let replay = queued.take();
+    let web = web.or(queued_button.0.take());
+    let touch = touches
+        .as_ref()
+        .and_then(|touches| {
+            touches
+                .iter_just_pressed()
+                .next()
+                .map(|touch| touch.position())
+        })
+        .or(replay.flatten());
+    let click = if (mouse.just_pressed(MouseButton::Left) || touch.is_some() || replay.is_some())
         && !farm.sailing
         && !farm.shopping
         && farm.cast.is_none()

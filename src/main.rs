@@ -117,6 +117,7 @@ fn main() {
     )
     .init_resource::<farm::Ripples>()
     .init_resource::<farm::Burst>()
+    .init_resource::<farm::Shake>()
     .init_resource::<world::Snowpack>()
     .add_systems(
         Update,
@@ -191,6 +192,7 @@ fn main() {
             farm::ripen,
             farm::drift,
             farm::pop,
+            farm::contact_shadow,
             world::follow_player,
             world::fit_shadows,
             world::hide_land,

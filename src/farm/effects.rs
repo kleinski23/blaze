@@ -90,16 +90,28 @@ impl Felled {
     }
 }
 
+/// How hard the view is shaking, in metres: a tree landing or a rock cracking gives it a jolt
+/// that dies away within a fraction of a second.
+#[derive(Resource, Default)]
+pub(crate) struct Shake(pub(crate) f32);
+
 pub(crate) fn topple(
     mut commands: Commands,
     time: Res<Time>,
+    mut shake: ResMut<Shake>,
     mut felled: Query<(Entity, &mut Transform, &mut Felled)>,
 ) {
     for (entity, mut transform, mut felled) in &mut felled {
         let (turn, scale) = *felled
             .rest
             .get_or_insert((transform.rotation, transform.scale));
+        let before = felled.age;
         felled.age += time.delta_secs();
+        if felled.tree && before < 0.9 && felled.age >= 0.9 {
+            shake.0 = shake.0.max(0.06);
+        } else if felled.rock && before == 0.0 {
+            shake.0 = shake.0.max(0.03);
+        }
         let (fall, fade) = if felled.tree {
             ((felled.age / 0.9).min(1.0), (felled.age - 1.0) / 0.3)
         } else if felled.rock {
@@ -878,6 +890,84 @@ pub(crate) fn drift(
     }
 }
 
+/// The soft dark patch under the farmer's feet: a stand-in for ambient occlusion, which the
+/// browser build cannot compute. It is one flat quad, so it costs a single draw.
+#[derive(Component)]
+pub(crate) struct Contact;
+
+/// The material of every contact shadow: black, soft at the edge, lit by nothing.
+pub(crate) fn contact_material(
+    materials: &mut Assets<StandardMaterial>,
+    images: &mut Assets<Image>,
+) -> Handle<StandardMaterial> {
+    materials.add(StandardMaterial {
+        base_color_texture: Some(images.add(contact_texture())),
+        base_color: Color::srgba(0.0, 0.0, 0.0, 0.30),
+        unlit: true,
+        alpha_mode: AlphaMode::Blend,
+        fog_enabled: false,
+        ..default()
+    })
+}
+
+fn contact_texture() -> Image {
+    const SIZE: u32 = 32;
+    let mut pixels = Vec::with_capacity((SIZE * SIZE * 4) as usize);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let from_centre = Vec2::new(x as f32 + 0.5, y as f32 + 0.5).distance(Vec2::splat(SIZE as f32 / 2.0))
+                / (SIZE as f32 / 2.0);
+            let soft = (1.0 - from_centre).clamp(0.0, 1.0);
+            pixels.extend_from_slice(&[0, 0, 0, (soft * soft * 255.0) as u8]);
+        }
+    }
+    Image::new(
+        bevy::render::render_resource::Extent3d {
+            width: SIZE,
+            height: SIZE,
+            depth_or_array_layers: 1,
+        },
+        bevy::render::render_resource::TextureDimension::D2,
+        pixels,
+        bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+}
+
+/// Keeps the contact shadow under the farmer, and hides it where it would hang in the air.
+pub(crate) fn contact_shadow(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
+    farm: Res<Farm>,
+    player: Query<&Transform, (With<Player>, Without<Contact>)>,
+    mut patch: Query<(&mut Transform, &mut Visibility), With<Contact>>,
+) {
+    let Ok(feet) = player.single() else {
+        return;
+    };
+    let Ok((mut at, mut shown)) = patch.single_mut() else {
+        commands.spawn((
+            Contact,
+            super::Unpainted,
+            bevy::light::NotShadowCaster,
+            Mesh3d(meshes.add(Rectangle::new(0.9, 0.9))),
+            MeshMaterial3d(contact_material(&mut materials, &mut images)),
+            Transform::from_translation(feet.translation)
+                .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
+            Visibility::Hidden,
+        ));
+        return;
+    };
+    at.translation = feet.translation + Vec3::Y * 0.03;
+    shown.set_if_neq(if farm.is_diving() || farm.sailing || farm.is_indoors() {
+        Visibility::Hidden
+    } else {
+        Visibility::Inherited
+    });
+}
+
 /// Plants spring up whenever a bed is planted or grows a stage.
 pub(crate) fn pop(
     mut commands: Commands,
@@ -889,7 +979,19 @@ pub(crate) fn pop(
         // Ease out past full size and settle back.
         let t = popping.0 - 1.0;
         let grown = 1.0 + 2.7 * t * t * t + 1.7 * t * t;
-        transform.scale = Vec3::splat(0.2 + 0.8 * grown);
+        let size = 0.2 + 0.8 * grown;
+        // Squash and stretch: it stretches tall, then squashes wide, and settles. The volume
+        // stays the same. Reduced motion keeps the plain pop.
+        let wobble = if crate::farm::calm() {
+            0.0
+        } else {
+            (1.0 - popping.0) * (popping.0 * 3.0 * std::f32::consts::TAU).sin() * 0.18
+        };
+        transform.scale = Vec3::new(
+            size / (1.0 + wobble).sqrt(),
+            size * (1.0 + wobble),
+            size / (1.0 + wobble).sqrt(),
+        );
         if popping.0 >= 1.0 {
             commands.entity(entity).remove::<Popping>();
         }
