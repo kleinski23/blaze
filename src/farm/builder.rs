@@ -42,6 +42,9 @@ pub(super) enum Choice {
     Select,
 }
 
+/// How far a roof's eaves reach past its walls.
+const EAVES: f32 = 0.55;
+
 impl Choice {
     /// The `index`th piece of the build bar: the structures, the decorations, then the
     /// ground tiles.
@@ -1309,11 +1312,24 @@ impl Farm {
         }
     }
 
-    /// Level grass with nothing on it over a box of ground and a little round it.
+    /// Level grass with nothing on it over a box of ground and a little round it, and clear of
+    /// anything fixed or wide where a roof's eaves would reach.
     fn clear_ground(&self, middle: Vec2, half: Vec2) -> bool {
         let reach = ((half.max_element() + 0.4) / grid::ROW).ceil() as i32 + 1;
         let near = grid::cell_at(middle - PLOT_ORIGIN);
-        yard::open_lane(middle)
+        let eaves = half + EAVES;
+        let ring = (-1..=1)
+            .flat_map(|x| (-1..=1).map(move |y| Vec2::new(x as f32, y as f32)))
+            .map(|way| middle + eaves * way)
+            .all(|point| {
+                // Wide decorations, such as an arch, are no place for eaves either.
+                let wide = self
+                    .yard
+                    .on(grid::cell_at(point - PLOT_ORIGIN))
+                    .is_some_and(|piece| piece.cells().nth(1).is_some());
+                !wide && !super::solid::LAND.covers(point)
+            });
+        ring && yard::open_lane(middle)
             && (-reach..=reach)
                 .flat_map(|x| (-reach..=reach).map(move |y| near + IVec2::new(x, y)))
                 .map(|cell| (cell, PLOT_ORIGIN + grid::center(cell)))

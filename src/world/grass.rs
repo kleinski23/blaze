@@ -34,9 +34,9 @@ use crate::{
 const LOW: Vec2 = Vec2::new(-64.0, -46.0);
 const HIGH: Vec2 = Vec2::new(16.0, 58.0);
 /// One mesh is built for each square of this side, so a change only redraws its own.
-const CHUNK: f32 = 6.0;
+const CHUNK: f32 = 4.0;
 /// Tufts along each side of a chunk.
-const ROWS: u32 = 60;
+const ROWS: u32 = 40;
 
 pub(crate) type Meadow = ExtendedMaterial<StandardMaterial, Breeze>;
 
