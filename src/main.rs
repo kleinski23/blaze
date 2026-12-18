@@ -3,6 +3,7 @@ use bevy::prelude::*;
 use startup::{Session, YardSystems};
 
 mod audio;
+mod canopy;
 mod character;
 mod custom_world;
 mod farm;
@@ -58,6 +59,7 @@ fn main() {
         grade::GradePlugin,
         shade::ShadePlugin,
     ))
+    .add_observer(canopy::grow)
     .add_systems(PostUpdate, (grain::paint, mipmaps::mipmap))
     .add_systems(Update, perf::monitor)
     .add_systems(
@@ -238,7 +240,7 @@ fn main() {
     .add_systems(
         Update,
         (
-            world::rustle,
+            (world::rustle, world::flutter_tips).chain(),
             world::hour,
             (world::street_lamps, world::fire_pits),
             farm::float,
