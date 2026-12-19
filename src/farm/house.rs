@@ -1403,6 +1403,9 @@ pub(crate) struct Part {
 #[derive(Component)]
 pub(crate) struct Standing(Section);
 
+#[derive(Component)]
+pub(crate) struct WindowShaft;
+
 /// A door leaf, and how far round it has swung.
 #[derive(Component)]
 pub(crate) struct Leaf {
@@ -1633,6 +1636,23 @@ pub(crate) fn show(farm: Res<Farm>, mut scene: Scene, mut kit: Local<Kit>) {
                 }
             }
             kit.ghost = Some((sections, ghost));
+        }
+    }
+}
+
+/// Window wall sections provide anchors for the bounded sunlight card pool.
+pub(crate) fn mark_windows(
+    mut commands: Commands,
+    sections: Query<(Entity, &Standing), Added<Standing>>,
+) {
+    for (entity, section) in &sections {
+        if section
+            .0
+            .trim
+            .as_ref()
+            .is_some_and(|path| path.contains("window-"))
+        {
+            commands.entity(entity).insert(WindowShaft);
         }
     }
 }

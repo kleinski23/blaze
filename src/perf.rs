@@ -16,7 +16,7 @@ const HISTORY: usize = 120;
 pub(crate) struct Monitor {
     frames: u32,
     seconds: f64,
-    history: Vec<f64>,
+    history: std::collections::VecDeque<f64>,
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
@@ -28,13 +28,13 @@ impl Monitor {
         self.frames += 1;
         self.seconds += delta;
         if self.history.len() == HISTORY {
-            self.history.remove(0);
+            self.history.pop_front();
         }
-        self.history.push(delta);
+        self.history.push_back(delta);
     }
 
     fn low_fps(&self) -> f64 {
-        let mut sorted = self.history.clone();
+        let mut sorted: Vec<_> = self.history.iter().copied().collect();
         let slow_count = sorted.len().div_ceil(100);
         sorted.sort_unstable_by(|a, b| b.total_cmp(a));
         slow_count as f64 / sorted[..slow_count].iter().sum::<f64>()
@@ -108,6 +108,17 @@ pub(crate) fn monitor() {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn history_retires_old_frames_after_the_window_is_full() {
+        let mut state = Monitor::default();
+        state.record(2.0);
+        for _ in 0..HISTORY {
+            state.record(0.02);
+        }
+        assert_eq!(state.history.len(), HISTORY);
+        assert!((state.low_fps() - 50.0).abs() < 0.001);
+    }
 
     #[test]
     fn foreground_stall_contributes_to_average_and_one_percent_low() {

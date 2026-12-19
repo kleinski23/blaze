@@ -52,6 +52,12 @@ const SPELLS: [Weather; 12] = [
 ];
 
 /// Whether the Season switch is on, as last read by [`season`].
+static AUTUMN: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn autumn() -> bool {
+    AUTUMN.load(Ordering::Relaxed)
+}
+
 static WINTER: AtomicBool = AtomicBool::new(false);
 
 /// The one place that says it is winter, so that a calendar can take over from the switch.
@@ -70,6 +76,15 @@ fn season() {
     #[cfg(not(target_arch = "wasm32"))]
     let on = std::env::var_os("ORCHARD_WINTER").is_some();
     WINTER.store(on, Ordering::Relaxed);
+    #[cfg(target_arch = "wasm32")]
+    let autumn = web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.document_element())
+        .and_then(|page| page.get_attribute("data-autumn"))
+        .is_some_and(|choice| choice == "on");
+    #[cfg(not(target_arch = "wasm32"))]
+    let autumn = std::env::var_os("ORCHARD_AUTUMN").is_some();
+    AUTUMN.store(autumn && !on, Ordering::Relaxed);
 }
 
 /// The same spell in winter: what would have been rain falls as thicker snow.

@@ -204,6 +204,7 @@ pub(crate) struct Tips(pub(crate) f32);
 pub(crate) struct Grove {
     shapes: HashMap<Tree, [Handle<Mesh>; 3]>,
     paint: Option<Handle<StandardMaterial>>,
+    foliage: Option<Handle<StandardMaterial>>,
 }
 
 pub(crate) fn grow(
@@ -227,6 +228,16 @@ pub(crate) fn grow(
             })
         })
         .clone();
+    let foliage = grove
+        .foliage
+        .get_or_insert_with(|| {
+            materials.add(StandardMaterial {
+                cull_mode: None,
+                perceptual_roughness: 0.94,
+                ..default()
+            })
+        })
+        .clone();
     let [core, lower, upper] = grove
         .shapes
         .entry(tree)
@@ -236,12 +247,52 @@ pub(crate) fn grow(
         for (mesh, delay) in [(lower, 0.14), (upper, 0.0)] {
             parent.spawn((
                 Mesh3d(mesh.clone()),
-                MeshMaterial3d(paint.clone()),
+                MeshMaterial3d(foliage.clone()),
                 Tips(delay),
                 NotShadowCaster,
             ));
         }
     });
+}
+
+/// Tint only foliage, retaining the layered geometry and its wind response.
+#[allow(clippy::type_complexity)]
+pub(crate) fn season(
+    leaves: Query<
+        (
+            Option<&MeshMaterial3d<StandardMaterial>>,
+            Option<&MeshMaterial3d<crate::grain::Painted>>,
+        ),
+        With<Tips>,
+    >,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut painted: ResMut<Assets<crate::grain::Painted>>,
+) {
+    let tint = if crate::weather::autumn() {
+        Color::srgb(1.0, 0.48, 0.12)
+    } else {
+        Color::WHITE
+    };
+    // Painting replaces the standard handle. Keep both stages in sync so a
+    // season change also reaches trees that have already been painted.
+    for (plain, grain) in &leaves {
+        if let Some(handle) = plain
+            && materials
+                .get(&handle.0)
+                .is_some_and(|material| material.base_color != tint)
+            && let Some(mut material) = materials.get_mut(&handle.0)
+        {
+            material.base_color = tint;
+        }
+        if let Some(handle) = grain
+            && painted
+                .get(&handle.0)
+                .is_some_and(|material| material.base.base_color != tint)
+            && let Some(mut material) = painted.get_mut(&handle.0)
+        {
+            material.base.base_color = tint;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -274,7 +325,22 @@ mod tests {
             }
         }
         assert_eq!(app.world().resource::<Assets<Mesh>>().len(), 9);
-        assert_eq!(app.world().resource::<Assets<StandardMaterial>>().len(), 1);
+        assert_eq!(app.world().resource::<Assets<StandardMaterial>>().len(), 2);
+        let mut bark = std::collections::HashSet::new();
+        let mut foliage = std::collections::HashSet::new();
+        let mut paints = app
+            .world_mut()
+            .query::<(&MeshMaterial3d<StandardMaterial>, Option<&Tips>)>();
+        for (paint, tips) in paints.iter(app.world()) {
+            if tips.is_some() {
+                foliage.insert(paint.0.id());
+            } else {
+                bark.insert(paint.0.id());
+            }
+        }
+        assert_eq!(bark.len(), 1);
+        assert_eq!(foliage.len(), 1);
+        assert!(bark.is_disjoint(&foliage));
         assert_eq!(
             app.world_mut()
                 .query::<(&Tips, &NotShadowCaster)>()

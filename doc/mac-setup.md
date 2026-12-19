@@ -1,6 +1,6 @@
 # Working on a Mac
 
-Checked against the Windows setup only. Fix anything here that turns out different on your Mac, in the same change.
+Native and WebAssembly source checks passed on Intel macOS with Rust 1.100.1. Web packaging, renderer checks and benchmarks still need validation on this Mac.
 
 ## Install once
 
@@ -9,6 +9,7 @@ xcode-select --install
 brew install git gh python node
 brew install --cask powershell google-chrome
 curl https://sh.rustup.rs -sSf | sh
+source "$HOME/.cargo/env"
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 pip3 install playwright
@@ -46,6 +47,8 @@ pwsh -File scripts/build-web.ps1 -Quick -WebGpu
 Open http://127.0.0.1:8000/?dev&renderer=webgpu. Chrome on macOS has WebGPU. Safari and Firefox may not.
 
 Native build: `cargo run --locked -- --dev`.
+
+On the tested Intel Mac running macOS 15.7.1, the native build compiles but fails at graphics initialization because its Metal compiler rejects the Metal 3.2 language version requested by wgpu. The browser build packages successfully, but the in-app browser reported WebGL 2 unavailable and a headless Chrome run using SwiftShader did not reach the farm after more than four minutes. Test on a hardware-accelerated browser or another supported machine.
 
 Checks before any commit: `pwsh -File scripts/check.ps1`.
 

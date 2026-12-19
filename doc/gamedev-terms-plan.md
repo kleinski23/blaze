@@ -210,3 +210,98 @@ Use the list as a review rubric on every new scene: **silhouette readability** (
 2. Batch A: 1.1, 1.2, 1.3, 1.4 (one web build). Batch B: 2.3, 2.4, 2.5, 1.5. Batch C: 2.1, 2.2, 2.6, 1.6. Phase 3 interleaves, starting with 3.1 and 3.4.
 3. Gate for every batch: `python scripts/bench-farm.py --headless --runs 3`, p50 no worse than baseline (overview 19.6 ms, close 14.0 ms), no `index lists are full` warnings at night, light and dark checks at phone, tablet and desktop widths, reduced-motion respected.
 4. Anything that fails its gate is cut or made a Settings toggle, not shipped on by default.
+
+### Ambient particle implementation in progress
+
+Task 2.1 now shares the effects particle path for dusk fireflies and fair-weather daytime motes. Spawning is capped at 32 live ambient flecks, with shared meshes and materials, emissive fireflies, finite lifetimes, winter suppression and reduced-motion suppression. Interiors and sailing clear existing ambient particles and suppress spawning. Autumn now has a saved web setting and a native `ORCHARD_AUTUMN` switch. Winter takes precedence if both native switches are set. Autumn uses warm canopy foliage and tumbling petal geometry for falling leaves; trunk geometry and canopy wind layering are preserved. Build, visual checks and the batch performance gate remain pending because this cloud session has no Rust toolchain installed.
+
+#### Task 2.1 verification when Rust is available
+
+- Run `cargo check --locked` and the existing test suite with `cargo test --locked`.
+- Build the web version using the repository build workflow. In fair weather, check sparse daytime motes and emissive fireflies after 18:00 with both renderers.
+- Enter an interior, board a boat, enable winter and enable reduced motion. Each should remove ambient particles and stop new ones. Disable each condition and confirm spawning resumes outdoors.
+- Check rain suppresses new particles and existing particles expire within seven seconds. Confirm no ambient particles spawn while diving.
+- Observe at phone, tablet and desktop widths, including dusk transitions and ending the day. Confirm particles remain subtle and readable without looking like tool rewards.
+- Run the batch performance gate above and compare frame times against the baseline before marking 2.1 complete. The maximum is 32 live ambient entities and one spawn per update, even following a long frame.
+
+- Autumn verification: toggle autumn, winter and neither in Settings, reload and confirm the selected season persists. Check oak, apple and pear canopies, their wind and harvest animations, and the trunk colour. Confirm leaves tumble only in autumn, stop in rain and under the same suppression conditions as other ambient particles, and return to motes/fireflies when autumn is disabled. Native runs use `ORCHARD_AUTUMN=1 cargo run --locked`.
+
+Autumn polish: falling leaves now originate near broadleaf tree roots at crown height, use three shared amber/gold/rust materials, and remain active under overcast skies. Leaf geometry, wind drift, finite lifetime and the global ambient cap are shared with the existing effects path. Check leaf placement on raised terrain and transformed trees during the manual pass.
+
+### Task 2.2 implementation awaiting verification
+
+Added a pool of eight additive sunlight cards sharing one mesh and material. Vertex alpha softens the edges and fades the beam toward the floor. Nearby broadleaf trees supply outdoor anchors; window wall sections supply indoor anchors. Cards are hidden outside daylight, in rain, cloud, winter and while sailing. They are static, without animation that requires a reduced-motion exception.
+
+Cargo compilation, both-renderer screenshots and the batch performance gate remain pending. Verify window anchors on upper storeys, hidden/cutaway walls, entering and leaving interiors, and raised ground. The current direction is an artistic fixed angle and does not track the sun or compute occlusion. Check for beams crossing solid walls or floors before enabling this for release. Tune opacity at phone/tablet/desktop sizes and ensure the eight-card cap remains stable as trees and buildings are changed.
+
+### Remaining Phase 2 implementation awaiting verification
+
+Tasks 2.1, 2.2, 2.6, 2.7 and 2.8 now have local implementations. Keep them open in the verified progress table until Cargo, renderer checks and the batch performance gate pass.
+
+- 2.6 extends the existing rain/drying path with stationary puddle masks, lower roughness and a view-dependent sky wash. Wetness continues to decay over roughly 50 seconds. Masks target low, upward-facing surfaces. Raised terrain and interior shelter need review; this does not calculate roof occlusion or real reflections.
+- 2.7 audit found shoreline-depth foam, procedural flow drift, rain rings, wakes and lamp reflections already present. Added Schlick Fresnel to the sea sky tint. Existing procedural drift is retained instead of adding another flow texture.
+- 2.8 selects dawn/day/evening/night music, with rain or heavy cloud selecting the grove mix. Both native and browser players crossfade over three seconds, loop the selected mix, respect volume controls and retire faded players. A four-second hold prevents rapid switching. These are crossfades between the existing full mixes; no separate musical stems were available.
+
+Verification still required
+
+1. Run `cargo check --locked`, `cargo check --locked --target wasm32-unknown-unknown`, and `cargo test --locked`, including the new day/weather music-selection test.
+2. Build and run WebGL 2 and WebGPU. Inspect puddle formation and drying through a full rain cycle, night, winter, interiors and raised ground. Check reflections do not glow at night or obscure the painted surface.
+3. Inspect sea foam and Fresnel from close and overview cameras, sailing, shore, islands and night. Existing drift should remain continuous.
+4. Listen through dawn/day/evening/night and rain transitions. Check browser autoplay after the first click, mute/unmute during a fade, tab suspension, day reset and sustained playback. Confirm the outgoing player stops and no overlapping players accumulate.
+5. Run the three-pass batch benchmark, night warning checks, reduced-motion pass and phone/tablet/desktop screenshots described above.
+
+Next implementation work after this verification is Batch C item 1.6, foliage rim light and backlight. Phase 3 performance work remains open and can begin with measured bottlenecks after the new effects have been benchmarked.
+
+### Batch C implementation complete, validation pending
+
+Item 1.6 now adds a sun-facing rim and warm two-sided backlight to broadleaf sprays, strengthening at low sun. It uses the existing painted-material shader and the spare `snow.z` uniform channel to identify foliage. It adds no shader variants, textures or render passes. Light strength follows the directional sun and is suppressed by snow and cloud shadow. Bark and other painted materials retain the default zero foliage flag. Autumn colour changes now update painted material handles as well as standard handles, fixing the conversion gap found during review.
+
+All four Batch C items (2.1, 2.2, 2.6, 1.6) have local code. This is implementation completion only. Keep the progress checklist open until the required Cargo, renderer and performance gates pass.
+
+Additional 1.6 checks: inspect oak/apple/pear from both sides at noon, golden hour and night in summer/autumn/winter. Confirm bark and buildings receive no foliage glow, snow suppresses it, wind and harvesting still work, autumn toggles update painted trees, and the night palette remains dark. Compare startup shader compilation and the three-run benchmark against the baseline. No Rust toolchain is currently available in this cloud session, so Rust/WESL compilation and these runtime checks remain pending.
+
+Next task is Batch C validation, followed by Phase 3 profiling of measured CPU/GPU bottlenecks.
+
+### Performance preparation with runtime validation deferred
+
+Removed scene-sized temporary allocations from the new ambient effects. Sunlight cards now retain the nearest eight anchors in fixed storage instead of collecting and sorting the entire scene each frame. Autumn leaf spawning selects a nearby tree with two allocation-free traversals. The FPS monitor uses a deque so retiring its oldest frame does not shift the full history every frame. Added tests for nearest-anchor ordering, radius/invalid-anchor rejection and frame-history eviction, to run with the deferred Cargo checks.
+
+This prepares P2.2/Phase 3 work without claiming measured frame-time improvements or marking profiling tasks complete. Runtime validation remains deferred at the owner's request. Next implementation candidate is 3.4, an explicit render-scale setting before automatic resolution adjustment; baseline comparisons and sharpen-pass tuning will require the renderer.
+
+### Task 3.4 render-scale implementation, validation deferred
+
+Browser Settings now provides saved 100%, 85%, 75%, 50% and Automatic render resolution modes. The default remains 100%. The Rust window path adjusts the scale-factor override while preserving logical dimensions so DOM controls keep their CSS size and camera pointer coordinates remain logical. Device scale factor changes are included when applying the requested resolution.
+
+Automatic mode warms up for five seconds, then adjusts scale in five-percentage-point steps after three-second sampling windows, bounded to 50–100%. It ignores invalid deltas and pauses longer than 100 ms, and resets sampling while the document is hidden. It uses real frame time as a load signal, not GPU timing, so CPU-bound scenes may reach the minimum without improving speed. Added a controller test covering downscaling, bounds, recovery and stall rejection for the deferred test run.
+
+Render scale and optional sharpening are implemented, pending native/web compilation and live checks. Task 3.4 remains unverified. Verify canvas physical size, CSS layout, picking, touch, fullscreen, resizing, moving between different-DPI displays and Automatic mode on both renderers. Confirm 100% restores the original output and compare frame times and readability before changing defaults. Runtime validation remains deferred at the owner's request.
+
+
+### Local continuation — 19 December 2026
+
+Recovered the cloud patch and both new source files from `blaze-cloud-changes.zip` onto its exact base commit, `50675408c8b95ce14d6fcfb4392172ddeb169864`, in branch `codex/finish-cloud-upgrades`.
+
+Task 3.4 now includes a saved **Sharpen image** checkbox. It uses Bevy's contrast-adaptive sharpening at strength 0.35, defaults off, and removes the camera component when disabled so no sharpening pass runs. New farm cameras inherit the current setting. Native runs can enable it with `ORCHARD_SHARPEN=1`. Automatic resolution restarts its five-second warmup after a hidden tab. Ambient particles and sunlight cards now explicitly suppress themselves while diving; existing ambient flecks are removed immediately rather than relying on the player's elevation.
+
+Installed Rust 1.100.1, rustfmt, Clippy and the WebAssembly target locally. Native `cargo check --locked`, inline browser JavaScript syntax, focused formatting and whitespace checks pass. Fixed mutable material bindings in the recovered canopy season system. Both frame-monitor tests pass independently. `cargo check --locked --target wasm32-unknown-unknown` also passes, covering the browser-only resolution and audio paths. The full test suite now passes; see the 20 December results below. Strict Clippy still reports existing dead code, unused mutability and other lints across the repository; the whole-repo formatting check also reports existing differences in 16 files. The cloud-added window and ambient-effect code now precedes the test modules. The renderer, listening checks, resolution/picking/fullscreen checks and benchmark gates above remain required before marking the batch verified. Compare sharpening off/on at every scale, inspect fine foliage and painted grain for halos or shimmer, and confirm the checkbox persists through reloads and area changes. Sharpening runs at the canvas render resolution; browser scaling still enlarges that canvas to its CSS size.
+
+
+### Local validation — 20 December 2026
+
+`cargo test --locked` passes: six library tests and 383 game tests, with one existing ignored test for the hidden shoal. The canopy sharing test now expects the intentional bark/foliage material split and checks that each material is shared across trees while the two sets remain distinct. Music, sunlight-anchor selection, frame history and all automatic-resolution controller tests pass.
+
+Native and default WebAssembly source checks passed during this continuation. Browser JavaScript syntax, focused Rust formatting and whitespace checks pass. Strict Clippy and whole-repository formatting still have the existing issues noted above. `cargo build --locked` passes and produces `target/debug/bevy-horde`. Run it from the repository root with `source "$HOME/.cargo/env"` followed by `cargo run --locked -- --dev`. WebGPU-specific compilation, shader/rendering checks, audio listening, device-size/pointer checks and benchmarks remain pending; Batch C and task 3.4 are not yet visually or performance verified.
+
+
+### Browser validation continuation
+
+A browser coordinate probe found that changing the window resolution also changed the canvas's CSS size, shrinking the displayed game. The canvas now tracks the effective render scale in its layout size and applies the inverse visual transform; a browser probe at 50% confirmed that the resulting canvas covers the full 800 × 400 area and that a pointer at (400, 200) maps to logical (400, 200). The game still needs end-to-end checks for rendering, mouse, touch, resizing and device-pixel-ratio changes in both browsers/renderers.
+
+Native `cargo build --locked` succeeded, but an attempted run on this Intel Mac (macOS 15.7.1) failed before game startup: the installed Metal compiler rejected the Metal 3.2 language version requested by wgpu. An OpenGL backend attempt found no compatible GPU. This machine has Intel Iris Pro and AMD Radeon R9 M370X graphics; a successful compile is not evidence the game starts here. See the browser packaging and smoke-test result below.
+
+An isolated browser copy of the game page verified that the 50% selector and sharpening and winter controls persist across reloads, and that enabling winter disables autumn. A simulated 50% effective scale exercised the actual page CSS and observer: the canvas layout width became 297.5 CSS pixels while its transformed dimensions matched the 595 × 736 container. The in-app browser reported WebGL 2 unavailable, so no game rendering or picking was exercised there.
+
+
+`cargo build --locked --target wasm32-unknown-unknown` completed successfully with the resolution change, and `wasm-bindgen` 0.2.130 packaged a development WebGL build in `target/web/pkg`. The local package uses links to the checkout’s assets and workspace and is for this machine only, not a release artifact. The repository Chrome benchmark was attempted with one short run. Chrome selected SwiftShader software rendering; the game did not reach `orchard:curtain-revealed` after more than four minutes, so the run was stopped without a frame-time result. Shader visuals, in-game input, audio, the WebGPU build and the performance gate remain unverified. A hardware-accelerated browser or supported GPU is needed for a meaningful benchmark.
+
+A headless Bevy ECS test also ran the sunlight preparation and update systems with a player and tree present. It passed without query conflicts and confirmed the eight cards share one mesh and one material.

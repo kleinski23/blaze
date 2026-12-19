@@ -283,7 +283,9 @@ fn fragment(in: Water) -> @location(0) vec4<f32> {
     color *= 1.0 + clamp(in.lift * 2.2, -0.12, 0.22);
 
     let sky = mix(vec3<f32>(0.27, 0.45, 0.55), vec3<f32>(0.07, 0.19, 0.38), smoothstep(-0.05, 0.25, -lean));
-    color = mix(color, sky, (0.10 + 0.24 * smoothstep(-0.15, 0.55, -lean)) * smoothstep(0.1, 1.6, d));
+    // Schlick Fresnel strengthens sky reflection at grazing angles.
+    let fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(normal, eye), 0.0, 1.0), 5.0);
+    color = mix(color, sky, (0.10 + 0.40 * fresnel) * smoothstep(0.1, 1.6, d));
     // Light shines through the thin tops of the waves.
     color += vec3<f32>(0.010, 0.140, 0.115) * smoothstep(0.0, 0.14, in.lift + touch) * (0.8 + lean);
 

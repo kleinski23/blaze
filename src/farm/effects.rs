@@ -23,6 +23,9 @@ pub(crate) struct Flecks {
     chip: Handle<Mesh>,
     /// A four-pointed wink over a ripe bed.
     spark: Handle<Mesh>,
+    firefly: Handle<StandardMaterial>,
+    mote: Handle<StandardMaterial>,
+    autumn_leaf: [Handle<StandardMaterial>; 3],
     soil: Handle<StandardMaterial>,
     pub(super) water: Handle<StandardMaterial>,
     leaf: Handle<StandardMaterial>,
@@ -214,6 +217,18 @@ pub(crate) fn prepare(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
+    let firefly = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.85, 1.0, 0.3),
+        emissive: LinearRgba::new(1.7, 2.0, 0.35, 1.0),
+        unlit: true,
+        double_sided: true,
+        ..default()
+    });
+    let mote = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.85, 0.8, 0.58),
+        double_sided: true,
+        ..default()
+    });
     let mut color = |r, g, b| {
         materials.add(StandardMaterial {
             base_color: Color::srgb(r, g, b),
@@ -224,11 +239,18 @@ pub(crate) fn prepare(
         })
     };
     commands.insert_resource(Flecks {
+        firefly,
+        mote,
         fruit: meshes.add(Sphere::new(0.5).mesh().uv(10, 8)),
         drop: meshes.add(drop_mesh()),
         petal: meshes.add(petal_mesh()),
         chip: meshes.add(chip_mesh()),
         spark: meshes.add(spark_mesh()),
+        autumn_leaf: [
+            color(0.88, 0.35, 0.08),
+            color(0.95, 0.65, 0.12),
+            color(0.62, 0.18, 0.06),
+        ],
         soil: color(0.33, 0.21, 0.12),
         water: color(0.55, 0.78, 0.90),
         leaf: color(0.45, 0.66, 0.25),
@@ -915,7 +937,8 @@ fn contact_texture() -> Image {
     let mut pixels = Vec::with_capacity((SIZE * SIZE * 4) as usize);
     for y in 0..SIZE {
         for x in 0..SIZE {
-            let from_centre = Vec2::new(x as f32 + 0.5, y as f32 + 0.5).distance(Vec2::splat(SIZE as f32 / 2.0))
+            let from_centre = Vec2::new(x as f32 + 0.5, y as f32 + 0.5)
+                .distance(Vec2::splat(SIZE as f32 / 2.0))
                 / (SIZE as f32 / 2.0);
             let soft = (1.0 - from_centre).clamp(0.0, 1.0);
             pixels.extend_from_slice(&[0, 0, 0, (soft * soft * 255.0) as u8]);
@@ -996,6 +1019,132 @@ pub(crate) fn pop(
             commands.entity(entity).remove::<Popping>();
         }
     }
+}
+
+/// Ambient flecks share geometry, materials and lifetime handling with tool feedback.
+/// The hard cap keeps scenery from growing with session length or frame rate.
+#[derive(Component)]
+pub(crate) struct AmbientFleck;
+
+#[derive(Default)]
+pub(crate) struct AmbientClock {
+    morning: Option<(u32, f32)>,
+    until_spawn: f32,
+    seed: u32,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn ambient(
+    mut commands: Commands,
+    time: Res<Time>,
+    farm: Res<Farm>,
+    flecks: Res<Flecks>,
+    farmer: Query<&Transform, With<Player>>,
+    trees: Query<&GlobalTransform, With<crate::canopy::Tree>>,
+    particles: Query<Entity, With<AmbientFleck>>,
+    mut clock: Local<AmbientClock>,
+) {
+    let now = time.elapsed_secs();
+    let start = match clock.morning {
+        Some((day, start)) if day == farm.day() => start,
+        _ => {
+            clock.morning = Some((farm.day(), now));
+            now
+        }
+    };
+    if super::calm()
+        || crate::weather::winter()
+        || farm.is_indoors()
+        || farm.is_sailing()
+        || farm.is_diving()
+    {
+        for entity in &particles {
+            commands.entity(entity).despawn();
+        }
+        return;
+    }
+    clock.until_spawn -= time.delta_secs();
+    if clock.until_spawn > 0.0 || particles.iter().count() >= 32 {
+        return;
+    }
+    clock.until_spawn = 0.3;
+    let Ok(player) = farmer.single() else { return };
+    let minute = crate::world::minutes(now - start);
+    let night = minute >= 1080;
+    let autumn = crate::weather::autumn();
+    let weather = crate::weather::at(time.elapsed_secs_wrapped());
+    if weather.rain > 0.1 || (!night && !autumn && weather.cloud > 0.3) {
+        return;
+    }
+    clock.seed = clock.seed.wrapping_add(1);
+    let seed = clock.seed;
+    let mut at = player.translation
+        + Vec3::new(
+            scatter(seed, 2.0) * 7.0,
+            0.5 + scatter(seed, 3.0).abs() * 2.0,
+            scatter(seed, 4.0) * 7.0,
+        );
+    if autumn {
+        // Shed from nearby crowns instead of filling open ground or the sea.
+        let nearby = || {
+            trees
+                .iter()
+                .filter(|tree| tree.translation().distance_squared(player.translation) < 100.0)
+        };
+        let count = nearby().count();
+        if count == 0 {
+            return;
+        }
+        let Some(tree) = nearby().nth(seed as usize % count) else {
+            return;
+        };
+        at = tree.translation()
+            + Vec3::new(
+                scatter(seed, 2.0) * 0.7,
+                1.8 + scatter(seed, 3.0).abs(),
+                scatter(seed, 4.0) * 0.7,
+            );
+    }
+    let size = if autumn {
+        0.09
+    } else if night {
+        0.035
+    } else {
+        0.018
+    };
+    commands.spawn((
+        AmbientFleck,
+        Mesh3d(if autumn {
+            flecks.petal.clone()
+        } else {
+            flecks.spark.clone()
+        }),
+        MeshMaterial3d(if autumn {
+            flecks.autumn_leaf[seed as usize % 3].clone()
+        } else if night {
+            flecks.firefly.clone()
+        } else {
+            flecks.mote.clone()
+        }),
+        Transform::from_translation(at).with_scale(Vec3::splat(size)),
+        Fleck {
+            velocity: Vec3::new(
+                0.12 * weather.wind,
+                if autumn { -0.18 } else { 0.035 },
+                scatter(seed, 5.0) * 0.12,
+            ),
+            age: 0.0,
+            life: 7.0,
+            size,
+            weight: 0.0,
+            aligned: false,
+            spin: if autumn {
+                Vec3::new(0.8, 0.4, 0.6)
+            } else {
+                Vec3::Y * 0.4
+            },
+        },
+    ));
 }
 
 #[cfg(test)]

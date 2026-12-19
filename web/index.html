@@ -10,6 +10,15 @@
     main { position: fixed; inset: 0; }
     #field { position: absolute; inset: 0; }
     canvas { display: block; }
+    /* Winit sizes the canvas in CSS pixels. Scale its layout box down with the
+       backing buffer, then expand it visually so the game still fills the page.
+       Pointer offsets follow the untransformed box and Bevy's scale override. */
+    #yard {
+      width: var(--yard-render-size, 100%) !important;
+      height: var(--yard-render-size, 100%) !important;
+      transform-origin: top left;
+      transform: scale(var(--yard-render-inverse, 1));
+    }
     /* The yard fills the screen, so a focus ring only draws a stray line along its edges. */
     canvas:focus { outline: none; }
     #status { position: absolute; top: 1rem; left: 1rem; max-width: calc(100% - 2rem); }
@@ -275,9 +284,12 @@
         <h2 id="settings-heading">Settings</h2>
         <label>Music <output id="music-volume-value">30%</output><input id="music-volume" type="range" min="0" max="100" value="30"></label>
         <label>Master <output id="master-volume-value">80%</output><input id="master-volume" type="range" min="0" max="100" value="80"></label>
+        <label>Render resolution <select id="render-scale"><option value="1">100%</option><option value="0.85">85%</option><option value="0.75">75%</option><option value="0.5">50%</option><option value="auto">Automatic</option></select></label>
+        <label>Sharpen image <input id="sharpen" type="checkbox"></label>
         <label>Video <button id="fullscreen-toggle" type="button">Fullscreen</button></label>
         <label>Soft surroundings <input id="soft-view" type="checkbox"></label>
         <label>See-through scenery <input id="see-through" type="checkbox"></label>
+        <label>Autumn season <input id="autumn" type="checkbox"></label>
         <label>Winter season <input id="winter" type="checkbox"></label>
         <fieldset id="times"><legend>Time of day</legend></fieldset>
         <fieldset id="grades"><legend>Colours</legend></fieldset>
@@ -977,6 +989,33 @@
     };
     seeThrough.addEventListener("change", applySeeThrough);
     applySeeThrough();
+    const renderScale = document.querySelector("#render-scale");
+    const updateCanvasScale = () => {
+      const value = Number(document.documentElement.dataset.effectiveRenderScale);
+      const scale = Number.isFinite(value) && value >= 0.5 && value <= 1 ? value : 1;
+      canvas.style.setProperty("--yard-render-size", `${scale * 100}%`);
+      canvas.style.setProperty("--yard-render-inverse", String(1 / scale));
+    };
+    new MutationObserver(updateCanvasScale).observe(document.documentElement, {
+      attributes: true, attributeFilter: ["data-effective-render-scale"]
+    });
+    updateCanvasScale();
+    const savedScale = localStorage.getItem("orchard-render-scale");
+    renderScale.value = ["1", "0.85", "0.75", "0.5", "auto"].includes(savedScale) ? savedScale : "1";
+    const applyRenderScale = () => {
+      document.documentElement.dataset.renderScale = renderScale.value;
+      localStorage.setItem("orchard-render-scale", renderScale.value);
+    };
+    renderScale.addEventListener("change", applyRenderScale);
+    applyRenderScale();
+    const sharpen = document.querySelector("#sharpen");
+    sharpen.checked = localStorage.getItem("orchard-sharpen") === "on";
+    const applySharpen = () => {
+      document.documentElement.dataset.sharpen = sharpen.checked ? "on" : "off";
+      localStorage.setItem("orchard-sharpen", sharpen.checked ? "on" : "off");
+    };
+    sharpen.addEventListener("change", applySharpen);
+    applySharpen();
     const winter = document.querySelector("#winter");
     winter.checked = localStorage.getItem("orchard-winter") === "on";
     const applyWinter = () => {
@@ -985,6 +1024,20 @@
     };
     winter.addEventListener("change", applyWinter);
     applyWinter();
+    const autumn = document.querySelector("#autumn");
+    autumn.checked = localStorage.getItem("orchard-autumn") === "on" && !winter.checked;
+    const applyAutumn = () => {
+      document.documentElement.dataset.autumn = autumn.checked ? "on" : "off";
+      localStorage.setItem("orchard-autumn", autumn.checked ? "on" : "off");
+    };
+    autumn.addEventListener("change", () => {
+      if (autumn.checked) { winter.checked = false; applyWinter(); }
+      applyAutumn();
+    });
+    winter.addEventListener("change", () => {
+      if (winter.checked) { autumn.checked = false; applyAutumn(); }
+    });
+    applyAutumn();
     // The first is the game as drawn; the rest match `src/grade.rs`.
     const palettes = [
       ["Original", "26331F 5E7A36 C7923F A5482F F3DFA8"],

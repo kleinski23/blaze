@@ -120,8 +120,8 @@ mod wild;
 mod work;
 mod yard;
 pub(crate) use effects::{
-    Burst, Felled, bow_spray, burst, collect, contact_material, contact_shadow, drift, equip_tools, pop, prepare, ripen, show_tools,
-    Shake, splash, stream, topple,
+    Burst, Felled, Shake, ambient, bow_spray, burst, collect, contact_material, contact_shadow, drift,
+    equip_tools, pop, prepare, ripen, show_tools, splash, stream, topple,
 };
 pub(crate) use habitat::{Wildlife, covers};
 pub(crate) use home::furnish;
@@ -142,7 +142,7 @@ pub(crate) use wild::{sniff, sprout};
 pub(crate) use work::Acting;
 pub(crate) use yard::catalog_model;
 pub(crate) use gather::{numbers as damage_numbers, rim, shudder, strike};
-pub(crate) use house::{Houses, show as show_houses};
+pub(crate) use house::{Houses, WindowShaft, mark_windows, show as show_houses};
 pub(crate) use yard::show as show_yard;
 pub(crate) use yard::{Pole, Strand};
 pub(crate) use yard_water::{YardWater, animate as animate_decor, pour as pour_water};

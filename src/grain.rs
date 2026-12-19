@@ -26,7 +26,7 @@ pub(crate) struct Grain {
     /// xyz: how fast the farmer is moving. w: the clock time `wet` was written. The shader
     /// carries the farmer along from there, so a walk does not rewrite every material.
     pub(crate) drift: Vec4,
-    /// x: how much snow lies on the surface. y: how strongly cloud shadows cross it.
+    /// x: snow cover. y: cloud shadow strength. z: broadleaf foliage lighting.
     pub(crate) snow: Vec4,
 }
 
@@ -76,7 +76,11 @@ impl MaterialExtension for Grain {
 pub(crate) fn paint(
     mut commands: Commands,
     fresh: Query<
-        (Entity, &MeshMaterial3d<StandardMaterial>),
+        (
+            Entity,
+            &MeshMaterial3d<StandardMaterial>,
+            Option<&crate::canopy::Tips>,
+        ),
         (
             Added<MeshMaterial3d<StandardMaterial>>,
             Without<SkinnedMesh>,
@@ -92,7 +96,7 @@ pub(crate) fn paint(
     // material rebinds its textures, so materials that read the same share one twin.
     mut alike: Local<HashMap<String, Handle<Painted>>>,
 ) {
-    for (entity, material) in &fresh {
+    for (entity, material, foliage) in &fresh {
         if std::iter::once(entity)
             .chain(parents.iter_ancestors(entity))
             .any(|node| moving.contains(node))
@@ -108,11 +112,15 @@ pub(crate) fn paint(
         let twin = twins.entry(material.0.id()).or_insert_with(|| {
             // `Debug` spells out every field, so nothing that shows can be left out.
             alike
-                .entry(format!("{base:?}"))
+                .entry(format!("{base:?}:foliage={}", foliage.is_some()))
                 .or_insert_with(|| {
                     painted.add(Painted {
                         base: base.clone(),
-                        extension: Grain::elsewhere(),
+                        extension: {
+                            let mut grain = Grain::elsewhere();
+                            grain.snow.z = f32::from(foliage.is_some());
+                            grain
+                        },
                     })
                 })
                 .clone()

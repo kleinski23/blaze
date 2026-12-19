@@ -11,7 +11,9 @@ mod grade;
 mod grain;
 mod mipmaps;
 mod perf;
+mod resolution;
 mod shade;
+mod shafts;
 mod startup;
 mod visual;
 mod weather;
@@ -62,6 +64,7 @@ fn main() {
     .add_observer(canopy::grow)
     .add_systems(PostUpdate, (grain::paint, mipmaps::mipmap))
     .add_systems(Update, perf::monitor)
+    .add_systems(Update, resolution::sharpen)
     .add_systems(
         PostUpdate,
         grain::see_through
@@ -170,6 +173,7 @@ fn main() {
             farm::spawn,
             farm::spawn_markers,
             farm::prepare,
+            shafts::prepare,
             farm::prepare_smoke,
             farm::build_lounge,
             farm::stock_pond,
@@ -192,8 +196,14 @@ fn main() {
             farm::burst,
             farm::collect,
             farm::ripen,
-            farm::drift,
-            farm::pop,
+            (
+                farm::drift,
+                farm::ambient,
+                canopy::season,
+                (farm::mark_windows, shafts::update).chain(),
+                farm::pop,
+            )
+                .chain(),
             farm::contact_shadow,
             world::follow_player,
             world::fit_shadows,
@@ -340,5 +350,7 @@ fn main() {
     );
     #[cfg(target_arch = "wasm32")]
     startup::mark("orchard:bevy-run");
+    #[cfg(target_arch = "wasm32")]
+    app.add_systems(Update, resolution::apply);
     app.run();
 }
