@@ -216,6 +216,12 @@ impl Piece {
 pub(crate) struct Visuals<'a> {
     meshes: &'a mut Assets<Mesh>,
     materials: &'a mut Assets<StandardMaterial>,
+    assets: VisualAssets,
+}
+
+/// Reuse immutable prop geometry and colours across separate placement batches.
+#[derive(Default)]
+pub(crate) struct VisualAssets {
     shapes: [Option<Handle<Mesh>>; Shape::Ring as usize + 1],
     palette: Vec<(Color, Handle<StandardMaterial>)>,
 }
@@ -228,8 +234,7 @@ impl<'a> Visuals<'a> {
         Self {
             meshes,
             materials,
-            shapes: default(),
-            palette: Vec::new(),
+            assets: VisualAssets::default(),
         }
     }
 
@@ -241,6 +246,20 @@ impl<'a> Visuals<'a> {
     pub(crate) fn spawn(
         &mut self,
         commands: &mut Commands,
+        parent: Option<Entity>,
+        piece: Piece,
+    ) -> Entity {
+        self.assets
+            .spawn(commands, self.meshes, self.materials, parent, piece)
+    }
+}
+
+impl VisualAssets {
+    pub(crate) fn spawn(
+        &mut self,
+        commands: &mut Commands,
+        meshes: &mut Assets<Mesh>,
+        materials: &mut Assets<StandardMaterial>,
         parent: Option<Entity>,
         piece: Piece,
     ) -> Entity {
@@ -274,7 +293,7 @@ impl<'a> Visuals<'a> {
                         .build()
                         .rotated_by(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
                 };
-                self.meshes.add(mesh)
+                meshes.add(mesh)
             })
             .clone();
         let material = if let Some((_, material)) =
@@ -282,7 +301,7 @@ impl<'a> Visuals<'a> {
         {
             material.clone()
         } else {
-            let material = self.materials.add(StandardMaterial {
+            let material = materials.add(StandardMaterial {
                 base_color: piece.color,
                 perceptual_roughness: 0.72,
                 ..default()

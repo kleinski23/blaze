@@ -11,7 +11,7 @@ use bevy::{
 use super::fire::{self, Fire};
 use crate::{
     farm::Farm,
-    visual::{Piece, Shape::*, Visuals},
+    visual::{Piece, Shape::*, VisualAssets, Visuals},
 };
 
 /// Seconds of warm daylight each morning before the sun starts to set.
@@ -270,7 +270,12 @@ pub(crate) struct Embers {
 }
 
 /// The soft bloom about a lantern at `at`, `width` across.
-pub(crate) fn halo(meshes: &mut Assets<Mesh>, embers: &Embers, at: Vec3, width: f32) -> impl Bundle {
+pub(crate) fn halo(
+    meshes: &mut Assets<Mesh>,
+    embers: &Embers,
+    at: Vec3,
+    width: f32,
+) -> impl Bundle {
     (
         Mesh3d(meshes.add(fire::haloes(std::iter::once((at, width))))),
         MeshMaterial3d(embers.fire.clone()),
@@ -389,7 +394,11 @@ pub(crate) fn hour(
     let thin = farm.is_indoors() || farm.is_diving();
     for (transform, mut haze) in &mut hazes {
         let reach = transform.translation.y / (-transform.forward().y).max(0.25);
-        haze.color = sky.0.with_alpha(if thin { 0.0 } else { 0.12 + 0.25 * weather.mist });
+        haze.color = sky.0.with_alpha(if thin {
+            0.0
+        } else {
+            0.12 + 0.25 * weather.mist
+        });
         haze.falloff = FogFalloff::Linear {
             start: reach * 1.15,
             end: reach * (2.4 - 0.8 * weather.mist),
@@ -528,6 +537,7 @@ pub(crate) fn fire_pits(
     mut meshes: ResMut<Assets<Mesh>>,
     embers: Option<Res<Embers>>,
     pits: Query<Entity, Added<FirePit>>,
+    mut flames: Local<Option<Handle<Mesh>>>,
 ) {
     let Some(embers) = embers else {
         return;
@@ -535,7 +545,7 @@ pub(crate) fn fire_pits(
     if pits.is_empty() {
         return;
     }
-    let flames = meshes.add(fire::pit());
+    let flames = flames.get_or_insert_with(|| meshes.add(fire::pit()));
     for pit in &pits {
         commands.entity(pit).with_children(|parts| {
             parts.spawn((
@@ -549,12 +559,20 @@ pub(crate) fn fire_pits(
     }
 }
 
+#[derive(Default)]
+pub(crate) struct StreetLampAssets {
+    glazing: Option<Handle<Mesh>>,
+    halo: Option<Handle<Mesh>>,
+    post: VisualAssets,
+}
+
 pub(crate) fn street_lamps(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     embers: Option<Res<Embers>>,
     lamps: Query<Entity, Added<StreetLamp>>,
+    mut assets: Local<StreetLampAssets>,
 ) {
     let Some(embers) = embers else {
         return;
@@ -563,17 +581,25 @@ pub(crate) fn street_lamps(
         return;
     }
     // Six-sided glass, narrower at the foot.
-    let glazing = meshes.add(
-        ConicalFrustum {
-            radius_top: 0.5,
-            radius_bottom: 0.34,
-            height: 1.0,
-        }
-        .mesh()
-        .resolution(6),
-    );
+    let glazing = assets
+        .glazing
+        .get_or_insert_with(|| {
+            meshes.add(
+                ConicalFrustum {
+                    radius_top: 0.5,
+                    radius_bottom: 0.34,
+                    height: 1.0,
+                }
+                .mesh()
+                .resolution(6),
+            )
+        })
+        .clone();
     let head = Vec3::new(ARM.x, LANTERN_AT, ARM.y);
-    let halo = meshes.add(fire::haloes(std::iter::once((head, 1.5))));
+    let halo = assets
+        .halo
+        .get_or_insert_with(|| meshes.add(fire::haloes(std::iter::once((head, 1.5)))))
+        .clone();
     let [iron, bark, brass, stone] = [
         Color::srgb(0.12, 0.15, 0.15),
         Color::srgb(0.34, 0.21, 0.13),
@@ -599,11 +625,16 @@ pub(crate) fn street_lamps(
             parts.spawn((lantern(), at));
         });
     }
-    let mut art = Visuals::new(&mut meshes, &mut materials);
     for lamp in &lamps {
         lamp_post(
             &mut |piece| {
-                art.spawn(&mut commands, Some(lamp), piece);
+                assets.post.spawn(
+                    &mut commands,
+                    &mut meshes,
+                    &mut materials,
+                    Some(lamp),
+                    piece,
+                );
             },
             Vec2::ZERO,
             [iron, bark, brass, stone],
@@ -894,6 +925,128 @@ fn camp(piece: &mut impl FnMut(Piece), at: Vec2) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn prop_app() -> App {
+        let mut app = App::new();
+        let mut fires = Assets::<Fire>::default();
+        let mut materials = Assets::<StandardMaterial>::default();
+        let embers = Embers {
+            fire: fires.add(Fire::default()),
+            glass: materials.add(StandardMaterial::default()),
+        };
+        app.insert_resource(Assets::<Mesh>::default())
+            .insert_resource(materials)
+            .insert_resource(fires)
+            .insert_resource(embers)
+            .add_systems(Update, (street_lamps, fire_pits));
+        app
+    }
+
+    type MeshPart = (
+        AssetId<Mesh>,
+        Option<AssetId<StandardMaterial>>,
+        Option<AssetId<Fire>>,
+        Transform,
+    );
+
+    fn mesh_parts(world: &World, parent: Entity) -> Vec<MeshPart> {
+        world
+            .get::<Children>(parent)
+            .unwrap()
+            .iter()
+            .filter_map(|child| {
+                Some((
+                    world.get::<Mesh3d>(child)?.0.id(),
+                    world
+                        .get::<MeshMaterial3d<StandardMaterial>>(child)
+                        .map(|m| m.0.id()),
+                    world.get::<MeshMaterial3d<Fire>>(child).map(|m| m.0.id()),
+                    *world.get::<Transform>(child).unwrap(),
+                ))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn street_lamps_reuse_assets_across_placement_batches() {
+        let mut app = prop_app();
+        app.update();
+        assert_eq!(app.world().resource::<Assets<Mesh>>().len(), 0);
+        let first = app
+            .world_mut()
+            .spawn((StreetLamp, Transform::from_xyz(2.0, 0.0, 3.0)))
+            .id();
+        app.update();
+        let parts = mesh_parts(app.world(), first);
+        assert!(parts.len() > 10);
+        let counts = (
+            app.world().resource::<Assets<Mesh>>().len(),
+            app.world().resource::<Assets<StandardMaterial>>().len(),
+        );
+        let second_at =
+            Transform::from_xyz(-4.0, 0.0, 8.0).with_rotation(Quat::from_rotation_y(1.0));
+        let second = app.world_mut().spawn((StreetLamp, second_at)).id();
+        app.update();
+        assert_eq!(mesh_parts(app.world(), second), parts);
+        assert_eq!(*app.world().get::<Transform>(second).unwrap(), second_at);
+        assert_eq!(
+            counts,
+            (
+                app.world().resource::<Assets<Mesh>>().len(),
+                app.world().resource::<Assets<StandardMaterial>>().len(),
+            )
+        );
+        let lamps = [first, second].map(|parent| {
+            app.world()
+                .get::<Children>(parent)
+                .unwrap()
+                .iter()
+                .find(|child| app.world().get::<PointLight>(*child).is_some())
+                .unwrap()
+        });
+        assert_ne!(lamps[0], lamps[1]);
+        app.world_mut()
+            .get_mut::<PointLight>(lamps[0])
+            .unwrap()
+            .intensity = 123.0;
+        assert_ne!(
+            app.world().get::<PointLight>(lamps[1]).unwrap().intensity,
+            123.0
+        );
+        app.world_mut().despawn(first);
+        app.world_mut().despawn(second);
+        app.update();
+        let replacement = app
+            .world_mut()
+            .spawn((StreetLamp, Transform::default()))
+            .id();
+        app.update();
+        assert_eq!(mesh_parts(app.world(), replacement), parts);
+        assert_eq!(
+            counts,
+            (
+                app.world().resource::<Assets<Mesh>>().len(),
+                app.world().resource::<Assets<StandardMaterial>>().len(),
+            )
+        );
+    }
+
+    #[test]
+    fn fire_pits_reuse_flames_across_placement_batches() {
+        let mut app = prop_app();
+        let first = app.world_mut().spawn((FirePit, Transform::default())).id();
+        app.update();
+        let parts = mesh_parts(app.world(), first);
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].2, Some(app.world().resource::<Embers>().fire.id()));
+        let second = app
+            .world_mut()
+            .spawn((FirePit, Transform::from_xyz(5.0, 0.0, 2.0)))
+            .id();
+        app.update();
+        assert_eq!(mesh_parts(app.world(), second), parts);
+        assert_eq!(app.world().resource::<Assets<Mesh>>().len(), 1);
+    }
 
     #[test]
     fn no_lamp_post_crowds_the_storefront() {
