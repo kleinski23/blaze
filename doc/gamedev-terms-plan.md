@@ -304,4 +304,19 @@ An isolated browser copy of the game page verified that the 50% selector and sha
 
 `cargo build --locked --target wasm32-unknown-unknown` completed successfully with the resolution change, and `wasm-bindgen` 0.2.130 packaged a development WebGL build in `target/web/pkg`. The local package uses links to the checkout’s assets and workspace and is for this machine only, not a release artifact. The repository Chrome benchmark was attempted with one short run. Chrome selected SwiftShader software rendering; the game did not reach `orchard:curtain-revealed` after more than four minutes, so the run was stopped without a frame-time result. Shader visuals, in-game input, audio, the WebGPU build and the performance gate remain unverified. A hardware-accelerated browser or supported GPU is needed for a meaningful benchmark.
 
+### Merge and WebGPU source validation — 20 December 2026
+
+The environmental, audio and resolution upgrades were committed as `713eab2`, published on `codex/finish-cloud-upgrades` and fast-forwarded into GitHub's `main` at the owner's request. The transfer archive is excluded from Git.
+
+The final `cargo test --locked` run passed all 390 tests (six library tests and 384 game tests), with one existing game test ignored. This includes the headless light-shaft system test alongside the music, frame-history and adaptive-resolution tests.
+
+WebGPU source validation also passed with the same unstable browser API flag used by `scripts/build-web.ps1`:
+
+```bash
+cargo check --locked --target wasm32-unknown-unknown --features webgpu \
+  --config "target.wasm32-unknown-unknown.rustflags=['--cfg=web_sys_unstable_apis']"
+```
+
+This closes the outstanding WebGPU source compilation check. A complete WebGPU build/package, shader execution, visual and audio checks, in-game pointer/touch and resize checks, and release benchmarks on supported hardware remain open. Batch C and task 3.4 still require that runtime evidence; merging does not mark their visual or performance gates complete.
+
 A headless Bevy ECS test also ran the sunlight preparation and update systems with a player and tree present. It passed without query conflicts and confirmed the eight cards share one mesh and one material.
