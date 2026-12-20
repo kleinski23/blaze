@@ -320,3 +320,13 @@ cargo check --locked --target wasm32-unknown-unknown --features webgpu \
 This closes the outstanding WebGPU source compilation check. A complete WebGPU build/package, shader execution, visual and audio checks, in-game pointer/touch and resize checks, and release benchmarks on supported hardware remain open. Batch C and task 3.4 still require that runtime evidence; merging does not mark their visual or performance gates complete.
 
 A headless Bevy ECS test also ran the sunlight preparation and update systems with a player and tree present. It passed without query conflicts and confirmed the eight cards share one mesh and one material.
+
+### WebGPU package and benchmark selection — 20 December 2026
+
+The full development WebGPU build passed with `cargo build --locked --target wasm32-unknown-unknown --features webgpu` and the same `web_sys_unstable_apis` configuration used above. `wasm-bindgen` 0.2.130 generated `target/web/pkg-gpu`; its WebAssembly file is 154,400,126 bytes, its WebAssembly header is valid and its generated JavaScript passes syntax checking. This is a development package, with the existing local asset/workspace links, rather than a portable release artifact.
+
+Fresh headless and visible Chrome sessions both reported no WebGPU adapter on this Intel Mac. The packaged `--webgpu --headless --runs 1 --seconds 1` benchmark selected the page's WebGL fallback and was correctly rejected before recording any frame times. Previously that fallback could have been measured as if it were the requested WebGPU build.
+
+The page now exposes its selected package through `data-renderer-package`. The benchmark verifies it before entering the farm, rejects unidentified older pages and failed initialization, and includes `build_renderer` in steady-state reports. Seven browser integration tests passed against the real page loader with stub renderer modules and adapters; run `python3 scripts/test-bench-renderer.py` with Chrome and Playwright installed. This is P0.5 benchmark preparation, not measured performance improvement.
+
+The WebGPU development build and package are now verified. Shader execution, visual/audio/input checks and the three-run release benchmark gates still require supported GPU hardware. Batch C and task 3.4 remain open for that runtime evidence.

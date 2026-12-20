@@ -322,7 +322,7 @@ def wait_for_mark(page, *names, timeout=180_000):
 
 def wait_for_renderer(page, expected, timeout=180_000):
     selected = page.wait_for_function(
-        """document.documentElement.dataset.rendererPackage ||
+        """document.documentElement?.dataset.rendererPackage ||
             (performance.getEntriesByName('orchard:sign-in', 'mark').length && 'unknown')""",
         timeout=timeout,
     ).json_value()

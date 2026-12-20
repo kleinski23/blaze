@@ -1,6 +1,6 @@
 # Working on a Mac
 
-Native and WebAssembly source checks passed on Intel macOS with Rust 1.100.1. Web packaging, renderer checks and benchmarks still need validation on this Mac.
+Native and WebAssembly source checks passed on Intel macOS with Rust 1.100.1. Development WebGL 2 and WebGPU packages build locally. Renderer execution and benchmarks still need validation on supported GPU hardware; see the Mac limitations below.
 
 ## Install once
 
