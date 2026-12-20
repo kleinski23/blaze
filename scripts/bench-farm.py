@@ -307,18 +307,36 @@ def chrome(playwright, headless, extra=()):
         browser.close()
 
 
-def wait_for_mark(page, *names):
+def wait_for_mark(page, *names, timeout=180_000):
     return page.wait_for_function(
         """names => {
             if (window.orchardBenchError) throw new Error(window.orchardBenchError);
+            if (['error', 'unavailable'].includes(document.documentElement.dataset.rendererPackage)) {
+                throw new Error(document.querySelector('#status').textContent);
+            }
             return names.find(name => performance.getEntriesByName(name, 'mark').length);
         }""",
-        arg=names, timeout=180_000,
+        arg=names, timeout=timeout,
     ).json_value()
 
 
-def enter_farm(page, url):
+def wait_for_renderer(page, expected, timeout=180_000):
+    selected = page.wait_for_function(
+        """document.documentElement.dataset.rendererPackage ||
+            (performance.getEntriesByName('orchard:sign-in', 'mark').length && 'unknown')""",
+        timeout=timeout,
+    ).json_value()
+    if selected != expected:
+        raise RuntimeError(
+            f"Requested {expected} build, but the page selected {selected}. "
+            "This pass stopped before recording timings. Check GPU support and rebuild/deploy "
+            "the matching web page and renderer packages."
+        )
+
+
+def enter_farm(page, url, renderer="webgl2"):
     page.goto(url, wait_until="commit")
+    wait_for_renderer(page, renderer)
     wait_for_mark(page, "orchard:sign-in")
     page.locator("#yard").focus()
     page.keyboard.press("Enter")
@@ -400,13 +418,14 @@ def startup_runs(playwright, url, viewport, headless, runs, cpu_profile):
 def steady_runs(playwright, url, viewport, args, assets):
     names = model_names(assets)
     results = defaultdict(list)
+    renderer = "webgpu" if args.webgpu else "webgl2"
     for run in range(1, args.runs + 1):
         with chrome(playwright, args.headless, STEADY_ARGS) as browser:
             page = benchmark_page(browser, viewport)
             page.add_init_script(HOLD_SCENE % args.time)
             if not args.webgpu:
                 page.add_init_script(DRAW_PROBE)
-            enter_farm(page, url)
+            enter_farm(page, url, renderer)
             page.wait_for_function(
                 "Number(document.querySelector('#stats-fps').textContent) > 0",
                 timeout=120_000,
@@ -417,13 +436,13 @@ def steady_runs(playwright, url, viewport, args, assets):
                 sample(page, 5)
                 result = summarize(sample(page, args.seconds))
                 results[view].append(result)
-                print(json.dumps({"view": view, "run": run, **result}), flush=True)
+                print(json.dumps({"view": view, "run": run, "build_renderer": renderer, **result}), flush=True)
                 if run == 1 and not args.webgpu:
                     tally = page.evaluate("frames => window.orchardDraws(frames)", 30)
                     ranked = rank_draws(tally, 30, names, args.top)
                     print(json.dumps({"view": view, **ranked}), flush=True)
     for view, runs in results.items():
-        summary = {"view": view, "runs": len(runs)}
+        summary = {"view": view, "runs": len(runs), "build_renderer": renderer}
         for key in ("p50_ms", "p95_ms", "p99_ms"):
             values = [run[key] for run in runs]
             summary[key] = median(values)
@@ -440,7 +459,7 @@ def main():
     parser.add_argument("--web-dir", type=Path, help="Folder holding the build, default target/web")
     parser.add_argument(
         "--webgpu", action="store_true",
-        help="Run the WebGPU build (scripts/build-web.ps1 -WebGpu): frame times only, as the draw probe hooks WebGL",
+        help="Require the WebGPU build (rejects page fallback): frame times only, as the draw probe hooks WebGL",
     )
     parser.add_argument("--runs", type=int, default=3, help="Fresh-browser passes or startup pairs")
     parser.add_argument("--seconds", type=int, default=10, help="Length of each sample")

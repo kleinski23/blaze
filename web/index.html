@@ -1602,13 +1602,22 @@
     async function loadRenderer() {
       if (new URLSearchParams(location.search).get("renderer") === "webgpu") {
         try {
-          if (await navigator.gpu?.requestAdapter()) return await import("./pkg-gpu/bevy_horde.js");
+          if (await navigator.gpu?.requestAdapter()) {
+            const renderer = await import("./pkg-gpu/bevy_horde.js");
+            document.documentElement.dataset.rendererPackage = "webgpu";
+            return renderer;
+          }
         } catch (error) {
           console.warn("WebGPU build unavailable, using WebGL 2.", error);
         }
       }
-      if (!document.createElement("canvas").getContext("webgl2")) return null;
-      return import("./pkg/bevy_horde.js");
+      if (!document.createElement("canvas").getContext("webgl2")) {
+        document.documentElement.dataset.rendererPackage = "unavailable";
+        return null;
+      }
+      const renderer = await import("./pkg/bevy_horde.js");
+      document.documentElement.dataset.rendererPackage = "webgl2";
+      return renderer;
     }
 
     try {
@@ -1622,6 +1631,7 @@
     } catch (error) {
       console.error(error);
       status.textContent = "The orchard farm could not load. Reload the page to try again.";
+      document.documentElement.dataset.rendererPackage = "error";
     }
   </script>
 </body>

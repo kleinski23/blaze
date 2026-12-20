@@ -52,6 +52,8 @@ On the tested Intel Mac running macOS 15.7.1, the native build compiles but fail
 
 Checks before any commit: `pwsh -File scripts/check.ps1`.
 
+Renderer-selection smoke checks: `python3 scripts/test-bench-renderer.py`. These use Chrome and Playwright with small renderer stubs, so they do not need a WebAssembly build or a working GPU. They check that the benchmark rejects a WebGL fallback when WebGPU was requested.
+
 ## Benchmark
 
 ```bash
