@@ -140,6 +140,27 @@ fn lamp(lumens: f32, range: f32, at: Vec3) -> impl Bundle {
     )
 }
 
+/// Fixed fixtures shared by every layout; the position-dependent halo stays separate.
+pub(crate) struct StringLightAssets {
+    globe: Handle<Mesh>,
+    socket: Handle<Mesh>,
+    wire: Handle<Mesh>,
+    brass: Handle<StandardMaterial>,
+    hemp: Handle<StandardMaterial>,
+}
+
+impl StringLightAssets {
+    fn new(meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) -> Self {
+        Self {
+            globe: meshes.add(bulb()),
+            socket: meshes.add(Cylinder::new(0.025, 0.04).mesh().resolution(10)),
+            wire: meshes.add(Cylinder::new(0.012, 1.0).mesh().resolution(6)),
+            brass: materials.add(Color::srgb(0.24, 0.17, 0.09)),
+            hemp: materials.add(Color::srgb(0.25, 0.15, 0.07)),
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn string_lights(
     mut commands: Commands,
@@ -151,6 +172,7 @@ pub(crate) fn string_lights(
     mut shown: Local<Option<(Vec<Pole>, bool)>>,
     mut glass: Local<Vec<Handle<StandardMaterial>>>,
     mut tinted_glass: Local<Vec<([f32; 3], Handle<StandardMaterial>)>>,
+    mut fixtures: Local<Option<StringLightAssets>>,
 ) {
     let Some(embers) = embers else {
         return;
@@ -207,11 +229,15 @@ pub(crate) fn string_lights(
     for entity in &hung {
         commands.entity(entity).despawn();
     }
-    let globe = meshes.add(bulb());
-    let socket = meshes.add(Cylinder::new(0.025, 0.04).mesh().resolution(10));
-    let brass = materials.add(Color::srgb(0.24, 0.17, 0.09));
-    let wire = meshes.add(Cylinder::new(0.012, 1.0).mesh().resolution(6));
-    let hemp = materials.add(Color::srgb(0.25, 0.15, 0.07));
+    let fixtures =
+        fixtures.get_or_insert_with(|| StringLightAssets::new(&mut meshes, &mut materials));
+    let StringLightAssets {
+        globe,
+        socket,
+        wire,
+        brass,
+        hemp,
+    } = fixtures;
     let mut bulbs = 0;
     for (a, b, strand) in cords(&poles) {
         let (size, apart) = strand.spacing();
@@ -282,6 +308,91 @@ pub(crate) fn string_lights(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Force a rebuild so the test exercises asset reuse, rather than the unchanged-layout exit.
+    #[allow(clippy::too_many_arguments)]
+    fn rebuild_each_frame(
+        commands: Commands,
+        meshes: ResMut<Assets<Mesh>>,
+        materials: ResMut<Assets<StandardMaterial>>,
+        farm: Res<Farm>,
+        embers: Option<Res<Embers>>,
+        hung: Query<Entity, With<Strung>>,
+        mut shown: Local<Option<(Vec<Pole>, bool)>>,
+        glass: Local<Vec<Handle<StandardMaterial>>>,
+        tinted_glass: Local<Vec<([f32; 3], Handle<StandardMaterial>)>>,
+        fixtures: Local<Option<StringLightAssets>>,
+    ) {
+        *shown = None;
+        string_lights(
+            commands,
+            meshes,
+            materials,
+            farm,
+            embers,
+            hung,
+            shown,
+            glass,
+            tinted_glass,
+            fixtures,
+        );
+    }
+
+    #[test]
+    fn restringing_reuses_fixtures_and_replaces_the_old_entities() {
+        use super::super::Fire;
+        let mut app = App::new();
+        let mut fires = Assets::<Fire>::default();
+        let mut materials = Assets::<StandardMaterial>::default();
+        let embers = Embers {
+            fire: fires.add(Fire::default()),
+            glass: materials.add(StandardMaterial::default()),
+        };
+        app.insert_resource(Assets::<Mesh>::default())
+            .insert_resource(materials)
+            .insert_resource(fires)
+            .insert_resource(embers)
+            .insert_resource(Farm::default())
+            .add_systems(Update, rebuild_each_frame);
+        app.update();
+        let mut entities = app.world_mut().query_filtered::<Entity, With<Strung>>();
+        let old: Vec<_> = entities.iter(app.world()).collect();
+        assert!(!old.is_empty());
+        let mut pieces = app.world_mut().query_filtered::<
+            (&Mesh3d, &MeshMaterial3d<StandardMaterial>, &Transform), With<Strung>
+        >();
+        let before: Vec<_> = pieces
+            .iter(app.world())
+            .map(|(mesh, material, transform)| (mesh.0.id(), material.0.id(), *transform))
+            .collect();
+        let unique: std::collections::HashSet<_> = before.iter().map(|part| part.0).collect();
+        assert_eq!(unique.len(), 3, "one mesh each for bulbs, sockets and wire");
+        let mesh_count = app.world().resource::<Assets<Mesh>>().len();
+        let material_count = app.world().resource::<Assets<StandardMaterial>>().len();
+        app.update();
+        assert!(
+            old.iter()
+                .all(|entity| app.world().get_entity(*entity).is_err())
+        );
+        let mut after: Vec<_> = pieces
+            .iter(app.world())
+            .map(|(mesh, material, transform)| (mesh.0.id(), material.0.id(), *transform))
+            .collect();
+        assert_eq!(before.len(), after.len());
+        for piece in before {
+            let index = after
+                .iter()
+                .position(|other| *other == piece)
+                .expect("rebuilt fixtures keep their mesh, material and placement");
+            after.swap_remove(index);
+        }
+        assert_eq!(
+            app.world().resource::<Assets<StandardMaterial>>().len(),
+            material_count
+        );
+        // Only the position-dependent combined halo mesh is regenerated.
+        assert_eq!(app.world().resource::<Assets<Mesh>>().len(), mesh_count + 1);
+    }
 
     #[test]
     fn the_lights_hang_below_the_line_between_poles() {

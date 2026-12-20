@@ -178,7 +178,7 @@ These are the [performance tracker](farm-performance-tasks.md) items, relabelled
 
 | # | Feature (terms) | Tracker |
 | --- | --- | --- |
-| 3.1 | **In progress:** street lamps and fire pits reuse geometry across placement batches, with headless sharing/independence checks. Merge grass patches and rank/batch the highest-cost repeated props next (Instancing, Draw Call Batching). Frame-time gains remain unmeasured. | P2.4 |
+| 3.1 | **In progress:** street lamps and fire pits reuse geometry across placement batches; string lights retain fixture assets across layout rebuilds, with headless sharing/independence checks. Merge grass patches and rank/batch the highest-cost repeated props next (Instancing, Draw Call Batching). Frame-time gains remain unmeasured. | P2.4 |
 | 3.2 | **Visibility ranges with dithered LOD crossfade** (HLOD, Dithered LOD Transition, Distance Culling) on trees, props and far grass. | P3.2 |
 | 3.3 | **Impostors / billboards** for the farthest trees (Octahedral Impostors). | P3.2 |
 | 3.4 | **Render scale with dynamic resolution** plus a sharpen pass, in Settings (Dynamic Resolution, Sharpening; stand-in for DLSS/FSR). | New, overview is GPU-bound |
