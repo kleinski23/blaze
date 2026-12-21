@@ -14,8 +14,9 @@ Status: design only. The lab in `src/farm/lab.rs` exists; everything marked **Ne
 
 - Eight strains, a Rust `Crop` enum and a `STRAINS` table in `src/farm.rs`. Saves store the enum's snake_case names (`radish`, `bean`, `tomato`, `tide_citrus`, `berry_hollow`, `pine_ridge`, `filipino`, `hang_krarok`). Those names must keep loading.
 - A lab (`src/farm/lab.rs`): one seed of mother and donor, a craft minigame scored 0 to 100, one night, then 3 seeds of the **mother** and a chance of a better trait grade. Below 30 the pollen spoils.
-- Per-strain traits **Yield, Speed, Potency**, each 0 to 4 (shown I to V). Rarity is the trait total: Common 0-2, Uncommon 3-5, Rare 6-8, Heirloom 9-12.
+- Per-strain traits **Yield, Speed, Potency**, each 0 to 4 (shown I to V). The lab's `Traits::rarity()` labels a line by trait total: Common 0-2, Uncommon 3-5, Rare 6-8, Heirloom 9-12.
 - Plants render as `assets/farm/crops/<model>-<seedling|young|flowering>.glb` (`src/farm/planting.rs`). Effects hooks already present in `src/farm/effects.rs`: a four-pointed `spark` wink over ripe beds, per-strain `buds` petal colours, and a `Popping` pulse.
+- **Wild finds** (`src/farm/wild.rs`): 19 varieties found growing in the world, each with a rarity from the shared `Rarity` enum in `src/farm/species.rs` (Common, Uncommon, Rare, Epic, Legendary), a plant count and a first-find bonus. Eight are one per strain and wear that strain's plant. **Eleven are specimens with a model of their own** in `assets/farm/wild/`; each still gives seeds of one of the eight strains. Saves count finds by position, so new varieties are added to the end only.
 - There is **no** A + B = C. Crossing Blue Dream with Purple Haze still gives Blue Dream seeds.
 
 ## Two separate ideas: tier and traits
@@ -31,17 +32,21 @@ Today rarity is derived from traits. **New:** rarity is a property of the strain
 
 Every number here is a placeholder for the first playtest and lives in data, not code.
 
+The first five names are the game's existing `Rarity` enum, shared with fish and wild finds, so one rarity language runs through the whole game. Mythic is new, and the old trait-based label "Heirloom" is retired.
+
 | Tier | Colour | Typical source | Chance per cross |
 | --- | --- | --- | --- |
 | Common | Grey-green | Sold at the stand | n/a |
 | Uncommon | Green | Cross of two Commons | 25% |
 | Rare | Blue | Cross of two Uncommons | 10-15% |
-| Heirloom | Purple | Cross of two Rares | 3-5% |
-| Mythic | Gold | Mutation from two Heirlooms | 0.5% |
-| Genesis | Prismatic | Mutation from two Mythics | 0.005%, with a pity counter |
+| Epic | Purple | Cross of two Rares | 3-5% |
+| Legendary | Gold | Mutation from two Epics | 0.5% |
+| Mythic | Prismatic | Mutation from two Legendaries | 0.005%, with a pity counter |
 | Event | Per event | A holiday or season window | Set per strain |
 
-At 0.005% a player needs about 20,000 crosses on average, so Genesis needs a **pity counter**: each failed top-tier cross raises the next chance until one lands. In an online game the same low rate suits a server-wide jackpot, since many players share the odds.
+The wild specimens already fit this: Pale Laurel, Teal Lantern, Honey Crown and Lemon Grove are Rare; Ember Marigold, Orchid Dusk, Firecracker and Glacier are Epic; Royal Violet, Midnight Indigo and Ruby Thistle are Legendary. They can become the first bred-strain *looks* (see below) with little new art.
+
+At 0.005% a player needs about 20,000 crosses on average, so Mythic needs a **pity counter**: each failed top-tier cross raises the next chance until one lands. In an online game the same low rate suits a server-wide jackpot, since many players share the odds.
 
 ## How a cross resolves (New)
 
@@ -114,7 +119,7 @@ Example:
 )
 ```
 
-**Tier decides the default effects**, so the player learns the language: Common has none, Uncommon a faint tint, Rare a blue pulse, Heirloom a purple aura with sparkle, Mythic a gold aura and rising motes, Genesis a slow prismatic shimmer. A strain can add its own on top.
+**Tier decides the default effects**, so the player learns the language: Common has none, Uncommon a faint tint, Rare a blue pulse, Epic a purple aura with sparkle, Legendary a gold aura and rising motes, Mythic a slow prismatic shimmer. A strain can add its own on top.
 
 **Cost control.** Effects must be batched: one shared material per tint, one shared mesh for each fleck type, and a cap on active flecks per frame. Run [farm-performance.md](farm-performance.md) before and after, because frame time is already above target in the overview.
 
@@ -153,7 +158,8 @@ Design the lab so a server can own it later (see [multiplayer.md](multiplayer.md
 
 ## Open questions
 
-- How many tiers? Six plus Event is a proposal.
+- How many tiers? Six plus Event is a proposal: the five existing names plus a new Mythic.
+- Should a wild specimen (for example Ember Marigold) be the *same* thing as a bred strain, with its own seeds and recipes, or stay a find that gives seeds of an existing strain? Merging them is the natural direction.
 - Is a recipe child guaranteed after the first discovery, or always a chance?
 - Do bred strains get their own models, or tinted variants first? Own models are the largest art cost.
-- The brief mentioned "the last upgrade plants, about 11". The repository shows eight strains and twelve structure upgrades (`scripts/model-upgrades.py`), and no group of eleven plants. Which set was meant?
+- The eleven wild specimens already have models and rarity. Confirm these are the "upgrade plants" meant.
