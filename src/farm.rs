@@ -114,6 +114,7 @@ mod shore;
 mod shorefill;
 pub(crate) mod signs;
 mod skills;
+mod angler;
 mod tideflat;
 mod undersea;
 mod wild;
@@ -136,6 +137,8 @@ pub(crate) use save::{FarmSave, autosave, cheat, load, outfit_json};
 pub(crate) use scenery::{beckon, present, ride_deck, select_bed, select_boat, spawn, sprinklers};
 pub(crate) use shore::{Water, coast, float};
 pub(crate) use undersea::Undersea;
+#[cfg(target_arch = "wasm32")]
+pub(crate) use angler::angler_hud;
 #[cfg(target_arch = "wasm32")]
 pub(crate) use wild::wild_hud;
 pub(crate) use wild::{sniff, sprout};

@@ -505,10 +505,11 @@
 .skill-row + .skill-row::before { background: url("icons/catch-atlas.webp") 0 0 / 800% 600% no-repeat; }
 .skill-row strong { font-size: 1.2em; }
 .skill-row span { color: var(--brass); text-align: right; font-size: .9em; }
-.skill-row progress { grid-column: 2 / -1; width: 100%; height: .9em; appearance: none; border-radius: 1em; overflow: hidden; background: #dcb780; border: 1px solid #805527; }
-.skill-row progress::-webkit-progress-bar { background: transparent; }
-.skill-row progress::-webkit-progress-value { background: linear-gradient(#799442, var(--pine)); }
-.skill-row progress::-moz-progress-bar { background: var(--pine); }
+:is(.skill-row, #fishing-page) progress { appearance: none; border-radius: 1em; overflow: hidden; background: #dcb780; border: 1px solid #805527; }
+:is(.skill-row, #fishing-page) progress::-webkit-progress-bar { background: transparent; }
+:is(.skill-row, #fishing-page) progress::-webkit-progress-value { background: linear-gradient(#799442, var(--pine)); }
+:is(.skill-row, #fishing-page) progress::-moz-progress-bar { background: var(--pine); }
+.skill-row progress { grid-column: 2 / -1; width: 100%; height: .9em; }
 .gear { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4em; margin: .2em 0 0; padding: 0; list-style: none; font-size: .8em; font-variant-numeric: tabular-nums; }
 .gear li { display: grid; justify-items: center; align-content: end; grid-template-rows: auto 2.6em auto; align-items: center; gap: .25em; }
 .gear img { box-sizing: border-box; background: var(--tile) center / contain no-repeat; padding: 5px; width: min(100%, 7dvh, 56px); height: auto; aspect-ratio: 1; object-fit: contain; }
@@ -771,6 +772,29 @@
 #wild-log li { display: grid; padding: 3px 0; border-top: 1px solid rgb(0 0 0 / .12); }
 #wild-log li span { font-size: .85em; }
 #wild-log li[data-found="false"] { opacity: .6; }
+/* The Fishing tab: level, the species log and achievements. */
+#farm-ui #fishing-page { align-content: start; gap: 8px; padding-bottom: 1em; }
+.angler-head { display: grid; gap: 4px; justify-items: center; }
+#angler-level { font-size: 1.15em; color: var(--brass); }
+#angler-progress { width: 80%; height: .9em; }
+#angler-next { font-size: .8em; }
+#angler-species { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; list-style: none; margin: 0; padding: 0; font-size: .75em; line-height: 1.15; }
+#angler-species li { display: grid; justify-items: center; gap: 2px; padding: 4px 2px; border: 1px solid #c08a4266; border-radius: 6px; background: rgb(0 0 0 / .14); }
+#angler-species img { width: 48px; height: 48px; object-fit: contain; }
+#angler-species b { overflow-wrap: anywhere; }
+#angler-species span { font-size: .9em; color: var(--brass); }
+#angler-species li[data-caught="false"] img { filter: brightness(0); opacity: .35; }
+#angler-species li[data-caught="false"] :is(b, span) { opacity: .6; }
+#angler-species li[data-rarity="2"] { border-color: #6fa0c8aa; }
+#angler-species li[data-rarity="3"] { border-color: #b27ac0aa; }
+#angler-species li[data-rarity="4"] { border-color: #e5b341; box-shadow: inset 0 0 0 1px #e5b34166; }
+#angler-feats { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: .8em; text-align: left; }
+#angler-feats li { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 4px 0; border-top: 1px solid #c08a4266; }
+#angler-feats span { grid-column: 1; font-size: .85em; opacity: .85; }
+#angler-feats progress { grid-column: 1; width: 100%; height: .5em; }
+#angler-feats small { grid-column: 2; grid-row: 1 / span 3; align-self: center; color: var(--brass); }
+#angler-feats li[data-done="true"] b::before { content: "✓ "; color: var(--brass); }
+#angler-feats li[data-done="false"] { opacity: .75; }
 /* The catch, held up over the farmer's head. */
 #farm-speech:has(#farm-catch:not([hidden])) { top: clamp(min(340px, 98vh), var(--y, 50%), 98vh); }
 /* Walnut and brass, like the item bar and the clock. */

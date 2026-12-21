@@ -131,6 +131,9 @@ pub(super) struct Waters {
     pub(super) caught: FishCounts,
     #[serde(default, deserialize_with = "every_species")]
     pub(super) best: FishCounts,
+    /// The day each heaviest was landed, or 0 for a record from before days were kept.
+    #[serde(default, deserialize_with = "every_species")]
+    pub(super) best_day: FishCounts,
 }
 
 /// A save from before a species was added lists fewer.
@@ -630,6 +633,9 @@ impl Farm {
         let waters = &mut self.waters;
         let first = waters.caught[species] == 0;
         let record = !first && grams > waters.best[species];
+        if first || record {
+            waters.best_day[species] = self.day;
+        }
         waters.caught[species] = waters.caught[species].saturating_add(1);
         waters.best[species] = waters.best[species].max(grams);
         waters.basket[species] = waters.basket[species].saturating_add(1);
@@ -888,6 +894,7 @@ mod tests {
         assert!((fish.grams.0..=fish.grams.1).contains(&catch.grams));
         assert_eq!(farm.waters.basket_value, species::value(fish, catch.grams));
         assert_eq!(farm.waters.best[catch.species], catch.grams);
+        assert_eq!(farm.waters.best_day[catch.species], farm.day);
     }
 
     #[test]

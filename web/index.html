@@ -104,7 +104,7 @@
     @media (max-width: 920px) { #farm-ui #farm-stats { gap: 5px 9px; padding: 5px 8px 5px 10px; } #farm-stats > kbd, #farm-stats .pair.canvas { display: none; } }
     @media (max-width: 700px) { #farm-stats .pair.low { display: none; } #farm-stats #stats-fps { font-size: 18px; } #farm-stats .unit { margin-left: 0; } #farm-ui #farm-stats { gap: 4px 6px; padding: 4px 8px; } }
   </style>
-  <link rel="stylesheet" href="assets/farm/hud.css?v=kitchen-1">
+  <link rel="stylesheet" href="assets/farm/hud.css?v=angler-1">
   <link rel="preload" as="image" href="assets/farm/ui/farm-icons.webp" fetchpriority="low">
 </head>
 <body>
@@ -171,6 +171,7 @@
                 <button type="button" role="tab" id="tab-character" aria-selected="false" aria-controls="character-page" tabindex="-1" aria-label="Character" title="Character"><img src="assets/farm/ui/sol-luna/profile.webp" alt=""></button>
                 <button type="button" role="tab" id="tab-skills" aria-selected="false" aria-controls="skills-page" tabindex="-1" aria-label="Skills" title="Skills"><img src="assets/farm/ui/sol-luna/hat.webp" alt=""></button>
                 <button type="button" role="tab" id="tab-quests" aria-selected="false" aria-controls="quests-page" tabindex="-1" aria-label="Quests" title="Quests"><img src="assets/farm/ui/sol-luna/book.webp" alt=""></button>
+                <button type="button" role="tab" id="tab-fishing" aria-selected="false" aria-controls="fishing-page" tabindex="-1" aria-label="Fishing" title="Fishing"><img src="assets/farm/icons/catch/mackerel.webp?v=6" alt=""></button>
               </div>
               <section role="tabpanel" id="pack-page" aria-labelledby="tab-pack" tabindex="0">
                 <ul id="farm-inventory" aria-label="Backpack contents" data-items=""></ul>
@@ -229,6 +230,17 @@
                 <p id="active-quest"></p>
                 <div class="wild-head"><strong>Wild strains</strong><span id="wild-count"></span></div>
                 <ul id="wild-log" aria-label="Wild strains found"></ul>
+              </section>
+              <section role="tabpanel" id="fishing-page" aria-labelledby="tab-fishing" tabindex="0" hidden>
+                <header class="angler-head">
+                  <strong id="angler-level">Fishing level 1</strong>
+                  <progress id="angler-progress" aria-label="Fishing level progress" value="0"></progress>
+                  <span id="angler-next"></span>
+                </header>
+                <div class="wild-head"><strong>Species</strong><span id="angler-count"></span></div>
+                <ul id="angler-species" aria-label="Fish species"></ul>
+                <div class="wild-head"><strong>Achievements</strong><span id="angler-feat-count"></span></div>
+                <ul id="angler-feats" aria-label="Fishing achievements"></ul>
               </section>
             </div>
           </details>

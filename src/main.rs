@@ -344,7 +344,12 @@ fn main() {
     #[cfg(target_arch = "wasm32")]
     app.add_systems(
         Update,
-        (farm::fish_hud, farm::wild_hud, farm::kitchen_hud)
+        (
+            farm::fish_hud,
+            farm::wild_hud,
+            farm::kitchen_hud,
+            farm::angler_hud,
+        )
             .after(farm::interact)
             .in_set(YardSystems),
     );
