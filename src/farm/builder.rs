@@ -33,6 +33,8 @@ pub(super) enum Choice {
     Style(house::Style),
     /// Raises the building piece pressed to its next material.
     Raise,
+    /// A whole greenhouse, by its place in [`house::GREENHOUSES`].
+    Greenhouse(u8),
     /// The trash, held while working on the pipes.
     PipeLift,
     /// Takes down whatever is pressed.
@@ -59,20 +61,23 @@ impl Choice {
                     let tile = index.checked_sub(yard::CATALOG.len())?;
                     Tile::ALL.get(tile).copied().map(Self::Tile).or_else(|| {
                         let shape = tile.checked_sub(Tile::ALL.len())?;
-                        Shape::ALL
-                            .get(shape)
-                            .copied()
-                            .map(Self::Shape)
-                            .or_else(|| match shape.checked_sub(Shape::ALL.len())? {
+                        Shape::ALL.get(shape).copied().map(Self::Shape).or_else(|| {
+                            match shape.checked_sub(Shape::ALL.len())? {
                                 0 => Some(Self::Pipe),
                                 after => house::Style::all()
                                     .nth(after - 1)
                                     .map(Self::Style)
                                     .or_else(|| {
-                                        (after == house::Style::all().count() + 1)
-                                            .then_some(Self::Raise)
+                                        let raise = house::Style::all().count() + 1;
+                                        if after == raise {
+                                            return Some(Self::Raise);
+                                        }
+                                        let size = after.checked_sub(raise + 1)?;
+                                        (size < house::GREENHOUSES.len())
+                                            .then_some(Self::Greenhouse(size as u8))
                                     }),
-                            })
+                            }
+                        })
                     })
                 })
             }
@@ -108,6 +113,7 @@ impl Choice {
                     .map(|at| after + at)
             }
             Self::Raise => Some(Self::Pipe.index()? + 1 + house::Style::all().count()),
+            Self::Greenhouse(size) => Some(Self::Raise.index()? + 1 + usize::from(size)),
             Self::PipeLift | Self::Clear | Self::Select => None,
         }
     }
@@ -126,6 +132,7 @@ impl Choice {
             Self::Pipe => "Water pipe".to_owned(),
             Self::Style(style) => style.name().to_owned(),
             Self::Raise => "Upgrade".to_owned(),
+            Self::Greenhouse(size) => house::GREENHOUSES[usize::from(size)].name().to_owned(),
             Self::PipeLift => "Remove pipe".to_owned(),
             Self::Clear => "Remove".to_owned(),
             Self::Select => "Select".to_owned(),
@@ -148,6 +155,7 @@ impl Choice {
             Self::Pipe => "water-pipe",
             Self::Style(style) => style.picture(),
             Self::Raise => "house-upgrade",
+            Self::Greenhouse(size) => house::GREENHOUSES[usize::from(size)].picture(),
             Self::PipeLift | Self::Clear | Self::Select => "",
         }
     }
@@ -157,7 +165,7 @@ impl Choice {
             Self::Kit(kit) => kit == Kit::Fence,
             Self::Decor(item) => item.joins(),
             Self::Tile(_) | Self::Shape(_) | Self::Pipe => false,
-            Self::Style(_) | Self::Raise | Self::Upgrade => false,
+            Self::Style(_) | Self::Raise | Self::Upgrade | Self::Greenhouse(_) => false,
             Self::PipeLift | Self::Clear | Self::Select => false,
         }
     }
@@ -246,7 +254,10 @@ impl Build {
 
     /// The hexes letting go now would build on.
     fn plan(self) -> Vec<IVec2> {
-        let house = matches!(self.choice, Choice::Style(_) | Choice::Raise);
+        let house = matches!(
+            self.choice,
+            Choice::Style(_) | Choice::Raise | Choice::Greenhouse(_)
+        );
         if self.road.is_some() || house {
             return Vec::new();
         }
@@ -372,8 +383,7 @@ impl Farm {
             .saturating_add(standing)
             .checked_sub(before)
         else {
-            self.past
-                .push((yard, sites, paint, sculpt, run, bed, tiers, houses));
+                self.past.push((yard, sites, paint, sculpt, run, bed, tiers, houses));
             self.message = "Sell produce to earn more coins.";
             return;
         };
@@ -381,7 +391,8 @@ impl Farm {
         let materials = match self.afford(&houses) {
             Ok(materials) => materials,
             Err(short) => {
-                self.past.push((yard, sites, paint, sculpt, run, bed, tiers, houses));
+                self.past
+                    .push((yard, sites, paint, sculpt, run, bed, tiers, houses));
                 self.message = short;
                 return;
             }
@@ -395,6 +406,9 @@ impl Farm {
         self.paint = paint;
         self.sculpt = sculpt;
         self.pipes.run = run;
+        // What is inside a greenhouse stays as it is, whatever the walls go back to.
+        let mut houses = houses;
+        houses.carry_rooms(&self.houses);
         self.houses = houses;
         self.tiers = tiers;
         if let Some((bed, plot)) = bed {
@@ -687,7 +701,7 @@ impl Farm {
                 Choice::Pipe => self.pipes.takes(cell) || self.pipes.has(cell),
                 Choice::PipeLift => self.pipes.has(cell),
                 Choice::Select => true,
-                Choice::Style(_) | Choice::Raise => false,
+                Choice::Style(_) | Choice::Raise | Choice::Greenhouse(_) => false,
             })
             .collect()
     }
@@ -855,7 +869,7 @@ impl Farm {
                 Choice::PipeLift => {
                     self.lift_pipe(cell);
                 }
-                Choice::Select | Choice::Style(_) | Choice::Raise => (),
+                Choice::Select | Choice::Style(_) | Choice::Raise | Choice::Greenhouse(_) => (),
             }
         }
     }
@@ -893,7 +907,8 @@ impl Farm {
                 (Kit::ALL.len() + 1 + yard::CATALOG.len() + Tile::ALL.len() + Shape::ALL.len() + 1)
                     as isize
                     + 1
-                    + house::Style::all().count() as isize;
+                    + house::Style::all().count() as isize
+                    + house::GREENHOUSES.len() as isize;
             let from = build.choice.index().unwrap_or_default() as isize;
             if let Some(choice) = Choice::at((from + step).rem_euclid(count) as usize) {
                 self.choose(choice);
@@ -932,6 +947,10 @@ impl Farm {
         }
         if matches!(build.choice, Choice::Style(_) | Choice::Raise) {
             self.piece_input(build, keys, command, pointer, farmer);
+            return;
+        }
+        if matches!(build.choice, Choice::Greenhouse(_)) {
+            self.greenhouse_input(build, keys, command, pointer, farmer);
             return;
         }
         if build.choice == Choice::Pipe {
@@ -1322,6 +1341,56 @@ impl Farm {
         }
     }
 
+    /// A greenhouse in hand: its ghost stands where the pointer is, and a press builds it.
+    fn greenhouse_input(
+        &mut self,
+        mut build: Build,
+        keys: &ButtonInput<KeyCode>,
+        command: Option<Command>,
+        pointer: Pointer,
+        farmer: Vec2,
+    ) {
+        if keys.just_pressed(KeyCode::Escape) || matches!(command, Some(Command::Cancel)) {
+            self.toggle_build();
+            return;
+        }
+        build.square = pointer.at.map(house::square).or(build.square);
+        let by_key = keys.just_pressed(KeyCode::KeyE) || keys.just_pressed(KeyCode::Enter);
+        if by_key {
+            let here = PLOT_ORIGIN + grid::center(grid::cell_at(farmer - PLOT_ORIGIN));
+            build.square = build.square.or(Some(house::square(here)));
+        }
+        if (pointer.pressed || by_key)
+            && let (Choice::Greenhouse(size), Some(square)) = (build.choice, build.square)
+        {
+            let greenhouse = house::GREENHOUSES[usize::from(size)];
+            let mut after = self.houses.clone();
+            if self.greenhouse_fits(greenhouse, square, build.turn, farmer)
+                && after.add_greenhouse(greenhouse, square, build.turn)
+            {
+                self.remember();
+                if self.rebuild(after) {
+                    self.message = "Greenhouse built. Go in by its door.";
+                } else {
+                    self.past.pop();
+                }
+            } else {
+                let after = {
+                    let mut over = self.houses.clone();
+                    over.add_greenhouse(greenhouse, square, build.turn);
+                    over
+                };
+                self.message = match self.afford(&after) {
+                    Err(short) if after != self.houses => short,
+                    _ => "A greenhouse needs a clear, level patch of grass.",
+                };
+            }
+        }
+        if self.building != Some(build) {
+            self.building = Some(build);
+        }
+    }
+
     /// Whether a floor, wall or fitting can go there with the farmer at `farmer`. What
     /// already stands can always be remade.
     pub(super) fn piece_fits(
@@ -1357,7 +1426,7 @@ impl Farm {
 
     /// Level grass with nothing on it over a box of ground and a little round it, and clear of
     /// anything fixed or wide where a roof's eaves would reach.
-    fn clear_ground(&self, middle: Vec2, half: Vec2) -> bool {
+    pub(super) fn clear_ground(&self, middle: Vec2, half: Vec2) -> bool {
         let reach = ((half.max_element() + 0.4) / grid::ROW).ceil() as i32 + 1;
         let near = grid::cell_at(middle - PLOT_ORIGIN);
         let eaves = half + EAVES;
@@ -1429,6 +1498,13 @@ impl Farm {
                 // The walls are checked against the farmer only on setting down.
                 let fits = self.piece_fits(style, square, edge, Vec2::INFINITY);
                 (sections, fits && self.afford(&after).is_ok())
+            }
+            Choice::Greenhouse(size) => {
+                let square = build.square?;
+                let greenhouse = house::GREENHOUSES[usize::from(size)];
+                let built = greenhouse.raise(square, build.turn);
+                let fits = self.greenhouse_fits(greenhouse, square, build.turn, Vec2::INFINITY);
+                (built.outline(), fits)
             }
             Choice::Raise => {
                 let found = build.aim?;
@@ -1709,6 +1785,7 @@ pub(crate) fn preview(
                 | Choice::Pipe
                 | Choice::Style(_)
                 | Choice::Raise
+                | Choice::Greenhouse(_)
                 | Choice::PipeLift
                 | Choice::Clear
                 | Choice::Select => break,
@@ -1883,6 +1960,7 @@ fn catalogue() -> Vec<(String, String, &'static str, u32, &'static str)> {
                 Choice::Pipe => ("Water pipe", 0),
                 Choice::Style(style) => (style.name(), 0),
                 Choice::Raise => ("Upgrade", 0),
+                Choice::Greenhouse(_) => ("", 0),
                 Choice::PipeLift | Choice::Clear | Choice::Select => return None,
             };
             if matches!(choice, Choice::Decor(item) if item.retired()) {
@@ -1904,13 +1982,14 @@ fn catalogue() -> Vec<(String, String, &'static str, u32, &'static str)> {
                 Choice::Tile(_) => "ground",
                 Choice::Shape(_) => "land",
                 Choice::Pipe => "water",
-                Choice::Style(_) | Choice::Raise => "house",
+                Choice::Style(_) | Choice::Raise | Choice::Greenhouse(_) => "house",
                 _ => "false",
             };
             let name = match choice {
                 Choice::Style(style) if !style.price().is_empty() => {
                     format!("{name} · {}", style.price())
                 }
+                Choice::Greenhouse(size) => house::GREENHOUSES[usize::from(size)].label(),
                 _ => name.to_owned(),
             };
             Some((format!("build-{index}"), name, choice.picture(), price, tab))
@@ -2362,7 +2441,9 @@ mod tests {
     fn the_build_bar_lists_past_the_retired_pieces() {
         let list = catalogue();
         // The building pieces are offered last, so a list cut short never reaches them.
-        assert_eq!(list.last().map(|piece| piece.1.as_str()), Some("Upgrade"));
+        let tail = list.len() - house::GREENHOUSES.len();
+        assert_eq!(list[tail - 1].1, "Upgrade");
+        assert!(list[tail..].iter().all(|piece| piece.4 == "house"));
         assert!(list.iter().any(|piece| piece.4 == "water"));
         assert!(list.iter().any(|piece| piece.4 == "camp"));
     }
@@ -2435,6 +2516,56 @@ mod tests {
         assert!(farm.walkable(north));
         farm.undo();
         assert!(farm.houses.is_empty());
+    }
+
+    /// The middle square of a spot where greenhouse `size` can go.
+    fn glass_spot(farm: &Farm, size: usize) -> IVec2 {
+        let greenhouse = house::GREENHOUSES[size];
+        (-40..40)
+            .flat_map(|x| (-40..40).map(move |y| IVec2::new(x, y)))
+            .find(|&at| farm.greenhouse_fits(greenhouse, at, 0, Vec2::INFINITY))
+            .expect("somewhere to build")
+    }
+
+    #[test]
+    fn a_greenhouse_goes_up_whole_for_its_price_and_comes_down_in_one_undo() {
+        let mut farm = Farm::default();
+        (farm.materials.wood, farm.materials.stone) = (200, 300);
+        farm.choose(Choice::Greenhouse(0));
+        let spot = glass_spot(&farm, 0);
+        frame(
+            &mut farm,
+            Pointer {
+                at: Some(house::centre(spot)),
+                pressed: true,
+                ..default()
+            },
+        );
+        let built = house::GREENHOUSES[0].raise(spot, 0);
+        assert_eq!(farm.houses, built);
+        assert!(farm.materials.wood < 200 && farm.materials.stone < 300);
+        // The door faces south, and glass roofs stay on for looking in.
+        assert!(farm.houses.roofed(spot, 0) && farm.houses.floor(spot, 0).is_some());
+        farm.undo();
+        assert!(farm.houses.is_empty());
+        assert_eq!((farm.materials.wood, farm.materials.stone), (200, 300));
+    }
+
+    #[test]
+    fn a_greenhouse_needs_its_materials_and_a_quarter_turn_swaps_its_sides() {
+        let mut farm = Farm::default();
+        (farm.materials.wood, farm.materials.stone) = (200, 300);
+        let spot = glass_spot(&farm, 1);
+        let stock = farm.materials;
+        farm.materials = Default::default();
+        assert!(!farm.greenhouse_fits(house::GREENHOUSES[1], spot, 0, Vec2::INFINITY));
+        farm.materials = stock;
+        let wide = house::GREENHOUSES[1].raise(spot, 0).sections();
+        let tall = house::GREENHOUSES[1].raise(spot, 1).sections();
+        assert_ne!(wide, tall);
+        assert!(farm.greenhouse_fits(house::GREENHOUSES[1], spot, 0, Vec2::INFINITY));
+        // Standing inside it, the walls would go up round the farmer.
+        assert!(!farm.greenhouse_fits(house::GREENHOUSES[1], spot, 0, house::centre(spot)));
     }
 
     #[test]
