@@ -1,0 +1,223 @@
+/* Shared, illustrated workshop skin. The generated atlas contains decoration only;
+   all labels, meters and actions below remain live engine-driven DOM controls. */
+#farm-ui #farm-solar-status,
+#farm-ui #farm-lab:not([hidden]) {
+  --workshop-gold: #e1bd78;
+  box-sizing: border-box;
+  position: fixed;
+  z-index: 28;
+  top: 118px;
+  right: 24px;
+  bottom: auto;
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 310px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #aa7c40;
+  border-image: none;
+  border-radius: 21px;
+  background: #0b2a24;
+  color: #f6ead0;
+  box-shadow: 0 0 0 4px #352619, 0 0 0 5px #ac804e88, 0 18px 55px #06171199, inset 0 0 35px #071d19;
+  pointer-events: auto;
+  text-align: left;
+  font: 13px/1.5 Georgia, 'Palatino Linotype', serif;
+}
+#farm-ui #farm-solar-status[hidden], #farm-ui #farm-lab[hidden] { display: none !important; }
+#farm-ui #farm-lab:not([hidden]) { width: 440px; max-height: calc(100dvh - 223px); }
+#farm-ui .workshop-hero {
+  flex: 0 0 auto;
+  width: 100%;
+  aspect-ratio: 1.86;
+  background-image: url('generated/camp-hud/workshop-atlas-v1.png');
+  background-size: 200% auto;
+  background-repeat: no-repeat;
+  border-bottom: 1px solid #ac804e80;
+}
+#farm-ui .solar-hero { background-position: left top; }
+#farm-ui .botanical-hero { background-position: right top; }
+#farm-ui .workshop-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 19px 23px 21px; scrollbar-color: #a7874f #102f28; }
+#farm-ui .workshop-eyebrow { color: #dab579; font: 700 10px/1.4 system-ui, sans-serif; letter-spacing: .17em; }
+#farm-ui .workshop-title, #farm-ui #lab-heading { display: block; width: auto; min-height: 0; margin: 7px 0 12px; padding: 0; border: 0; background: none; color: #fff1ce; font: 500 29px/1.13 Georgia, serif; letter-spacing: -.035em; text-align: left; }
+#farm-ui #lab-heading::before { content: none; }
+#farm-ui .workshop-intro { color: #c5d0bb; font-size: 13px; margin-bottom: 18px; }
+#farm-ui #farm-solar-status .solar-setup { color: #cbd3bc; font-size: 12px; }
+#farm-ui #farm-solar-status .solar-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin: 15px 0; }
+#farm-ui #farm-solar-status .solar-steps button { min-width: 0; min-height: 45px; padding: 5px; border: 1px solid #92794e; border-radius: 9px; background: linear-gradient(#274b3e, #193d33); color: #f2dfb5; font: 600 12px Georgia, serif; box-shadow: inset 0 1px #b4ca9d22; }
+#farm-ui #farm-solar-status .solar-steps button[aria-current] { background: linear-gradient(#ad7e35, #795422); border-color: #f0c779; color: #fff3cd; }
+#farm-ui #farm-solar-status .solar-steps button[data-complete] { color: #c7e9ba; border-color: #6f9b76; }
+#farm-ui #farm-solar-status .solar-steps button:last-child { grid-column: 1 / -1; min-height: 33px; border: 0; background: transparent; box-shadow: none; color: #d8ba7b; font-size: 11px; }
+#farm-ui #farm-solar-status .solar-summary { padding: 10px 12px; border: 1px solid #8b9d7444; border-radius: 8px; background: #173d32; color: #e0edcf; font: 11px/1.6 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#farm-ui #farm-solar-status .solar-warning { padding: 9px 0; color: #dfbc7c; font-size: 11px; }
+#farm-ui #farm-solar-status summary { padding: 8px 0; border: 0; border-bottom: 1px solid #bb9b6044; border-radius: 0; background: transparent; color: #e8d6ad; font-size: 12px; }
+#farm-ui #farm-solar-status summary:hover { background: #ffffff08; }
+#farm-ui #farm-solar-status .solar-circuits { grid-template-columns: 1fr; margin-top: 10px; }
+#farm-ui #farm-solar-status article { background: #173b3166; border-color: #79966b55; border-radius: 10px; }
+#farm-ui #farm-solar-status .solar-state { color: #e2b967; font-size: 11px; }
+#farm-ui #farm-solar-status meter { height: 17px; accent-color: #91c495; }
+#farm-ui #farm-solar-status .solar-values { color: #dbe3cb; font: 10px/1.5 system-ui, sans-serif; }
+#farm-ui #farm-solar-status .solar-hint { margin-top: 9px; color: #a4b9a4; font-size: 10px; }
+#farm-ui #farm-lab .breeding-parents { display: grid; grid-template-columns: 1fr; gap: 6px; width: 100%; margin-top: 14px; }
+#farm-ui #farm-lab .parent-card { padding: 12px 14px; border: 1px solid #80966c66; border-radius: 11px; background: linear-gradient(120deg, #254637, #12362d); }
+#farm-ui #farm-lab .parent-role { display: block; color: #cdbd89; font: 700 9px/1.5 system-ui, sans-serif; letter-spacing: .12em; }
+#farm-ui #farm-lab :is(#lab-mother, #lab-donor) { display: block; width: 100%; min-height: 54px; margin: 3px 0; padding: 5px 0; border: 0; border-image: none; background: none; color: #f6ecd2; font: 500 15px/1.65 Georgia, serif; text-align: left; white-space: pre-line; text-shadow: none; box-shadow: none; }
+#farm-ui #farm-lab :is(#lab-mother, #lab-donor):enabled:hover { color: #f4ce7c; background: transparent; }
+#farm-ui #farm-lab .parent-card small { color: #99b29e; font: 10px system-ui, sans-serif; }
+#farm-ui #farm-lab .breeding-join { justify-self: center; color: #cbb16d; line-height: 1; font-size: 22px; }
+#farm-ui #farm-lab #lab-cross { width: 100%; min-height: 48px; margin: 13px 0 6px; padding: 10px 15px; border: 1px solid #e4c57d; border-radius: 10px; background: linear-gradient(#c49b53, #8d662d); color: #1b2b1f; font: 700 16px Georgia, serif; text-shadow: 0 1px #e6ce9188; box-shadow: inset 0 1px #f7dea8, 0 5px 12px #041e1644; }
+#farm-ui #farm-lab #lab-cross:disabled { filter: grayscale(.4); opacity: .65; cursor: default; }
+#farm-ui .breeding-recipe { display: flex; justify-content: space-between; gap: 5px; margin-top: 14px; padding: 12px 0; border-block: 1px solid #93a07533; color: #cad7b8; font: 10px system-ui, sans-serif; }
+#farm-ui .breeding-recipe i { font-style: normal; color: #bea16c; }
+#farm-ui .workshop-footnote { margin-top: 12px; color: #a8bba5; font: 11px/1.65 Georgia, serif; }
+#farm-craft .bench { width: min(430px, 100%); padding: 18px 22px 24px; border: 2px solid #b28d50; border-radius: 20px; background: #0c2d25; color: #eee5cb; box-shadow: 0 12px 55px #041a15aa; }
+#farm-craft .bench::before { content: ''; display: block; width: calc(100% + 44px); aspect-ratio: 1.86; margin: -18px -22px 5px; border-radius: 18px 18px 0 0; background: url('generated/camp-hud/workshop-atlas-v1.png') right top / 200% auto no-repeat; }
+#farm-ui #craft-step { color: #ffedc6; }
+#farm-ui #farm-craft #craft-work { border: 1px solid #d9b46b; border-radius: 10px; background: linear-gradient(#b38e48, #80602f); color: #fff4d2; min-height: 48px; }
+@media (max-width: 680px) {
+  #farm-ui #farm-solar-status, #farm-ui #farm-lab:not([hidden]) { left: 12px; right: 12px; top: 150px; bottom: auto; max-height: calc(100dvh - 328px); width: auto; max-width: none; border-radius: 17px; }
+  #farm-ui #farm-lab:not([hidden]) { max-height: calc(100dvh - 232px); }
+  #farm-ui .workshop-hero { aspect-ratio: 2.1; }
+  #farm-ui .workshop-body { padding: 14px 17px 18px; }
+  #farm-ui .workshop-title, #farm-ui #lab-heading { font-size: 25px; }
+}
+@media (max-height: 700px) {
+  #farm-ui #farm-solar-status, #farm-ui #farm-lab:not([hidden]) { top: 80px; max-height: calc(100dvh - 235px); }
+  #farm-ui #farm-lab:not([hidden]) { max-height: calc(100dvh - 140px); }
+  #farm-ui .workshop-hero { max-height: 145px; }
+}
+
+#farm-ui:has(#farm-shop:not([hidden])) #farm-lab { display: none; }
+
+/* Complete illustrated frames: persistent side rails, an inset green surface,
+   and the atlas's original ornamental bottom corners. */
+#farm-ui #farm-solar-status,
+#farm-ui #farm-lab:not([hidden]) {
+  isolation: isolate;
+  border: 0;
+  background: #071e18;
+  border-radius: 20px;
+  box-shadow: 0 12px 45px #04171088;
+}
+#farm-ui #farm-solar-status::before,
+#farm-ui #farm-lab::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url('generated/camp-hud/workshop-atlas-v1.png') left top / 200% 100% no-repeat;
+  mask-image: linear-gradient(to right, #000 0 22px, transparent 22px calc(100% - 22px), #000 calc(100% - 22px));
+}
+#farm-ui #farm-lab::before { background-position: right top; }
+#farm-ui #farm-solar-status::after,
+#farm-ui #farm-lab::after {
+  content: '';
+  display: block;
+  flex: 0 0 54px;
+  width: 100%;
+  background: url('generated/camp-hud/workshop-atlas-v1.png') left bottom / 200% auto no-repeat;
+  pointer-events: none;
+}
+#farm-ui #farm-lab::after { background-position: right bottom; }
+#farm-ui .workshop-hero { border-bottom: 0; }
+#farm-ui .workshop-body {
+  margin: 14px 27px 0;
+  padding: 21px 19px 23px;
+  border: 1px solid #82976b50;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #12392f, #0a2821);
+  box-shadow: inset 0 1px 0 #bbd1a511, 0 3px 14px #020d0970;
+}
+@media (max-width: 680px) {
+  #farm-ui .workshop-body { margin: 11px 23px 0; padding: 17px 14px 20px; }
+  #farm-ui #farm-solar-status::after, #farm-ui #farm-lab::after { flex-basis: 45px; }
+  #farm-ui #farm-solar-status::before, #farm-ui #farm-lab::before {
+    mask-image: linear-gradient(to right, #000 0 18px, transparent 18px calc(100% - 18px), #000 calc(100% - 18px));
+  }
+}
+
+/* Full-resolution individual assets replace the packed reference sheet. */
+#farm-ui .workshop-hero {
+  aspect-ratio: 3;
+  margin: 12px 12px 0;
+  width: calc(100% - 24px);
+  background-size: contain;
+  background-position: center;
+}
+#farm-ui .solar-hero { background-image: url('generated/cannabis-workshops-v2/solar-header.png'); }
+#farm-ui .botanical-hero { background-image: url('generated/cannabis-workshops-v2/breeding-header.png'); }
+#farm-ui #farm-solar-status::before, #farm-ui #farm-lab::before {
+  background-image: url('generated/cannabis-workshops-v2/panel-frame.png');
+  background-size: 100% 100%;
+  background-position: center;
+}
+#farm-ui #farm-solar-status::after, #farm-ui #farm-lab::after {
+  background-image: url('generated/cannabis-workshops-v2/panel-frame.png');
+  background-size: 100% auto;
+  background-position: center bottom;
+  flex-basis: 58px;
+}
+#farm-craft .bench::before {
+  aspect-ratio: 3;
+  background-image: url('generated/cannabis-workshops-v2/breeding-header.png');
+  background-size: contain;
+  background-position: center;
+}
+#farm-ui #farm-lab #lab-cross, #farm-ui #farm-craft #craft-work {
+  min-height: 56px;
+  border: solid transparent;
+  border-width: 0 24px;
+  border-radius: 0;
+  background: var(--workshop-button-normal);
+  box-shadow: none;
+  color: #ffebbc;
+  text-shadow: 0 1px 2px #211108;
+}
+#farm-ui #farm-lab #lab-cross:enabled:hover, #farm-ui #farm-craft #craft-work:enabled:hover { background: var(--workshop-button-hover); }
+#farm-ui #farm-lab #lab-cross:enabled:active, #farm-ui #farm-craft #craft-work:enabled:active { background: var(--workshop-button-pressed); }
+#farm-ui #farm-solar-status .solar-steps button:not(:last-child) {
+  border: solid transparent;
+  border-width: 0 10px;
+  border-radius: 0;
+  background: var(--workshop-button-normal);
+  box-shadow: none;
+}
+#farm-ui #farm-solar-status .solar-steps button:not(:last-child):enabled:hover { background: var(--workshop-button-hover); }
+#farm-ui #farm-solar-status .solar-steps button:not(:last-child):enabled:active,
+#farm-ui #farm-solar-status .solar-steps button[aria-current]:not(:last-child) { background: var(--workshop-button-pressed); color: #ffda83; }
+
+/* Existing repeatable button pieces, addressed relative to this stylesheet. */
+#farm-ui #farm-solar-status, #farm-ui #farm-lab, #farm-ui #farm-craft {
+  --workshop-button-normal: url('walnut/normal-left.webp') left center / auto 100% no-repeat border-box,
+    url('walnut/normal-right.webp') right center / auto 100% no-repeat border-box,
+    url('walnut/normal-middle.webp') center / auto 100% repeat-x padding-box;
+  --workshop-button-hover: url('walnut/hover-left.webp') left center / auto 100% no-repeat border-box,
+    url('walnut/hover-right.webp') right center / auto 100% no-repeat border-box,
+    url('walnut/hover-middle.webp') center / auto 100% repeat-x padding-box;
+  --workshop-button-pressed: url('walnut/pressed-left.webp') left center / auto 100% no-repeat border-box,
+    url('walnut/pressed-right.webp') right center / auto 100% no-repeat border-box,
+    url('walnut/pressed-middle.webp') center / auto 100% repeat-x padding-box;
+}
+/* Keep the full frame continuous. Only its plain edge middles and center resize;
+   all four cannabis corner ornaments retain their proportions. */
+#farm-ui #farm-solar-status::before, #farm-ui #farm-lab::before {
+  box-sizing: border-box;
+  background: none;
+  mask-image: none;
+  border: 44px solid transparent;
+  border-image: url('generated/cannabis-workshops-v2/panel-frame.png') 220 fill / 44px stretch;
+}
+#farm-ui .workshop-hero { margin: 44px 22px 0; width: calc(100% - 44px); }
+#farm-ui #farm-solar-status::after, #farm-ui #farm-lab::after { flex-basis: 44px; background: none; }
+#farm-ui .workshop-body { margin-inline: 30px; }
+@media (max-width: 680px) {
+  #farm-ui #farm-solar-status::before, #farm-ui #farm-lab::before { border-width: 28px; border-image-width: 28px; }
+  #farm-ui .workshop-hero { margin: 28px 16px 0; width: calc(100% - 32px); }
+  #farm-ui .workshop-body { margin-inline: 23px; }
+}

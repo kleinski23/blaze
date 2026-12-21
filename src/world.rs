@@ -17,7 +17,7 @@ pub(crate) use light::{Embers, halo};
 pub(crate) use grass::{Meadow, SnowCover, Snowpack, snow, soak, stir, tend};
 pub(crate) use life::{Sway, flutter, flutter_tips, hop, rustle, wildlife};
 pub(crate) use light::{
-    minutes,
+    minutes, Daylight,
     CAMP_OAK, FirePit, GRILL_AT, Glow, POT_AT, StreetLamp, camp_covers, campfire_at, fire_pits,
     hour, in_camp, lantern, street_lamps,
 };

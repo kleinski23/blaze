@@ -140,7 +140,7 @@ const fn tier(key: &'static str, model: &'static str, name: &'static str, scale:
 }
 
 #[rustfmt::skip]
-pub(super) const CATALOG: [Entry; 210] = [
+pub(super) const CATALOG: [Entry; 213] = [
     e("apple-tree", "apple-tree", "Apple tree", 1.17, 1, 1, 3.4),
     e("pear-tree", "pear-tree", "Pear tree", 1.17, 1, 1, 3.4),
     e("fruit-apple", "apple-tree", "Fruiting apple", 1.3, 1, 1, 3.4),
@@ -351,6 +351,9 @@ pub(super) const CATALOG: [Entry; 210] = [
     e("pole-festoon", "camp/pole-festoon", "Festoon light pole", 1.0, 1, 1, 2.8),
     e("pole-star", "camp/pole-star", "Star light pole", 1.0, 1, 1, 2.9),
     e("pole-blossom", "camp/pole-blossom", "Blossom light pole", 1.0, 1, 1, 2.85),
+    lit("solar-path-light", "camp/solar-path-light", "Solar path light", 1.0, 1, 1, 1.8, 1.63, 4.5),
+    e("solar-controller", "camp/solar-controller", "Solar charge controller", 1.0, 1, 1, 0.9),
+    lit("torch-post", "camp/torch-post", "Torch street light", 1.0, 1, 1, 2.2, 1.95, 3.5),
 ];
 
 /// The bulbs a pole strings to its neighbours.
@@ -405,12 +408,13 @@ const POLES: [(&str, f32, Vec3, Strand); 9] = [
 
 /// Lanterns whose glow shows: where each hangs on its piece, and how wide its halo. They
 /// burn low by day and take over at night, as the fairy lights do. A light pole has its own.
-const HALOES: [(&str, Vec3, f32); 11] = [
+const HALOES: [(&str, Vec3, f32); 12] = [
     ("lamp-post", Vec3::new(0.0, 1.95, 0.36), 1.3),
     ("leaf-lantern", Vec3::new(0.0, 1.6, 0.0), 0.9),
     ("camp-lantern", Vec3::new(0.0, 0.42, 0.0), 0.8),
     ("stone-lantern", Vec3::new(0.0, 0.84, 0.0), 0.9),
     ("tiki-torch", Vec3::new(0.0, 1.55, 0.0), 1.0),
+    ("torch-post", Vec3::new(0.0, 1.95, 0.0), 1.0),
     ("jack-lanterns", Vec3::new(0.0, 0.3, 0.1), 0.9),
     ("cocoa-stand", Vec3::new(0.0, 1.5, 0.1), 1.0),
     ("candy-lamp", Vec3::new(0.4, 1.34, 0.0), 1.2),
@@ -539,6 +543,9 @@ impl Item {
         if self.entry().key == "lab" {
             return Some("machines");
         }
+        if self.entry().key == "solar-controller" {
+            return Some("solar");
+        }
         let (family, _) = boons::tiered(self.entry().key)?;
         Some(match family {
             "array" | "bank" | "sunpump" | "sundryer" => "solar",
@@ -550,6 +557,15 @@ impl Item {
     /// What setting it down costs: machines, solar pieces and halls are bought, by tier.
     /// Plain decorations are free.
     pub(super) fn price(self) -> u32 {
+        if self.entry().key == "solar-controller" {
+            return 15;
+        }
+        if self.entry().key == "torch-post" {
+            return 5;
+        }
+        if self.entry().key == "solar-path-light" {
+            return 12;
+        }
         if self.entry().key == "lab" {
             return 60;
         }
@@ -595,7 +611,7 @@ impl Item {
     /// Whether it belongs on the build bar's Lights tab.
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(super) fn of_lights(self) -> bool {
-        self.pole().is_some() || self.entry().key == "camp-lantern"
+        self.pole().is_some() || matches!(self.entry().key, "camp-lantern" | "tiki-torch" | "torch-post" | "solar-path-light")
     }
 
     fn is_tree(self) -> bool {
@@ -631,6 +647,9 @@ pub(super) struct Piece {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) caption: Option<super::signs::Caption>,
     pub(super) item: Item,
+    /// Stable battery identity, retained when moved or undone.
+    #[serde(default, skip_serializing_if = "no_power_id")]
+    pub(super) power_id: u32,
     col: i32,
     row: i32,
     turn: u8,
@@ -641,6 +660,10 @@ pub(super) struct Piece {
     /// Moving a piece puts it back on the hexes.
     #[serde(default, skip_serializing_if = "on_hex")]
     nudge: [i8; 2],
+}
+
+fn no_power_id(id: &u32) -> bool {
+    *id == 0
 }
 
 fn on_hex(nudge: &[i8; 2]) -> bool {
@@ -692,6 +715,7 @@ impl Piece {
     pub(super) fn new(item: Item, cell: IVec2, turn: u8) -> Self {
         Self {
             caption: None,
+            power_id: 0,
             item,
             col: cell.x,
             row: cell.y,
@@ -772,7 +796,7 @@ impl Piece {
             .map(move |side| centre + horizontal(across) * span * side)
     }
 
-    fn centre(self) -> Vec2 {
+    pub(super) fn centre(self) -> Vec2 {
         let (sum, count) = self.cells().fold((Vec2::ZERO, 0.0), |(sum, count), cell| {
             (sum + middle(cell), count + 1.0)
         });
@@ -891,6 +915,30 @@ impl TryFrom<Vec<Stored>> for Yard {
 }
 
 impl Yard {
+    pub(super) fn power_ids(&mut self, next: &mut u32, reserved: &std::collections::BTreeSet<u32>) {
+        const LIMIT: u32 = 1_000_000_000;
+        if !self.0.iter().any(|p| matches!(boons::tiered(p.item.entry().key), Some(("bank", _)))) {
+            return;
+        }
+        let mut taken = reserved.clone();
+        taken.extend(self.0.iter().filter(|p| matches!(boons::tiered(p.item.entry().key), Some(("bank", _))))
+            .map(|p| p.power_id).filter(|id| (1..=LIMIT).contains(id)));
+        let largest = taken.iter().copied().filter(|id| *id <= LIMIT).max().unwrap_or(0);
+        *next = (*next).clamp(1, LIMIT).max(largest + 1);
+        if *next > LIMIT { *next = 1; }
+        let mut used = std::collections::BTreeSet::new();
+        for piece in &mut self.0 {
+            if !matches!(boons::tiered(piece.item.entry().key), Some(("bank", _))) { continue; }
+            if piece.power_id == 0 || piece.power_id > LIMIT || !used.insert(piece.power_id) {
+                while taken.contains(next) { *next = *next % LIMIT + 1; }
+                piece.power_id = *next;
+                taken.insert(*next);
+                used.insert(*next);
+                *next = *next % LIMIT + 1;
+            }
+        }
+    }
+
     /// Fits a loaded yard to the square grid. One saved on hexes has its turns in sixths
     /// and its upright fences two rows apart. Nothing is taken away: a piece crowded by a
     /// larger footprint moves to the nearest room.
@@ -1504,6 +1552,7 @@ impl Held {
     fn piece(self, (cell, _): (IVec2, u8)) -> Piece {
         Piece {
             caption: self.from.and_then(|piece| piece.caption),
+            power_id: self.from.map_or(0, |piece| piece.power_id),
             ..Piece::new(self.item, cell, self.turn)
         }
     }
@@ -1627,7 +1676,11 @@ impl Farm {
             self.remember();
             self.yard.add(held.piece(aim));
             self.yard_held = None;
-            self.message = "";
+            self.message = if held.item.tier_tab() == Some("solar") {
+                self.solar_status()
+            } else {
+                ""
+            };
             self.resume_select();
         } else {
             self.message = "It does not fit there.";
@@ -1809,7 +1862,7 @@ pub(crate) struct YardProp(Piece, u16);
 
 /// A light carried by a decoration, kept with its model.
 #[derive(Component)]
-pub(crate) struct YardLight(Piece);
+pub(crate) struct YardLight(pub(super) Piece);
 
 /// The see-where-it-goes copy of the piece in hand (`None`), or one of the hexes under
 /// it: whether it shows when the piece fits, and which of them it marks.
@@ -2129,6 +2182,19 @@ mod tests {
 
     fn item(key: &str) -> Item {
         Item::named(key).unwrap()
+    }
+
+    #[test]
+    fn solar_battery_keeps_its_identity_when_moved() {
+        let mut farm = Farm::default();
+        farm.yard = default();
+        let item = item("bank-1");
+        farm.yard.add(Piece::new(item, IVec2::new(-30, -30), 0));
+        farm.advance_solar(0.0, 0.0, false);
+        let original = farm.yard.pieces().next().unwrap();
+        assert_ne!(original.power_id, 0);
+        let moved = Held { item, turn: 1, from: Some(original), aim: None }.piece((IVec2::new(-28, -30), 1));
+        assert_eq!(moved.power_id, original.power_id);
     }
 
     #[test]

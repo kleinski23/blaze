@@ -72,6 +72,24 @@
     #sign-rename :focus-visible { outline: 2px solid #536e4d; outline-offset: 2px; }
     /* Build entry and the temporary remove tool, kept clear of the centred item bar. */
     #farm-ui #farm-build-tools { position: fixed; z-index: 20; right: var(--gap, 16px); bottom: var(--gap, 16px); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+    #farm-ui #farm-solar-status { box-sizing: border-box; width: min(680px, calc(100% - 24px)); max-height: min(250px, 30dvh); overflow: auto; margin: 6px 12px 0; padding: 8px 10px; border: 1px solid #c99a5266; border-radius: 8px; background: #2f2019f2; color: #f6e7c8; font-size: 12px; line-height: 1.4; pointer-events: auto; }
+    #farm-solar-status .solar-steps { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0; }
+    #farm-ui #farm-solar-status button { min-height: 36px; padding: 4px 9px; border: 1px solid #c99a5266; border-radius: 7px; background: #493420; color: #f6e7c8; font: inherit; cursor: pointer; }
+    #farm-ui #farm-solar-status button[aria-current] { border-color: #f3cb7b; background: #654521; }
+    #farm-ui #farm-solar-status button[data-complete] { border-color: #7fbda2; color: #aee5c9; }
+    #farm-ui #farm-solar-status button:disabled { opacity: .45; cursor: default; }
+    #farm-ui #farm-solar-status button:focus-visible, #farm-solar-status summary:focus-visible { outline: 2px solid #ffe3a0; outline-offset: 2px; }
+    #farm-solar-status details { margin: 7px 0; }
+    #farm-ui #farm-solar-status summary { min-height: 32px; padding: 5px 8px; border: 1px solid #c99a5266; border-radius: 7px; background: #493420; color: inherit; cursor: pointer; }
+    #farm-ui #farm-solar-status summary:hover { background: #634b31; }
+    #farm-solar-status summary::after { content: "▾"; float: right; margin-left: 8px; }
+    #farm-solar-status details[open] summary::after { content: "▴"; }
+    #farm-solar-status .solar-circuits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 7px; }
+    #farm-solar-status article { padding: 8px; border: 1px solid #c99a5244; border-radius: 7px; }
+    #farm-solar-status .solar-state { float: right; color: #f3cb7b; }
+    #farm-solar-status meter { display: block; width: 100%; height: 14px; margin: 5px 0; accent-color: #87c4a7; }
+    #farm-solar-status .solar-hint { margin-top: 4px; color: #cdbda2; font-size: 11px; }
+    #farm-solar-status .solar-warning { margin-top: 5px; color: #ffd293; }
     #farm-ui #farm-build-tools[hidden] { display: none; }
     #town-overlay { position: fixed; inset: 0; z-index: 60; background: #101922; }
     #town-overlay[hidden] { display: none; }
@@ -105,6 +123,8 @@
     @media (max-width: 700px) { #farm-stats .pair.low { display: none; } #farm-stats #stats-fps { font-size: 18px; } #farm-stats .unit { margin-left: 0; } #farm-ui #farm-stats { gap: 4px 6px; padding: 4px 8px; } }
   </style>
   <link rel="stylesheet" href="assets/farm/hud.css?v=kitchen-1">
+  <link rel="stylesheet" href="assets/farm/ui/workshops.css?v=individual-2">
+  <link rel="stylesheet" href="assets/farm/ui/controls.css?v=aligned-1">
   <link rel="preload" as="image" href="assets/farm/ui/farm-icons.webp" fetchpriority="low">
 </head>
 <body>
@@ -165,7 +185,7 @@
           <details class="bag">
             <summary aria-label="Backpack" title="Backpack (I)" aria-keyshortcuts="I"></summary>
             <div class="bag-panel">
-              <button type="button" aria-label="Close backpack" id="close-bag">×</button>
+              <button type="button" aria-label="Close backpack" class="hud-close" id="close-bag">×</button>
               <div role="tablist" aria-label="Farmer">
                 <button type="button" role="tab" id="tab-pack" aria-selected="true" aria-controls="pack-page" aria-label="Backpack" title="Backpack"><img src="assets/farm/ui/sol-luna/bag.webp" alt=""></button>
                 <button type="button" role="tab" id="tab-character" aria-selected="false" aria-controls="character-page" tabindex="-1" aria-label="Character" title="Character"><img src="assets/farm/ui/sol-luna/profile.webp" alt=""></button>
@@ -322,7 +342,7 @@
             <dt>F3</dt><dd>Show or hide the performance monitor</dd>
           </dl>
         </details>
-        <div class="settings-actions"><button id="close-settings" type="button">Close</button></div>
+        <div class="settings-actions"><button id="close-settings" class="hud-close" type="button" aria-label="Close settings" title="Close settings">Close</button></div>
       </section>
       <div class="ledger">
         <aside id="farm-water" aria-label="Sailing directions" hidden>
@@ -335,7 +355,7 @@
       <details class="farm-chat">
         <summary>Chat</summary>
         <section class="chat-paper" aria-label="Farm chat">
-          <header>Chat<button type="button" id="close-chat" aria-label="Close chat">×</button></header>
+          <header>Chat<button type="button" id="close-chat" class="hud-close" aria-label="Close chat">×</button></header>
           <ol id="chat-log" role="log" aria-label="Messages"></ol>
           <form id="chat-form">
             <details><summary aria-label="Emotes" title="Emotes"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 8v3m6-3v3M7 14q5 7 10 0"/></svg></summary><div id="chat-emotes"></div></details>
@@ -364,7 +384,7 @@
           <div class="ways">
             <button type="button" id="cook-grill" data-action="cook-grill" aria-keyshortcuts="E"><i class="station-art" aria-hidden="true"></i>Grill<kbd>E</kbd></button>
             <button type="button" id="cook-soup" data-action="cook-soup" aria-keyshortcuts="Q" title="Uses one water"><i class="station-art" aria-hidden="true"></i>Soup<kbd>Q</kbd></button>
-            <button type="button" class="round shut" data-action="cook-close" aria-label="Leave the fire" title="Leave (Esc)" aria-keyshortcuts="Escape">&times;</button>
+            <button type="button" class="round shut hud-close" data-action="cook-close" aria-label="Leave the fire" title="Leave (Esc)" aria-keyshortcuts="Escape">&times;</button>
           </div>
         </section>
         <div id="cook-game" hidden>
@@ -373,7 +393,7 @@
             <strong id="cook-state" aria-live="polite"></strong>
             <kbd>Space</kbd>
           </button>
-          <button type="button" class="round shut" data-action="cook-close" aria-label="Take it off the fire" title="Take it off (Esc)">&times;</button>
+          <button type="button" class="round shut hud-close" data-action="cook-close" aria-label="Take it off the fire" title="Take it off (Esc)">&times;</button>
         </div>
         <section id="farm-meal" role="status" hidden>
           <i class="station-art" aria-hidden="true"></i>
@@ -431,11 +451,19 @@
           <div class="prompts"><button id="terrace-upgrade" type="button" data-action="terrace-upgrade" aria-keyshortcuts="U">Add a step</button></div>
         </section>
         <section id="farm-lab" aria-labelledby="lab-heading" hidden>
-          <h2 id="lab-heading">Breeding lab</h2>
-          <div class="prompts">
-            <button id="lab-mother" type="button" data-action="lab-mother" aria-keyshortcuts="U"></button>
-            <button id="lab-donor" type="button" data-action="lab-donor" aria-keyshortcuts="G"></button>
-            <button id="lab-cross" type="button" data-action="lab-cross" aria-keyshortcuts="F">Cross strains</button>
+          <div class="workshop-hero botanical-hero" aria-hidden="true"></div>
+          <div class="workshop-body">
+            <p class="workshop-eyebrow">THE BOTANIST’S BENCH</p>
+            <h2 id="lab-heading">Cannabis breeding</h2>
+            <p class="workshop-intro">Two seed lines. A little patience. Something new.</p>
+            <div class="prompts breeding-parents">
+              <div class="parent-card"><span class="parent-role">01 / MOTHER LINE</span><button id="lab-mother" type="button" data-action="lab-mother" aria-keyshortcuts="U"></button><small>Choose the line you want to improve · U</small></div>
+              <span class="breeding-join" aria-hidden="true">✧</span>
+              <div class="parent-card"><span class="parent-role">02 / POLLEN DONOR</span><button id="lab-donor" type="button" data-action="lab-donor" aria-keyshortcuts="G"></button><small>Choose a second seed line · G</small></div>
+              <button id="lab-cross" type="button" data-action="lab-cross" aria-keyshortcuts="F">Cross strains</button>
+            </div>
+            <div class="breeding-recipe" aria-label="Breeding process"><span>01 · Crush</span><i>→</i><span>02 · Warm</span><i>→</i><span>03 · Pollinate</span></div>
+            <p class="workshop-footnote">Uses one seed from each parent. Work the pollen by hand, then return tomorrow to collect your cross.</p>
           </div>
         </section>
         <div id="farm-craft" popover="manual" role="dialog" aria-modal="true" aria-labelledby="craft-step" tabindex="-1" hidden>
@@ -503,6 +531,24 @@
             <button type="button" data-town-open aria-label="Town editor" title="Town editor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20V10l4-3 4 3v10M13 20v-6h6v6M8 20v-4h2v4"/></svg></button>
             <button type="button" data-action="build" aria-label="Done" title="Done (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg></button>
           </div>
+          <section id="farm-solar-status" aria-label="Solar setup and electricity" hidden>
+            <div class="workshop-hero solar-hero" aria-hidden="true"></div>
+            <div class="workshop-body">
+            <p class="workshop-eyebrow">THE SUNKEEPER’S WORKSHOP</p>
+            <h2 class="workshop-title">A little sunshine.<br>A brighter camp.</h2>
+            <p class="solar-setup" aria-live="polite"></p>
+            <div class="solar-steps" role="group" aria-label="Choose a solar setup piece">
+              <button type="button" data-solar-piece="array-1" data-solar-step="1">1 · Panel</button>
+              <button type="button" data-solar-piece="solar-controller" data-solar-step="2">2 · Controller</button>
+              <button type="button" data-solar-piece="bank-1" data-solar-step="3">3 · Battery</button>
+              <button type="button" data-solar-piece="torch-post">Use a torch · 5 coins</button>
+            </div>
+            <p class="solar-summary"></p>
+            <p class="solar-warning" hidden></p>
+            <details hidden><summary class="solar-count">Power status</summary><div class="solar-circuits"></div></details>
+            <p class="solar-hint">Amber: no supply · Teal: powered · Gold leads: connected equipment</p>
+            </div>
+          </section>
           <p class="ribbon" aria-live="polite"></p>
           <div class="slots pieces" role="group" aria-label="Pieces"></div>
         </section>
@@ -665,6 +711,7 @@
     import "./assets/farm/ui/chat.js";
     import "./assets/farm/ui/banter.js";
     import { setupHotbar } from "./assets/farm/ui/hotbar.js";
+    import { setupSolar } from "./assets/farm/ui/solar.js";
     const canvas = document.querySelector("#yard");
     const rename = document.querySelector("#sign-rename");
     const renameInput = document.querySelector("#rename-input");
@@ -1272,7 +1319,9 @@
       tower.textContent = builder.dataset.tower;
       tower.disabled = builder.dataset.towerOpen !== "true";
     }).observe(builder, { attributes: true, attributeFilter: ["data-tower", "data-tower-open"] });
+    const showSolarStatus = setupSolar(builder, stock, () => decorations);
     function showStock() {
+      showSolarStatus();
       road.hidden = decorations !== "ground";
       tower.hidden = decorations !== "water";
       for (const button of builder.querySelectorAll("[data-action^=rotate], [data-action=copy]")) button.hidden = decorations === "water";
@@ -1319,6 +1368,7 @@
           const piece = document.createElement("button");
           piece.type = "button";
           piece.dataset.action = action;
+          piece.dataset.picture = picture;
           piece.dataset.price = price;
           piece.dataset.decor = decor;
           piece.setAttribute("aria-label", price ? `${name} · ${price} coins` : name);

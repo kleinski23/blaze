@@ -1,0 +1,100 @@
+/* Equal hit boxes and one baseline for all shortcuts, including the details summary. */
+#farm-ui .corner .quick {
+  --shortcut: clamp(44px, 4vw, 54px);
+  display: grid;
+  grid-template-columns: repeat(5, var(--shortcut));
+  grid-auto-rows: var(--shortcut);
+  width: max-content;
+  gap: 6px;
+  align-items: start;
+  justify-items: start;
+}
+#farm-ui .corner .quick > .bag { width: var(--shortcut); min-width: 0; margin: 0; padding: 0; }
+#farm-ui .corner .quick > button,
+#farm-ui .corner .quick > .bag > summary {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: var(--shortcut);
+  height: var(--shortcut);
+  min-height: var(--shortcut);
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--shortcut-icon, none) center / 52% 52% no-repeat,
+    url('generated/cannabis-workshops-v2/utility-socket.png') center / contain no-repeat;
+  font-size: 0;
+  line-height: 1;
+}
+#farm-ui .corner .quick > button:hover,
+#farm-ui .corner .quick > .bag > summary:hover { filter: brightness(1.18); }
+#farm-ui .corner .quick > button[aria-pressed=true],
+#farm-ui .corner .quick > .bag[open] > summary,
+#farm-ui:has(.farm-chat[open]) .quick #open-chat,
+#farm-ui:has(#farm-settings:not([hidden])) .quick #open-settings {
+  box-shadow: inset 0 0 0 2px #e0bf75;
+  filter: brightness(1.15);
+}
+#farm-ui .quick #open-settings .hud-icon { width: 52%; height: 52%; }
+/* Keep native actions and accessible labels; the X itself stays sharp at any DPI. */
+#farm-ui #close-bag.hud-close,
+#farm-ui #close-chat.hud-close,
+#farm-ui #close-settings.hud-close,
+#farm-ui .round.shut.hud-close {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: url('generated/cannabis-workshops-v2/utility-socket.png') center / contain no-repeat;
+  font-size: 0;
+  line-height: 1;
+  color: #ffe5a7;
+  cursor: pointer;
+}
+#farm-ui .hud-close::before, #farm-ui .hud-close::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+#farm-ui .hud-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
+#farm-ui .hud-close:hover { filter: brightness(1.2); }
+#farm-ui #close-chat { right: 9px; top: 9px; }
+#farm-ui #close-settings { position: absolute; right: 12px; top: 12px; }
+#farm-ui #farm-settings > h2 { padding-right: 48px; }
+#farm-ui .chat-paper > header { padding-right: 48px; }
+#farm-ui .hud-close:focus-visible { outline: 2px solid #ffe5a7; outline-offset: 3px; }
+/* Leave the shortcut row reachable when a workshop is open on a short phone. */
+@media (max-width: 680px) {
+  #farm-ui #farm-solar-status, #farm-ui #farm-lab:not([hidden]) { top: 168px; }
+  #farm-ui #farm-solar-status { max-height: calc(100dvh - 346px); }
+  #farm-ui #farm-lab:not([hidden]) { max-height: calc(100dvh - 250px); }
+}
+@media (max-height: 700px) {
+  #farm-ui #farm-solar-status, #farm-ui #farm-lab:not([hidden]) { top: 168px; }
+  #farm-ui #farm-solar-status { max-height: calc(100dvh - 323px); }
+  #farm-ui #farm-lab:not([hidden]) { max-height: calc(100dvh - 228px); }
+  #farm-ui .workshop-hero { max-height: 84px; }
+}
+
+/* Local asset URLs avoid rebasing the legacy hud.css custom-property URLs. */
+#farm-ui .quick > .bag > summary { --shortcut-icon: url('theme/satchel.webp'); }
+#farm-ui .quick #farm-camera { --shortcut-icon: url('journal/sight.webp'); }
+#farm-ui .quick #open-chat { --shortcut-icon: url('theme/chat.webp'); }
+#farm-ui .quick #farm-dial-switch { --shortcut-icon: url('theme/map.webp'); }
+#farm-ui .quick #open-settings { --shortcut-icon: none; }
+#farm-ui .farm-chat[open] { z-index: 45; }

@@ -53,14 +53,14 @@ fn of_tier(family: &str, tier: u8) -> Option<(u8, u8, &'static str)> {
         ][at],
         // Panels and banks look after no bed themselves: they carry power.
         "array" => [
-            (0, 3, "Powers lamps, pumps and fans within 3 tiles."),
-            (0, 4, "Powers lamps, pumps and fans within 4 tiles."),
-            (0, 6, "Powers lamps, pumps and fans within 6 tiles."),
+            (0, 3, "180 W array. Connect a controller and battery bank."),
+            (0, 4, "360 W array. Connect a controller and battery bank."),
+            (0, 6, "720 W array. Connect a controller and battery bank."),
         ][at],
         "bank" => [
-            (0, 2, "Carries solar power 2 tiles further."),
-            (0, 4, "Carries solar power 4 tiles further."),
-            (0, 6, "Carries solar power 6 tiles further."),
+            (0, 2, "600 Wh bank, with 2-tile cable coverage."),
+            (0, 4, "1200 Wh bank, with 4-tile cable coverage."),
+            (0, 6, "2400 Wh bank, with 6-tile cable coverage."),
         ][at],
         "sunpump" => [
             (WATER, 3, "Waters beds within 3 tiles each morning."),
@@ -144,7 +144,7 @@ pub(super) fn of(key: &str) -> Option<(u8, u8, &'static str)> {
 const BOOST: u8 = 2;
 
 /// Every tile within `reach` steps of `cells`.
-fn around(cells: Vec<IVec2>, reach: u8) -> HashSet<IVec2> {
+pub(super) fn around(cells: Vec<IVec2>, reach: u8) -> HashSet<IVec2> {
     let mut seen: HashSet<IVec2> = cells.iter().copied().collect();
     let mut edge = cells;
     for _ in 0..reach {
@@ -157,36 +157,64 @@ fn around(cells: Vec<IVec2>, reach: u8) -> HashSet<IVec2> {
     seen
 }
 
+/// Physical leads only bridge neighbouring edges, never diagonal corners.
+pub(super) fn touching(a: yard::Piece, b: yard::Piece) -> bool {
+    a.cells().any(|left| {
+        b.cells().any(|right| {
+            let delta = (left - right).abs();
+            delta.x + delta.y == 1
+        })
+    })
+}
+
 impl Farm {
-    /// The tiles solar power reaches: around every array, and on through the battery
-    /// banks that stand in it.
+    /// A small off-grid kit: panel -> controller -> battery. Leads auto-connect
+    /// between side-adjacent footprints; the bank's range is the load cable budget.
+    /// Banks store energy, so they never act as wireless repeaters.
     pub(super) fn solar_cells(&self) -> HashSet<IVec2> {
-        let mut power = HashSet::new();
-        let mut banks = Vec::new();
-        for piece in self.yard.pieces() {
-            let key = piece.item.entry().key;
-            let Some((family @ ("array" | "bank"), _)) = tiered(key) else {
-                continue;
-            };
-            let Some((_, reach, _)) = of(key) else {
-                continue;
-            };
-            let cells: Vec<IVec2> = piece.cells().collect();
-            if family == "array" {
-                power.extend(around(cells, reach));
-            } else {
-                banks.push((cells, reach));
+        let mut assigned = std::collections::HashMap::new();
+        for circuit in self.solar_circuits() {
+            let online = circuit
+                .banks
+                .iter()
+                .any(|bank| self.solar_live.online.contains(&bank.power_id));
+            for cell in circuit.coverage {
+                assigned.entry(cell).or_insert(online);
             }
         }
-        // A bank that is reached may reach another, so go round until none is left to join.
-        while let Some(at) = banks
-            .iter()
-            .position(|(cells, _)| cells.iter().any(|cell| power.contains(cell)))
+        assigned
+            .into_iter()
+            .filter_map(|(cell, online)| online.then_some(cell))
+            .collect()
+    }
+
+    pub(super) fn solar_status(&self) -> &'static str {
+        let circuits = self.solar_circuits();
+        if circuits.iter().any(|c| !c.panels.is_empty()) {
+            "Solar connected: batteries charge in daylight and supply lights and machines. New banks start empty."
+        } else if circuits.iter().any(|c| {
+            c.banks
+                .iter()
+                .any(|b| self.solar_live.online.contains(&b.power_id))
+        }) {
+            "Battery supply only: reconnect an array to recharge."
+        } else if !self
+            .yard
+            .pieces()
+            .any(|p| matches!(tiered(p.item.entry().key), Some(("array", _))))
         {
-            let (cells, reach) = banks.swap_remove(at);
-            power.extend(around(cells, reach));
+            "1/3: Buy and place a solar array. Torches work without electricity."
+        } else if !self.yard.pieces().any(|controller| {
+            controller.item.entry().key == "solar-controller"
+                && self.yard.pieces().any(|panel| {
+                    matches!(tiered(panel.item.entry().key), Some(("array", _)))
+                        && touching(panel, controller)
+                })
+        }) {
+            "2/3: Place a charge controller directly beside the array. Edges must touch."
+        } else {
+            "3/3: Place a battery bank directly beside that controller, then put loads within the bank's range."
         }
-        power
     }
 
     /// The benefits each bed has, from what stands around it. They do not stack.
@@ -197,16 +225,27 @@ impl Farm {
                 boons[bed] |= boon;
             }
         };
-        let power = self.solar_cells();
+        let circuits = self.solar_circuits();
+        let supplied = |cells: &[IVec2]| {
+            circuits
+                .iter()
+                .find(|c| cells.iter().any(|cell| c.coverage.contains(cell)))
+                .is_some_and(|c| {
+                    c.banks
+                        .iter()
+                        .any(|b| self.solar_live.online.contains(&b.power_id))
+                })
+        };
         for piece in self.yard.pieces() {
             let key = piece.item.entry().key;
             let Some((boon, mut reach, _)) = of(key) else {
                 continue;
             };
             let cells: Vec<IVec2> = piece.cells().collect();
-            if matches!(tiered(key), Some(("lumen" | "tide" | "draft", _)))
-                && cells.iter().any(|cell| power.contains(cell))
-            {
+            if matches!(tiered(key), Some(("sunpump" | "sundryer", _))) && !supplied(&cells) {
+                continue;
+            }
+            if matches!(tiered(key), Some(("lumen" | "tide" | "draft", _))) && supplied(&cells) {
                 reach += BOOST;
             }
             spread(cells, reach, boon);
@@ -258,12 +297,102 @@ mod tests {
         let bed = plot_cell(0);
         let led = 0;
         assert!(!farm.powered(led));
-        let far = bed + IVec2::X * 7;
+        let far = bed + IVec2::X * 5;
         farm.yard.add(yard::Piece::new(item("array-1"), far, 0));
-        assert!(!farm.powered(led), "out of the array's reach");
+        assert!(!farm.powered(led), "panels need a controller and storage");
         farm.yard
-            .add(yard::Piece::new(item("bank-3"), far - IVec2::X * 3, 0));
-        assert!(farm.powered(led), "the bank carries it on");
+            .add(yard::Piece::new(item("bank-3"), far - IVec2::X * 2, 2));
+        assert!(
+            !farm.powered(led),
+            "a battery cannot relay power on its own"
+        );
+        farm.yard.add(yard::Piece::new(
+            item("solar-controller"),
+            far - IVec2::X,
+            0,
+        ));
+        farm.advance_solar(1.0, 1.0, false);
+        assert!(farm.powered(led), "a charged complete kit supplies the LED");
+        let saved = serde_json::to_string(&farm.yard).unwrap();
+        farm.yard = serde_json::from_str(&saved).unwrap();
+        assert!(farm.powered(led), "connections survive saving and loading");
+        let controller = farm
+            .yard
+            .pieces()
+            .find(|p| p.item.entry().key == "solar-controller")
+            .unwrap();
+        farm.yard.remove(controller);
+        assert!(
+            !farm.powered(led),
+            "removing the controller disconnects loads"
+        );
+    }
+
+    #[test]
+    fn solar_setup_requires_edges_and_reports_each_step() {
+        let mut farm = Farm::default();
+        farm.yard = yard::Yard::default();
+        let piece = |key, cell| {
+            let item = (0..)
+                .map_while(yard::Item::at)
+                .find(|p| p.entry().key == key)
+                .unwrap();
+            yard::Piece::new(item, cell, 0)
+        };
+        let start = IVec2::new(-30, -30);
+        assert!(farm.solar_status().starts_with("1/3"));
+        farm.yard.add(piece("array-1", start));
+        assert!(farm.solar_status().starts_with("2/3"));
+        let diagonal = piece("solar-controller", start + IVec2::ONE);
+        farm.yard.add(diagonal);
+        assert!(farm.solar_status().starts_with("2/3"));
+        farm.yard.remove(diagonal);
+        farm.yard.add(piece("solar-controller", start + IVec2::X));
+        assert!(farm.solar_status().starts_with("3/3"));
+        farm.yard.add(piece("bank-1", start + IVec2::X * 2));
+        assert!(farm.solar_status().starts_with("Solar connected"));
+        farm.advance_solar(1.0, 1.0, false);
+        let power = farm.solar_cells();
+        assert!(power.contains(&(start + IVec2::X * 4)));
+        assert!(!power.contains(&(start + IVec2::X * 5)));
+        farm.yard.add(piece("bank-1", start + IVec2::X * 4));
+        assert!(
+            !farm.solar_cells().contains(&(start + IVec2::X * 5)),
+            "banks never extend power by relaying"
+        );
+    }
+
+    #[test]
+    fn solar_equipment_needs_a_supply_and_bank_tier_limits_coverage() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .insert_resource(Farm::default());
+        {
+            let mut farm = app.world_mut().resource_mut::<Farm>();
+            farm.yard = yard::Yard::default();
+            let piece = |key, cell| {
+                let item = (0..)
+                    .map_while(yard::Item::at)
+                    .find(|p| p.entry().key == key)
+                    .unwrap();
+                yard::Piece::new(item, cell, 0)
+            };
+            let start = plot_cell(0);
+            farm.yard.add(piece("sunpump-1", start));
+            assert_eq!(farm.boons()[0] & WATER, 0);
+            farm.yard.add(piece("array-1", start - IVec2::X * 4));
+            farm.yard
+                .add(piece("solar-controller", start - IVec2::X * 3));
+            farm.yard.add(piece("bank-3", start - IVec2::X * 2));
+            farm.advance_solar(1.0, 1.0, false);
+            assert_eq!(farm.boons()[0] & WATER, WATER);
+            assert!(
+                !farm.solar_cells().contains(&(start + IVec2::X * 6)),
+                "the bank tier limits cable coverage"
+            );
+        }
+        app.update();
+        assert_eq!(app.world().resource::<Farm>().boons()[0] & WATER, WATER);
     }
 
     #[test]

@@ -1,0 +1,20 @@
+/* Native-size sprites; keep aspect ratio when scaling their wrapper. */
+.cannabis-hud-sprite { display: inline-block; flex: none; background-image: url("hud-sprites.png"); background-repeat: no-repeat; background-size: 1254px 1254px; }
+.cannabis-hud-breeding-frame { width: 289px; height: 314px; background-position: -13px -28px; }
+.cannabis-hud-solar-frame { width: 287px; height: 314px; background-position: -327px -28px; }
+.cannabis-hud-breeding-header { width: 309px; height: 237px; background-position: -629px -74px; }
+.cannabis-hud-solar-header { width: 308px; height: 236px; background-position: -943px -74px; }
+.cannabis-hud-primary-normal { width: 299px; height: 126px; background-position: -7px -423px; }
+.cannabis-hud-primary-hover { width: 299px; height: 126px; background-position: -320px -423px; }
+.cannabis-hud-primary-pressed { width: 299px; height: 126px; background-position: -634px -423px; }
+.cannabis-hud-primary-disabled { width: 299px; height: 126px; background-position: -947px -423px; }
+.cannabis-hud-secondary-normal { width: 298px; height: 131px; background-position: -8px -688px; }
+.cannabis-hud-secondary-hover { width: 297px; height: 130px; background-position: -322px -688px; }
+.cannabis-hud-secondary-selected { width: 298px; height: 130px; background-position: -635px -688px; }
+.cannabis-hud-secondary-disabled { width: 297px; height: 130px; background-position: -949px -688px; }
+.cannabis-hud-mother-slot { width: 280px; height: 300px; background-position: -17px -897px; }
+.cannabis-hud-donor-slot { width: 280px; height: 300px; background-position: -330px -897px; }
+.cannabis-hud-battery-track { width: 295px; height: 148px; background-position: -635px -970px; }
+.cannabis-hud-close { width: 96px; height: 104px; background-position: -952px -998px; }
+.cannabis-hud-back { width: 96px; height: 104px; background-position: -1049px -998px; }
+.cannabis-hud-confirm { width: 95px; height: 104px; background-position: -1146px -998px; }

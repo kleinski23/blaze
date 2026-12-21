@@ -120,6 +120,20 @@ fn main() {
             .after(farm::show_yard)
             .in_set(YardSystems),
     )
+    .add_systems(
+        Update,
+        farm::solar_lights.after(farm::show_yard).in_set(YardSystems),
+    )
+    .init_resource::<world::Daylight>()
+    .add_systems(
+        Update,
+        farm::solar_tick
+            .after(world::hour)
+            .before(farm::fixtures)
+            .before(farm::preview_build)
+            .before(farm::show_yard)
+            .in_set(YardSystems),
+    )
     .init_resource::<farm::Ripples>()
     .init_resource::<farm::Burst>()
     .init_resource::<farm::Shake>()

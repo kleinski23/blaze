@@ -826,7 +826,7 @@ impl Farm {
                     }
                 }
                 Choice::Decor(item) => {
-                    let piece = yard::Piece::new(item, cell, build.turn);
+                    let mut piece = yard::Piece::new(item, cell, build.turn);
                     if self.yard.can_place(piece, &self.sites, farmer) && self.clear_of_walls(piece) {
                         let Some(coins) = self.market.coins.checked_sub(self.yard.cost(piece))
                         else {
@@ -836,10 +836,15 @@ impl Farm {
                         self.market.coins = coins;
                         self.remember();
                         if let Some(old) = self.yard.upgraded(piece) {
+                            piece.power_id = old.power_id;
                             self.yard.remove(old);
                         }
                         self.yard.add(piece);
-                        self.message = boons::of(item.entry().key).map_or("", |(.., note)| note);
+                        self.message = if item.tier_tab() == Some("solar") {
+                            self.solar_status()
+                        } else {
+                            boons::of(item.entry().key).map_or("", |(.., note)| note)
+                        };
                     } else {
                         self.message = "It does not fit there.";
                     }
@@ -1630,9 +1635,41 @@ pub(crate) fn preview(
     mut tints: Query<&mut MeshMaterial3d<StandardMaterial>>,
     mut arms: Query<(&ChildOf, &Arm, &mut Visibility)>,
     mut shown: Local<Ghosts>,
+    mut gizmos: Gizmos,
 ) {
     let build = farm.building;
     let of = build.map(|build| build.choice);
+    if of.is_some_and(|choice| match choice {
+        Choice::Decor(item) => item.tier_tab() == Some("solar") || item.entry().key == "solar-path-light",
+        Choice::Kit(Kit::Led | Kit::Battery) => true,
+        _ => false,
+    }) {
+        for (from, to) in farm.solar_links() {
+            let point = |at: Vec2| Vec3::new(at.x, crate::world::relief::footing(at) + 0.22, at.y);
+            gizmos.line(point(from), point(to), Color::srgb(1.0, 0.82, 0.42));
+        }
+        let power = farm.solar_coverage();
+        let powered = farm.solar_cells();
+        for &cell in &power {
+            let centre = PLOT_ORIGIN + grid::center(cell);
+            for side in 0..4 {
+                if power.contains(&grid::beside(cell, side)) {
+                    continue;
+                }
+                let normal = grid::SIDES[side];
+                let edge = centre + normal * grid::SIZE * 0.5;
+                let tangent = normal.perp() * grid::SIZE * 0.5;
+                let point = |at: Vec2| {
+                    Vec3::new(at.x, crate::world::relief::footing(at) + 0.12, at.y)
+                };
+                gizmos.line(
+                    point(edge - tangent),
+                    point(edge + tangent),
+                    if powered.contains(&cell) { Color::srgb(0.3, 0.95, 0.82) } else { Color::srgb(1.0, 0.65, 0.25) },
+                );
+            }
+        }
+    }
     if shown.of != of {
         shown.of = of;
         for entity in shown.models.drain(..) {
@@ -1893,6 +1930,7 @@ fn catalogue() -> Vec<(String, String, &'static str, u32, &'static str)> {
                 Choice::Kit(Kit::Lantern | Kit::Battery | Kit::Led) => "solar",
                 Choice::Decor(item) if item.of_town() => "town",
                 Choice::Decor(item) if item.of_lights() && !item.themed() => "lights",
+                Choice::Decor(item) if item.tier_tab() == Some("solar") => "solar",
                 Choice::Decor(item) if item.of_camp() => "camp",
                 Choice::Decor(item) if item.tier_tab().is_some() => {
                     item.tier_tab().unwrap_or_default()
@@ -1929,6 +1967,21 @@ impl Farm {
             let list = catalogue();
             if let Ok(json) = serde_json::to_string(&list) {
                 let _ = panel.set_attribute("data-catalogue", &json);
+            }
+        }
+        if self.building.is_some() {
+            if let Ok(report) = serde_json::to_string(&self.solar_report()) {
+                if panel.get_attribute("data-solar-report").as_deref() != Some(report.as_str()) {
+                    let _ = panel.set_attribute("data-solar-report", &report);
+                }
+            }
+            let readout = self.solar_readout();
+            if panel.get_attribute("data-solar-energy").as_deref() != Some(readout.as_str()) {
+                let _ = panel.set_attribute("data-solar-energy", &readout);
+            }
+            let status = self.solar_status();
+            if panel.get_attribute("data-solar-status").as_deref() != Some(status) {
+                let _ = panel.set_attribute("data-solar-status", status);
             }
         }
         let chosen = self

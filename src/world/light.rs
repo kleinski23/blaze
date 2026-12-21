@@ -14,6 +14,36 @@ use crate::{
     visual::{Piece, Shape::*, VisualAssets, Visuals},
 };
 
+#[derive(Resource, Default)]
+pub(crate) struct Daylight {
+    pub(crate) sun: f32,
+    pub(crate) hours_per_second: f32,
+    pub(crate) night: bool,
+    pub(crate) minute: u32,
+}
+
+impl Daylight {
+    pub(crate) const SUNRISE: u32 = 360;
+    pub(crate) const SUNSET: u32 = 1200;
+
+    pub(crate) fn sample(minute: u32, cloud: f32, eclipse: bool, hours_per_second: f32) -> Self {
+        let fraction =
+            (minute as f32 - Self::SUNRISE as f32) / (Self::SUNSET - Self::SUNRISE) as f32;
+        let elevation = (fraction * std::f32::consts::PI).sin().max(0.0);
+        let sun = if (Self::SUNRISE..Self::SUNSET).contains(&minute) {
+            elevation * (1.0 - cloud.clamp(0.0, 1.0) * 0.8) * if eclipse { 0.1 } else { 1.0 }
+        } else {
+            0.0
+        };
+        Self {
+            sun,
+            hours_per_second,
+            minute,
+            night: minute >= Self::SUNSET || minute < Self::SUNRISE,
+        }
+    }
+}
+
 /// Seconds of warm daylight each morning before the sun starts to set.
 const GOLDEN: f32 = 150.0;
 /// Seconds the sunset takes to turn into dusk, which holds until the day is ended.
@@ -296,6 +326,7 @@ fn glass(dusk: f32) -> Color {
 pub(crate) fn hour(
     time: Res<Time>,
     farm: Res<Farm>,
+    mut daylight: ResMut<Daylight>,
     mut morning: Local<Option<(u32, f32)>>,
     mut suns: Query<(&mut DirectionalLight, &mut Transform), With<Sun>>,
     mut ambient: ResMut<GlobalAmbientLight>,
@@ -331,6 +362,13 @@ pub(crate) fn hour(
     #[cfg(target_arch = "wasm32")]
     update_clock(held.map_or_else(|| clock_minutes(now - start), |(minutes, _)| minutes));
     let weather = crate::weather::at(time.elapsed_secs_wrapped());
+    let minute = minutes(now - start);
+    *daylight = Daylight::sample(
+        minute,
+        weather.cloud,
+        dark,
+        if now - start < GOLDEN { 660.0 / 60.0 / GOLDEN } else { 0.025 },
+    );
     // Winter light is cooler, and the white ground throws more of it back.
     let cold = f32::from(crate::weather::winter());
     let chill = |rgb: Vec3| rgb * Vec3::ONE.lerp(Vec3::new(0.84, 0.94, 1.14), cold);

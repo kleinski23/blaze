@@ -186,3 +186,58 @@ In **Library → Player**, swap head, hair and clothing on one body. The base do
 - **Commands** or **Ctrl+K** opens the workspace palette. Search for a tool or action, use the arrow keys to select it, and press Enter. The agent terminal keeps its native key bindings.
 
 The [browser workspace](http://127.0.0.1:8037/workspace/) provides the game bible, layouts and model catalog. Use the desktop launcher for the embedded Studio session and agent terminals. Run `node --test desktop/layout.test.cjs` to check the seeded layouts.
+
+### Camp power setup
+
+In Build → Solar, place an array (40/90/180 coins), a charge controller (15),
+and a battery bank (25/55/110). The controller must share an edge with the
+array and the bank; corners do not connect. Leads connect automatically.
+The Solar tab provides Panel → Controller → Battery selection buttons, the next
+setup step, battery percentage, generation in watts,
+connected demand and the number of circuits supplying power. Expand **Power
+status** for each circuit’s charge, capacity, generation, load, estimated runtime
+and a hint about charging or shortages. Disconnected panels and banks are called
+out separately. A torch shortcut provides starter lighting without electricity.
+Gold leads show the connections between touching equipment. Amber outlines
+show installed but unpowered coverage; teal shows available supply.
+
+Arrays produce 180/360/720 W at clear midday, falling toward zero at sunrise
+and sunset (6 AM–8 PM on the farm clock), with reduced output under clouds
+or an eclipse. Banks store
+600/1200/2400 Wh and provide 2/4/6-tile cable coverage. New banks start empty.
+Direct generation supplies connected loads first; surplus charges batteries
+at 90% efficiency, with 95% discharge efficiency. Batteries stop supplying
+loads when depleted and recharge to 10% before restarting an undersupplied
+circuit. Larger panel tiers increase generation; bank tiers increase storage
+and cable reach. Multiple banks on one circuit share its output, and a shared
+panel is counted once. Separate circuits keep their charge separate. A load
+in overlapping coverage auto-connects to the first installed circuit.
+
+Plot LEDs draw 8 W. Powered farm lamp, pump and fan bonuses and solar
+pumps/dryers also draw energy. Build → Lights offers a 6 W solar path light
+(12 coins) that switches on after dusk when its circuit has power. Torches
+(5 coins), tiki torches and camp oil lanterns work without this network.
+Standalone plot solar batteries retain their existing self-contained behavior.
+
+Save version 24 keeps battery identity and charge through reloads and moves;
+undo also restores a removed battery’s charge during the session.
+Older saves retain their layouts but start banks empty. Sleeping deducts the
+remaining night's load; it never awards skipped daytime generation. The game
+clock compresses hours into seconds, and closed games do not generate energy.
+Panel orientation, tree shade and explicit cable routing are future work.
+Rebuild the new models and icons with `scripts/model-camp-power.py` (Pillow
+for icons; no Blender required).
+
+Solar validation: run `cargo test --bin bevy-horde solar` for the simulation and
+save/load checks. `node scripts/test-camp-power.cjs` checks setup selection, live
+circuit status, keyboard focus and desktop/mobile layout with a stub renderer;
+it requires Playwright and Chromium (`PLAYWRIGHT_MODULE` and
+`BROWSER_EXECUTABLE_PATH` can select existing installations). Set
+`SOLAR_SCREENSHOT_DIR` to retain its layout captures.
+
+The illustrated solar and plant-breeding HUDs share the generated walnut/brass
+workshop atlas in `assets/farm/ui/generated/camp-hud/`. The exact image prompt
+is saved beside it in `PROMPT.md`. `assets/farm/ui/workshops.css` applies the
+solar and botanical halves to live panels; text, meters, parent traits and
+commands remain native DOM controls. The browser HUD test also checks breeding
+parent selection, crossing, the waiting state and mobile scrolling.
