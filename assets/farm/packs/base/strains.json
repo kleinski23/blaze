@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "pack": "base",
+  "strains": [
+    { "id": "base:blue_dream",       "legacy": "radish",       "name": "Blue Dream",       "model": "coastal-mist",   "days": 2, "bunch": [2, 4], "seed_price": 3,  "perk": "sight" },
+    { "id": "base:acapulco_gold",    "legacy": "bean",         "name": "Acapulco Gold",    "model": "orchard-amber",  "days": 2, "bunch": [1, 3], "seed_price": 5,  "perk": "energy" },
+    { "id": "base:purple_haze",      "legacy": "tomato",       "name": "Purple Haze",      "model": "dusk-bloom",     "days": 2, "bunch": [1, 2], "seed_price": 6,  "perk": "sight" },
+    { "id": "base:sour_diesel",      "legacy": "tide_citrus",  "name": "Sour Diesel",      "model": "tide-citrus",    "days": 2, "bunch": [2, 4], "seed_price": 8,  "perk": "speed" },
+    { "id": "base:strawberry_cough", "legacy": "berry_hollow", "name": "Strawberry Cough", "model": "berry-hollow",   "days": 3, "bunch": [1, 3], "seed_price": 10, "perk": "speed" },
+    { "id": "base:og_kush",          "legacy": "pine_ridge",   "name": "OG Kush",          "model": "pine-ridge",     "days": 3, "bunch": [1, 1], "seed_price": 12, "perk": "energy" },
+    { "id": "base:cedar_haze",       "legacy": "filipino",     "name": "Cedar Haze",       "model": "filipino",       "days": 2, "bunch": [2, 3], "seed_price": 9,  "perk": "energy" },
+    { "id": "base:hang_krarok",      "legacy": "hang_krarok",  "name": "Hang Krarok",      "model": "hang-krarok",    "days": 3, "bunch": [2, 3], "seed_price": 11, "perk": "sight" }
+  ]
+}

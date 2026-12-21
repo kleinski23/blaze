@@ -119,6 +119,7 @@ mod skills;
 mod angler;
 mod tideflat;
 mod undersea;
+mod strain;
 mod wild;
 mod work;
 mod yard;
@@ -333,10 +334,9 @@ pub(crate) fn in_field(at: Vec2) -> bool {
 pub(crate) const ORCHARD_MODELS: [&str; 2] =
     ["farm/apple-tree.glb#Scene0", "farm/pear-tree.glb#Scene0"];
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 // The first three variant names are what older saves store, so they stay; players see
-// the strain names.
+// the strain names. Saves now write the strain's ID, and read either.
 pub(crate) enum Crop {
     Radish,
     Bean,
@@ -348,41 +348,21 @@ pub(crate) enum Crop {
     HangKrarok,
 }
 
-struct Strain {
-    name: &'static str,
-    /// Stem of the model files under `assets/farm/crops`.
-    model: &'static str,
-    /// Watered nights from seed to full bloom.
-    days: u8,
-    /// Fewest and most plants a single seed packet grows in a bed.
-    bunch: (u8, u8),
-    in_hand: &'static str,
-    bought: &'static str,
+impl Serialize for Crop {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.strain().id)
+    }
 }
 
-macro_rules! strain {
-    ($name:literal, $model:literal, $days:literal, $bunch:expr) => {
-        Strain {
-            name: $name,
-            model: $model,
-            days: $days,
-            bunch: $bunch,
-            in_hand: concat!($name, " seed in hand."),
-            bought: concat!($name, " seed purchased."),
-        }
-    };
+impl<'de> Deserialize<'de> for Crop {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        let key = String::deserialize(deserializer)?;
+        strain::index_of(&key)
+            .map(|index| Self::ALL[index])
+            .ok_or_else(|| D::Error::custom(format!("unknown strain {key}")))
+    }
 }
-
-const STRAINS: [Strain; Crop::COUNT] = [
-    strain!("Blue Dream", "coastal-mist", 2, (2, 4)),
-    strain!("Acapulco Gold", "orchard-amber", 2, (1, 3)),
-    strain!("Purple Haze", "dusk-bloom", 2, (1, 2)),
-    strain!("Sour Diesel", "tide-citrus", 2, (2, 4)),
-    strain!("Strawberry Cough", "berry-hollow", 3, (1, 3)),
-    strain!("OG Kush", "pine-ridge", 3, (1, 1)),
-    strain!("Cedar Haze", "filipino", 2, (2, 3)),
-    strain!("Hang Krarok", "hang-krarok", 3, (2, 3)),
-];
 
 impl Crop {
     const COUNT: usize = 8;
@@ -397,8 +377,8 @@ impl Crop {
         Self::HangKrarok,
     ];
 
-    fn strain(self) -> &'static Strain {
-        &STRAINS[self as usize]
+    fn strain(self) -> &'static strain::Strain {
+        &strain::all()[self as usize]
     }
 
     fn name(self) -> &'static str {

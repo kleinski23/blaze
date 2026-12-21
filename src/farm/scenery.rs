@@ -2,7 +2,7 @@
 use super::habitat::{Cover, FLOWER_PRICE, HEDGE_PRICE};
 use super::high::Perk;
 #[cfg(target_arch = "wasm32")]
-use super::market::{PLANTER_PRICE, SEED_PRICES};
+use super::market::PLANTER_PRICE;
 #[cfg(target_arch = "wasm32")]
 use super::nursery::{ADDONS, ROOFS, TRIMS};
 use super::soil;
@@ -1527,7 +1527,11 @@ fn update_web(
                 set_disabled(&button, farm.harvest[i] < n);
             }
         }
-        for (index, price) in SEED_PRICES.into_iter().enumerate() {
+        for (index, price) in super::strain::all()
+            .iter()
+            .map(|strain| strain.seed_price)
+            .enumerate()
+        {
             if let Some(label) = doc.get_element_by_id(&format!("seed-price-{index}")) {
                 label.set_text_content(Some(&format!("{price} coins")));
             }

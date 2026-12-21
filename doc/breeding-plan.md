@@ -138,7 +138,7 @@ Each pack carries these files (the base game's are in `assets/farm/packs/base/`)
 `recipes.ron`:
 
 ```ron
-(parents: ("base:coastal_mist", "base:dusk_bloom"), child: "base:twilight_dream", chance: 25)
+(parents: ("base:blue_dream", "base:purple_haze"), child: "base:twilight_dream", chance: 25)
 ```
 
 Rules the loader enforces, with a clear error naming the line:
@@ -222,7 +222,9 @@ Design the lab so a server can own it later (see [multiplayer.md](multiplayer.md
 
 ## Build order
 
-1. **Strain registry and IDs.** Move the eight strains to data keyed by text ID. Fix risks 1 and 3 here: store wild finds by ID and keep every old save loading. No gameplay change. This is the risky step and it comes first, with save-migration tests built from real old saves.
+1. **Strain registry and IDs.** Move the eight strains to data keyed by text ID, and keep every old save loading. No gameplay change. This is the risky step and it comes first, with save-migration tests built from real old saves. Split in two:
+   - **1a. Done.** `assets/farm/packs/base/strains.json` holds the eight strains (ID, legacy name, name, model, days, bunch, seed price, perk), read and validated by `src/farm/strain.rs`. IDs are `base:blue_dream`, `base:acapulco_gold`, `base:purple_haze`, `base:sour_diesel`, `base:strawberry_cough`, `base:og_kush`, `base:cedar_haze` and `base:hang_krarok`. Saves (now version 24) write every per-strain table, the wild finds, the lab's lines and each bed's crop **by ID**; the old lists and the old names (`radish`, `bean`, ...) still read, a save from a build with more strains skips what it lacks, and a real version-23 save is kept as a test fixture. Risk 1 is fixed. Wild varieties have permanent IDs too.
+   - **1b. To do.** The code still names the eight strains through the `Crop` enum and sizes arrays with `Crop::COUNT` (risk 3), so adding a ninth strain still needs code. 1b replaces them with a registry handle and growable tables, and moves the web HUD's eight seed buttons, the hotbar keys, the icon atlas order and the effect colours to data.
 2. **Packs.** Namespaced IDs, manifest, schema versions, the `base` pack, the loader's validation and the reachability test (risk 12).
 3. **Tier as strain data,** with the `Rarity` decision from risk 2.
 4. **Recipes, strain index and the lab picker UI** (risk 4), with the cross counter and stable hash (risks 7 and 8).
