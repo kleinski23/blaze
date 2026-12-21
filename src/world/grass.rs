@@ -7,7 +7,7 @@ mod tracks;
 
 use std::collections::HashSet;
 
-pub(crate) use snow::{SnowCover, snow};
+pub(crate) use snow::{SnowCover, kick_up, snow, wear_off};
 pub(crate) use tracks::Snowpack;
 
 use bevy::{
