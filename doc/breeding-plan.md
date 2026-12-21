@@ -61,15 +61,69 @@ At 0.005% a player needs about 20,000 crosses on average, so Mythic needs a **pi
 
 Seeds are how breeding pays out: a new strain is only real once you plant it and grow it. Keep a seed of it, because recipes use seeds as parents.
 
-## Data files (New)
+## Content packs (New)
 
-Two files under `assets/farm/data/`, loaded at startup. Strains are identified by a **text ID**, never an enum slot.
+Looks, strains and recipes are the game's core content, so they ship as **packs**. The base game is the pack `base`; a holiday event, a themed expansion or a paid DLC is another pack in the same format. Nothing in the engine knows which pack a strain came from.
+
+```
+assets/farm/packs/<pack_id>/
+  pack.ron        id, name, version, schema, depends, entitlement, languages
+  strains.ron     strains this pack adds
+  recipes.ron     recipes this pack adds
+  looks.ron       looks this pack adds or overrides
+  models/         <model>-<seedling|young|flowering>.glb
+  icons/          item and index icons
+  text/en.ron     display names and descriptions, by key
+```
+
+Rules that keep this safe to extend:
+
+- **Namespaced IDs.** Every ID is `pack:name`, such as `base:twilight_dream` or `winter25:frost_crown`. Two packs can never collide. The eight starter strains keep their old save names through an alias table.
+- **Load order never matters.** Nothing is stored by position. Saves hold IDs, so adding, removing or reordering packs cannot shift anyone's data.
+- **Schema versions.** Each file declares a `schema` number. A newer game reads older packs, and a pack from a newer game that the client cannot read is skipped with a warning, not a crash.
+- **Dependencies.** A pack may require another (a DLC that extends `base`, or another DLC). A missing dependency disables only that pack.
+- **Entitlement.** A pack names the entitlement that unlocks it. Free packs have none. Payment and distribution are out of scope here, and the pack boundary is where a store check would plug in later.
+- **Missing packs keep their data.** If a save holds a strain from a pack the player no longer has, the entry stays in the save as a locked placeholder. It is never deleted, and it returns when the pack does.
+- **Overrides.** A pack may restyle an existing look (a winter reskin of `base` strains) by naming it in `overrides`, applied only while the pack is on.
+
+## Looks: an open system (New)
+
+A look is data that says what a plant gets. The set of effect kinds is **open**: the engine has a registry of effect kinds, and a look lists the kinds it wants with their parameters. Adding a new kind of effect is one Rust handler registered under a name. Every existing look keeps working, and a look that names a kind the client does not know is ignored with a warning, so a newer pack never breaks an older client.
+
+```ron
+"twilight": (
+  extends: "base:tier_epic",              // inherit a tier's defaults, then change them
+  applies_to: Strain,                      // Strain, Specimen, Tree, Flower, Item, ...
+  stages: [Flowering],                     // which growth stages get the effects
+  when: (night: true, weather: Any, season: Any),
+  effects: [
+    ("tint",     (slot: "leaf", color: "3a2f6b")),
+    ("emissive", (slot: "bud",  color: "b48cff", pulse: 0.6)),
+    ("flecks",   (kind: "firefly", rate: 2.0)),
+  ],
+  quality: (low: ["tint"], medium: ["tint", "emissive"], high: "all"),
+  cost: 2,                                 // budget points, see below
+)
+```
+
+What makes it expandable:
+
+- **`applies_to`.** Looks are not only for strains. The same system dresses wild specimens, trees, flowers, harvested buds, joints and inventory icons, so a future plant type needs no new system, only a new `applies_to` value.
+- **`extends`.** A look inherits from another, usually the tier default, and overrides only what differs. A holiday pack can restyle every Epic by overriding one tier look.
+- **`when` conditions.** Effects can depend on night, weather, season or a calendar date. The condition list is itself open and uses the same registry idea.
+- **`stages`.** An aura belongs on the flowering stage, not on a seedling.
+- **Quality levels.** Each look says which effects survive on low and medium settings, so phones and the web build stay playable. Settings also offer **Reduced effects** and **Reduce flashing** switches.
+- **Budget.** Each effect has a cost. The engine keeps a per-frame budget (active flecks, glowing materials) and drops the lowest-cost effects first when it is exceeded. A DLC cannot sink the frame rate.
+- **Effect kinds shipped first:** `tint`, `emissive`, `aura`, `flecks`, `sparkle`. Likely later: `sway` (wind response), `trail`, `sound`, `shader` (a named material from `assets/shaders`), `swap_model`.
+
+
+Each pack carries these files (the base game's are in `assets/farm/packs/base/`), loaded at startup. Strains are identified by a **text ID**, never an enum slot.
 
 `strains.ron` (JSON works equally well):
 
 ```ron
 (
-  id: "twilight_dream",
+  id: "base:twilight_dream",
   name: "Twilight Dream",
   tier: Uncommon,
   days: 2,
@@ -84,7 +138,7 @@ Two files under `assets/farm/data/`, loaded at startup. Strains are identified b
 `recipes.ron`:
 
 ```ron
-(parents: ("coastal_mist", "dusk_bloom"), child: "twilight_dream", chance: 25)
+(parents: ("base:coastal_mist", "base:dusk_bloom"), child: "base:twilight_dream", chance: 25)
 ```
 
 Rules the loader enforces, with a clear error naming the line:
@@ -93,13 +147,13 @@ Rules the loader enforces, with a clear error naming the line:
 - A recipe's child tier is no more than one above its higher parent, unless it is marked `mutation`.
 - Every strain has a `look` and all three growth-stage models, or falls back to a tinted shared model.
 
-**Holiday and themed strains.** `available` limits when a strain can be *produced*. Once discovered it stays in the player's index and can be replanted all year. An event is a data bundle: its strains, its recipes and its `look`, all enabled by a date window. A Halloween strain is three data lines and a look, with no code.
+**Holiday and themed strains** are packs with an `available` window. `available` limits when a strain can be *produced*. Once discovered it stays in the player's index and can be replanted all year. An event is a data bundle: its strains, its recipes and its `look`, all enabled by a date window. A Halloween strain is three data lines and a look, with no code.
 
 **Save change.** Save the discovered strain IDs, per-strain traits keyed by ID, and seed counts keyed by ID. The eight current IDs stay as they are, and a version number lets old saves migrate with nothing lost. Today most code indexes arrays by `Crop::COUNT`; moving to a registry is the main refactor and goes first.
 
 ## Plant looks: showing rarity and specialty (New)
 
-Where a strain looks like something comes from `looks.ron`, one entry per strain, so a look can change without touching its model. A look combines up to five layers, from cheapest to most work. Pick as many as the strain deserves.
+How a strain looks comes from `looks.ron`, one entry per look, so a look can change without touching its model. See [Looks: an open system](#looks-an-open-system-new) for the format. A look combines up to five layers, from cheapest to most work. Pick as many as the strain deserves.
 
 | Layer | What it does | Needs new art? |
 | --- | --- | --- |
@@ -136,7 +190,27 @@ blender -b --factory-startup --python-exit-code 1 -P scripts/model-crops.py
 - To add a **new plant model**, shrink a Tripo export with `blender -b -P scripts/reduce-tripo.py -- <in.glb> <out.glb> 6000 1024`, then add its three stage files named `<model>-<stage>.glb` under `assets/farm/crops/`.
 - A **look preview** in the workspace Library, listing every strain with its tier and effects side by side, would make this much faster. It is a worthwhile early tool.
 
-## Online rules
+## Gaps and risks found in the current code
+
+Checked against the repository. Each needs a decision or work before the feature is safe to ship.
+
+1. **The wild-finds save breaks when a variety is added.** `every_variety` in `src/farm/wild.rs` accepts a stored list of length 8 or exactly the current `COUNT` and rejects anything else. Adding a 20th variety makes every existing 19-entry save fail to load. The "only add to the end" comment is not enough; finds must be stored by ID.
+2. **The rarity scale is shared with fish, and adding Mythic would crash it.** `Rarity::odds()` in `src/farm/species.rs` indexes a fixed array of five. A sixth variant indexes out of range for fish. Either extend `odds()` and the fishing code (`angler.rs`) in the same change, or give strains their own tier type that maps to `Rarity`.
+3. **Strain lists are hard-coded in many places.** `Crop::` appears about 150 times (149 by count), and `Crop::COUNT` sizes arrays in 42 places across the farm, market, save, effects, drying, high and wild modules. The registry change is large and touches saves, which is why it comes first and ships with no gameplay change.
+4. **The web HUD is separate.** `web/index.html` has eight fixed seed buttons with their own hotkeys (4-9, 0, -) and eight buy buttons. Many strains need a scrolling seed list and a picker, and the lab's cycle button (`after()`) must become a picker of owned seeds. The hotbar and stand need the same.
+5. **Smoking perks are tied to the enum.** `high.rs` gives each strain a perk by `Crop`. The `perk` field in the data file replaces it.
+6. **Traits belong to the strain, not the seed.** Today `lab.lines[crop]` stores one trait set per strain and seeds are plain counts. A player cannot hold two different Blue Dream lines, and nothing can be traded. For trading and for online play, traits should travel with a **seed lot**. This is the largest design decision here.
+7. **Rolls are predictable.** `child()` hashes the day and parent indices, all public. A modified client could compute outcomes ahead and start a cross only on a good day, and two labs with the same parents on the same day give identical results. Online, the roll needs a server-side secret salt and a per-cross counter. Offline, add the cross counter so repeated crosses differ.
+8. **Hashing must be stable.** Hashing text IDs with Rust's default hasher is not stable between versions or platforms. Use a fixed function (FNV-1a or similar) so a save's rolls reproduce everywhere.
+9. **Items need icons.** Every strain needs an inventory icon and a harvested-flower look. Icons come from hand-cut atlases (`scripts/slice-generated-item-atlases.py`), which does not scale. Generate a default icon from the look's tint and tier colour, and let artists override it.
+10. **Colour alone cannot carry rarity.** Players with colour blindness need a shape or label too. Each tier gets a distinct icon shape and a text label.
+11. **Flashing effects.** Pulses and prismatic shimmer need a rate cap (three flashes per second at most) and the Reduce flashing setting.
+12. **Reachability.** A bad recipe set can leave a strain impossible to make, or create loops. A build-time check (`cargo test`) must prove every non-starter strain has at least one route from the starters, every ID resolves, and every tier is reachable.
+13. **Economy.** Potency adds coins per plant sold, and rare strains plus traits may break shop prices. Set a sell-price curve per tier in data and test the best case against farming income before launch.
+14. **Download size.** Every strain is three models. DLC packs must load on demand so the browser build does not grow for players who do not have them.
+15. **Models without art.** A recipe whose child has no models would show nothing. The loader falls back to a tinted shared model, which is also the quick way to prototype a strain.
+16. **Localisation.** Names and descriptions are text keys in the pack, not strings in code.
+
 
 Design the lab so a server can own it later (see [multiplayer.md](multiplayer.md)):
 
@@ -148,13 +222,14 @@ Design the lab so a server can own it later (see [multiplayer.md](multiplayer.md
 
 ## Build order
 
-1. **Strain registry.** Move the eight strains to `strains.ron` keyed by text ID; keep saves loading. No gameplay change; this is the risky step and it comes first.
-2. **Tier as strain data.** Store tier per strain; keep traits as line quality.
-3. **Recipes and strain index.** A + B = C, discovery message, the index tab in the backpack.
-4. **Mutation and pity.**
-5. **Looks, layers 1-3.** Tint, emissive and tier aura, then benchmark.
-6. **Event strains.** Date windows and the first holiday set, to prove the data path.
-7. **Looks, layers 4-5** and the workspace look preview.
+1. **Strain registry and IDs.** Move the eight strains to data keyed by text ID. Fix risks 1 and 3 here: store wild finds by ID and keep every old save loading. No gameplay change. This is the risky step and it comes first, with save-migration tests built from real old saves.
+2. **Packs.** Namespaced IDs, manifest, schema versions, the `base` pack, the loader's validation and the reachability test (risk 12).
+3. **Tier as strain data,** with the `Rarity` decision from risk 2.
+4. **Recipes, strain index and the lab picker UI** (risk 4), with the cross counter and stable hash (risks 7 and 8).
+5. **Mutation and pity.**
+6. **Looks engine:** the effect registry and layers `tint`, `emissive`, `aura`, with quality levels, budget and the accessibility settings (risks 10 and 11). Benchmark.
+7. **Seed lots** with traits attached (risk 6), once the design is chosen.
+8. **First event pack,** to prove the pack path end to end, followed by flecks, own models and the workspace look preview.
 
 ## Open questions
 
