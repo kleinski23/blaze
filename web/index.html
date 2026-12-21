@@ -104,7 +104,7 @@
     @media (max-width: 920px) { #farm-ui #farm-stats { gap: 5px 9px; padding: 5px 8px 5px 10px; } #farm-stats > kbd, #farm-stats .pair.canvas { display: none; } }
     @media (max-width: 700px) { #farm-stats .pair.low { display: none; } #farm-stats #stats-fps { font-size: 18px; } #farm-stats .unit { margin-left: 0; } #farm-ui #farm-stats { gap: 4px 6px; padding: 4px 8px; } }
   </style>
-  <link rel="stylesheet" href="assets/farm/hud.css?v=kitchen-1">
+  <link rel="stylesheet" href="assets/farm/hud.css?v=angler-2">
   <link rel="preload" as="image" href="assets/farm/ui/farm-icons.webp" fetchpriority="low">
 </head>
 <body>
@@ -171,6 +171,7 @@
                 <button type="button" role="tab" id="tab-character" aria-selected="false" aria-controls="character-page" tabindex="-1" aria-label="Character" title="Character"><img src="assets/farm/ui/sol-luna/profile.webp" alt=""></button>
                 <button type="button" role="tab" id="tab-skills" aria-selected="false" aria-controls="skills-page" tabindex="-1" aria-label="Skills" title="Skills"><img src="assets/farm/ui/sol-luna/hat.webp" alt=""></button>
                 <button type="button" role="tab" id="tab-quests" aria-selected="false" aria-controls="quests-page" tabindex="-1" aria-label="Quests" title="Quests"><img src="assets/farm/ui/sol-luna/book.webp" alt=""></button>
+                <button type="button" role="tab" id="tab-fishing" aria-selected="false" aria-controls="fishing-page" tabindex="-1" aria-label="Fishing" title="Fishing"><img src="assets/farm/icons/catch/mackerel.webp?v=6" alt=""></button>
               </div>
               <section role="tabpanel" id="pack-page" aria-labelledby="tab-pack" tabindex="0">
                 <ul id="farm-inventory" aria-label="Backpack contents" data-items=""></ul>
@@ -229,6 +230,38 @@
                 <p id="active-quest"></p>
                 <div class="wild-head"><strong>Wild strains</strong><span id="wild-count"></span></div>
                 <ul id="wild-log" aria-label="Wild strains found"></ul>
+              </section>
+              <section role="tabpanel" id="fishing-page" aria-labelledby="tab-fishing" tabindex="0" hidden>
+                <header class="angler-head">
+                  <strong>Fishing</strong>
+                  <progress id="angler-progress" aria-label="Fishing level progress" value="0"></progress>
+                  <span id="angler-level">Level 1</span>
+                </header>
+                <dl class="angler-stats">
+                  <div><dt>Fish landed</dt><dd id="angler-landed">0</dd></div>
+                  <div><dt>Species found</dt><dd id="angler-found">0/48</dd></div>
+                  <div><dt>In the basket</dt><dd id="angler-basket">0</dd></div>
+                  <div class="wide"><dt>Biggest catch</dt><dd id="angler-biggest">—</dd></div>
+                  <div class="wide"><dt>Rarest catch</dt><dd id="angler-rarest">—</dd></div>
+                </dl>
+                <div class="angler-bar"><strong>Library</strong>
+                  <div class="angler-show" role="group" aria-label="Show">
+                    <button type="button" data-show="all" aria-pressed="true">All</button>
+                    <button type="button" data-show="caught" aria-pressed="false">Caught</button>
+                    <button type="button" data-show="missing" aria-pressed="false">Missing</button>
+                  </div>
+                </div>
+                <div class="angler-rarity" role="group" aria-label="Rarity">
+                  <button type="button" data-pick="all" aria-pressed="true">All</button>
+                  <button type="button" data-pick="0" aria-pressed="false">Common <span id="angler-r0"></span></button>
+                  <button type="button" data-pick="1" aria-pressed="false">Uncommon <span id="angler-r1"></span></button>
+                  <button type="button" data-pick="2" aria-pressed="false">Rare <span id="angler-r2"></span></button>
+                  <button type="button" data-pick="3" aria-pressed="false">Epic <span id="angler-r3"></span></button>
+                  <button type="button" data-pick="4" aria-pressed="false">Legendary <span id="angler-r4"></span></button>
+                </div>
+                <div id="angler-species" data-show="all" data-pick="all" aria-label="Fish species"></div>
+                <div class="angler-bar"><strong>Achievements</strong><span id="angler-feat-count"></span></div>
+                <div id="angler-feats" aria-label="Fishing achievements"></div>
               </section>
             </div>
           </details>
@@ -966,6 +999,15 @@
         selectBagTab(bagTabs[0]);
       }
     });
+    // The Fishing tab's library filters: caught or missing, and one rarity.
+    const library = bag.querySelector("#angler-species");
+    for (const [group, key] of [[".angler-show", "show"], [".angler-rarity", "pick"]]) {
+      const buttons = [...bag.querySelectorAll(`${group} button`)];
+      for (const button of buttons) button.addEventListener("click", () => {
+        library.dataset[key] = button.dataset[key];
+        for (const other of buttons) other.setAttribute("aria-pressed", String(other === button));
+      });
+    }
     bag.querySelector("#close-bag").addEventListener("click", () => {
       bag.open = false;
       canvas.focus({ preventScroll: true });
