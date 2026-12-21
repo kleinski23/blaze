@@ -22,21 +22,6 @@ pub(super) const TILE: f32 = 1.0;
 /// Floor tiles across and back.
 pub(super) const COLUMNS: i32 = 14;
 pub(super) const ROWS: i32 = 10;
-/// The doorway: two tiles in the middle of the south wall.
-const DOOR: IVec2 = IVec2::new(COLUMNS / 2 - 1, ROWS - 1);
-const DOORWAY: [IVec2; 2] = [DOOR, IVec2::new(DOOR.x + 1, DOOR.y)];
-/// The work table, two tiles wide, in the middle of the room.
-const BENCH: IVec2 = IVec2::new(COLUMNS / 2 - 1, ROWS / 2 - 1);
-const BENCH_CELLS: [IVec2; 2] = [BENCH, IVec2::new(BENCH.x + 1, BENCH.y)];
-/// Wider than the floor; its walls do the real holding.
-pub(super) const BOUNDS: (Vec3, Vec3) = (
-    Vec3::new(ORIGIN.x - 0.7, 0.0, ORIGIN.y - 0.7),
-    Vec3::new(
-        ORIGIN.x + COLUMNS as f32 + 0.7,
-        0.0,
-        ORIGIN.y + ROWS as f32 + 0.7,
-    ),
-);
 /// Most pieces a room holds.
 const ROOM_FOR: usize = 96;
 /// Height of the standing walls, matching the model script.
@@ -64,15 +49,20 @@ impl Item {
         &CATALOG[self.index()]
     }
 
-    fn named(key: &str) -> Option<Self> {
+    pub(super) fn named(key: &str) -> Option<Self> {
         CATALOG
             .iter()
             .position(|entry| entry.key == key)
             .and_then(Self::at)
     }
 
-    fn path(self) -> String {
+    pub(super) fn path(self) -> String {
         format!("farm/{}.glb#Scene0", self.entry().model)
+    }
+
+    /// Whether it is a nursery table, which only a greenhouse has room for.
+    pub(super) fn is_nursery_table(self) -> bool {
+        self.entry().key == "nursery-table"
     }
 
     /// How many tiles across and back its footprint is, once turned.
@@ -106,28 +96,33 @@ impl TryFrom<String> for Item {
 pub(super) struct Piece {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) caption: Option<super::signs::Caption>,
-    item: Item,
+    pub(super) item: Item,
     x: i32,
     z: i32,
     turn: u8,
 }
 
-fn middle(cell: IVec2) -> Vec2 {
-    ORIGIN + Vec2::new(cell.x as f32 + 0.5, cell.y as f32 + 0.5) * TILE
+/// Where a room stands and what shape it has: the farmhouse workshop, or one of the
+/// greenhouses, each built far to the west of the farm on its own plot.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Layout {
+    pub(super) origin: Vec2,
+    pub(super) columns: i32,
+    pub(super) rows: i32,
+    /// A greenhouse: glass walls, no work table, and a nursery to tend.
+    pub(super) glass: bool,
+    /// How many nursery tables the room has space for.
+    pub(super) tables: usize,
 }
 
-fn cell_of(at: Vec2) -> IVec2 {
-    let local = (at - ORIGIN) / TILE;
-    IVec2::new(local.x.floor() as i32, local.y.floor() as i32)
-}
-
-fn floor(cell: IVec2) -> bool {
-    (0..COLUMNS).contains(&cell.x) && (0..ROWS).contains(&cell.y)
-}
-
-fn doorway(cell: IVec2) -> bool {
-    DOORWAY.contains(&cell)
-}
+/// The farmhouse workshop.
+pub(super) const FARM: Layout = Layout {
+    origin: ORIGIN,
+    columns: COLUMNS,
+    rows: ROWS,
+    glass: false,
+    tables: 0,
+};
 
 /// The heading of a piece turned `turn` quarters, as a model turns about the up axis.
 fn facing(turn: u8) -> Quat {
@@ -138,83 +133,162 @@ fn facing(turn: u8) -> Quat {
 const NORTH: u8 = 0;
 const WEST: u8 = 3;
 
-/// Every tall wall segment: its hex-like cell along the wall, and its side.
-/// Walked in the same order as `scripts/model-interior.py`.
-fn panels() -> impl Iterator<Item = (IVec2, u8)> {
-    (0..COLUMNS)
-        .map(|x| (IVec2::new(x, 0), NORTH))
-        .chain((0..ROWS).map(|z| (IVec2::new(0, z), WEST)))
-}
-
-/// Whether the model script puts a window in this segment. Panels without one take a
-/// hanging.
-fn window(cell: IVec2, side: u8) -> bool {
-    match side {
-        NORTH => cell.x.rem_euclid(4) == 1,
-        WEST => cell.y.rem_euclid(3) == 1,
-        _ => false,
+impl Layout {
+    /// The room of the `index`th greenhouse, as many tiles across and back as it is squares.
+    pub(super) fn greenhouse(index: usize, size: IVec2, tables: usize) -> Self {
+        Self {
+            tables,
+            origin: Vec2::new(-340.0 - 20.0 * index as f32, 0.0),
+            columns: size.x,
+            rows: size.y,
+            glass: true,
+        }
     }
-}
 
-fn hanging_spot(cell: IVec2, side: u8) -> bool {
-    panels().any(|(panel, panel_side)| panel == cell && panel_side == side && !window(cell, side))
-}
-
-/// The middle of the face of a wall segment, and the way into the room from it.
-fn wall_face(cell: IVec2, side: u8) -> (Vec2, Vec2) {
-    match side {
-        WEST => (
-            Vec2::new(ORIGIN.x + 0.05, middle(cell).y),
-            Vec2::new(1.0, 0.0),
-        ),
-        _ => (
-            Vec2::new(middle(cell).x, ORIGIN.y + 0.05),
-            Vec2::new(0.0, 1.0),
-        ),
+    /// The doorway is two tiles in the middle of the south wall.
+    fn door(self) -> IVec2 {
+        IVec2::new(self.columns / 2 - 1, self.rows - 1)
     }
-}
 
-/// The floor tile `ray` comes down on.
-fn floor_cell(ray: Ray3d) -> Option<IVec2> {
-    let far = ray.intersect_plane(Vec3::ZERO, InfinitePlane3d::new(Vec3::Y))?;
-    Some(cell_of(horizontal(ray.get_point(far)))).filter(|cell| floor(*cell))
-}
+    fn doorway(self, cell: IVec2) -> bool {
+        let door = self.door();
+        cell == door || cell == door + IVec2::X
+    }
 
-/// The tall wall segment `ray` strikes, nearest first.
-fn wall_under(ray: Ray3d) -> Option<(IVec2, u8)> {
-    panels()
-        .filter_map(|(cell, side)| {
-            let (centre, inward) = wall_face(cell, side);
-            let (inward, centre) = (
-                Vec3::new(inward.x, 0.0, inward.y),
-                Vec3::new(centre.x, 0.0, centre.y),
-            );
-            let far = ray.intersect_plane(centre, InfinitePlane3d::new(inward))?;
-            let hit = ray.get_point(far) - centre;
-            let along = if side == WEST { hit.z } else { hit.x };
-            (ray.direction.dot(inward) < 0.0
-                && (0.0..=WALL).contains(&hit.y)
-                && along.abs() <= TILE / 2.0)
-                .then_some((far, cell, side))
-        })
-        .min_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, cell, side)| (cell, side))
-}
+    /// The first tile of the work table, two wide, in the middle of the workshop.
+    fn bench(self) -> Option<IVec2> {
+        (!self.glass).then(|| IVec2::new(self.columns / 2 - 1, self.rows / 2 - 1))
+    }
 
-/// The nearest tall wall to a floor tile, for a tap on the floor beside one.
-fn wall_near(cell: IVec2) -> Option<(IVec2, u8)> {
-    let north = (IVec2::new(cell.x.clamp(0, COLUMNS - 1), 0), NORTH, cell.y);
-    let west = (IVec2::new(0, cell.y.clamp(0, ROWS - 1)), WEST, cell.x);
-    let (best, distance) = if north.2 <= west.2 {
-        (north, north.2)
-    } else {
-        (west, west.2)
-    };
-    (distance <= 3).then_some((best.0, best.1))
+    fn on_bench(self, cell: IVec2) -> bool {
+        self.bench()
+            .is_some_and(|bench| cell == bench || cell == bench + IVec2::X)
+    }
+
+    /// The middle of the work table.
+    fn bench_site(self) -> Vec2 {
+        let bench = self.bench().unwrap_or_default();
+        self.origin + Vec2::new(bench.x as f32 + 1.0, bench.y as f32 + 0.5) * TILE
+    }
+
+    /// The middle of the room, for the camera and its light.
+    pub(super) fn centre(self) -> Vec2 {
+        self.origin + Vec2::new(self.columns as f32, self.rows as f32) * TILE / 2.0
+    }
+
+    /// Wider than the floor; its walls do the real holding.
+    pub(super) fn bounds(self) -> (Vec3, Vec3) {
+        (
+            Vec3::new(self.origin.x - 0.7, 0.0, self.origin.y - 0.7),
+            Vec3::new(
+                self.origin.x + self.columns as f32 + 0.7,
+                0.0,
+                self.origin.y + self.rows as f32 + 0.7,
+            ),
+        )
+    }
+
+    /// Where a farmer stands who has just come in: inside the door.
+    pub(super) fn entry(self) -> Vec2 {
+        self.middle(self.door()) + Vec2::X * (TILE / 2.0)
+    }
+
+    pub(super) fn middle(self, cell: IVec2) -> Vec2 {
+        self.origin + Vec2::new(cell.x as f32 + 0.5, cell.y as f32 + 0.5) * TILE
+    }
+
+    pub(super) fn cell_of(self, at: Vec2) -> IVec2 {
+        let local = (at - self.origin) / TILE;
+        IVec2::new(local.x.floor() as i32, local.y.floor() as i32)
+    }
+
+    pub(super) fn floor(self, cell: IVec2) -> bool {
+        (0..self.columns).contains(&cell.x) && (0..self.rows).contains(&cell.y)
+    }
+
+    /// Every tall wall segment: its cell along the wall, and its side.
+    /// Walked in the same order as `scripts/model-interior.py`.
+    fn panels(self) -> impl Iterator<Item = (IVec2, u8)> {
+        (0..self.columns)
+            .map(|x| (IVec2::new(x, 0), NORTH))
+            .chain((0..self.rows).map(|z| (IVec2::new(0, z), WEST)))
+    }
+
+    /// Whether the model script puts a window in this segment. Panels without one take a
+    /// hanging; a greenhouse's glass takes them all.
+    fn window(self, cell: IVec2, side: u8) -> bool {
+        if self.glass {
+            return false;
+        }
+        match side {
+            NORTH => cell.x.rem_euclid(4) == 1,
+            WEST => cell.y.rem_euclid(3) == 1,
+            _ => false,
+        }
+    }
+
+    fn hanging_spot(self, cell: IVec2, side: u8) -> bool {
+        self.panels()
+            .any(|(panel, panel_side)| panel == cell && panel_side == side && !self.window(cell, side))
+    }
+
+    /// The middle of the face of a wall segment, and the way into the room from it.
+    fn wall_face(self, cell: IVec2, side: u8) -> (Vec2, Vec2) {
+        match side {
+            WEST => (
+                Vec2::new(self.origin.x + 0.05, self.middle(cell).y),
+                Vec2::new(1.0, 0.0),
+            ),
+            _ => (
+                Vec2::new(self.middle(cell).x, self.origin.y + 0.05),
+                Vec2::new(0.0, 1.0),
+            ),
+        }
+    }
+
+    /// The floor tile `ray` comes down on.
+    fn floor_cell(self, ray: Ray3d) -> Option<IVec2> {
+        let far = ray.intersect_plane(Vec3::ZERO, InfinitePlane3d::new(Vec3::Y))?;
+        Some(self.cell_of(horizontal(ray.get_point(far))))
+            .filter(|cell| self.floor(*cell))
+    }
+
+    /// The tall wall segment `ray` strikes, nearest first.
+    fn wall_under(self, ray: Ray3d) -> Option<(IVec2, u8)> {
+        self.panels()
+            .filter_map(|(cell, side)| {
+                let (centre, inward) = self.wall_face(cell, side);
+                let (inward, centre) = (
+                    Vec3::new(inward.x, 0.0, inward.y),
+                    Vec3::new(centre.x, 0.0, centre.y),
+                );
+                let far = ray.intersect_plane(centre, InfinitePlane3d::new(inward))?;
+                let hit = ray.get_point(far) - centre;
+                let along = if side == WEST { hit.z } else { hit.x };
+                (ray.direction.dot(inward) < 0.0
+                    && (0.0..=WALL).contains(&hit.y)
+                    && along.abs() <= TILE / 2.0)
+                    .then_some((far, cell, side))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, cell, side)| (cell, side))
+    }
+
+    /// The nearest tall wall to a floor tile, for a tap on the floor beside one.
+    fn wall_near(self, cell: IVec2) -> Option<(IVec2, u8)> {
+        let north = (IVec2::new(cell.x.clamp(0, self.columns - 1), 0), NORTH, cell.y);
+        let west = (IVec2::new(0, cell.y.clamp(0, self.rows - 1)), WEST, cell.x);
+        let (best, distance) = if north.2 <= west.2 {
+            (north, north.2)
+        } else {
+            (west, west.2)
+        };
+        (distance <= 3).then_some((best.0, best.1))
+    }
 }
 
 impl Piece {
-    fn new(item: Item, cell: IVec2, turn: u8) -> Self {
+    pub(super) fn new(item: Item, cell: IVec2, turn: u8) -> Self {
         Self {
             caption: None,
             item,
@@ -224,7 +298,7 @@ impl Piece {
         }
     }
 
-    fn cell(self) -> IVec2 {
+    pub(super) fn cell(self) -> IVec2 {
         IVec2::new(self.x, self.z)
     }
 
@@ -237,9 +311,9 @@ impl Piece {
     }
 
     /// The middle of its footprint.
-    fn centre(self) -> Vec2 {
+    pub(super) fn centre(self, room: Layout) -> Vec2 {
         let span = self.span();
-        ORIGIN
+        room.origin
             + Vec2::new(
                 self.x as f32 + span.x as f32 / 2.0,
                 self.z as f32 + span.y as f32 / 2.0,
@@ -315,13 +389,27 @@ impl From<Home> for Vec<Piece> {
     }
 }
 
+/// How a greenhouse keeps its room in a save.
+pub(super) mod loose {
+    use super::{Deserialize, Deserializer, Home, Piece};
+    use serde::{Serialize, Serializer};
+
+    pub(in crate::farm) fn serialize<S: Serializer>(home: &Home, out: S) -> Result<S::Ok, S::Error> {
+        home.pieces().collect::<Vec<_>>().serialize(out)
+    }
+
+    pub(in crate::farm) fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Home, D::Error> {
+        Ok(Home::loose(Vec::<Piece>::deserialize(from)?))
+    }
+}
+
 impl TryFrom<Vec<Piece>> for Home {
     type Error = &'static str;
 
     fn try_from(pieces: Vec<Piece>) -> Result<Self, Self::Error> {
         let mut home = Self::default();
         for piece in pieces {
-            if !home.add(piece) {
+            if !home.add(FARM, piece) {
                 return Err("a piece of furniture does not fit the room");
             }
         }
@@ -330,13 +418,23 @@ impl TryFrom<Vec<Piece>> for Home {
 }
 
 impl Home {
+    /// A room's pieces as saved, with no check against the shape of the room: a greenhouse's
+    /// room is as big as the greenhouse, which only it knows.
+    pub(super) fn loose(pieces: Vec<Piece>) -> Self {
+        let mut home = Self::default();
+        for (slot, piece) in home.0.iter_mut().zip(pieces) {
+            *slot = Some(piece);
+        }
+        home
+    }
+
     pub(super) fn rename(&mut self, piece: Piece, caption: Option<super::signs::Caption>) {
         if let Some(found) = self.0.iter_mut().flatten().find(|p| **p == piece) {
             found.caption = caption;
         }
     }
 
-    fn pieces(&self) -> impl Iterator<Item = Piece> + '_ {
+    pub(super) fn pieces(&self) -> impl Iterator<Item = Piece> + '_ {
         self.0.iter().flatten().copied()
     }
 
@@ -358,28 +456,33 @@ impl Home {
             .find_map(|layer| self.on(cell, layer))
     }
 
-    fn blocked(&self, cell: IVec2) -> bool {
-        BENCH_CELLS.contains(&cell)
+    fn blocked(&self, room: Layout, cell: IVec2) -> bool {
+        room.on_bench(cell)
             || self
                 .pieces()
                 .any(|piece| piece.solid() && piece.cells().any(|c| c == cell))
     }
 
-    fn fits(&self, piece: Piece) -> bool {
+    pub(super) fn fits(&self, room: Layout, piece: Piece) -> bool {
         let layer = piece.layer();
         if piece.turn >= 4 || !self.0.iter().any(Option::is_none) {
+            return false;
+        }
+        if piece.item.is_nursery_table()
+            && self.pieces().filter(|other| other.item.is_nursery_table()).count() >= room.tables
+        {
             return false;
         }
         let cells: Vec<IVec2> = piece.cells().collect();
         if layer == Layer::Wall {
             return cells.iter().all(|cell| {
-                hanging_spot(*cell, piece.turn) && self.hung(*cell, piece.turn).is_none()
+                room.hanging_spot(*cell, piece.turn) && self.hung(*cell, piece.turn).is_none()
             });
         }
         cells.iter().all(|cell| {
-            floor(*cell)
-                && !BENCH_CELLS.contains(cell)
-                && (layer == Layer::Rug || !doorway(*cell))
+            room.floor(*cell)
+                && !room.on_bench(*cell)
+                && (layer == Layer::Rug || !room.doorway(*cell))
                 && self.on(*cell, layer).is_none()
                 && match layer {
                     // Small things go on furniture only where it has a flat top.
@@ -391,8 +494,8 @@ impl Home {
         })
     }
 
-    fn add(&mut self, piece: Piece) -> bool {
-        let fits = self.fits(piece);
+    pub(super) fn add(&mut self, room: Layout, piece: Piece) -> bool {
+        let fits = self.fits(room, piece);
         if fits && let Some(slot) = self.0.iter_mut().find(|slot| slot.is_none()) {
             *slot = Some(piece);
         }
@@ -406,10 +509,10 @@ impl Home {
     }
 
     /// Where the model of `piece` goes, given what else is in the room.
-    fn placed(&self, piece: Piece) -> Transform {
+    pub(super) fn placed(&self, room: Layout, piece: Piece) -> Transform {
         let entry = piece.item.entry();
         let transform = if entry.layer == Layer::Wall {
-            let (spot, inward) = wall_face(piece.cell(), piece.turn);
+            let (spot, inward) = room.wall_face(piece.cell(), piece.turn);
             let inward = Vec2::new(inward.x, inward.y);
             let at = spot + inward * 0.02;
             let turn = if piece.turn == WEST {
@@ -419,7 +522,7 @@ impl Home {
             };
             Transform::from_xyz(at.x, entry.lift, at.y).with_rotation(Quat::from_rotation_y(turn))
         } else {
-            let mut spot = Vec3::new(piece.centre().x, 0.0, piece.centre().y);
+            let mut spot = Vec3::new(piece.centre(room).x, 0.0, piece.centre(room).y);
             if entry.layer == Layer::Rug {
                 // A hair up, so it never fights the floor.
                 spot.y = 0.002;
@@ -428,7 +531,7 @@ impl Home {
                 && let Some(under) = self.on(piece.cell(), Layer::Stand)
                 && let Some((height, back)) = under.surface()
             {
-                let centre = under.centre();
+                let centre = under.centre(room);
                 spot = Vec3::new(centre.x, 0.0, centre.y)
                     + facing(under.turn) * Vec3::Z * back
                     + Vec3::Y * height;
@@ -439,14 +542,14 @@ impl Home {
     }
 
     /// The hex of furniture whose top `ray` strikes, among those `wanted`.
-    fn top_under(&self, ray: Ray3d, wanted: impl Fn(IVec2) -> bool) -> Option<IVec2> {
+    fn top_under(&self, room: Layout, ray: Ray3d, wanted: impl Fn(IVec2) -> bool) -> Option<IVec2> {
         self.pieces()
             .filter_map(|piece| Some((piece, piece.surface()?)))
             .find_map(|(piece, (height, back))| {
                 let far = ray.intersect_plane(Vec3::Y * height, InfinitePlane3d::new(Vec3::Y))?;
                 let hit = horizontal(ray.get_point(far));
                 let offset = facing(piece.turn) * Vec3::Z * back;
-                let centre = piece.centre() + Vec2::new(offset.x, offset.z);
+                let centre = piece.centre(room) + Vec2::new(offset.x, offset.z);
                 let local = facing(piece.turn).inverse()
                     * Vec3::new(hit.x - centre.x, 0.0, hit.y - centre.y);
                 let span = piece.span();
@@ -457,20 +560,22 @@ impl Home {
     }
 
     /// Where `item` would go for a pointer along `ray`: a cell and, on a wall, its side.
-    fn aim(&self, ray: Ray3d, item: Item) -> Option<(IVec2, u8)> {
+    fn aim(&self, room: Layout, ray: Ray3d, item: Item) -> Option<(IVec2, u8)> {
         match item.entry().layer {
             // Pointing at the wall itself, or at the floor beside it.
-            Layer::Wall => wall_under(ray).or_else(|| wall_near(floor_cell(ray)?)),
+            Layer::Wall => room
+                .wall_under(ray)
+                .or_else(|| room.wall_near(room.floor_cell(ray)?)),
             Layer::Top => self
-                .top_under(ray, |_| true)
-                .or_else(|| floor_cell(ray))
+                .top_under(room, ray, |_| true)
+                .or_else(|| room.floor_cell(ray))
                 .map(|cell| (cell, 0)),
-            _ => floor_cell(ray).map(|cell| {
+            _ => room.floor_cell(ray).map(|cell| {
                 let span = item.span(0);
                 (
                     IVec2::new(
-                        cell.x.clamp(0, COLUMNS - span.x),
-                        cell.y.clamp(0, ROWS - span.y),
+                        cell.x.clamp(0, room.columns - span.x),
+                        cell.y.clamp(0, room.rows - span.y),
                     ),
                     0,
                 )
@@ -479,15 +584,16 @@ impl Home {
     }
 
     /// The piece a pointer along `ray` is on.
-    fn under(&self, ray: Ray3d) -> Option<Piece> {
-        wall_under(ray)
+    fn under(&self, room: Layout, ray: Ray3d) -> Option<Piece> {
+        room.wall_under(ray)
             .filter(|(cell, side)| self.hung(*cell, *side).is_some())
             .and_then(|(cell, side)| self.hung(cell, side))
             .or_else(|| {
-                let cell = self.top_under(ray, |cell| self.on(cell, Layer::Top).is_some())?;
+                let cell =
+                    self.top_under(room, ray, |cell| self.on(cell, Layer::Top).is_some())?;
                 self.on(cell, Layer::Top)
             })
-            .or_else(|| self.at(floor_cell(ray)?))
+            .or_else(|| self.at(room.floor_cell(ray)?))
     }
 }
 
@@ -512,17 +618,70 @@ impl Held {
     }
 }
 
+/// Which room the farmer is in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Room {
+    #[default]
+    Farmhouse,
+    /// The `n`th greenhouse of [`Houses`](super::house::Houses).
+    Greenhouse(usize),
+}
+
 /// The session's own part of being indoors; none of it is saved.
 #[derive(Clone, Copy, Default)]
 pub(super) struct Indoors {
     /// Where the farmer stood outside.
     anchor: Option<Transform>,
+    pub(super) room: Room,
     /// Whether the catalogue is open over the work table.
     pub(super) workshop: bool,
     held: Option<Held>,
 }
 
 impl Farm {
+    /// The shape of the room the farmer is in, or the farmhouse's when outdoors.
+    pub(super) fn layout(&self) -> Layout {
+        match self.indoors.room {
+            Room::Farmhouse => FARM,
+            Room::Greenhouse(index) => self
+                .houses
+                .glasshouse(index)
+                .map_or(FARM, |glasshouse| glasshouse.layout(index)),
+        }
+    }
+
+    /// Which greenhouse the farmer is in; the farmhouse counts as none.
+    fn indoors_room_index(&self) -> usize {
+        match self.indoors.room {
+            Room::Greenhouse(index) => index,
+            Room::Farmhouse => 0,
+        }
+    }
+
+    /// What stands in the room the farmer is in.
+    pub(super) fn room_home(&self) -> &Home {
+        match self.indoors.room {
+            Room::Farmhouse => &self.home,
+            Room::Greenhouse(index) => self
+                .houses
+                .glasshouse(index)
+                .map_or(&self.home, |glasshouse| &glasshouse.home),
+        }
+    }
+
+    pub(super) fn room_home_mut(&mut self) -> &mut Home {
+        match self.indoors.room {
+            Room::Greenhouse(index) if self.houses.glasshouse(index).is_some() => {
+                &mut self
+                    .houses
+                    .glasshouse_mut(index)
+                    .expect("checked just above")
+                    .home
+            }
+            _ => &mut self.home,
+        }
+    }
+
     /// The height of the room's floor where the farmer came in.
     pub(crate) fn indoor_floor(&self) -> Option<f32> {
         self.indoors.anchor.map(|anchor| anchor.translation.y)
@@ -543,8 +702,7 @@ impl Farm {
 
     /// The middle of the room, for the camera.
     pub(crate) fn room(&self) -> Option<Vec2> {
-        self.is_indoors()
-            .then(|| ORIGIN + Vec2::new(COLUMNS as f32, ROWS as f32) * TILE / 2.0)
+        self.is_indoors().then(|| self.layout().centre())
     }
 
     /// Changes whenever the page has something new to show indoors.
@@ -569,30 +727,54 @@ impl Farm {
     /// Whether the door beside the farmer can be used.
     pub(super) fn at_door(&self, position: Vec2) -> bool {
         if self.is_indoors() {
-            position.distance(middle(DOOR) + Vec2::X * (TILE / 2.0)) < AT_DOOR
+            position.distance(self.layout().entry()) < AT_DOOR
         } else {
-            !self.sailing && position.distance(house_at()) < AT_DOOR
+            !self.sailing
+                && (position.distance(house_at()) < AT_DOOR
+                    || self.houses.glass_door_near(position).is_some())
         }
+    }
+
+    /// Whether the farmer stands outside at the farmhouse door.
+    pub(super) fn at_home_door(&self, position: Vec2) -> bool {
+        !self.is_indoors() && !self.sailing && position.distance(house_at()) < AT_DOOR
     }
 
     /// Whether the work table is within reach.
     pub(super) fn at_bench(&self, position: Vec2) -> bool {
-        self.is_indoors() && position.distance(bench_site()) < AT_BENCH
+        let room = self.layout();
+        self.is_indoors() && (room.glass || position.distance(room.bench_site()) < AT_BENCH)
     }
 
     /// The home as it should be saved: a piece being moved still counts where it was.
     pub(super) fn kept_home(&self) -> Home {
         let mut home = self.home;
-        if let Some(piece) = self.indoors.held.and_then(|held| held.from) {
-            home.add(piece);
+        if let Some(piece) = self.indoors.held.and_then(|held| held.from)
+            && self.indoors.room == Room::Farmhouse
+        {
+            home.add(FARM, piece);
         }
         home
     }
 
+    /// The buildings as they should be saved: a greenhouse piece being moved counts where it was.
+    pub(super) fn kept_houses(&self) -> super::house::Houses {
+        let mut houses = self.houses.clone();
+        if let (Room::Greenhouse(index), Some(piece)) = (
+            self.indoors.room,
+            self.indoors.held.and_then(|held| held.from),
+        ) && let Some(glasshouse) = houses.glasshouse_mut(index)
+        {
+            glasshouse.home.add(self.layout(), piece);
+        }
+        houses
+    }
+
     /// Goes in or out through the door, returning whether the farmer moved.
     pub(super) fn pass_door(&mut self, farmer: &mut Transform) -> bool {
-        if !self.at_door(horizontal(farmer.translation)) {
-            self.message = "Walk to the farmhouse door.";
+        let here = horizontal(farmer.translation);
+        if !self.at_door(here) {
+            self.message = "Walk to a door.";
             return false;
         }
         self.halt();
@@ -605,11 +787,21 @@ impl Farm {
             // The workshop is indoors: put away anything being arranged outside.
             self.cancel_yard();
             self.yard_mode = false;
+            // The farmhouse door wins where the two are close.
+            self.indoors.room = match self.houses.glass_door_near(here) {
+                Some(index) if here.distance(house_at()) >= AT_DOOR => Room::Greenhouse(index),
+                _ => Room::Farmhouse,
+            };
             self.indoors.anchor = Some(*farmer);
-            let door = middle(DOOR) + Vec2::X * (TILE / 2.0);
+            let room = self.layout();
+            let door = room.entry();
             *farmer = Transform::from_xyz(door.x, farmer.translation.y, door.y)
                 .looking_to(Vec3::NEG_Z, Vec3::Y);
-            self.message = "Stand at the work table to decorate.";
+            self.message = if room.glass {
+                "F at a table to sow. L to decorate."
+            } else {
+                "Stand at the work table to decorate."
+            };
         }
         true
     }
@@ -637,7 +829,8 @@ impl Farm {
     /// Lets go of what is in hand, setting a moved piece back where it was.
     pub(super) fn cancel(&mut self) {
         if let Some(piece) = self.indoors.held.take().and_then(|held| held.from) {
-            self.home.add(piece);
+            let room = self.layout();
+            self.room_home_mut().add(room, piece);
         }
     }
 
@@ -694,8 +887,9 @@ impl Farm {
     /// Whether what is in hand could go down at `aim` with the farmer at `farmer`.
     fn can_set(&self, aim: (IVec2, u8), farmer: Vec2) -> Option<bool> {
         let piece = self.indoors.held?.piece(aim);
-        let underfoot = piece.solid() && piece.cells().any(|c| c == cell_of(farmer));
-        Some(!underfoot && self.home.fits(piece))
+        let room = self.layout();
+        let underfoot = piece.solid() && piece.cells().any(|c| c == room.cell_of(farmer));
+        Some(!underfoot && self.room_home().fits(room, piece))
     }
 
     fn set_down(&mut self, aim: (IVec2, u8), farmer: Vec2) {
@@ -703,7 +897,8 @@ impl Farm {
             return;
         };
         if self.can_set(aim, farmer) == Some(true) {
-            self.home.add(held.piece(aim));
+            let room = self.layout();
+            self.room_home_mut().add(room, held.piece(aim));
             self.indoors.held = None;
             self.message = "";
         } else {
@@ -712,7 +907,7 @@ impl Farm {
     }
 
     fn pick_up(&mut self, piece: Piece, tapped: bool) {
-        self.home.remove(piece);
+        self.room_home_mut().remove(piece);
         let hung = piece.layer() == Layer::Wall;
         self.indoors.held = Some(Held {
             item: piece.item,
@@ -727,7 +922,7 @@ impl Farm {
     /// already shown where it would go, sets down at once.
     fn point_at(&mut self, ray: Ray3d, tapped: bool, farmer: Vec2) {
         if let Some(held) = self.indoors.held {
-            let Some(aim) = self.home.aim(ray, held.item) else {
+            let Some(aim) = self.room_home().aim(self.layout(), ray, held.item) else {
                 return;
             };
             if tapped {
@@ -738,7 +933,7 @@ impl Farm {
             } else {
                 self.set_down(aim, farmer);
             }
-        } else if let Some(piece) = self.home.under(ray) {
+        } else if let Some(piece) = self.room_home().under(self.layout(), ray) {
             self.pick_up(piece, tapped);
         }
     }
@@ -750,7 +945,8 @@ impl Farm {
     }
 
     fn walkable_floor(&self, cell: IVec2) -> bool {
-        floor(cell) && !self.home.blocked(cell)
+        let room = self.layout();
+        room.floor(cell) && !self.room_home().blocked(room, cell)
     }
 
     /// Keeps the farmer on the floor and out of the furniture, sliding along either.
@@ -760,27 +956,28 @@ impl Farm {
         slides.sort_by(|a, b| b.length_squared().total_cmp(&a.length_squared()));
         std::iter::once(to)
             .chain(slides.map(|slide| Vec3::new(from.x + slide.x, to.y, from.z + slide.y)))
-            .find(|at| self.walkable_floor(cell_of(horizontal(*at))))
+            .find(|at| self.walkable_floor(self.layout().cell_of(horizontal(*at))))
             .unwrap_or(from)
     }
 
     /// The way across the floor to the tile under `to`.
     pub(super) fn floor_path(&self, from: Vec2, to: Vec2) -> Option<Vec<Vec2>> {
-        self.floor_route(from, cell_of(to))
+        self.floor_route(from, self.layout().cell_of(to))
     }
 
     /// Tile by tile across the floor to `to`, the next waypoint last.
     fn floor_route(&self, from: Vec2, to: IVec2) -> Option<Vec<Vec2>> {
-        let start = cell_of(from);
+        let room = self.layout();
+        let start = room.cell_of(from);
         if !self.walkable_floor(to) {
             return None;
         }
-        let end = middle(to);
+        let end = room.middle(to);
         // A clear straight run along a row or column needs no waypoints.
         if start != to && ((from.x - end.x).abs() < 0.001 || (from.y - end.y).abs() < 0.001) {
             let steps = (from.distance(end) / 0.2).ceil().max(1.0) as u32;
             if (0..=steps).all(|step| {
-                self.walkable_floor(cell_of(from.lerp(end, step as f32 / steps as f32)))
+                self.walkable_floor(room.cell_of(from.lerp(end, step as f32 / steps as f32)))
             }) {
                 return Some(vec![end]);
             }
@@ -804,15 +1001,19 @@ impl Farm {
         let mut path = Vec::new();
         let mut cell = to;
         while cell != start {
-            path.push(middle(cell));
+            path.push(room.middle(cell));
             cell = came.iter().find(|(seen, _)| *seen == cell)?.1;
         }
         Some(path)
     }
 
     /// Whether the pointer is on the work table itself.
-    fn on_bench(ray: Ray3d) -> bool {
-        let site = bench_site();
+    pub(super) fn on_workbench(&self, ray: Ray3d) -> bool {
+        let room = self.layout();
+        if room.glass {
+            return false;
+        }
+        let site = room.bench_site();
         let low = Vec3::new(site.x - TILE, 0.0, site.y - TILE / 2.0);
         let high = Vec3::new(site.x + TILE, 1.05, site.y + TILE / 2.0);
         let inverse = ray.direction.as_vec3().recip();
@@ -834,7 +1035,9 @@ impl Farm {
         let at = horizontal(farmer.translation);
         match command {
             Some(Command::Forage) => {
-                if self.pass_door(farmer) {
+                if self.table_near(at).is_some() {
+                    self.tend_table(at);
+                } else if self.pass_door(farmer) {
                     player.stop();
                 }
             }
@@ -876,22 +1079,17 @@ impl Farm {
             }
             return;
         }
-        if Self::on_bench(ray) {
+        if self.on_workbench(ray) {
             self.toggle_workshop(at);
             return;
         }
-        if let Some(cell) = floor_cell(ray)
+        if let Some(cell) = self.layout().floor_cell(ray)
             && let Some(path) = self.floor_route(at, cell)
         {
             self.path = path;
             self.message = "";
         }
     }
-}
-
-/// The middle of the work table.
-fn bench_site() -> Vec2 {
-    ORIGIN + Vec2::new(BENCH.x as f32 + 1.0, BENCH.y as f32 + 0.5) * TILE
 }
 
 fn horizontal(position: Vec3) -> Vec2 {
@@ -974,6 +1172,10 @@ pub(crate) struct Furnishing;
 #[derive(Component)]
 pub(crate) struct Workbench;
 
+/// The walls and lights of the greenhouse room the farmer is in.
+#[derive(Component)]
+pub(crate) struct GlassRoom;
+
 /// The room's floor or walls in the chosen finish.
 #[derive(Component)]
 pub(crate) struct Surfacing;
@@ -987,8 +1189,10 @@ pub(crate) struct Ghost(Option<(bool, u8)>);
 pub(crate) struct Shown {
     room: bool,
     bench: bool,
+    /// The greenhouse room standing, and the plot it is on.
+    glass: Option<(Layout, usize)>,
     finish: Option<[u8; 2]>,
-    home: Option<Home>,
+    home: Option<(Room, Home)>,
     held: Option<(Item, u8)>,
 }
 
@@ -1006,6 +1210,7 @@ pub(crate) fn furnish(
     furniture: Query<Entity, With<Furnishing>>,
     surfaces: Query<Entity, With<Surfacing>>,
     benches: Query<(), With<Workbench>>,
+    glass_rooms: Query<Entity, With<GlassRoom>>,
     mut ghosts: Query<(Entity, &Ghost, &mut Transform, &mut Visibility)>,
     mut shown: Local<Shown>,
 ) {
@@ -1013,10 +1218,39 @@ pub(crate) fn furnish(
         visual::scene(commands, &assets, path, at, None)
     };
     let room = Transform::from_xyz(ORIGIN.x, 0.0, ORIGIN.y);
+    let (active, layout) = (farm.indoors.room, farm.layout());
+    let glass = matches!(active, Room::Greenhouse(_)).then_some((layout, farm.indoors_room_index()));
+    if shown.glass != glass {
+        shown.glass = glass;
+        for entity in &glass_rooms {
+            commands.entity(entity).despawn();
+        }
+        if let Some((layout, _)) = glass {
+            let (columns, rows) = (layout.columns, layout.rows);
+            let at = Transform::from_xyz(layout.origin.x, 0.0, layout.origin.y);
+            let entity = model(
+                &mut commands,
+                format!("farm/home/greenhouse-{columns}x{rows}.glb#Scene0"),
+                at,
+            );
+            commands.entity(entity).insert(GlassRoom);
+            let centre = layout.centre();
+            commands.spawn((
+                GlassRoom,
+                PointLight {
+                    color: Color::srgb(1.0, 0.86, 0.6),
+                    intensity: 90_000.0,
+                    range: 14.0,
+                    ..default()
+                },
+                Transform::from_xyz(centre.x, 3.0, centre.y),
+            ));
+        }
+    }
     if !shown.room {
         shown.room = true;
         model(&mut commands, "farm/home/room.glb#Scene0".into(), room);
-        let centre = bench_site();
+        let centre = FARM.bench_site();
         commands.spawn((
             PointLight {
                 color: Color::srgb(1.0, 0.8, 0.55),
@@ -1029,7 +1263,7 @@ pub(crate) fn furnish(
     }
     if !shown.bench && benches.is_empty() {
         shown.bench = true;
-        let site = bench_site();
+        let site = FARM.bench_site();
         let entity = model(
             &mut commands,
             "farm/home/craft-table.glb#Scene0".into(),
@@ -1057,14 +1291,22 @@ pub(crate) fn furnish(
             commands.entity(entity).insert(Surfacing);
         }
     }
-    if shown.home != Some(farm.home) {
-        let before: Option<Vec<_>> = shown.home.map(|home| home.pieces().collect());
-        shown.home = Some(farm.home);
+    if shown.home != Some((active, *farm.room_home())) {
+        // Walking into another room puts its furniture up at once, not piece by piece.
+        let before: Option<Vec<_>> = shown
+            .home
+            .filter(|(was, _)| *was == active)
+            .map(|(_, home)| home.pieces().collect());
+        shown.home = Some((active, *farm.room_home()));
         for entity in &furniture {
             commands.entity(entity).despawn();
         }
-        for piece in farm.home.pieces() {
-            let entity = model(&mut commands, piece.item.path(), farm.home.placed(piece));
+        for piece in farm.room_home().pieces() {
+            let entity = model(
+                &mut commands,
+                piece.item.path(),
+                farm.room_home().placed(layout, piece),
+            );
             commands.entity(entity).insert(Furnishing);
             if before
                 .as_ref()
@@ -1074,7 +1316,7 @@ pub(crate) fn furnish(
                 let under = (0..span.x * span.y)
                     .filter(|_| !hung)
                     .map(|step| {
-                        let at = ORIGIN
+                        let at = layout.origin
                             + Vec2::new(
                                 piece.x as f32 + (step % span.x) as f32 + 0.5,
                                 piece.z as f32 + (step / span.x) as f32 + 0.5,
@@ -1148,7 +1390,7 @@ pub(crate) fn furnish(
     let aim = held.aim.or_else(|| {
         let (camera, at) = cameras.single().ok()?;
         let ray = pointer::ray(windows.single().ok()?, camera, at, None)?;
-        farm.home.aim(ray, held.item)
+        farm.room_home().aim(layout, ray, held.item)
     });
     let fits = aim
         .zip(players.single().ok())
@@ -1160,12 +1402,12 @@ pub(crate) fn furnish(
         };
         let piece = held.piece(aim);
         transform.set_if_neq(match ghost.0 {
-            None => farm.home.placed(piece),
+            None => farm.room_home().placed(layout, piece),
             Some((_, step)) => {
                 let span = piece.span();
                 let column = i32::from(step) % span.x;
                 let row = i32::from(step) / span.x;
-                let at = ORIGIN
+                let at = layout.origin
                     + Vec2::new(
                         piece.x as f32 + column as f32 + 0.5,
                         piece.z as f32 + row as f32 + 0.5,
@@ -1187,6 +1429,29 @@ pub(crate) fn furnish(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const DOOR: IVec2 = IVec2::new(COLUMNS / 2 - 1, ROWS - 1);
+    const BENCH: IVec2 = IVec2::new(COLUMNS / 2 - 1, ROWS / 2 - 1);
+
+    fn middle(cell: IVec2) -> Vec2 {
+        FARM.middle(cell)
+    }
+
+    fn cell_of(at: Vec2) -> IVec2 {
+        FARM.cell_of(at)
+    }
+
+    fn panels() -> impl Iterator<Item = (IVec2, u8)> {
+        FARM.panels()
+    }
+
+    fn window(cell: IVec2, side: u8) -> bool {
+        FARM.window(cell, side)
+    }
+
+    fn wall_face(cell: IVec2, side: u8) -> (Vec2, Vec2) {
+        FARM.wall_face(cell, side)
+    }
 
     fn inside() -> (Farm, Transform) {
         let mut farm = Farm::default();
@@ -1293,7 +1558,7 @@ mod tests {
         let (mut farm, farmer) = inside();
         let at = horizontal(farmer.translation);
         let bed = IVec2::new(0, 0);
-        farm.home.add(Piece::new(item("lamp"), IVec2::new(2, 2), 0));
+        farm.home.add(FARM, Piece::new(item("lamp"), IVec2::new(2, 2), 0));
         farm.indoors.workshop = true;
         farm.point_at(down_on(IVec2::new(2, 2)), false, at);
         assert_eq!(top_of(&farm, IVec2::new(2, 2)), None);
@@ -1312,14 +1577,14 @@ mod tests {
         let bed = Piece::new(item("bed"), IVec2::new(4, 3), 0);
         assert_eq!(bed.span(), IVec2::new(2, 2));
         assert_eq!(bed.cells().count(), 4);
-        assert!(home.add(bed));
+        assert!(home.add(FARM, bed));
         let table = Piece::new(item("table"), IVec2::new(4, 6), 1);
         assert_eq!(table.span(), IVec2::new(1, 2));
-        assert!(home.add(table));
+        assert!(home.add(FARM, table));
         // A tile the turned table no longer covers can take a chair.
-        assert!(home.add(Piece::new(item("chair"), IVec2::new(5, 6), 0)));
-        assert!(!home.add(Piece::new(item("chair"), IVec2::new(5, 6), 0)));
-        assert!(!home.add(Piece::new(item("bed"), IVec2::new(4, 3), 0)));
+        assert!(home.add(FARM, Piece::new(item("chair"), IVec2::new(5, 6), 0)));
+        assert!(!home.add(FARM, Piece::new(item("chair"), IVec2::new(5, 6), 0)));
+        assert!(!home.add(FARM, Piece::new(item("bed"), IVec2::new(4, 3), 0)));
     }
 
     #[test]
@@ -1328,12 +1593,12 @@ mod tests {
         let at = horizontal(farmer.translation);
         farm.indoors.workshop = true;
         let table = IVec2::new(2, 2);
-        farm.home.add(Piece::new(item("table"), table, 0));
+        farm.home.add(FARM, Piece::new(item("table"), table, 0));
         farm.pick(item("lantern"));
         let top = middle(table);
         farm.point_at(from_camera(Vec3::new(top.x, 0.76, top.y)), false, at);
         let lantern = farm.home.on(table, Layer::Top).unwrap();
-        assert!(farm.home.placed(lantern).translation.y > 0.7);
+        assert!(farm.home.placed(FARM, lantern).translation.y > 0.7);
         farm.pick(item("fern"));
         farm.set_down((IVec2::new(6, 6), 0), at);
         assert_eq!(top_of(&farm, IVec2::new(6, 6)), Some("fern"));
@@ -1364,7 +1629,7 @@ mod tests {
         let (wall, _) = wall_face(west, west_side);
         farm.point_at(from_camera(Vec3::new(wall.x, 1.2, wall.y)), false, at);
         let hung = farm.home.hung(west, west_side).unwrap();
-        let rotation = farm.home.placed(hung).rotation;
+        let rotation = farm.home.placed(FARM, hung).rotation;
         assert!((rotation * Vec3::Z).x > 0.9);
     }
 
@@ -1420,7 +1685,7 @@ mod tests {
         let to = IVec2::new(column, 0);
         assert_eq!(farm.floor_route(from, to), Some(vec![middle(to)]));
         farm.home
-            .add(Piece::new(item("chair"), IVec2::new(column, 4), 0));
+            .add(FARM, Piece::new(item("chair"), IVec2::new(column, 4), 0));
         let detour = farm.floor_route(from, to).unwrap();
         assert!(detour.len() > 1);
         assert!(

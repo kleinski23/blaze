@@ -881,14 +881,17 @@ pub(crate) fn present(
         )
     } else if farm.is_indoors() {
         let hint = match farm.holding() {
-            _ if !farm.decorating() => "F door · L decorate".to_owned(),
+            _ if !farm.decorating() => farm
+                .table_prompt(position)
+                .unwrap_or_else(|| "F door · L decorate".to_owned()),
             Some(item) => format!(
                 "{} in hand · [ ] change · R turn · X put away · Esc cancel",
                 item.entry().name
             ),
             None => "Click a piece to move it · [ ] new · G floor · H walls · L done".to_owned(),
         };
-        format!("Home | {hint} | {}", farm.message)
+        let place = if farm.layout().glass { "Greenhouse" } else { "Home" };
+        format!("{place} | {hint} | {}", farm.message)
     } else if let Some((spot, route)) = &voyage {
         format!(
             "{spot} | {} | {}",
@@ -1198,7 +1201,7 @@ fn update_web(
             } else if farm.arranging_yard() {
                 "Done"
             } else if farm.is_indoors() {
-                "Workshop"
+                if farm.layout().glass { "Decorate" } else { "Workshop" }
             } else {
                 "Arrange"
             },
@@ -1207,7 +1210,9 @@ fn update_web(
         ("seed-name", farm.seed.name()),
         (
             "farm-forage",
-            if farm.wild_near(position).is_some() {
+            if farm.table_near(position).is_some() {
+                farm.table_label(position)
+            } else if farm.wild_near(position).is_some() {
                 "Harvest wild plant"
             } else if let Some(stop) = seed_stop(&farm.sites, position) {
                 if stop == 0 {
@@ -1401,7 +1406,7 @@ fn update_web(
         ("farm-craft", !farm.lab.crafting),
         ("farm-terrace", !at_terrace),
         ("farm-enter", !farm.at_door(position)),
-        ("farm-sleep", farm.is_indoors() || !farm.at_door(position)),
+        ("farm-sleep", !farm.at_home_door(position)),
         (
             "farm-decorate",
             (farm.is_indoors() && !farm.at_bench(position))
