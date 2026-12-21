@@ -772,29 +772,71 @@
 #wild-log li { display: grid; padding: 3px 0; border-top: 1px solid rgb(0 0 0 / .12); }
 #wild-log li span { font-size: .85em; }
 #wild-log li[data-found="false"] { opacity: .6; }
-/* The Fishing tab: level, the species log and achievements. */
-#farm-ui #fishing-page { align-content: start; gap: 8px; padding-bottom: 1em; }
+/* The Fishing tab: level, a catch summary, the species library by rarity and achievements. */
+#farm-ui #fishing-page { align-content: start; gap: 10px; padding-bottom: 1em; }
 .angler-head { display: grid; gap: 4px; justify-items: center; }
-#angler-level { font-size: 1.15em; color: var(--brass); }
+.angler-head strong { font-size: 1.3em; color: var(--brass); }
 #angler-progress { width: 80%; height: .9em; }
-#angler-next { font-size: .8em; }
-#angler-species { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; list-style: none; margin: 0; padding: 0; font-size: .75em; line-height: 1.15; }
-#angler-species li { display: grid; justify-items: center; gap: 2px; padding: 4px 2px; border: 1px solid #c08a4266; border-radius: 6px; background: rgb(0 0 0 / .14); }
+#angler-level { font-size: .85em; }
+#farm-ui .angler-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; text-align: center; }
+.angler-stats div { padding: 4px; border: 1px solid #c08a4266; border-radius: 6px; background: rgb(0 0 0 / .14); }
+.angler-stats .wide { grid-column: span 3; }
+@media (min-width: 511px) { #farm-ui .angler-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); } .angler-stats div { grid-column: span 2; } .angler-stats .wide { grid-column: span 3; } }
+#farm-ui .angler-stats :is(dt, dd) { padding: 0; border: 0; text-align: inherit; }
+.angler-stats dt { font-size: .7em; opacity: .85; }
+.angler-stats dd { font-weight: bold; }
+.angler-stats .wide dd { font-size: .85em; }
+.angler-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .95em; }
+.angler-bar > span { color: var(--brass); }
+:is(.angler-show, .angler-rarity) { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+#farm-ui :is(.angler-show, .angler-rarity) button { min-height: 32px; padding: 0 .6em; font: inherit; font-size: .72em; color: var(--paper); background: var(--wood); border: 1px solid #c08a42; border-radius: 999px; }
+#farm-ui :is(.angler-show, .angler-rarity) button[aria-pressed="true"] { background: linear-gradient(#d79847, #8a4a21); border-color: var(--brass); }
+.angler-rarity span { opacity: .85; }
+#angler-species { display: grid; gap: 8px; }
+#angler-species section { display: grid; gap: 4px; }
+#angler-species h4, #angler-feats h4, #angler-feats summary { display: flex; justify-content: space-between; margin: 0; padding: 2px 4px; font-size: .8em; border-bottom: 1px solid #c08a4266; }
+:is(#angler-species h4, #angler-feats summary) span { color: var(--brass); font-weight: normal; }
+#angler-species [data-rarity="1"] h4 { color: #9cc58a; }
+#angler-species [data-rarity="2"] h4 { color: #8cbbe0; }
+#angler-species [data-rarity="3"] h4 { color: #d39ce0; }
+#angler-species [data-rarity="4"] h4 { color: #f0c860; }
+#angler-species ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; list-style: none; margin: 0; padding: 0; font-size: .75em; line-height: 1.15; }
+#angler-species li { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 4px 2px; border: 1px solid #c08a4266; border-radius: 6px; background: rgb(0 0 0 / .14); }
 #angler-species img { width: 48px; height: 48px; object-fit: contain; }
 #angler-species b { overflow-wrap: anywhere; }
-#angler-species span { font-size: .9em; color: var(--brass); }
+#angler-species li span { font-size: .9em; color: var(--brass); }
+#angler-species li small { font-size: .8em; opacity: .75; }
 #angler-species li[data-caught="false"] img { filter: brightness(0); opacity: .35; }
-#angler-species li[data-caught="false"] :is(b, span) { opacity: .6; }
-#angler-species li[data-rarity="2"] { border-color: #6fa0c8aa; }
-#angler-species li[data-rarity="3"] { border-color: #b27ac0aa; }
-#angler-species li[data-rarity="4"] { border-color: #e5b341; box-shadow: inset 0 0 0 1px #e5b34166; }
-#angler-feats { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: .8em; text-align: left; }
-#angler-feats li { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 4px 0; border-top: 1px solid #c08a4266; }
-#angler-feats span { grid-column: 1; font-size: .85em; opacity: .85; }
+#angler-species li[data-caught="false"] :is(b, span) { opacity: .65; }
+#angler-species [data-rarity="1"] li { border-color: #9cc58a88; }
+#angler-species [data-rarity="2"] li { border-color: #8cbbe0aa; }
+#angler-species [data-rarity="3"] li { border-color: #d39ce0aa; }
+#angler-species [data-rarity="4"] li { border-color: #e5b341; box-shadow: inset 0 0 0 1px #e5b34166; }
+#angler-species[data-show="caught"] li[data-caught="false"],
+#angler-species[data-show="missing"] li[data-caught="true"],
+#angler-species[data-pick="0"] section:not([data-rarity="0"]),
+#angler-species[data-pick="1"] section:not([data-rarity="1"]),
+#angler-species[data-pick="2"] section:not([data-rarity="2"]),
+#angler-species[data-pick="3"] section:not([data-rarity="3"]),
+#angler-species[data-pick="4"] section:not([data-rarity="4"]),
+#angler-species section:has(ul:empty) { display: none; }
+#angler-species[data-show="caught"] section:not(:has(li[data-caught="true"])),
+#angler-species[data-show="missing"] section:not(:has(li[data-caught="false"])) { display: none; }
+#angler-feats { display: grid; gap: 6px; text-align: left; }
+#angler-feats .next { padding: 4px 6px; border: 1px solid var(--brass); border-radius: 6px; background: rgb(0 0 0 / .14); }
+#angler-feats .next h4 { color: var(--brass); }
+#farm-ui #angler-feats summary { cursor: pointer; min-height: 36px; align-items: center; padding: 2px 4px; font: inherit; font-size: .85em; font-weight: bold; color: var(--paper); background: rgb(0 0 0 / .14); border: 0; border-bottom: 1px solid #c08a4266; border-radius: 4px; box-shadow: none; }
+#farm-ui #angler-feats summary:hover { background: rgb(0 0 0 / .25); }
+#angler-feats summary::before { content: "▸"; margin-right: .4em; color: var(--brass); }
+#angler-feats details[open] summary::before { content: "▾"; }
+#angler-feats summary span { margin-left: auto; }
+#angler-feats ul { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: .8em; }
+#angler-feats li { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 4px 0; border-top: 1px solid #c08a4233; }
+#angler-feats li span { grid-column: 1; font-size: .85em; opacity: .85; }
 #angler-feats progress { grid-column: 1; width: 100%; height: .5em; }
 #angler-feats small { grid-column: 2; grid-row: 1 / span 3; align-self: center; color: var(--brass); }
 #angler-feats li[data-done="true"] b::before { content: "✓ "; color: var(--brass); }
-#angler-feats li[data-done="false"] { opacity: .75; }
+#angler-feats li[data-done="false"] { opacity: .8; }
 /* The catch, held up over the farmer's head. */
 #farm-speech:has(#farm-catch:not([hidden])) { top: clamp(min(340px, 98vh), var(--y, 50%), 98vh); }
 /* Walnut and brass, like the item bar and the clock. */
