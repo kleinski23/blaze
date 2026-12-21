@@ -2186,8 +2186,7 @@ mod tests {
 
     #[test]
     fn solar_battery_keeps_its_identity_when_moved() {
-        let mut farm = Farm::default();
-        farm.yard = default();
+        let mut farm = Farm { yard: default(), ..default() };
         let item = item("bank-1");
         farm.yard.add(Piece::new(item, IVec2::new(-30, -30), 0));
         farm.advance_solar(0.0, 0.0, false);

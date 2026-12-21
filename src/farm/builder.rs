@@ -2049,10 +2049,10 @@ impl Farm {
             }
         }
         if self.building.is_some() {
-            if let Ok(report) = serde_json::to_string(&self.solar_report()) {
-                if panel.get_attribute("data-solar-report").as_deref() != Some(report.as_str()) {
-                    let _ = panel.set_attribute("data-solar-report", &report);
-                }
+            if let Ok(report) = serde_json::to_string(&self.solar_report())
+                && panel.get_attribute("data-solar-report").as_deref() != Some(report.as_str())
+            {
+                let _ = panel.set_attribute("data-solar-report", &report);
             }
             let readout = self.solar_readout();
             if panel.get_attribute("data-solar-energy").as_deref() != Some(readout.as_str()) {

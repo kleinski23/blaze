@@ -283,11 +283,7 @@ impl Farm {
             .iter()
             .map(|b| u64::from(*self.solar.charge.get(&b.power_id).unwrap_or(&0)))
             .sum();
-        let percent = if capacity == 0 {
-            0
-        } else {
-            stored * 100 / capacity
-        };
+        let percent = (stored * 100).checked_div(capacity).unwrap_or(0);
         let circuits = self.solar_circuits();
         let online = circuits
             .iter()

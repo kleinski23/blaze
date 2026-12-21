@@ -39,7 +39,7 @@ impl Daylight {
             sun,
             hours_per_second,
             minute,
-            night: minute >= Self::SUNSET || minute < Self::SUNRISE,
+            night: !(Self::SUNRISE..Self::SUNSET).contains(&minute),
         }
     }
 }

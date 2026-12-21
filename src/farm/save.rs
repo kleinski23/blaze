@@ -705,8 +705,10 @@ mod tests {
     use super::*;
     #[test]
     fn solar_charge_round_trips_and_legacy_solar_banks_start_empty() {
-        let mut farm = Farm::default();
-        farm.yard = default();
+        let mut farm = Farm {
+            yard: default(),
+            ..default()
+        };
         for (key, x) in [("array-1", 0), ("solar-controller", 1), ("bank-1", 2)] {
             let item = (0..)
                 .map_while(super::super::yard::Item::at)
