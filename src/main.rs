@@ -168,7 +168,7 @@ fn main() {
     )
     .add_systems(
         Update,
-        (farm::furnish, farm::show_yard)
+        (farm::furnish, farm::show_yard, farm::show_greenhouses)
             .chain()
             .after(farm::interact)
             .in_set(YardSystems),
@@ -345,7 +345,7 @@ fn main() {
     app.add_systems(Update, farm::swim.in_set(YardSystems));
     app.add_systems(
         Update,
-        (world::tend, world::stir, world::snow)
+        (world::tend, world::stir, world::snow, world::kick_up, world::wear_off)
             .after(farm::burst)
             .in_set(YardSystems),
     );
@@ -358,7 +358,12 @@ fn main() {
     #[cfg(target_arch = "wasm32")]
     app.add_systems(
         Update,
-        (farm::fish_hud, farm::wild_hud, farm::kitchen_hud)
+        (
+            farm::fish_hud,
+            farm::wild_hud,
+            farm::kitchen_hud,
+            farm::angler_hud,
+        )
             .after(farm::interact)
             .in_set(YardSystems),
     );

@@ -286,7 +286,38 @@ def upgrade():
         block((-0.5, 1.0 + step * 0.11, 0), (width, 0.11, 0.16), gold)
 
 
+def glasshouse(w, d):
+    """A glass greenhouse `w` squares across and `d` deep, its door to the front."""
+
+    def build():
+        cell = 0.92
+        x0, z0 = -(w - 1) * cell / 2, -(d - 1) * cell / 2
+        half_x, half_z = w * cell / 2, d * cell / 2
+        for i in range(w):
+            for j in range(d):
+                put("floor-plank", x0 + i * cell, z0 + j * cell)
+        for i in range(w):
+            x = x0 + i * cell
+            put("glass-wall", x, -half_z, math.pi)
+            if i == w // 2:
+                put("glass-doorbase", x, half_z)
+                door("glazed", x, half_z)
+            else:
+                put("glass-wall", x, half_z)
+            put(f"glass-roof-{d}", x, 0, math.pi / 2)
+        for j in range(d):
+            z = z0 + j * cell
+            put("glass-wall", half_x, z, math.pi / 2)
+            put("glass-wall", -half_x, z, -math.pi / 2)
+        for x, turn in ((half_x, math.pi / 2), (-half_x, -math.pi / 2)):
+            put(f"glass-gable-{d}", x, 0, turn)
+            put(f"glass-end-{d}", x, 0, turn)
+
+    return build
+
+
 built = assets / "house"
+pieces |= {f"greenhouse-{w}x{d}": glasshouse(w, d) for w, d in ((4, 4), (8, 4), (8, 6), (10, 6))}
 pieces["house-upgrade"] = upgrade
 pieces["house-stairs"] = lambda: put("stairs-plank", 0, 0, 2.4)
 pieces |= {f"house-shape-{shape}": shaped(shape) for shape in ("gable", "hip", "flat")}

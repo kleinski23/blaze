@@ -13,6 +13,8 @@ Each step is playable on its own. 1 and 2 give the tower its entry ticket and it
 
 ## 1. Breeding lab
 
+The detailed design, with strain data files, rarity tiers and plant looks, is in [breeding-plan.md](breeding-plan.md).
+
 A building on the farm, placed like the nursery.
 
 - **Cross:** two strains in, one seed lot out the next morning.

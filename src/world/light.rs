@@ -367,7 +367,11 @@ pub(crate) fn hour(
         minute,
         weather.cloud,
         dark,
-        if now - start < GOLDEN { 660.0 / 60.0 / GOLDEN } else { 0.025 },
+        if now - start < GOLDEN {
+            660.0 / 60.0 / GOLDEN
+        } else {
+            0.025
+        },
     );
     // Winter light is cooler, and the white ground throws more of it back.
     let cold = f32::from(crate::weather::winter());

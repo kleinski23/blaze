@@ -14,7 +14,7 @@ const SAVE_CHANGED: &str =
     "The saved farm changed in another window. Refresh or reopen to load it.";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct Snapshot {
+pub(super) struct Snapshot {
     version: u32,
     day: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -57,7 +57,11 @@ struct Snapshot {
     pipes: super::pipes::Pipes,
     #[serde(default)]
     solar: super::solar::Storage,
-    #[serde(rename = "buildings", default, skip_serializing_if = "super::house::Houses::is_empty")]
+    #[serde(
+        rename = "buildings",
+        default,
+        skip_serializing_if = "super::house::Houses::is_empty"
+    )]
     houses: super::house::Houses,
     /// Saves from before the trees became yard pieces have them planted on loading.
     #[serde(default)]
@@ -162,7 +166,7 @@ fn every_bed<'de, D: Deserializer<'de>>(deserializer: D) -> Result<[Plot; BEDS],
 }
 
 impl Snapshot {
-    fn capture(farm: &Farm) -> Self {
+    pub(super) fn capture(farm: &Farm) -> Self {
         Self {
             version: VERSION,
             day: farm.day,
@@ -184,7 +188,7 @@ impl Snapshot {
             sculpt: farm.sculpt.clone(),
             pipes: farm.pipes.clone(),
             solar: farm.solar.kept(&farm.kept_yard()),
-            houses: farm.houses.clone(),
+            houses: farm.kept_houses(),
             trees_planted: true,
             gate_placed: true,
             port_moved: true,
@@ -219,7 +223,7 @@ impl Snapshot {
         }
     }
 
-    fn restore(self, farm: &mut Farm) {
+    pub(super) fn restore(self, farm: &mut Farm) {
         farm.day = self.day;
         farm.recap_day = self.recap_day;
         farm.plots = self.plots;
@@ -243,7 +247,7 @@ impl Snapshot {
         farm.pipes = self.pipes.clamped();
         farm.solar = self.solar;
         farm.advance_solar(0.0, 0.0, false);
-        farm.houses = self.houses;
+        farm.houses = self.houses.clamped();
         if !self.square_grid {
             farm.join_upright_fences();
         }
@@ -297,7 +301,7 @@ impl Snapshot {
         farm.joints = self.joints;
     }
 
-    fn decode(value: &str) -> Option<Self> {
+    pub(super) fn decode(value: &str) -> Option<Self> {
         if value.len() > MAX_BYTES {
             return None;
         }

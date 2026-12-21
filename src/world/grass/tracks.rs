@@ -1,20 +1,21 @@
 //! What has been pressed into the snow. Each square of the field that anyone has walked keeps
 //! its own small grid, from untouched (0) to trodden flat (255), and loses it once filled in.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use bevy::prelude::*;
 
 use super::{CHUNK, LOW};
 
-/// Cells along each side of a chunk, an eighth of a metre each.
-const CELLS: i32 = 48;
+/// Cells along each side of a chunk, a sixteenth of a metre each: fine enough for a boot.
+const CELLS: i32 = 96;
 const CELL: f32 = CHUNK / CELLS as f32;
 /// A chunk's grid carries one row of its neighbours all round, so that no seam shows.
 pub(super) const SIDE: usize = CELLS as usize + 2;
 
-/// How far the farmer walks between one footfall and the next.
-const STRIDE: f32 = 0.42;
+/// How far ahead of the middle of the farmer a flat foot lies, and how far it sits to the side.
+const FOOT: f32 = 0.10;
+const APART: f32 = 0.085;
 /// Snow pressed this hard is firm underfoot.
 const FIRM: u8 = 100;
 /// How deep a fall has to be before it takes a print, and before it drags at the ankles.
@@ -28,10 +29,11 @@ const WADING: f32 = 0.85;
 pub(crate) struct Snowpack {
     pub(super) depth: f32,
     pub(super) marks: HashMap<IVec2, Vec<u8>>,
-    /// The chunks whose marks have changed since they were last drawn.
-    pub(super) stale: HashSet<IVec2>,
+    /// Where feet have just come down and which way they point, for prints to be laid at.
+    pub(super) kicks: Vec<(Vec2, Vec2)>,
+    /// The same steps, for the snow to be kicked up from.
+    pub(super) puffs: Vec<(Vec2, Vec2)>,
     last: Option<Vec2>,
-    left: bool,
 }
 
 /// The south-west corner of the chunk `key`.
@@ -70,7 +72,7 @@ impl Snowpack {
 
     /// Presses an oval `long` by `wide` metres, pointing `way`, into the snow at `at`.
     fn press(&mut self, at: Vec2, way: Vec2, long: f32, wide: f32, hard: u8) {
-        let reach = Vec2::splat(long.max(wide));
+        let reach = Vec2::splat(long.max(wide) * 1.2);
         let (low, high) = (cell(at - reach), cell(at + reach));
         for y in low.y..=high.y {
             for x in low.x..=high.x {
@@ -78,7 +80,7 @@ impl Snowpack {
                 let out = LOW + (cell.as_vec2() + 0.5) * CELL - at;
                 let oval = Vec2::new(out.dot(way) / long, out.perp_dot(way) / wide).length();
                 // Full across the middle, with a soft lip.
-                let share = ((1.3 - oval) / 0.6).clamp(0.0, 1.0);
+                let share = ((1.12 - oval) / 0.22).clamp(0.0, 1.0);
                 let press = (f32::from(hard) * share) as u8;
                 if press == 0 {
                     continue;
@@ -96,7 +98,6 @@ impl Snowpack {
                         let mark = &mut marks[local.y as usize * SIDE + local.x as usize];
                         if press > *mark {
                             *mark = press;
-                            self.stale.insert(key);
                         }
                     }
                 }
@@ -104,53 +105,54 @@ impl Snowpack {
         }
     }
 
-    /// Follows a walker: a footfall every stride, or on paving one packed track.
-    pub(super) fn walk(&mut self, at: Vec2, paved: bool) {
+    /// A foot has just come down: `body` is the middle of the farmer, `way` the heading, and
+    /// `left` which foot. On paving the footfalls join into one packed track.
+    pub(crate) fn footfall(&mut self, body: Vec2, way: Vec2, left: bool, paved: bool) {
         if self.depth < PRINTS {
             self.last = None;
             return;
         }
-        let Some(last) = self.last else {
-            self.last = Some(at);
-            return;
-        };
-        let gone = at - last;
-        let stride = if paved { 0.12 } else { STRIDE };
-        if gone.length() < stride {
-            return;
-        }
-        self.last = Some(at);
+        let last = self.last.replace(body);
         // Carried here by something other than their feet.
-        if gone.length() > 2.0 {
+        let gone = last.map_or(0.0, |last| body.distance(last));
+        if gone > 2.0 {
             return;
         }
-        let way = gone.normalize();
+        let way = way.normalize_or_zero();
+        if way == Vec2::ZERO {
+            return;
+        }
+        let last = last.unwrap_or(body);
         if paved {
-            self.press(at, way, 0.24, 0.24, 170);
+            for step in 0..=5 {
+                self.press(last.lerp(body, step as f32 / 5.0), way, 0.24, 0.24, 170);
+            }
             return;
         }
-        // The shallow trough the shins drag, and the print itself to one side.
+        // A narrow trough where the shins drag, and the boot itself: a broad forefoot with a
+        // narrower heel behind it.
         for step in 0..4 {
-            let along = last.lerp(at, step as f32 / 4.0);
-            self.press(along, way, 0.17, 0.17, 70);
+            self.press(last.lerp(body, step as f32 / 4.0), way, 0.07, 0.07, 50);
         }
-        self.left = !self.left;
-        let side = way.perp() * if self.left { 0.11 } else { -0.11 };
-        self.press(at + side, way, 0.16, 0.09, 255);
+        let side = way.perp() * if left { APART } else { -APART };
+        let foot = body + way * FOOT + side;
+        self.press(foot + way * 0.07, way, 0.085, 0.055, 255);
+        self.press(foot - way * 0.09, way, 0.05, 0.042, 255);
+        self.kicks.push((foot, way));
+        self.puffs.push((foot, way));
     }
 
     /// The walker has left the ground, so the next footfall starts a fresh trail.
-    pub(super) fn lift(&mut self) {
+    pub(crate) fn lift(&mut self) {
         self.last = None;
     }
 
     /// Fresh snow settles into every mark by `by`, and forgets the chunks it has filled.
     pub(super) fn refill(&mut self, by: u8) {
-        for (&key, marks) in &mut self.marks {
+        for marks in self.marks.values_mut() {
             for mark in marks.iter_mut() {
                 *mark = mark.saturating_sub(by);
             }
-            self.stale.insert(key);
         }
         self.marks.retain(|_, marks| marks.iter().any(|&mark| mark > 0));
     }
@@ -166,7 +168,14 @@ mod tests {
             ..default()
         };
         for step in 0..100 {
-            snow.walk(Vec2::new(-12.0 + step as f32 * 0.05, 10.0), paved);
+            if step % 8 == 0 {
+                snow.footfall(
+                    Vec2::new(-12.0 + step as f32 * 0.05, 10.0),
+                    Vec2::X,
+                    step % 16 == 0,
+                    paved,
+                );
+            }
         }
         snow
     }
@@ -176,11 +185,11 @@ mod tests {
         let mut snow = walked(false);
         let beside = |z: f32| {
             (0..100)
-                .map(|step| snow.pressed(Vec2::new(-12.0 + step as f32 * 0.05, z)))
+                .map(|step| snow.pressed(Vec2::new(-12.0 + 0.1 + step as f32 * 0.05, z)))
                 .max()
                 .unwrap()
         };
-        assert!(beside(10.11) > 200 && beside(9.89) > 200);
+        assert!(beside(10.085) > 200 && beside(9.915) > 200);
         assert_eq!(beside(10.8), 0);
         snow.refill(255);
         assert!(snow.marks.is_empty());
@@ -207,8 +216,8 @@ mod tests {
             depth: 0.01,
             ..default()
         };
-        thin.walk(Vec2::ZERO, false);
-        thin.walk(Vec2::X, false);
+        thin.footfall(Vec2::ZERO, Vec2::X, true, false);
+        thin.footfall(Vec2::X, Vec2::X, false, false);
         assert!(thin.marks.is_empty());
     }
 }

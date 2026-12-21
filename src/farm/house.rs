@@ -8,7 +8,15 @@ use std::collections::HashSet;
 use bevy::{ecs::system::SystemParam, prelude::*};
 use serde::{Deserialize, Serialize};
 
-use super::{Farm, PLOT_ORIGIN, assembly, clearing::Materials, grid, pointer, solid, yard};
+use super::{
+    Farm, PLOT_ORIGIN, assembly,
+    clearing::Materials,
+    grid,
+    home::{Home, Layout},
+    pointer, solid,
+    tables::Table,
+    yard,
+};
 use crate::world::relief;
 
 /// The side of one square of floor.
@@ -151,6 +159,17 @@ styles! {
 
 /// Wood, stone and fiber.
 type Cost = [u32; 3];
+
+/// A cost as the build bar words it.
+fn cost_words(cost: Cost) -> String {
+    let parts: Vec<String> = cost
+        .into_iter()
+        .zip(["wood", "stone", "fiber"])
+        .filter(|(amount, _)| *amount > 0)
+        .map(|(amount, name)| format!("{amount} {name}"))
+        .collect();
+    parts.join(", ")
+}
 
 impl Floors {
     fn cost(self) -> Cost {
@@ -295,13 +314,7 @@ impl Style {
             Self::Roof(roof) => (roof.cost(), " a square"),
             Self::Shape(_) => return String::new(),
         };
-        let parts: Vec<String> = cost
-            .into_iter()
-            .zip(["wood", "stone", "fiber"])
-            .filter(|(amount, _)| *amount > 0)
-            .map(|(amount, name)| format!("{amount} {name}"))
-            .collect();
-        format!("{}{each}", parts.join(", "))
+        format!("{}{each}", cost_words(cost))
     }
 
     /// Whether it is put up by marking out a rectangle.
@@ -478,6 +491,7 @@ pub(crate) struct Houses {
     walls: Vec<Wall>,
     roofs: Vec<Roof>,
     stairs: Vec<Stair>,
+    glasshouses: Vec<Glasshouse>,
 }
 
 /// How far outside a slab `at` is; below zero once inside.
@@ -489,13 +503,15 @@ fn gap(at: Vec2, half: Vec2) -> f32 {
 impl Houses {
     /// Whether `at` is on any floor or wall, or within `by` of one.
     pub(crate) fn covers(&self, at: Vec2, by: f32) -> bool {
-        self.floors
+        self.floors.iter().any(|floor| {
+            (at - centre(floor.at))
+                .abs()
+                .cmple(Vec2::splat(CELL / 2.0 + by))
+                .all()
+        }) || self
+            .walls
             .iter()
-            .any(|floor| (at - centre(floor.at)).abs().cmple(Vec2::splat(CELL / 2.0 + by)).all())
-            || self
-                .walls
-                .iter()
-                .any(|wall| gap(at - wall.edge.middle(), wall.edge.half()) <= by)
+            .any(|wall| gap(at - wall.edge.middle(), wall.edge.half()) <= by)
     }
 
     /// The ground each floor and wall takes, corner to corner.
@@ -750,6 +766,7 @@ impl Houses {
                 }
             }
         }
+        self.keep_whole();
         *self != before
     }
 
@@ -901,6 +918,7 @@ impl Houses {
                 break;
             }
         }
+        self.keep_whole();
     }
 
     /// Raises a piece to the next material. False at the best there is.
@@ -937,7 +955,7 @@ impl Houses {
     /// ground floor.
     pub(super) fn in_wall(&self, at: Vec2, girth: f32) -> bool {
         self.walls.iter().filter(|wall| wall.level == 0).any(|wall| {
-            if wall.door() {
+            if wall.door() && !self.sealed_edge(wall.edge) {
                 at.distance(wall.edge.middle()) < girth + 0.2
             } else {
                 gap(at - wall.edge.middle(), wall.edge.half()) < girth
@@ -949,7 +967,7 @@ impl Houses {
     fn slabs(&self, level: u8) -> impl Iterator<Item = (Vec2, Vec2)> + '_ {
         self.walls
             .iter()
-            .filter(move |wall| wall.level == level && !wall.door())
+            .filter(move |wall| wall.level == level && (!wall.door() || self.sealed_edge(wall.edge)))
             .map(|wall| (wall.edge.middle(), wall.edge.half()))
     }
 
@@ -1033,6 +1051,334 @@ pub(super) enum Target {
     Roof(IVec2, u8),
     /// The stairs by the square of their foot.
     Stairs(IVec2, u8),
+}
+
+/// A greenhouse standing on the farm. It is built of the same pieces as any building, but
+/// its door is entered into a room of its own, where its nursery tables and decorations are.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Glasshouse {
+    kind: u8,
+    /// The square its middle is on, and whether a quarter turn swapped its sides.
+    at: IVec2,
+    turn: u8,
+    #[serde(with = "super::home::loose")]
+    pub(super) home: Home,
+    pub(super) sown: Vec<Table>,
+}
+
+/// How near its door the farmer has to stand to go in.
+const AT_GLASS_DOOR: f32 = 1.9;
+
+impl Glasshouse {
+    fn greenhouse(&self) -> Greenhouse {
+        GREENHOUSES[usize::from(self.kind).min(GREENHOUSES.len() - 1)]
+    }
+
+    fn footprint(&self) -> IVec2 {
+        self.greenhouse().footprint(self.turn)
+    }
+
+    /// The north-west square of its floor.
+    pub(super) fn corner(&self) -> IVec2 {
+        self.at - self.footprint() / 2
+    }
+
+    /// The wall with the door in it, in the middle of the south side.
+    fn door(&self) -> Edge {
+        let size = self.footprint();
+        Edge {
+            node: self.at - size / 2 + IVec2::new(size.x / 2, size.y),
+            upright: false,
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn door_at(&self) -> Vec2 {
+        self.door().middle()
+    }
+
+    /// The room it opens onto, the `index`th of the farm's greenhouses.
+    pub(super) fn layout(&self, index: usize) -> Layout {
+        Layout::greenhouse(index, self.footprint(), self.greenhouse().tables)
+    }
+
+    /// Its door and every floor are still standing.
+    fn whole(&self, houses: &Houses) -> bool {
+        let size = self.footprint();
+        let corner = self.at - size / 2;
+        houses.walls.iter().any(|wall| wall.edge == self.door() && wall.door())
+            && between(corner, corner + size - 1).all(|at| houses.floor(at, 0).is_some())
+    }
+}
+
+/// A glass building ready to set down: a plank floor, glass walls with a glazed door in the
+/// south middle, and a glass roof. Bigger ones have room for more nursery tables.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Greenhouse {
+    name: &'static str,
+    key: &'static str,
+    /// Squares across and deep, before it is turned.
+    size: IVec2,
+    /// Nursery tables its room has space for.
+    tables: usize,
+}
+
+pub(super) const GREENHOUSES: [Greenhouse; 4] = [
+    Greenhouse {
+        name: "Cold frame 4×4",
+        key: "greenhouse-4x4",
+        size: IVec2::new(4, 4),
+        tables: 1,
+    },
+    Greenhouse {
+        name: "Lean-to 8×4",
+        key: "greenhouse-8x4",
+        size: IVec2::new(8, 4),
+        tables: 2,
+    },
+    Greenhouse {
+        name: "Garden house 8×6",
+        key: "greenhouse-8x6",
+        size: IVec2::new(8, 6),
+        tables: 3,
+    },
+    Greenhouse {
+        name: "Conservatory 10×6",
+        key: "greenhouse-10x6",
+        size: IVec2::new(10, 6),
+        tables: 4,
+    },
+];
+
+/// Seedlings one nursery table holds.
+pub(super) const TABLE_SLOTS: usize = 6;
+
+impl Greenhouse {
+    /// Squares across and deep once turned: a quarter turn swaps them.
+    pub(super) fn footprint(self, turn: u8) -> IVec2 {
+        if turn % 2 == 1 {
+            self.size.yx()
+        } else {
+            self.size
+        }
+    }
+
+    pub(super) fn picture(self) -> &'static str {
+        self.key
+    }
+
+    /// How many nursery tables it has room for.
+    pub(super) fn tables(self) -> usize {
+        self.tables
+    }
+
+    /// What it is called in the build bar, with its price and what it holds.
+    pub(super) fn label(self) -> String {
+        let cost = self.raise(IVec2::ZERO, 0).cost();
+        let tables = self.tables();
+        format!(
+            "{} · {tables} {} · {} · {}",
+            self.name,
+            if tables == 1 { "table" } else { "tables" },
+            format_args!("{} seedlings", tables * TABLE_SLOTS),
+            cost_words(cost)
+        )
+    }
+
+    pub(super) fn name(self) -> &'static str {
+        self.name
+    }
+
+    /// The whole building with its middle on `square`.
+    pub(super) fn raise(self, square: IVec2, turn: u8) -> Houses {
+        let size = self.footprint(turn);
+        let corner = square - size / 2;
+        let mut houses = Houses::default();
+        for at in between(corner, corner + size - 1) {
+            houses.floors.push(Floor {
+                at,
+                level: 0,
+                of: Floors::Plank,
+            });
+        }
+        let wall = |node: IVec2, upright: bool, fitting| Wall {
+            edge: Edge { node, upright },
+            level: 0,
+            of: Walls::Glass,
+            fitting,
+        };
+        for x in 0..size.x {
+            let door = if x == size.x / 2 {
+                Fitting::Door(Doors::Glazed)
+            } else {
+                Fitting::None
+            };
+            houses
+                .walls
+                .push(wall(corner + IVec2::new(x, 0), false, Fitting::None));
+            houses
+                .walls
+                .push(wall(corner + IVec2::new(x, size.y), false, door));
+        }
+        for y in 0..size.y {
+            houses
+                .walls
+                .push(wall(corner + IVec2::new(0, y), true, Fitting::None));
+            houses
+                .walls
+                .push(wall(corner + IVec2::new(size.x, y), true, Fitting::None));
+        }
+        houses.roofs.push(Roof {
+            at: corner,
+            size,
+            level: 0,
+            of: Roofing::Glass,
+            shape: RoofShape::Gable,
+        });
+        houses.glasshouses.push(Glasshouse {
+            kind: GREENHOUSES
+                .iter()
+                .position(|other| *other == self)
+                .unwrap_or_default() as u8,
+            at: square,
+            turn: turn % 2,
+            home: Home::default(),
+            sown: Vec::new(),
+        });
+        houses
+    }
+}
+
+impl Houses {
+    /// Adds a greenhouse where nothing stands yet. False when it cannot go there.
+    pub(super) fn add_greenhouse(
+        &mut self,
+        greenhouse: Greenhouse,
+        square: IVec2,
+        turn: u8,
+    ) -> bool {
+        let built = greenhouse.raise(square, turn);
+        let free = built
+            .floors
+            .iter()
+            .all(|floor| self.floor(floor.at, 0).is_none())
+            && built.walls.iter().all(|wall| !self.walled(wall.edge, 0))
+            && built
+                .roofs
+                .iter()
+                .all(|new| !self.roofs.iter().any(|old| new.overlaps(*old)));
+        let room = self.floors.len() + built.floors.len() <= MOST[0]
+            && self.walls.len() + built.walls.len() <= MOST[1]
+            && self.roofs.len() + built.roofs.len() <= MOST[2];
+        if !(free && room) {
+            return false;
+        }
+        self.floors.extend(built.floors);
+        self.walls.extend(built.walls);
+        self.roofs.extend(built.roofs);
+        self.glasshouses.extend(built.glasshouses);
+        true
+    }
+
+    pub(super) fn glasshouse(&self, index: usize) -> Option<&Glasshouse> {
+        self.glasshouses.get(index)
+    }
+
+    pub(super) fn glasshouse_mut(&mut self, index: usize) -> Option<&mut Glasshouse> {
+        self.glasshouses.get_mut(index)
+    }
+
+    /// Keeps a loaded farm within what its rooms can draw.
+    pub(super) fn clamped(mut self) -> Self {
+        self.glasshouses = self.glasshouses.into_iter().map(Glasshouse::clamped).collect();
+        self
+    }
+
+    pub(super) fn glasshouses(&self) -> &[Glasshouse] {
+        &self.glasshouses
+    }
+
+    /// The greenhouse whose door `at` is close enough to open.
+    pub(super) fn glass_door_near(&self, at: Vec2) -> Option<usize> {
+        self.glasshouses
+            .iter()
+            .enumerate()
+            .map(|(index, glasshouse)| (index, glasshouse.door().middle().distance(at)))
+            .filter(|(_, away)| *away < AT_GLASS_DOOR)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(index, _)| index)
+    }
+
+    /// Whether `edge` is a greenhouse's door, which is entered by its button and not walked
+    /// through.
+    fn sealed_edge(&self, edge: Edge) -> bool {
+        self.glasshouses.iter().any(|glasshouse| glasshouse.door() == edge)
+    }
+
+    /// Whether the door at `at` is a greenhouse's.
+    pub(super) fn sealed(&self, at: Vec2) -> bool {
+        self.glasshouses
+            .iter()
+            .any(|glasshouse| glasshouse.door().middle().distance(at) < 0.1)
+    }
+
+    /// Drops the room of a greenhouse that has lost its door or floor.
+    pub(super) fn keep_whole(&mut self) {
+        let whole: Vec<bool> = self.glasshouses.iter().map(|g| g.whole(self)).collect();
+        let mut whole = whole.into_iter();
+        self.glasshouses.retain(|_| whole.next().unwrap_or(false));
+    }
+
+    /// Gives each greenhouse that stands here the same as one in `from`, so a change to the
+    /// buildings brought back by undo leaves what is inside as it is.
+    pub(super) fn carry_rooms(&mut self, from: &Self) {
+        for glasshouse in &mut self.glasshouses {
+            if let Some(old) = from.glasshouses.iter().find(|old| {
+                (old.kind, old.at, old.turn) == (glasshouse.kind, glasshouse.at, glasshouse.turn)
+            }) {
+                glasshouse.home = old.home;
+                glasshouse.sown.clone_from(&old.sown);
+            }
+        }
+    }
+
+    /// What a greenhouse in hand shows: its walls and roof, without the floor.
+    pub(super) fn outline(&self) -> Vec<Section> {
+        Self {
+            floors: Vec::new(),
+            ..self.clone()
+        }
+        .sections()
+    }
+}
+
+impl Farm {
+    /// Whether a greenhouse can go with its middle on `square`, and be paid for.
+    pub(super) fn greenhouse_fits(
+        &self,
+        greenhouse: Greenhouse,
+        square: IVec2,
+        turn: u8,
+        farmer: Vec2,
+    ) -> bool {
+        let built = greenhouse.raise(square, turn);
+        let size = greenhouse.footprint(turn);
+        let low = (square - size / 2).as_vec2() * CELL - 0.4;
+        let high = (square - size / 2 + size).as_vec2() * CELL + 0.4;
+        let trapped = farmer.cmpge(low).all() && farmer.cmple(high).all();
+        let mut after = self.houses.clone();
+        !trapped
+            && after.add_greenhouse(greenhouse, square, turn)
+            && self.afford(&after).is_ok()
+            && built
+                .floors
+                .iter()
+                .all(|floor| self.clear_ground(centre(floor.at), Vec2::splat(CELL / 2.0)))
+            && built
+                .walls
+                .iter()
+                .all(|wall| self.clear_ground(wall.edge.middle(), wall.edge.half()))
+    }
 }
 
 impl Farm {
@@ -1146,7 +1492,7 @@ impl Section {
 }
 
 impl Houses {
-    fn sections(&self) -> Vec<Section> {
+    pub(super) fn sections(&self) -> Vec<Section> {
         let mut sections: Vec<Section> = self
             .floors
             .iter()
@@ -1355,6 +1701,7 @@ impl Houses {
                     matches!(style, Style::Stairs) && stair.at == square && stair.level == level
                 })
                 .collect(),
+            glasshouses: Vec::new(),
         };
         only.sections()
     }
@@ -1386,6 +1733,7 @@ impl Houses {
                 .copied()
                 .filter(|stair| target == Target::Stairs(stair.at, stair.level))
                 .collect(),
+            glasshouses: Vec::new(),
         };
         only.sections()
     }
@@ -1575,6 +1923,7 @@ pub(crate) fn show(farm: Res<Farm>, mut scene: Scene, mut kit: Local<Kit>) {
     for (mut leaf, mut transform) in leaves.iter_mut() {
         let near = farmer
             .filter(|(at, height)| at.distance(leaf.at) < 0.9 && storey_of(*height) == leaf.level)
+            .filter(|_| !farm.houses.sealed(leaf.at))
             .map(|(at, _)| at);
         let target = near.map_or(0.0, |at| {
             // Kept to the way it first swung while they pass through.

@@ -279,9 +279,13 @@ pub(crate) fn fixtures(
     }
     let solar = if farm.plots.iter().any(|p| p.fixture == Some(Kit::Led)) {
         farm.solar_cells()
-    } else { std::collections::HashSet::new() };
-    let supplied = |bed| neighbours(bed).any(|n| farm.plots[n].fixture == Some(Kit::Battery))
-        || solar.contains(&plot_cell(bed));
+    } else {
+        std::collections::HashSet::new()
+    };
+    let supplied = |bed| {
+        neighbours(bed).any(|n| farm.plots[n].fixture == Some(Kit::Battery))
+            || solar.contains(&plot_cell(bed))
+    };
     let loading = !std::mem::replace(&mut *shown, true);
     let mut present = [false; BEDS];
     // Beds whose structure is only being redrawn, as when a fence gains a rail.

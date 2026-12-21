@@ -54,6 +54,7 @@ mod lab;
 mod leisure;
 mod level;
 mod nursery;
+mod tables;
 mod paint;
 use crate::world::sculpt::{self, Sculpt};
 pub(crate) use paint::{Painted, Tile};
@@ -107,6 +108,7 @@ mod yard_water;
 pub(crate) use boats::{decorate_boat, identify_finishes, paint_boat};
 pub(crate) use lounge::{MIDDLE as LOUNGE, REACH as LOUNGE_REACH, build_lounge};
 pub(crate) use nursery::{build_nursery, dress_nursery, identify_nursery};
+pub(crate) use tables::show_greenhouses;
 pub(crate) use shop::display_shop;
 pub(crate) use sites::{Movable, Site, Sites, place_buildings};
 pub(crate) use terrace::build_terrace;
@@ -116,6 +118,7 @@ mod shore;
 mod shorefill;
 pub(crate) mod signs;
 mod skills;
+mod angler;
 mod tideflat;
 mod undersea;
 mod wild;
@@ -138,6 +141,8 @@ pub(crate) use save::{FarmSave, autosave, cheat, load, outfit_json};
 pub(crate) use scenery::{beckon, present, ride_deck, select_bed, select_boat, spawn, sprinklers};
 pub(crate) use shore::{Water, coast, float};
 pub(crate) use undersea::Undersea;
+#[cfg(target_arch = "wasm32")]
+pub(crate) use angler::angler_hud;
 #[cfg(target_arch = "wasm32")]
 pub(crate) use wild::wild_hud;
 pub(crate) use wild::{sniff, sprout};
@@ -1178,6 +1183,7 @@ impl Farm {
         self.coop.next_day();
         self.shed.next_day();
         self.nursery.next_day();
+        self.tables_next_day();
         self.terrace.next_day();
         self.high = default();
         self.message = if breezy {
@@ -1342,7 +1348,7 @@ impl Farm {
 
     pub(crate) fn movement_bounds(&self) -> (Vec3, Vec3) {
         if self.is_indoors() {
-            home::BOUNDS
+            self.layout().bounds()
         } else if self.is_diving() {
             (DIVE_MIN, DIVE_MAX)
         } else if self.sailing {
@@ -2586,6 +2592,7 @@ pub(crate) fn interact(
                 transform.rotation = Quat::IDENTITY;
             }
         }
+        Command::Forage if farm.table_near(location).is_some() => farm.tend_table(location),
         Command::Forage if farm.at_door(location) => {
             if farm.pass_door(&mut transform) {
                 player.stop();
@@ -2685,7 +2692,7 @@ pub(crate) fn interact(
             }
         }
         Command::Visit(_) | Command::Work => farm.message = "Move closer to the garden.",
-        Command::Sleep if !farm.is_indoors() && farm.at_door(location) => {
+        Command::Sleep if farm.at_home_door(location) => {
             farm.choosing_reward = true
         }
         Command::RewardWood | Command::RewardStone => (),
