@@ -5,7 +5,9 @@ mod attack;
 mod equipment;
 mod locomotion;
 mod outfit;
+pub(crate) mod villagers;
 pub(crate) use animate::{CAST_RELEASE, animate, strike_pose};
+use animate::rig;
 use attack::Attack;
 #[cfg(test)]
 pub(crate) use equipment::equip;
@@ -219,7 +221,7 @@ pub(crate) fn spawn(
             let rider = visual::scene(
                 &mut commands,
                 assets,
-                "farm/supplier-rig.glb#Scene0",
+                format!("{}#Scene0", rig()),
                 Transform::IDENTITY,
                 Some(player),
             );

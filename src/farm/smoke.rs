@@ -236,9 +236,10 @@ pub(crate) fn exhale(
     time: Res<Time>,
     farm: Res<Farm>,
     kit: Res<SmokeKit>,
-    nodes: Query<(&Name, &GlobalTransform)>,
+    nodes: Query<(Entity, &Name, &GlobalTransform)>,
+    parents: Query<&ChildOf>,
     tips: Query<(&Tip, &GlobalTransform)>,
-    farmer: Query<&Transform, With<Player>>,
+    farmer: Query<(Entity, &Transform), With<Player>>,
     mut clock: Local<Clock>,
 ) {
     let dt = time.delta_secs();
@@ -284,10 +285,14 @@ pub(crate) fn exhale(
     if !spell.what.breathes_out(at) || clock.breath > 0.0 {
         return;
     }
-    let head = nodes
-        .iter()
-        .find(|(name, _)| name.as_str() == "mixamorig:Head");
-    let (Some((_, head)), Ok(farmer)) = (head, farmer.single()) else {
+    let Ok((body, farmer)) = farmer.single() else {
+        return;
+    };
+    // Villagers share the rig, so only the farmer's own head counts.
+    let head = nodes.iter().find(|(entity, name, _)| {
+        name.as_str() == "mixamorig:Head" && parents.iter_ancestors(*entity).any(|up| up == body)
+    });
+    let Some((_, _, head)) = head else {
         return;
     };
     clock.breath = 0.07;

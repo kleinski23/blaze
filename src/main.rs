@@ -105,6 +105,16 @@ fn main() {
             .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
             .in_set(YardSystems),
     )
+    .add_systems(
+        PostUpdate,
+        character::villagers::dress
+            .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
+            .in_set(YardSystems),
+    )
+    .add_systems(
+        Update,
+        (character::villagers::idle, character::villagers::greet).in_set(YardSystems),
+    )
     .init_resource::<farm::signs::Editor>()
     .add_systems(
         Update,
@@ -170,6 +180,7 @@ fn main() {
         (
             world::spawn,
             character::spawn,
+            character::villagers::spawn,
             farm::spawn,
             farm::spawn_markers,
             farm::prepare,

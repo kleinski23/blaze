@@ -133,7 +133,7 @@ pub(crate) use planting::grow;
 use pointer::{Pick, Place};
 pub(crate) use pointer::{point, spawn_markers};
 pub(crate) use pond::{stock as stock_pond, swim};
-pub(crate) use reward::{announce, follow_farmer};
+pub(crate) use reward::{announce, follow_farmer, say};
 pub(crate) use ripples::{Ripples, ripple};
 use route::{THICKET, built};
 pub(crate) use save::{FarmSave, autosave, cheat, load, outfit_json};
