@@ -52,6 +52,11 @@ pub(crate) fn follow_farmer(
     }
 }
 
+/// Floats a line in the bubble over the farmer.
+pub(crate) fn say(text: &str) {
+    show(text);
+}
+
 #[cfg(target_arch = "wasm32")]
 fn element(id: &str) -> Option<web_sys::Element> {
     web_sys::window()

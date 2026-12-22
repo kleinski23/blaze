@@ -101,6 +101,8 @@ blender -b --factory-startup --python-exit-code 1 -P scripts/model-nature.py -- 
 Then render its catalogue pictures with `blender -b --factory-startup --python-exit-code 1 -P scripts/render-build-icons.py -- hedge-1x1 hedge-1x2 hedge-1x3 hedge-1x5 oak-tree pine-tree young-oak young-pine`. Asset provenance and scale are in `assets/farm/nature-manifest.json`.
 
 
+Townsfolk and the optional new farmer (`?farmer=new`) are described in [doc/characters.md](doc/characters.md).
+
 The eleven specimen finds in `assets/farm/wild` are textured Tripo plants, shrunk with `scripts/reduce-tripo.py` (12,000 triangles, 1024 px, 0.66–0.72 m tall).
 
 Rebuild the regional crop models with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-cannabis.py -- assets/farm/crops --variety filipino --variety hang-krarok`.

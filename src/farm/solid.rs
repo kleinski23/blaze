@@ -287,6 +287,25 @@ mod tests {
     }
 
     #[test]
+    fn every_villager_stands_in_the_open_and_can_be_walked_up_to() {
+        let farm = Farm::default();
+        for at in crate::character::villagers::spots() {
+            assert!(!crate::farm::on_beds(at), "{at} is on the beds");
+            // Their own circle aside, nothing else may stand where they do.
+            let crowding = crate::world::solids()
+                .into_iter()
+                .filter(|(other, radius)| *other != at && at.distance(*other) < *radius + 0.25)
+                .count();
+            assert_eq!(crowding, 0, "{at} is inside something");
+            let open = (0..8)
+                .map(|turn| at + Vec2::from_angle(turn as f32 * std::f32::consts::FRAC_PI_4) * 0.8)
+                .filter(|&near| farm.walkable(near))
+                .count();
+            assert!(open >= 6, "{at} is hemmed in: {open} of 8 sides open");
+        }
+    }
+
+    #[test]
     fn quay_has_a_clear_walkway_and_a_solid_edge() {
         let farm = Farm::default();
         let lane = dock_at() - Vec2::X * 1.25;

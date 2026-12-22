@@ -2,12 +2,14 @@
 //! basket, and the first of each variety goes in the field notes.
 
 use bevy::prelude::*;
-use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::{Crop, Farm, species::Rarity};
 use crate::{character::Player, visual};
 
 pub(super) struct Variety {
+    /// Permanent. Saves count finds under it, so a variety can be added anywhere.
+    pub(super) id: &'static str,
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(super) name: &'static str,
     /// The strain it gives, and whose plant it wears.
@@ -22,6 +24,7 @@ pub(super) struct Variety {
 }
 
 const fn variety(
+    id: &'static str,
     name: &'static str,
     crop: Crop,
     rarity: Rarity,
@@ -29,6 +32,7 @@ const fn variety(
     bonus: u32,
 ) -> Variety {
     Variety {
+        id,
         name,
         crop,
         model: None,
@@ -40,6 +44,7 @@ const fn variety(
 
 /// A find with a plant of its own.
 const fn specimen(
+    id: &'static str,
     name: &'static str,
     crop: Crop,
     rarity: Rarity,
@@ -49,24 +54,25 @@ const fn specimen(
 ) -> Variety {
     Variety {
         model: Some(model),
-        ..variety(name, crop, rarity, plants, bonus)
+        ..variety(id, name, crop, rarity, plants, bonus)
     }
 }
 
 pub(super) const COUNT: usize = 19;
 
-/// Saves count finds by place here, so only add to the end.
+/// Saves count finds by each variety's `id`, so one can be added anywhere.
 pub(super) const VARIETIES: [Variety; COUNT] = [
-    variety("Creekside Blue", Crop::Radish, Rarity::Common, 2, 20),
-    variety("Meadow Gold", Crop::Bean, Rarity::Common, 2, 20),
-    variety("Dusk Haze", Crop::Tomato, Rarity::Uncommon, 3, 40),
-    variety("Saltwind Diesel", Crop::TideCitrus, Rarity::Uncommon, 3, 40),
-    variety("Bramble Cough", Crop::BerryHollow, Rarity::Rare, 4, 80),
-    variety("Ridgeback Kush", Crop::PineRidge, Rarity::Rare, 4, 80),
-    variety("Island Landrace", Crop::Filipino, Rarity::Epic, 5, 150),
-    variety("Temple Krarok", Crop::HangKrarok, Rarity::Legendary, 6, 300),
+    variety("base:creekside_blue", "Creekside Blue", Crop::Radish, Rarity::Common, 2, 20),
+    variety("base:meadow_gold", "Meadow Gold", Crop::Bean, Rarity::Common, 2, 20),
+    variety("base:dusk_haze", "Dusk Haze", Crop::Tomato, Rarity::Uncommon, 3, 40),
+    variety("base:saltwind_diesel", "Saltwind Diesel", Crop::TideCitrus, Rarity::Uncommon, 3, 40),
+    variety("base:bramble_cough", "Bramble Cough", Crop::BerryHollow, Rarity::Rare, 4, 80),
+    variety("base:ridgeback_kush", "Ridgeback Kush", Crop::PineRidge, Rarity::Rare, 4, 80),
+    variety("base:island_landrace", "Island Landrace", Crop::Filipino, Rarity::Epic, 5, 150),
+    variety("base:temple_krarok", "Temple Krarok", Crop::HangKrarok, Rarity::Legendary, 6, 300),
     // Specimens: finds with a plant of their own.
     specimen(
+        "base:pale_laurel",
         "Pale Laurel",
         Crop::TideCitrus,
         Rarity::Rare,
@@ -75,6 +81,7 @@ pub(super) const VARIETIES: [Variety; COUNT] = [
         "pale-laurel",
     ),
     specimen(
+        "base:teal_lantern",
         "Teal Lantern",
         Crop::TideCitrus,
         Rarity::Rare,
@@ -83,6 +90,7 @@ pub(super) const VARIETIES: [Variety; COUNT] = [
         "teal-lantern",
     ),
     specimen(
+        "base:honey_crown",
         "Honey Crown",
         Crop::BerryHollow,
         Rarity::Rare,
@@ -91,6 +99,7 @@ pub(super) const VARIETIES: [Variety; COUNT] = [
         "honey-crown",
     ),
     specimen(
+        "base:lemon_grove",
         "Lemon Grove",
         Crop::BerryHollow,
         Rarity::Rare,
@@ -99,6 +108,7 @@ pub(super) const VARIETIES: [Variety; COUNT] = [
         "lemon-grove",
     ),
     specimen(
+        "base:ember_marigold",
         "Ember Marigold",
         Crop::PineRidge,
         Rarity::Epic,
@@ -107,6 +117,7 @@ pub(super) const VARIETIES: [Variety; COUNT] = [
         "ember-marigold",
     ),
     specimen(
+        "base:orchid_dusk",
         "Orchid Dusk",
         Crop::Filipino,
         Rarity::Epic,
@@ -115,6 +126,7 @@ pub(super) const VARIETIES: [Variety; COUNT] = [
         "orchid-dusk",
     ),
     specimen(
+        "base:firecracker",
         "Firecracker",
         Crop::PineRidge,
         Rarity::Epic,
@@ -122,8 +134,9 @@ pub(super) const VARIETIES: [Variety; COUNT] = [
         160,
         "firecracker",
     ),
-    specimen("Glacier", Crop::Filipino, Rarity::Epic, 5, 160, "glacier"),
+    specimen("base:glacier", "Glacier", Crop::Filipino, Rarity::Epic, 5, 160, "glacier"),
     specimen(
+        "base:royal_violet",
         "Royal Violet",
         Crop::HangKrarok,
         Rarity::Legendary,
@@ -132,6 +145,7 @@ pub(super) const VARIETIES: [Variety; COUNT] = [
         "royal-violet",
     ),
     specimen(
+        "base:midnight_indigo",
         "Midnight Indigo",
         Crop::HangKrarok,
         Rarity::Legendary,
@@ -140,6 +154,7 @@ pub(super) const VARIETIES: [Variety; COUNT] = [
         "midnight-indigo",
     ),
     specimen(
+        "base:ruby_thistle",
         "Ruby Thistle",
         Crop::Filipino,
         Rarity::Legendary,
@@ -182,23 +197,32 @@ const SCENT: f32 = 5.0;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Wild {
     /// How many grows of each variety were ever gathered.
-    #[serde(deserialize_with = "every_variety")]
+    #[serde(serialize_with = "write_found", deserialize_with = "read_found")]
     pub(super) found: [u16; COUNT],
     /// Today's grows already taken.
     pub(super) picked: [bool; GROWS],
 }
 
-/// Saves from before the specimens list only the first eight varieties. A longer list is
-/// read too, as long as nothing was ever gathered of what has since been dropped.
-fn every_variety<'de, D: Deserializer<'de>>(deserializer: D) -> Result<[u16; COUNT], D::Error> {
-    let stored = Vec::<u16>::deserialize(deserializer)?;
-    let known = stored.len().min(COUNT);
-    if !matches!(known, 8 | COUNT) || stored[known..].iter().any(|&found| found > 0) {
-        return Err(D::Error::custom("unexpected variety count"));
-    }
-    let mut found = [0; COUNT];
-    found[..known].copy_from_slice(&stored[..known]);
-    Ok(found)
+fn variety_index(key: &str) -> Option<usize> {
+    VARIETIES.iter().position(|variety| variety.id == key)
+}
+
+/// Finds are kept under each variety's ID, so adding one never shifts the rest. Older saves
+/// kept a list in the order of `VARIETIES` (eight before the specimens, nineteen after),
+/// which still reads.
+fn write_found<S: serde::Serializer>(
+    found: &[u16; COUNT],
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    super::strain::write_keyed(
+        VARIETIES.iter().map(|variety| variety.id),
+        found,
+        serializer,
+    )
+}
+
+fn read_found<'de, D: Deserializer<'de>>(deserializer: D) -> Result<[u16; COUNT], D::Error> {
+    super::strain::read_keyed(deserializer, variety_index)
 }
 
 impl Wild {
@@ -448,6 +472,43 @@ pub(crate) fn wild_hud(time: Res<Time>, farm: Res<Farm>, mut written: Local<(Opt
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_variety_has_its_own_permanent_id() {
+        for (i, variety) in VARIETIES.iter().enumerate() {
+            assert!(variety.id.starts_with("base:"), "{}", variety.name);
+            assert_eq!(variety_index(variety.id), Some(i), "{}", variety.id);
+        }
+    }
+
+    #[test]
+    fn finds_are_kept_by_id_and_older_lists_still_read() {
+        let wild = |found: &str| {
+            serde_json::from_str::<Wild>(&format!(r#"{{"found":{found},"picked":[false,false]}}"#))
+        };
+        // Before the specimens there were eight; the rest start empty.
+        assert_eq!(
+            wild("[1,2,3,4,5,6,7,8]").unwrap().found[..8],
+            [1, 2, 3, 4, 5, 6, 7, 8]
+        );
+        let mut found = [0; COUNT];
+        found[1] = 5;
+        found[COUNT - 1] = 2;
+        let saved = serde_json::to_string(&Wild {
+            found,
+            picked: [false; GROWS],
+        })
+        .unwrap();
+        assert!(saved.contains("\"base:meadow_gold\":5"));
+        assert!(saved.contains("\"base:ruby_thistle\":2"));
+        assert_eq!(serde_json::from_str::<Wild>(&saved).unwrap().found, found);
+        // A shorter list from an older build and a longer one from a newer build both read.
+        let mut longer = vec![0; COUNT + 3];
+        longer[1] = 5;
+        assert_eq!(wild(&serde_json::to_string(&longer).unwrap()).unwrap().found[1], 5);
+        longer[COUNT + 1] = 1;
+        assert!(wild(&serde_json::to_string(&longer).unwrap()).is_err());
+    }
 
     #[test]
     fn a_dropped_variety_never_gathered_does_not_spoil_the_save() {

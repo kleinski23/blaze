@@ -90,7 +90,7 @@ fn child(day: u32, mother: Crop, donor: Crop, a: Traits, b: Traits, chance: u32)
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Lab {
     /// What each strain's line carries, in `Crop` order.
-    #[serde(default)]
+    #[serde(default, with = "super::strain::by_strain")]
     pub(super) lines: [Traits; Crop::COUNT],
     mother: Crop,
     donor: Crop,

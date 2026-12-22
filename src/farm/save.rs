@@ -5,7 +5,8 @@ use super::{
 use bevy::prelude::*;
 use serde::{Deserialize, Deserializer, Serialize, de::Error};
 
-const VERSION: u32 = 24;
+/// 24 added solar storage; 25 keys strain tables by strain ID instead of listing them in order.
+const VERSION: u32 = 25;
 const MAX_BYTES: usize = 196_608;
 const STORAGE_UNAVAILABLE: &str = "Autosave is unavailable. Progress is kept for this session.";
 const INVALID_SAVE: &str = "This farm save could not be loaded. The original save is still stored.";
@@ -82,11 +83,11 @@ pub(super) struct Snapshot {
     camp_settled: bool,
     #[serde(default)]
     finish: [u8; 2],
-    #[serde(deserialize_with = "every_strain")]
+    #[serde(with = "super::strain::by_strain")]
     harvest: [u32; Crop::COUNT],
     #[serde(default)]
     materials: super::clearing::Materials,
-    #[serde(default, deserialize_with = "every_strain")]
+    #[serde(default, with = "super::strain::by_strain")]
     packed: [super::Packs; Crop::COUNT],
     #[serde(default)]
     collected_seeds: [bool; 2],
@@ -125,25 +126,12 @@ pub(super) struct Snapshot {
     sites: super::Sites,
     #[serde(default)]
     high: super::high::Kept,
-    #[serde(default, deserialize_with = "every_strain")]
+    #[serde(default, with = "super::strain::by_strain")]
     joints: [u32; Crop::COUNT],
 }
 
 fn full_can() -> u8 {
     super::CAN
-}
-
-/// Versions 1–5 had three strains and 6–8 had six.
-pub(super) fn every_strain<'de, D: Deserializer<'de>, T: Deserialize<'de> + Copy + Default>(
-    deserializer: D,
-) -> Result<[T; Crop::COUNT], D::Error> {
-    let stored = Vec::<T>::deserialize(deserializer)?;
-    if !matches!(stored.len(), 3 | 6 | Crop::COUNT) {
-        return Err(D::Error::custom("unexpected strain count"));
-    }
-    let mut counts = [T::default(); Crop::COUNT];
-    counts[..stored.len()].copy_from_slice(&stored);
-    Ok(counts)
 }
 
 /// Saves up to version 6 list only the nine garden beds.
@@ -885,10 +873,21 @@ mod tests {
     fn version_eight_preserves_stock_and_adds_empty_regional_slots() {
         let mut value = serde_json::to_value(Snapshot::capture(&Farm::default())).unwrap();
         value["version"] = 8.into();
-        value["packed"][5]["jars"] = 3.into();
-        value["packed"].as_array_mut().unwrap().truncate(6);
-        value["market"]["seeds"].as_array_mut().unwrap().truncate(6);
-        value["harvest"].as_array_mut().unwrap().truncate(6);
+        value["packed"]["base:og_kush"]["jars"] = 3.into();
+        // Version 8 kept each table as a plain list of the first six strains.
+        let first_six = |table: &serde_json::Value| -> serde_json::Value {
+            super::super::strain::all()
+                .iter()
+                .take(6)
+                .map(|strain| table[strain.id].clone())
+                .collect()
+        };
+        let list = first_six(&value["packed"]);
+        value["packed"] = list;
+        let list = first_six(&value["harvest"]);
+        value["harvest"] = list;
+        let list = first_six(&value["market"]["seeds"]);
+        value["market"]["seeds"] = list;
         value.as_object_mut().unwrap().remove("collected_seeds");
         let loaded = Snapshot::decode(&value.to_string()).unwrap();
         assert_eq!(loaded.packed[5].jars, 3);
@@ -1192,5 +1191,75 @@ mod tests {
         assert!(
             Snapshot::decode(&serde_json::to_string(&Snapshot::capture(&farm)).unwrap()).is_none()
         );
+    }
+
+    /// Written by the build before the strain registry (version 23): strain tables are
+    /// plain lists in order and plots name their strain by the old enum names.
+    const BEFORE_THE_REGISTRY: &str = include_str!("fixtures/save-v23.json");
+
+    #[test]
+    fn a_save_from_before_the_registry_loads_every_strain_where_it_was() {
+        let save = Snapshot::decode(BEFORE_THE_REGISTRY).expect("the old save loads");
+        assert_eq!(save.harvest, [1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(save.joints, [8, 7, 6, 5, 4, 3, 2, 1]);
+        assert_eq!(save.market.unwrap().seeds, [4, 0, 7, 1, 0, 2, 9, 5]);
+        assert_eq!(save.shed.hung, [0, 1, 0, 2, 0, 3, 0, 4]);
+        assert_eq!(save.shed.cured, [4, 0, 3, 0, 2, 0, 1, 0]);
+        assert_eq!(save.packed[3].jars, 2);
+        assert_eq!(
+            save.lab.lines[0].describe(),
+            "Yield V · Speed III · Potency IV"
+        );
+        assert_eq!(
+            save.lab.lines[7].describe(),
+            "Yield II · Speed I · Potency V"
+        );
+        assert_eq!(save.wild.found[18], 10);
+        assert_eq!(save.wild.found[7], 4);
+        let crops: Vec<_> = save.plots[..3].iter().map(|plot| plot.crop).collect();
+        assert_eq!(
+            crops,
+            [Some(Crop::Tomato), Some(Crop::HangKrarok), Some(Crop::TideCitrus)]
+        );
+    }
+
+    #[test]
+    fn a_solar_save_that_still_lists_strains_loads() {
+        // Version 24 added solar storage while strain tables were still lists.
+        let mut value: serde_json::Value = serde_json::from_str(BEFORE_THE_REGISTRY).unwrap();
+        value["version"] = 24.into();
+        let save = Snapshot::decode(&value.to_string()).expect("a version 24 save loads");
+        assert_eq!(save.harvest, [1, 2, 3, 4, 5, 6, 7, 8]);
+    }
+
+    #[test]
+    fn an_old_save_resaves_by_id_and_reads_back_the_same() {
+        let save = Snapshot::decode(BEFORE_THE_REGISTRY).unwrap();
+        let text = serde_json::to_string(&save).unwrap();
+        for old in ["\"tomato\"", "\"hang_krarok\"", "\"tide_citrus\""] {
+            assert!(!text.contains(old), "{old} should now be an id");
+        }
+        for id in [
+            "\"base:purple_haze\"",
+            "\"base:hang_krarok\"",
+            "\"base:cedar_haze\"",
+            "\"base:temple_krarok\"",
+        ] {
+            assert!(text.contains(id), "{id} should be written");
+        }
+        assert!(text.len() < MAX_BYTES);
+        assert_eq!(Snapshot::decode(&text).unwrap(), save);
+    }
+
+    #[test]
+    fn saves_from_a_build_with_more_strains_keep_what_this_one_knows() {
+        let save = Snapshot::decode(BEFORE_THE_REGISTRY).unwrap();
+        let mut value: serde_json::Value =
+            serde_json::from_str(&serde_json::to_string(&save).unwrap()).unwrap();
+        value["market"]["seeds"]["winter:frost_crown"] = 9.into();
+        value["wild"]["found"]["winter:icicle"] = 3.into();
+        let loaded = Snapshot::decode(&value.to_string()).expect("unknown strains are skipped");
+        assert_eq!(loaded.market.unwrap().seeds, [4, 0, 7, 1, 0, 2, 9, 5]);
+        assert_eq!(loaded.wild.found[18], 10);
     }
 }

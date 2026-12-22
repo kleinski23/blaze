@@ -2,7 +2,6 @@ use serde::{Deserialize, Serialize};
 
 use super::{Crop, Farm, PLANTERS};
 
-pub(super) const SEED_PRICES: [u32; Crop::COUNT] = [3, 5, 6, 8, 10, 12, 9, 11];
 pub(super) const PLANTER_PRICE: u32 = 30;
 /// Per plant picked for the strains, then fruit, fish and eggs.
 const SALE_PRICES: [u64; Crop::COUNT + 6] = [
@@ -25,7 +24,7 @@ const SALE_PRICES: [u64; Crop::COUNT + 6] = [
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub(super) struct Market {
     pub(super) coins: u32,
-    #[serde(deserialize_with = "super::save::every_strain")]
+    #[serde(with = "super::strain::by_strain")]
     pub(super) seeds: [u32; Crop::COUNT],
 }
 
@@ -225,7 +224,7 @@ impl Farm {
 
     pub(super) fn buy_seed(&mut self, crop: Crop) {
         let index = crop as usize;
-        let price = SEED_PRICES[index];
+        let price = crop.strain().seed_price;
         let Some(coins) = self.market.coins.checked_sub(price) else {
             self.message = "You don’t have enough coins.";
             return;

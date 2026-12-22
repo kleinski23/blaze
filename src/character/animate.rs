@@ -2,7 +2,20 @@ use bevy::{animation::AnimationTargetId, gltf::Gltf, prelude::*};
 
 use super::Player;
 
-const RIG: &str = "farm/supplier-rig.glb";
+/// The farmer's model. The modular one in `people/` is opted into until it takes over.
+pub(super) fn rig() -> &'static str {
+    #[cfg(target_arch = "wasm32")]
+    let new = web_sys::window()
+        .and_then(|window| window.location().search().ok())
+        .is_some_and(|query| query.contains("farmer=new"));
+    #[cfg(not(target_arch = "wasm32"))]
+    let new = std::env::var("ORCHARD_FARMER").is_ok_and(|value| value == "new");
+    if new {
+        "farm/people/player.glb"
+    } else {
+        "farm/supplier-rig.glb"
+    }
+}
 /// Looked up by name: a clip added to the GLB must not change what the others play.
 const CLIPS: [&str; 25] = [
     "bong",
@@ -108,6 +121,8 @@ pub(crate) fn animate(
     mut rigs: Query<(Entity, &mut AnimationPlayer, Has<AnimationGraphHandle>)>,
     bones: Query<(&AnimationTargetId, &Name)>,
     mut masked: Local<bool>,
+    parents: Query<&ChildOf>,
+    villagers: Query<(), With<super::villagers::Villager>>,
 ) {
     let Ok((farmer, pose)) = farmers.single() else {
         return;
@@ -147,13 +162,13 @@ pub(crate) fn animate(
     let climb = f32::from(farmer.ladder.is_some()) * crate::farm::ladder_grip(pose.translation.y);
     let upright = (1.0 - sit) * (1.0 - crawl) * (1.0 - climb) * (1.0 - fishing);
     if clips.is_none() {
-        let file = file.get_or_insert_with(|| assets.load(RIG));
+        let file = file.get_or_insert_with(|| assets.load(rig()));
         let Some(gltf) = files.get(&*file) else {
             return;
         };
         let clip = |name: &str| {
             gltf.named_animations.get(name).cloned().unwrap_or_else(|| {
-                error!("{RIG} has no \"{name}\" clip");
+                error!("{} has no \"{name}\" clip", rig());
                 Handle::default()
             })
         };
@@ -176,6 +191,10 @@ pub(crate) fn animate(
         *masked = true;
     }
     for (entity, mut rig, ready) in &mut rigs {
+        // Villagers look after their own clips.
+        if parents.iter_ancestors(entity).any(|up| villagers.contains(up)) {
+            continue;
+        }
         if !ready {
             commands
                 .entity(entity)
@@ -461,7 +480,7 @@ mod tests {
 
     #[test]
     fn imported_player_has_the_clips_and_the_generated_head() {
-        let bytes = std::fs::read(format!("assets/{RIG}")).unwrap();
+        let bytes = std::fs::read(format!("assets/{}", rig())).unwrap();
         let len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
         let glb: serde_json::Value = serde_json::from_slice(&bytes[20..20 + len]).unwrap();
         let names: Vec<_> = glb["animations"]

@@ -336,6 +336,9 @@ pub(crate) fn solids() -> Vec<(Vec2, f32)> {
     );
     solids.extend([-GATE_HALF, GATE_HALF].map(|x| (GATE + Vec2::X * x, 0.18)));
     solids.extend(crate::farm::pond::solids());
+    solids.extend(
+        crate::character::villagers::spots().map(|at| (at, crate::character::villagers::GIRTH)),
+    );
     solids
 }
 

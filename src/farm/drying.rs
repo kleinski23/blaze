@@ -6,12 +6,12 @@ use super::{Crop, Farm};
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 pub(super) struct Shed {
-    #[serde(deserialize_with = "super::save::every_strain")]
+    #[serde(with = "super::strain::by_strain")]
     pub(super) hung: [u32; Crop::COUNT],
     /// Whether what hangs has had its night.
     pub(super) ready: bool,
     /// Taken down and waiting in the basket.
-    #[serde(deserialize_with = "super::save::every_strain")]
+    #[serde(with = "super::strain::by_strain")]
     pub(super) cured: [u32; Crop::COUNT],
 }
 

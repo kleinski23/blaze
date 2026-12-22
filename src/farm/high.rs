@@ -29,11 +29,12 @@ impl Perk {
     pub(super) const ALL: [Self; 3] = [Self::Energy, Self::Speed, Self::Sight];
 
     pub(super) fn of(crop: Crop) -> Self {
-        match crop {
-            Crop::Bean | Crop::PineRidge | Crop::Filipino => Self::Energy,
-            Crop::TideCitrus | Crop::BerryHollow => Self::Speed,
-            Crop::Radish | Crop::Tomato | Crop::HangKrarok => Self::Sight,
-        }
+        crop.strain().perk
+    }
+
+    /// The perk a strain file names.
+    pub(super) fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|perk| perk.key() == key)
     }
 
     pub(super) fn key(self) -> &'static str {

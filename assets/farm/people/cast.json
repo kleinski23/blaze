@@ -1,0 +1,48 @@
+{
+  "colors": {
+    "skin": "#eeb98f", "hair": "#5a3826", "eyes": "#3d2a22", "lips": "#b8655a", "blush": "#ea9a84",
+    "top": "#e9dfc8", "trim": "#9a5b3c", "bottom": "#48618a", "shoes": "#7a4a30", "sole": "#3a2a22",
+    "hat": "#d9ae5f", "band": "#a8503c", "accent": "#5f8c6e"
+  },
+  "player": {
+    "parts": ["hair.swept", "top.shirt", "top.vest", "bottom.trousers", "shoes.boots"],
+    "colors": { "top": "#efe6cf", "accent": "#6f8f6a", "bottom": "#3f5a82" }
+  },
+  "villagers": [
+    {
+      "id": "marisol", "name": "Marisol", "role": "Seed keeper",
+      "parts": ["hair.bun", "top.tee", "extra.apron", "bottom.trousers", "shoes.boots", "extra.scarf"],
+      "colors": { "skin": "#c98a62", "hair": "#2f1f1c", "top": "#e8a24c", "accent": "#4f7d5c", "bottom": "#6b4b3a", "band": "#c4553f" },
+      "at": [-8.6, 0.2], "face": 30,
+      "lines": ["Water early. Seeds remember who was kind to them.", "The soil by the old burn is coming back. Slowly."]
+    },
+    {
+      "id": "bram", "name": "Bram", "role": "Fisher",
+      "parts": ["hair.short", "hat.beanie", "face.beard", "top.shirt", "top.vest", "bottom.trousers", "shoes.boots"],
+      "colors": { "skin": "#e2a47e", "hair": "#c9c4bb", "top": "#5c7f99", "accent": "#c8642f", "bottom": "#3d3f46", "hat": "#2f5d66", "band": "#e3d3a8" },
+      "at": [4.4, -21.0], "face": 90,
+      "lines": ["Sea pulls out every seventh day. I fish the other six.", "Rain brings the rare ones up."]
+    },
+    {
+      "id": "nia", "name": "Nia", "role": "Baker",
+      "parts": ["hair.curly", "top.dress", "extra.apron", "shoes.sneakers"],
+      "colors": { "skin": "#9a6042", "hair": "#241816", "top": "#d9675a", "accent": "#f2ead8", "shoes": "#f0e6d2", "trim": "#f2ead8" },
+      "at": [-12.0, 36.5], "face": 0,
+      "lines": ["Fresh loaves at dawn. Well, around dawn.", "Bring me berries and I'll save you the good slice."]
+    },
+    {
+      "id": "theo", "name": "Theo", "role": "Courier",
+      "parts": ["hair.cropped", "hat.cap", "top.tee", "bottom.shorts", "shoes.sneakers", "extra.satchel"],
+      "colors": { "skin": "#f2c6a0", "hair": "#b8682f", "top": "#6aa6a0", "bottom": "#a98a5c", "shoes": "#d9574a", "hat": "#d9574a", "band": "#f2ead8", "trim": "#7a4f32" },
+      "at": [-6.0, 35.0], "face": -40,
+      "lines": ["Got a letter for someone who 'saw it'. That you?", "I can cross town in four minutes. Three if nobody talks to me."]
+    },
+    {
+      "id": "ines", "name": "Ines", "role": "Mayor",
+      "parts": ["hair.bob", "face.glasses", "top.shirt", "top.coat", "bottom.skirt", "shoes.boots"],
+      "colors": { "skin": "#f0bf9a", "hair": "#6e3b5a", "top": "#f1eadc", "accent": "#43507a", "bottom": "#353b57", "trim": "#d6a84a", "shoes": "#2f2a35" },
+      "at": [-4.0, 36.0], "face": 0,
+      "lines": ["The town remembers the Big Burn. Give it time.", "A shop that opens on time earns trust."]
+    }
+  ]
+}
