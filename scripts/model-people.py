@@ -145,8 +145,8 @@ TORSO = [(0.950, .148, .108, .027, only("Hips")),
          (1.392, .148, .092, .052, only("Spine2")),
          (1.428, .092, .072, .052, only("Spine2")),
          (1.446, .050, .050, .048, both("Spine2", "Neck"))]
-SKIRT = [(1.040, .140, .104, .030), (0.950, .172, .134, .028), (0.820, .203, .164, .028),
-         (0.690, .236, .192, .028)]
+SKIRT = [(0.690, .236, .192, .028), (0.820, .206, .168, .028), (0.950, .180, .140, .028),
+         (1.040, .144, .108, .030)]
 
 
 def table(rows, z):
@@ -304,9 +304,9 @@ def limb(side):
     name = "Left" if side > 0 else "Right"
     s, e, w = at(name + "Arm"), at(name + "ForeArm"), at(name + "Hand")
     arm, fore = name + "Arm", name + "ForeArm"
-    path = [s + Vector((-side * 0.045, 0, 0.006)), s + Vector((0, 0, -0.004)), s.lerp(e, 0.5),
+    path = [s + Vector((-side * 0.040, 0, -0.012)), s + Vector((-side * 0.004, 0, -0.016)), s.lerp(e, 0.5),
             s.lerp(e, 0.86), e, e.lerp(w, 0.16), e.lerp(w, 0.55), e.lerp(w, 1.03)]
-    radii = [0.046, 0.054, 0.041, 0.037, 0.036, 0.037, 0.033, 0.025]
+    radii = [0.034, 0.048, 0.041, 0.037, 0.036, 0.037, 0.033, 0.025]
     weights = [both("Spine2", name + "Shoulder"), both(name + "Shoulder", arm, .7), only(arm),
                both(arm, fore, .2), both(arm, fore), both(arm, fore, .8), only(fore),
                both(fore, name + "Hand", .4)]
@@ -347,7 +347,7 @@ def leg(side):
     up, low = name + "UpLeg", name + "Leg"
     path = [h + Vector((0, 0, 0.0)), h.lerp(k, 0.25), h.lerp(k, 0.62), h.lerp(k, 0.91), k,
             k.lerp(a, 0.1), k.lerp(a, 0.4), k.lerp(a, 0.76), k.lerp(a, 1.0)]
-    radii = [0.080, 0.074, 0.059, 0.049, 0.048, 0.048, 0.050, 0.038, 0.035]
+    radii = [0.066, 0.070, 0.059, 0.049, 0.048, 0.048, 0.050, 0.038, 0.035]
     weights = [both("Hips", up), only(up), only(up), both(up, low, .2), both(up, low),
                both(up, low, .8), only(low), only(low), both(low, name + "Foot")]
     return name, path, radii, weights
@@ -504,7 +504,7 @@ def shoe(m, name, paint, grow=0.0):
     welt = [p.copy() for p in path]
     for p in welt:
         p.z = 0.016
-    m.tube(welt, [(x * 1.07, 0.014) for x, _ in radii],
+    m.tube(welt, [(x * 1.01, 0.014) for x, _ in radii],
            [foot, foot, foot, ball_of, ball_of, ball_of], "sole", sides=12)
 
 
@@ -515,11 +515,13 @@ def boots(m):
         shoe(m, name, "shoes", 0.004)
         low = at(name + "Leg").lerp(at(name + "Foot"), 0.52)
         ankle = at(name + "Foot") + Vector((0, 0, -0.055))
-        m.tube([ankle, at(name + "Foot") + Vector((0, 0, 0.02)), low],
-               [0.052, 0.058, 0.068],
-               [only(name + "Foot"), both(name + "Leg", name + "Foot"), only(name + "Leg")],
+        knee, foot = at(name + "Leg"), at(name + "Foot")
+        m.tube([ankle, foot + Vector((0, 0, 0.02)), knee.lerp(foot, 0.76), low],
+               [0.056, 0.064, 0.069, 0.074],
+               [only(name + "Foot"), both(name + "Leg", name + "Foot"), only(name + "Leg"),
+                only(name + "Leg")],
                "shoes", ends=(False, False))
-        m.tube([low + Vector((0, 0, -0.022)), low + Vector((0, 0, 0.006))], [0.074, 0.074],
+        m.tube([low + Vector((0, 0, -0.022)), low + Vector((0, 0, 0.006))], [0.080, 0.080],
                only(name + "Leg"), "trim")
 
 
@@ -549,6 +551,11 @@ def short(m):
     locks(m, [(lengths([crown(x, 0.02, 1.855), face(x * 1.1, 1.80, 0.030),
                         face(x * 1.3, 1.758, 0.018)]), 0.034)
               for x in (-0.075, -0.028, 0.022, 0.07)], H)
+
+
+@part("hair.cropped")
+def cropped(m):
+    dome(m, "hair", HEAD, hairline(1.762, 1.650, 1.565), 0.016, H)
 
 
 @part("hair.swept")
@@ -693,8 +700,7 @@ def beard(m):
 def apron(m):
     bib = around(9, radians(-34), radians(34))
     shell(m, "accent", 1.04, 1.30, 0.027, bib, closed=False)
-    rows = [(1.045, .141, .106, .030), (0.950, .174, .136, .028), (0.820, .205, .166, .028),
-            (0.700, .236, .194, .028)]
+    rows = SKIRT
     lap = around(13, radians(-56), radians(56))
     m.loft([([oval(rows, z, a, 0.020) for a in lap], hang)
             for z in (1.045, 0.95, 0.885, 0.82, 0.73)], "accent", closed=False)
@@ -721,11 +727,9 @@ def satchel(m):
     hips = only("Hips")
     m.ball((0.196, 0.030, 0.945), (0.052, 0.100, 0.090), hips, "trim", sides=14)
     m.ball((0.214, 0.030, 0.975), (0.040, 0.104, 0.052), hips, "shoes", sides=14)
-    for y_side, reach in ((-1, 0.030), (1, 0.030)):
-        path = [(0.195, 0.030, 1.01),
-                tuple(oval(TORSO, 1.15, y_side * radians(62) if y_side < 0 else radians(118), reach)),
-                tuple(oval(TORSO, 1.30, -radians(6) if y_side < 0 else radians(186), reach)),
-                (-0.110, 0.045, 1.425)]
+    for low, high in ((42, -6), (138, 186)):
+        path = [(0.190, 0.030, 1.01), oval(TORSO, 1.14, radians(low), 0.032),
+                oval(TORSO, 1.29, radians(high), 0.032), (-0.105, 0.048, 1.428)]
         m.tube(lengths(path, 10), [(0.015, 0.006)] * 11, [torso_weights] * 11, "trim", sides=6)
 
 
@@ -900,7 +904,9 @@ def preview(folder):
 
 def stage():
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    # Cycles on the CPU needs no graphics context, so it renders where the window cannot open.
+    scene.render.engine = "CYCLES"
+    scene.cycles.device, scene.cycles.samples = "CPU", 24
     scene.render.resolution_x, scene.render.resolution_y = 500, 800
     scene.view_settings.view_transform = "Standard"
     world = bpy.data.worlds.new("sky")

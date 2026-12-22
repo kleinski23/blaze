@@ -32,7 +32,7 @@
     },
     {
       "id": "theo", "name": "Theo", "role": "Courier",
-      "parts": ["hair.swept", "hat.cap", "top.tee", "bottom.shorts", "shoes.sneakers", "extra.satchel"],
+      "parts": ["hair.cropped", "hat.cap", "top.tee", "bottom.shorts", "shoes.sneakers", "extra.satchel"],
       "colors": { "skin": "#f2c6a0", "hair": "#b8682f", "top": "#6aa6a0", "bottom": "#a98a5c", "shoes": "#d9574a", "hat": "#d9574a", "band": "#f2ead8", "trim": "#7a4f32" },
       "at": [-6.0, 35.0], "face": -40,
       "lines": ["Got a letter for someone who 'saw it'. That you?", "I can cross town in four minutes. Three if nobody talks to me."]
