@@ -106,7 +106,7 @@ impl Farm {
             match kit {
                 Kit::Battery => "Battery powers adjacent LEDs overnight.",
                 Kit::Led if !self.powered(bed) => {
-                    "Set a solar battery beside this LED, or an array nearby."
+                    "Connect a charged solar kit nearby, or place a standalone solar battery beside this LED."
                 }
                 Kit::Led => "Powered LED. Nearby premium crops earn 2 extra coins.",
                 Kit::Greenhouse => "Adjacent crops yield one extra plant at maturity.",
@@ -119,7 +119,7 @@ impl Farm {
 
     pub(super) fn powered(&self, bed: usize) -> bool {
         neighbours(bed).any(|n| self.plots[n].fixture == Some(Kit::Battery))
-            || self.solar_cells().contains(&plot_cell(bed))
+            || self.solar_load_powered(&[plot_cell(bed)])
     }
 
     pub(super) fn lift_fixture(&mut self, kit: Kit) {
@@ -277,6 +277,15 @@ pub(crate) fn fixtures(
     if !farm.is_changed() {
         return;
     }
+    let solar = if farm.plots.iter().any(|p| p.fixture == Some(Kit::Led)) {
+        farm.solar_cells()
+    } else {
+        std::collections::HashSet::new()
+    };
+    let supplied = |bed| {
+        neighbours(bed).any(|n| farm.plots[n].fixture == Some(Kit::Battery))
+            || solar.contains(&plot_cell(bed))
+    };
     let loading = !std::mem::replace(&mut *shown, true);
     let mut present = [false; BEDS];
     // Beds whose structure is only being redrawn, as when a fence gains a rail.
@@ -284,7 +293,7 @@ pub(crate) fn fixtures(
     for (entity, &Fixture(i, kit, powered, arms)) in &existing {
         stood[i] = Some(kit);
         if farm.plots[i].fixture == Some(kit)
-            && (kit != Kit::Led || farm.powered(i) == powered)
+            && (kit != Kit::Led || supplied(i) == powered)
             && (kit != Kit::Fence || farm.fence_arms(plot_cell(i), &[]) == arms)
         {
             present[i] = true;
@@ -303,7 +312,7 @@ pub(crate) fn fixtures(
             continue;
         }
         let at = plot_center(i);
-        let powered = kit == Kit::Led && farm.powered(i);
+        let powered = kit == Kit::Led && supplied(i);
         let arms = if kit == Kit::Fence {
             farm.fence_arms(plot_cell(i), &[])
         } else {

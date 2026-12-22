@@ -5,8 +5,8 @@ use super::{
 use bevy::prelude::*;
 use serde::{Deserialize, Deserializer, Serialize, de::Error};
 
-/// 24: strain tables are keyed by strain ID instead of listed in order.
-const VERSION: u32 = 24;
+/// 24 added solar storage; 25 keys strain tables by strain ID instead of listing them in order.
+const VERSION: u32 = 25;
 const MAX_BYTES: usize = 196_608;
 const STORAGE_UNAVAILABLE: &str = "Autosave is unavailable. Progress is kept for this session.";
 const INVALID_SAVE: &str = "This farm save could not be loaded. The original save is still stored.";
@@ -56,7 +56,13 @@ pub(super) struct Snapshot {
     sculpt: crate::world::sculpt::Sculpt,
     #[serde(default, skip_serializing_if = "super::pipes::Pipes::is_empty")]
     pipes: super::pipes::Pipes,
-    #[serde(rename = "buildings", default, skip_serializing_if = "super::house::Houses::is_empty")]
+    #[serde(default)]
+    solar: super::solar::Storage,
+    #[serde(
+        rename = "buildings",
+        default,
+        skip_serializing_if = "super::house::Houses::is_empty"
+    )]
     houses: super::house::Houses,
     /// Saves from before the trees became yard pieces have them planted on loading.
     #[serde(default)]
@@ -169,6 +175,7 @@ impl Snapshot {
             paint: farm.paint.clone(),
             sculpt: farm.sculpt.clone(),
             pipes: farm.pipes.clone(),
+            solar: farm.solar.kept(&farm.kept_yard()),
             houses: farm.kept_houses(),
             trees_planted: true,
             gate_placed: true,
@@ -226,6 +233,8 @@ impl Snapshot {
             !super::terraform::by_the_piers(super::PLOT_ORIGIN + super::grid::center(cell))
         });
         farm.pipes = self.pipes.clamped();
+        farm.solar = self.solar;
+        farm.advance_solar(0.0, 0.0, false);
         farm.houses = self.houses.clamped();
         if !self.square_grid {
             farm.join_upright_fences();
@@ -682,6 +691,48 @@ mod storage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn solar_charge_round_trips_and_legacy_solar_banks_start_empty() {
+        let mut farm = Farm {
+            yard: default(),
+            ..default()
+        };
+        for (key, x) in [("array-1", 0), ("solar-controller", 1), ("bank-1", 2)] {
+            let item = (0..)
+                .map_while(super::super::yard::Item::at)
+                .find(|i| i.entry().key == key)
+                .unwrap();
+            farm.yard.add(super::super::yard::Piece::new(
+                item,
+                IVec2::new(x - 30, -30),
+                0,
+            ));
+        }
+        farm.advance_solar(1.0, 1.0, false);
+        let expected = Snapshot::capture(&farm);
+        let mut restored = Farm::default();
+        Snapshot::decode(&serde_json::to_string(&expected).unwrap())
+            .unwrap()
+            .restore(&mut restored);
+        assert_eq!(Snapshot::capture(&restored), expected);
+        assert!(!restored.solar_cells().is_empty());
+        let mut legacy = serde_json::to_value(expected).unwrap();
+        legacy["version"] = 23.into();
+        legacy.as_object_mut().unwrap().remove("solar");
+        for piece in legacy["yard"].as_array_mut().unwrap() {
+            piece.as_object_mut().unwrap().remove("power_id");
+        }
+        Snapshot::decode(&legacy.to_string())
+            .unwrap()
+            .restore(&mut restored);
+        assert!(
+            restored.solar_cells().is_empty(),
+            "old layouts acquire no free charge"
+        );
+        restored.advance_solar(1.0, 1.0, false);
+        assert!(!restored.solar_cells().is_empty());
+    }
+
     #[test]
     fn daily_recap_survives_reload_and_returns_on_the_next_day() {
         let mut farm = Farm::default();
@@ -1170,6 +1221,15 @@ mod tests {
             crops,
             [Some(Crop::Tomato), Some(Crop::HangKrarok), Some(Crop::TideCitrus)]
         );
+    }
+
+    #[test]
+    fn a_solar_save_that_still_lists_strains_loads() {
+        // Version 24 added solar storage while strain tables were still lists.
+        let mut value: serde_json::Value = serde_json::from_str(BEFORE_THE_REGISTRY).unwrap();
+        value["version"] = 24.into();
+        let save = Snapshot::decode(&value.to_string()).expect("a version 24 save loads");
+        assert_eq!(save.harvest, [1, 2, 3, 4, 5, 6, 7, 8]);
     }
 
     #[test]

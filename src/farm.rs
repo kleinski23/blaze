@@ -71,6 +71,8 @@ mod reward;
 pub(crate) mod road;
 mod rockshelf;
 mod route;
+mod solar;
+pub(crate) use solar::{tick as solar_tick, lights as solar_lights};
 mod soil;
 mod solid;
 mod species;
@@ -635,6 +637,8 @@ pub(crate) struct Farm {
     paint: Painted,
     /// Water pipes under the ground, and the tower feeding them.
     pipes: pipes::Pipes,
+    solar: solar::Storage,
+    solar_live: solar::Live,
     /// The town thing last pressed with the arrow, and a count so the same one opens again.
     town_pick: Option<(usize, u32)>,
     /// A farm building set down somewhere new, waiting for the game to load again.
@@ -755,6 +759,8 @@ impl Default for Farm {
             past: Vec::new(),
             paint: Painted::default(),
             pipes: default(),
+            solar: default(),
+            solar_live: default(),
             sculpt: Sculpt::default(),
             town_pick: None,
             moving: None,
@@ -1121,6 +1127,7 @@ impl Farm {
     }
 
     fn sleep(&mut self) {
+        self.solar_sleep();
         self.day = self.day.saturating_add(1);
         self.picked = [false; 2];
         self.collected_seeds = [false; 2];

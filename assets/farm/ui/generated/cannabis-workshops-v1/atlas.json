@@ -1,0 +1,121 @@
+{
+  "image": "hud-sprites.png",
+  "width": 1254,
+  "height": 1254,
+  "format": "RGBA",
+  "sprites": {
+    "breeding-frame": {
+      "x": 13,
+      "y": 28,
+      "width": 289,
+      "height": 314
+    },
+    "solar-frame": {
+      "x": 327,
+      "y": 28,
+      "width": 287,
+      "height": 314
+    },
+    "breeding-header": {
+      "x": 629,
+      "y": 74,
+      "width": 309,
+      "height": 237
+    },
+    "solar-header": {
+      "x": 943,
+      "y": 74,
+      "width": 308,
+      "height": 236
+    },
+    "primary-normal": {
+      "x": 7,
+      "y": 423,
+      "width": 299,
+      "height": 126
+    },
+    "primary-hover": {
+      "x": 320,
+      "y": 423,
+      "width": 299,
+      "height": 126
+    },
+    "primary-pressed": {
+      "x": 634,
+      "y": 423,
+      "width": 299,
+      "height": 126
+    },
+    "primary-disabled": {
+      "x": 947,
+      "y": 423,
+      "width": 299,
+      "height": 126
+    },
+    "secondary-normal": {
+      "x": 8,
+      "y": 688,
+      "width": 298,
+      "height": 131
+    },
+    "secondary-hover": {
+      "x": 322,
+      "y": 688,
+      "width": 297,
+      "height": 130
+    },
+    "secondary-selected": {
+      "x": 635,
+      "y": 688,
+      "width": 298,
+      "height": 130
+    },
+    "secondary-disabled": {
+      "x": 949,
+      "y": 688,
+      "width": 297,
+      "height": 130
+    },
+    "mother-slot": {
+      "x": 17,
+      "y": 897,
+      "width": 280,
+      "height": 300
+    },
+    "donor-slot": {
+      "x": 330,
+      "y": 897,
+      "width": 280,
+      "height": 300
+    },
+    "battery-track": {
+      "x": 635,
+      "y": 970,
+      "width": 295,
+      "height": 148
+    },
+    "close": {
+      "x": 952,
+      "y": 998,
+      "width": 96,
+      "height": 104
+    },
+    "back": {
+      "x": 1049,
+      "y": 998,
+      "width": 96,
+      "height": 104
+    },
+    "confirm": {
+      "x": 1146,
+      "y": 998,
+      "width": 95,
+      "height": 104
+    }
+  },
+  "notes": [
+    "Use the measured rectangles, not an assumed uniform grid.",
+    "Keep text and meter fill as live UI elements.",
+    "Preserve aspect ratio; frames need a dedicated nine-slice export before arbitrary resizing."
+  ]
+}

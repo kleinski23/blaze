@@ -1,0 +1,21 @@
+{
+  "solar-header.png": {
+    "width": 2172,
+    "height": 724
+  },
+  "utility-socket.png": {
+    "width": 1254,
+    "height": 1254
+  },
+  "panel-frame.png": {
+    "width": 1024,
+    "height": 1536,
+    "source_slice": 220,
+    "rendered_border": 44,
+    "mobile_border": 28
+  },
+  "breeding-header.png": {
+    "width": 2172,
+    "height": 724
+  }
+}
