@@ -20,6 +20,8 @@ The store sells clothes for the farmer, for looks only. Players spend **Embers**
 | `assets/farm/ui/farm-rest.js` | Stops the farm's frames while the store covers it, so the machine runs smoothly on a slow graphics chip. The farm stands still, as in a hidden tab |
 | `assets/farm/ui/store-rules.js` | The rules, with no page in them |
 | `assets/farm/ui/store.js`, `store.css` | The panel |
+| `assets/farm/ui/store-dyes.js` | Draws the picture of an item in the colours it was dyed |
+| `assets/farm/store/<item>-dye.webp` | What that is drawn from: the farmer with the item's areas black, then each area alone in white. Fetched only for an item being dyed or worn dyed in the wardrobe |
 | `assets/farm/store/wardrobe.glb` | The clothes themselves, from `scripts/model-people.py`. Fetched only once someone wears something bought |
 | `src/character/look.rs` | Puts the clothes on the farmer |
 
@@ -46,16 +48,22 @@ blender -b --factory-startup --python-exit-code 1 -P scripts/model-capsule.py
 
 ## Changing things
 
+- **Dyes:** `dyes` in the catalogue, by name. After changing a model or an item's `areas`, make its dye layers again with `--dyes`.
 - **Coin name:** `coin` in the catalogue. The panel's title follows it.
-- **New item:** add it to `items`. `covers` marks a hat that needs short hair under it, and `set` puts it under one of the `sets`, which have a button of their own in the shop. Then rebuild the clothes and make its picture:
+- **New item:** add it to `items`. `covers` marks a hat that needs short hair under it, and `set` puts it under one of the `sets`, which have a button of their own in the shop. `areas` names the paints a player can dye, and each needs a first colour in `colors`. Then rebuild the clothes and make its picture and its dye layers:
 
 ```powershell
 blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py -- --store
 blender -b --factory-startup --python-exit-code 1 -P scripts/render-store.py -- new-item-id
+blender -b --factory-startup --python-exit-code 1 -P scripts/render-store.py -- --dyes new-item-id
 ```
 
 - Never reuse or rename an item's `id`: saves hold it.
 - **See the panel without building the game:** `python scripts/serve-page.py`, then remove `hidden` from `#farm-ui` in the browser's tools.
+
+## Dyeing
+
+Anything owned can be dyed in the Wardrobe, one area at a time, as often as the player likes and at no cost. There are 24 dyes. A rarity with `anyColor` (Legendary) also takes any colour at all. The save keeps only the areas that differ from the item's first colours, under `dyes`; saves from before that still open. The Shop always shows the first colours. The game needs nothing new for this: `look()` sends it the dyed colours in place of the first ones.
 
 ## How the farmer is dressed
 
