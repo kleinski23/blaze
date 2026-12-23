@@ -59,6 +59,10 @@ fn merge<'a>(
 ) -> Option<Vec<Group>> {
     let mut groups: Vec<Group> = Vec::new();
     for (mesh, material, skin, paint) in pieces {
+        // Low graphics goes without outlines.
+        if paint.0 == "ink" && crate::quality::low() {
+            continue;
+        }
         let material = materials.get(&material.0)?;
         let color = material.base_color.to_linear();
         let Some((kind, mesh)) = weld::painted(meshes.get(&mesh.0)?, Transform::IDENTITY, color)
