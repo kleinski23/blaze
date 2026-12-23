@@ -1796,11 +1796,15 @@ pub(crate) struct Rider;
 
 type RiderOnly = (With<Rider>, Without<Player>, Without<Boat>);
 
+/// The rungs did not shrink with the farmer, so on the ladder they are drawn this much higher:
+/// their feet then pass each rung as far above it as below.
+const RUNG_LIFT: f32 = 0.33 * (1.0 - crate::character::SIZE);
+
 /// Keep navigation flat while the visible rig sits in the hull's local frame.
 pub(crate) fn ride_deck(
     farm: Res<Farm>,
     boats: Query<&Transform, (With<Boat>, Without<Player>)>,
-    players: Query<&Transform, With<Player>>,
+    players: Query<(&Transform, &Player)>,
     mut riders: Query<&mut Transform, RiderOnly>,
 ) {
     let Ok(mut rider) = riders.single_mut() else {
@@ -1808,7 +1812,7 @@ pub(crate) fn ride_deck(
     };
     let pose = if farm.sailing
         && farm.dive.is_none()
-        && let (Ok(boat), Ok(player)) = (boats.single(), players.single())
+        && let (Ok(boat), Ok((player, _))) = (boats.single(), players.single())
     {
         let inverse = player.rotation.inverse();
         Transform::from_translation(
@@ -1820,6 +1824,10 @@ pub(crate) fn ride_deck(
                 inverse * Quat::from_rotation_y(way.x.atan2(way.y))
             }),
         )
+    } else if let Ok((at, player)) = players.single()
+        && player.climbing().is_some()
+    {
+        Transform::from_xyz(0.0, RUNG_LIFT * super::ladder_grip(at.translation.y), 0.0)
     } else {
         Transform::IDENTITY
     };
@@ -1854,6 +1862,35 @@ mod tests {
         );
         assert!(world.rotation.abs_diff_eq(boat.rotation, 0.0001));
         app.world_mut().resource_mut::<Farm>().sailing = false;
+        app.update();
+        assert_eq!(
+            *app.world().get::<Transform>(rider).unwrap(),
+            Transform::from_scale(Vec3::splat(crate::character::SIZE))
+        );
+    }
+
+    #[test]
+    fn farmer_is_lifted_to_the_rungs_only_while_climbing() {
+        let mut app = App::new();
+        app.init_resource::<Farm>().add_systems(Update, ride_deck);
+        let mut player = Player::default();
+        player.climb(true);
+        let farmer = app.world_mut().spawn((player, Transform::IDENTITY)).id();
+        let rider = app.world_mut().spawn((Rider, Transform::IDENTITY)).id();
+        let mut lift = |height: f32| {
+            app.world_mut()
+                .get_mut::<Transform>(farmer)
+                .unwrap()
+                .translation
+                .y = height;
+            app.update();
+            app.world().get::<Transform>(rider).unwrap().translation
+        };
+        // No jump on stepping on, then the whole lift all the way up.
+        assert_eq!(lift(0.0), Vec3::ZERO);
+        assert_eq!(lift(1.0), Vec3::Y * RUNG_LIFT);
+        assert_eq!(lift(2.5), Vec3::Y * RUNG_LIFT);
+        app.world_mut().entity_mut(farmer).insert(Player::default());
         app.update();
         assert_eq!(
             *app.world().get::<Transform>(rider).unwrap(),
