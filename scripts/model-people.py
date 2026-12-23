@@ -7247,7 +7247,7 @@ def membrane(m, wing, outline, paint, cells=(), d=0.0, thick=0.010, across=22, s
     def spot(a, f, lift):
         r = reach(outline, a) * f
         return wing.at(start[0] + r * cos(radians(a)), start[1] + r * sin(radians(a)), lift)
-    slab(m, lambda u, v, g: spot(mix(low, high, u), mix(0.03, 1, v), d + thick / 2 + g), across, 5, paint, wing.moves, thick, tone=tone, ink=0)
+    slab(m, lambda u, v, g: spot(mix(low, high, u), mix(0.03, 1, v), d + thick / 2 + g), across, 12, paint, wing.moves, thick, tone=tone, ink=0)
     for a0, a1, near, far, dye in cells:
         n = 6
         for face in (-1, 1):
@@ -7258,15 +7258,15 @@ def membrane(m, wing, outline, paint, cells=(), d=0.0, thick=0.010, across=22, s
                 gap = min(degrees(0.0050 / r), (a1 - a0) * 0.42)
                 return spot(mix(a0 + gap, a1 - gap, i / n), f, lift)
             # Rounded at its outer end.
-            rows = [[pane(i, mix(near, far - 0.05 * (far - near) * abs(2 * i / n - 1) ** 3 * 2, v)) for i in range(n + 1)] for v in (0, 0.3, 0.65, 1)]
-            m.loft([(row, wing.moves) for row in rows], dye, closed=False, tone=[0.86, 0.95, 1, 1], ink=0)
+            rows = [[pane(i, mix(near, far - 0.05 * (far - near) * abs(2 * i / n - 1) ** 3 * 2, v)) for i in range(n + 1)] for v in (0, 0.17, 0.33, 0.5, 0.67, 0.83, 1)]
+            m.loft([(row, wing.moves) for row in rows], dye, closed=False, tone=[0.86, 0.92, 0.96, 1, 1, 1, 1], ink=0)
 
 
 @part("back.monarch")
 def monarch(m):
     """A monarch's wings, orange panes in dark leading with a double row of spots."""
     for side, name in SIDES:
-        wing = Wing(side, name, sweep=28)
+        wing = Wing(side, name, sweep=28, sway=0.07)
         fore = ((4, 0.300), (14, 0.400), (28, 0.500), (42, 0.585), (52, 0.590), (62, 0.450), (74, 0.250))
         hind = ((-84, 0.200), (-70, 0.350), (-54, 0.425), (-36, 0.425), (-18, 0.370), (0, 0.290), (10, 0.200))
         membrane(m, wing, hind, "trim", [(-79, -62, 0.41, 0.84, "accent"), (-62, -45, 0.41, 0.86, "accent"), (-45, -28, 0.41, 0.86, "accent"), (-28, -10, 0.41, 0.84, "accent"), (-74, -44, 0.10, 0.38, "band"), (-44, -12, 0.10, 0.38, "band")], d=-0.010)
