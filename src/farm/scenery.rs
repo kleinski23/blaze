@@ -1823,7 +1823,7 @@ pub(crate) fn ride_deck(
     } else {
         Transform::IDENTITY
     };
-    rider.set_if_neq(pose);
+    rider.set_if_neq(pose.with_scale(Vec3::splat(crate::character::SIZE)));
 }
 
 #[cfg(test)]
@@ -1857,7 +1857,7 @@ mod tests {
         app.update();
         assert_eq!(
             *app.world().get::<Transform>(rider).unwrap(),
-            Transform::IDENTITY
+            Transform::from_scale(Vec3::splat(crate::character::SIZE))
         );
     }
 

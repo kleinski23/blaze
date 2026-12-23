@@ -297,7 +297,7 @@ pub(crate) fn exhale(
     };
     clock.breath = 0.07;
     let ahead = farmer.rotation * Vec3::Z;
-    let lips = head.translation() + ahead * 0.16;
+    let lips = head.translation() + ahead * 0.16 * crate::character::SIZE;
     for _ in 0..2 {
         let seed = &mut clock.seed;
         let jitter = Vec3::new(roll(seed), roll(seed), roll(seed));

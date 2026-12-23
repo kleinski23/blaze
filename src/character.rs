@@ -18,6 +18,9 @@ pub(crate) use outfit::dress;
 
 use crate::visual::{self, Visuals};
 
+/// How large people stand beside the size they are modelled at, which is a head taller than the
+/// doors, benches and lamp posts were made for.
+pub(crate) const SIZE: f32 = 0.78;
 const WALK_SPEED: f32 = 1.8;
 /// On the farm WASD walks; holding Shift runs while there is breath for it.
 const RUN_SPEED: f32 = 2.9;
@@ -223,7 +226,7 @@ pub(crate) fn spawn(
                 &mut commands,
                 assets,
                 format!("{}#Scene0", rig()),
-                Transform::IDENTITY,
+                Transform::from_scale(Vec3::splat(SIZE)),
                 Some(player),
             );
             commands.entity(rider).insert(crate::farm::Rider);
