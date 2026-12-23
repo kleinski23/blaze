@@ -12,6 +12,7 @@ picks its own colours.
     blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py
     ... -- --preview DIR [ID...]     also renders those characters, or all of them, to DIR
     ... -- --only-preview DIR [ID...]     renders without rebuilding the models
+    ... -- --store     only rebuilds the clothes the store sells, after a change to its catalog.json
     ... -- --sheet DIR     only renders the design sheet, and its pieces, to DIR
 """
 import json
@@ -1788,9 +1789,8 @@ def hoodie(m):
     hood(m, "accent", "trim")
 
 
-@part("top.sweater")
-def sweater(m):
-    """A thick knit: rolled neck, ribbed hem, cables between bands of patterned wool."""
+def knitwear(m):
+    """A thick plain jumper, for a pattern to go on: rolled neck, ribbed hem and cuffs."""
     cloth = bodice(m, "top", 8, 0.023, grow=0.024, low=1.000, faces=2500, over=True)
     ribbed_hem(m, "top", 0.990, 0.054, 0.062, 0.90)
     for side, _ in SIDES:
@@ -1806,6 +1806,13 @@ def sweater(m):
             out = Vector((sin(a), -cos(a), 0))
             mid = Vector((0, 0.045, z)) + out * (r_ + 0.05)
             crease(m, roll, [mid + Vector((0, 0, d)) for d in (-0.015, 0, 0.015)], 0.0018, "top", 0.78, 0.0012, 3, 0.6)
+    return cloth
+
+
+@part("top.sweater")
+def sweater(m):
+    """A thick knit with cables between bands of patterned wool."""
+    cloth = knitwear(m)
     # Little diamonds across the chest, in two rows of coloured wool.
     for a in range(-72, 73, 12):
         if abs(a) < 54:
@@ -5803,39 +5810,35 @@ def smock(m):
 
 @part("top.afghan")
 def afghan(m):
-    """A suede coat, shaggy at every edge and stitched with flowers, over a rolled neck."""
+    """A straight suede coat, shaggy at every edge and stitched with flowers, over a rolled neck."""
     under_ = bodice(m, "top", 3, 0.004, grow=0.002, low=1.012, faces=1300, folds=False)
     ring(m, (0, 0.046, 1.452), 0.066, 0.062, 0.017, only("Spine2"), "top", n=26, tall=0.022)
-    gap = radians(17)
-    cloth = open_shell(m, "accent", 1.000, 1.418, 0.032, gap)
-    angles = around(56, gap, 2 * pi - gap)
-    tail = lambda z, a, g=0.0: pleat(z, a, 0.050 + g, 5)
-    heights = [mix(1.035, 0.760, i / 6) for i in range(7)]
-    first = len(m.faces)
-    outer = [([tail(z, a) for a in angles], hang) for z in heights]
-    inner = [([tail(z, a, -0.012) for a in angles], hang) for z in reversed(heights)]
-    m.loft([*outer, *inner, outer[0]], "accent", closed=False, tone=[pleat_tone(5)] * 7 + [0.6] * 7 + [pleat_tone(5)])
-    skirts = Cloth(m, first)
-    sleeves = coat_sleeves(m, "accent", 8, 0.0, 1500)
+    low = 0.760
+    gap = lambda z: radians(mix(17, 20, smooth((1.0 - z) / 0.24)))
+    cloth = coat_body(m, low, gap)
+    winter_sleeves(m)
+    for side, _ in SIDES:
+        crease(m, cloth, [on_coat(z, side * radians(96), 0.04) for z in (1.16, 1.00, low + 0.01)], 0.0019, "accent", 0.66, 0.0014, 10, 1.0)
+    crease(m, cloth, [on_coat(z, pi, 0.04) for z in (0.98, low + 0.10, low + 0.005)], 0.0050, "accent", 0.46, 0.0018, 8, 0.8)
 
     def shag(line, weights, thick):
         """Fleece: one lumpy roll, rather than many hairs."""
         fine = curve(line, max(int(sum((b - a).length for a, b in zip(line, line[1:])) / 0.020), 6))
         m.tube(fine, [thick * (1 + 0.13 * sin(i * 2.1) + 0.10 * sin(i * 5.3 + 1)) for i in range(len(fine))], [weights(p) for p in fine], "white", sides=9, ink=FINE, tone=lambda p: 0.94 + 0.06 * sin(p.x * 240 + p.z * 190 + p.y * 210))
     for g in (-1, 1):
-        shag([*(oval(TORSO, z, g * gap, 0.030 + over_belt(z)) for z in (1.400, 1.33, 1.25, 1.17, 1.09)), *(tail(z, g * gap) for z in (1.01, 0.93, 0.85, 0.765))], lambda p: torso_weights(p) if p.z > 1.03 else hang(p), 0.021)
-    shag([tail(0.762, a) for a in around(26, gap, 2 * pi - gap)], hang, 0.022)
+        shag([on_coat(z, g * gap(z)) for z in (1.400, 1.33, 1.25, 1.17, 1.09, 1.01, 0.93, 0.85, low + 0.005)], coat_weights, 0.021)
+    shag([on_coat(low + 0.002, a) for a in around(26, gap(low), 2 * pi - gap(low))], coat_weights, 0.022)
     shag([mantle(a, 0.20, 0.006) for a in around(16, radians(22), radians(338))], mantle_weights, 0.030)
     for side, _ in SIDES:
         _, path, radii, weights = limb(side)
-        way = facing(path[7] - path[6])
-        shag([path[7] + way @ Vector(((radii[7] + 0.032) * cos(t), (radii[7] + 0.032) * sin(t), 0)) for t in [*around(12), 0.0]], lambda p: weights[7], 0.020)
+        way = facing(path[8] - path[7])
+        shag([path[8] + way @ Vector(((radii[8] + 0.028) * cos(t), (radii[8] + 0.028) * sin(t), 0)) for t in [*around(12), 0.0]], lambda p: weights[8], 0.020)
         for k, (a, z, s) in enumerate(((44, 1.26, 0.034), (40, 1.15, 0.026))):
             daisy(m, cloth, on_chest(side * a, z, 0.08), s, ("rose", "sun")[k], ("sun", "leather")[k], 6, k)
             for g in (-1, 1):
                 decal(m, cloth, on_chest(side * a, z, 0.08), [(g * s * 0.8, -s * 0.4), (g * s * 1.4, -s * 0.2), (g * s * 1.7, -s * 0.7), (g * s * 1.1, -s * 0.9)], "hemp")
         for a, z, s in ((60, 0.87, 0.040), (130, 0.87, 0.040)):
-            daisy(m, skirts, lambda x, y: tail(z + y, side * radians(a) + x / 0.24, 0.04), s, "sky" if a == 60 else "rose", "sun", 6)
+            daisy(m, cloth, lambda x, y: on_coat(z + y, side * radians(a) + x / 0.21, 0.04), s, "sky" if a == 60 else "rose", "sun", 6)
     sunburst(m, cloth, on_chest(180, 1.240, 0.08), 0.066)
 
 
@@ -6612,6 +6615,523 @@ def combats(m):
         daisy(m, skin, lambda x, y: over_foot(middle, across, 0.86 - y / 0.30, 90 - degrees(x / 0.10)), 0.034, "rose", "sun", 6)
 
 
+# --- winter and Christmas ---------------------------------------------------------------------
+
+def fluff(m, path, thick, weights, paint="white", closed=False, tufts=1.0, ink=INK):
+    """A roll of fleece along `path`: a soft tube, with tufts standing out all round it."""
+    path = [Vector(p) for p in path]
+    line = [*path, path[0]] if closed else path
+    m.tube(line, [thick * 0.86] * len(line), weights, paint, sides=10, ends=(not closed, not closed), tone=0.88, ink=ink)
+    far = [0.0]
+    for a, b in zip(line, line[1:]):
+        far.append(far[-1] + (b - a).length)
+    number = max(round(far[-1] / (thick * 0.52) * tufts), 3)
+    for i in range(number):
+        d = (i + 0.5) * far[-1] / number
+        k = next(j for j in range(len(line) - 1) if far[j + 1] >= d)
+        p, way = line[k].lerp(line[k + 1], (d - far[k]) / max(far[k + 1] - far[k], 1e-6)), (line[k + 1] - line[k]).normalized()
+        u = way.orthogonal().normalized()
+        t = i * 2.39996
+        out = u * cos(t) + way.cross(u) * sin(t)
+        m.ball(p + out * thick * 0.50, thick * (0.60 + 0.07 * (i % 3)), weights(p) if callable(weights) else weights, paint, sides=8, rows=5, ink=0.0024, tone=0.95 + 0.05 * (i % 2))
+
+
+def snowflake(m, on, place, s, paint="white", spin=0.0, lift=0.0030):
+    """Six arms, each with a pair of barbs. `place(x, y)` is in metres from the middle."""
+    for k in range(6):
+        a = spin + k * pi / 3
+        ray = lambda f, o=0.0: place(s * (f * sin(a) + o * cos(a)), s * (f * cos(a) - o * sin(a)))
+        crease(m, on, [ray(0), ray(0.5), ray(1)], s * 0.075, paint, 1.0, lift, 4, 0.8)
+        for g in (-1, 1):
+            crease(m, on, [ray(0.52), ray(0.66, g * 0.15), ray(0.80, g * 0.30)], s * 0.060, paint, 1.0, lift, 3, 0.8)
+
+
+def over_head(t, lift, y=-0.02):
+    """A point of a band worn from ear to ear: `t` in degrees, 0 on top."""
+    return SKULL + Vector((sin(radians(t)) * (SPAN.x + lift), y, cos(radians(t)) * (SPAN.z + lift)))
+
+
+@part("hat.santa")
+def santa(m):
+    """A felt cap that flops to the left, with a fleece band and a pompom at its tip."""
+    line = lambda a: mix(26, -8, smooth(turn(a) / pi))
+    base = [hair_at(degrees(a), line(a), 0.058) for a in around(52)]
+    low = sum(base, Vector()) / 52
+    spine = curve([low, low + Vector((0.002, 0.004, 0.110)), low + Vector((0.020, 0.010, 0.215)), low + Vector((0.100, 0.020, 0.300)), low + Vector((0.225, 0.030, 0.295)), low + Vector((0.335, 0.036, 0.205)), low + Vector((0.378, 0.040, 0.070)), low + Vector((0.382, 0.040, -0.030))], 26)
+    sizes = [(0, 1.0), (0.16, 1.0), (0.30, 0.82), (0.45, 0.55), (0.62, 0.36), (0.82, 0.22), (1.0, 0.13)]
+    rings = []
+    for i, c in enumerate(spine):
+        f = i / 26
+        k = next(k for k in range(6) if f <= sizes[k + 1][0])
+        size = mix(sizes[k][1], sizes[k + 1][1], (f - sizes[k][0]) / (sizes[k + 1][0] - sizes[k][0]))
+        size *= 1 + 0.035 * sin(f * 30) * smooth((f - 0.25) / 0.2)
+        along = (spine[min(i + 1, 26)] - spine[max(i - 1, 0)]).normalized()
+        lean = facing(along) if i > 1 else Matrix.Identity(3)
+        flat = smooth(f / 0.3)
+        rings.append(([c + lean @ (Vector((p.x - low.x, p.y - low.y, (p.z - low.z) * (1 - flat))) * size) for p in base], H))
+    first = len(m.faces)
+    m.loft(rings, "hat", ends=(False, True))
+    felt = Cloth(m, first)
+    for a, z, w in ((-30, 0.110, 0.009), (28, 0.140, 0.008), (140, 0.120, 0.009), (-110, 0.100, 0.008)):
+        crease(m, felt, [low + Vector((0.3 * sin(radians(a + b)), -0.3 * cos(radians(a + b)), z + d)) for b, d in ((-22, -0.020), (0, 0.004), (24, 0.034))], w, "hat", 0.72)
+    fluff(m, [hair_at(degrees(a), line(a), 0.068) for a in around(48)], 0.040, H, "band", closed=True)
+    tip = spine[-1] + Vector((0.004, 0, -0.030))
+    m.ball(tip, 0.044, H, "band", sides=12, rows=8, tone=0.86)
+    for i in range(30):
+        z = 1 - 2 * (i + 0.5) / 30
+        a = i * 2.39996
+        out = Vector((cos(a) * (1 - z * z) ** 0.5, sin(a) * (1 - z * z) ** 0.5, z))
+        m.ball(tip + out * 0.036, 0.0185, H, "band", sides=7, rows=5, ink=0.0024, tone=0.95 + 0.05 * (i % 2))
+
+
+@part("hat.antlers")
+def antlers(m):
+    """Felt antlers and two ears on a band, with holly at the foot; they go with any hair."""
+    band = [over_head(t, 0.070) for t in range(-84, 85, 7)]
+    m.tube(band, [(0.013, 0.006)] * len(band), H, "band", sides=8, ink=FINE, across=(0, 1, 0))
+    for side, _ in SIDES:
+        foot = over_head(side * 24, 0.066)
+        p = lambda x, z, y=0.0: foot + Vector((side * x, y, z))
+        beam = curve([p(0, -0.010), p(0.022, 0.060), p(0.062, 0.118, 0.006), p(0.080, 0.185, 0.004), p(0.070, 0.245, -0.006)], 14)
+        m.tube(beam, [mix(0.0200, 0.0120, i / 14) for i in range(14)] + [0.006], H, "hat", sides=10, tone=lambda q: 0.86 + 0.14 * smooth((q.z - foot.z) / 0.10))
+        for root, end in ((5, (0.004, 0.128)), (8, (0.132, 0.178)), (11, (0.032, 0.232))):
+            q = beam[root]
+            tip = p(end[0], end[1], -0.004)
+            m.tube(curve([q, q.lerp(tip, 0.55) + Vector((0, 0, -0.008)), tip], 6), [0.0135, 0.0130, 0.0125, 0.0120, 0.0110, 0.0095, 0.0050], H, "hat", sides=9)
+        # A leaf-shaped ear, pale inside.
+        root = over_head(side * 47, 0.066)
+        out = Vector((side * 0.88, 0, 0.36)).normalized()
+        ear = [root + out * d for d in (-0.008, 0.020, 0.052, 0.080, 0.104)]
+        m.tube(ear, [(w, 0.010) for w in (0.012, 0.027, 0.032, 0.022, 0.004)], H, "hat", sides=12, across=(-out.z, 0, out.x * 1.0))
+        m.tube([q + Vector((0, -0.0085, 0)) for q in ear[1:]], [(w, 0.004) for w in (0.013, 0.019, 0.013, 0.003)], H, "accent", sides=10, ink=0, across=(-out.z, 0, out.x))
+        for k, turn_ in enumerate((-1, 1)):
+            leaf(m, foot + Vector((0, -0.022, 0.004)), Vector((0, -1, 0.35)), Vector((turn_, 0, 0.35)), 0.046, 0.015, "hemp", H, 0.92 + 0.08 * k)
+        for x, z in ((-0.009, 0.0), (0.009, 0.002), (0.0, 0.014)):
+            m.ball(foot + Vector((x, -0.030, z)), 0.0098, H, "band", sides=9, rows=6, ink=0.0020)
+
+
+@part("hat.earmuffs")
+def earmuffs(m):
+    """Two fat pads of fleece on a band; they go with any hair."""
+    band = [over_head(t, 0.066, 0.0) for t in range(-98, 99, 7)]
+    m.tube(band, [(0.015, 0.008)] * len(band), H, "hat", sides=8, ink=FINE, across=(0, 1, 0))
+    for side, _ in SIDES:
+        middle = Vector((side * (SPAN.x + 0.066), 0.0, 1.655))
+        m.ball(middle + Vector((side * 0.020, 0, 0)), (0.026, 0.050, 0.050), H, "hat", sides=16, rows=8)
+        m.ball(middle, (0.040, 0.066, 0.070), H, "band", sides=14, rows=8, tone=0.86)
+        for i in range(34):
+            z = 1 - 2 * (i + 0.5) / 34
+            a = i * 2.39996
+            out = Vector((cos(a) * (1 - z * z) ** 0.5, sin(a) * (1 - z * z) ** 0.5, z))
+            if out.x * side > 0.78:
+                continue
+            m.ball(middle + Vector((out.x * 0.032, out.y * 0.060, out.z * 0.064)), 0.0215, H, "band", sides=7, rows=5, ink=0.0024, tone=0.95 + 0.05 * (i % 2))
+
+
+@part("top.holidayknit")
+def holidayknit(m):
+    """The loud one: a trimmed tree on the chest, and snowflakes everywhere else."""
+    cloth = knitwear(m)
+    chest = on_chest(0, 1.232)
+    for k, (low, high, wide) in enumerate(((-0.092, -0.020, 0.080), (-0.052, 0.020, 0.064), (-0.012, 0.060, 0.047))):
+        decal(m, cloth, chest, [(-wide, low), (-wide * 0.5, low - 0.006), (0, low - 0.008), (wide * 0.5, low - 0.006), (wide, low), (wide * 0.52, mix(low, high, 0.46)), (0, high), (-wide * 0.52, mix(low, high, 0.46))], "accent", 0.88 + 0.06 * k, 0.0034 + 0.0016 * k, (0, mix(low, high, 0.3)))
+    decal(m, cloth, chest, [(-0.012, -0.124), (0.012, -0.124), (0.012, -0.094), (-0.012, -0.094)], "leather", lift=0.0032)
+    for k, (z, w) in enumerate(((-0.074, 0.056), (-0.034, 0.042), (0.008, 0.028))):
+        crease(m, cloth, [chest(-w, z + 0.010), chest(0, z - 0.008), chest(w, z + 0.010)], 0.0026, "white", 1.0, 0.0092, 8, 1.0)
+        for j, x in enumerate((-0.62, 0.0, 0.62)):
+            decal(m, cloth, chest, disc(0.0085, 10, x * w, z - 0.016 + 0.010 * abs(x)), ("band", "sun", "sky")[(j + k) % 3], lift=0.0098)
+    star(m, cloth, lambda x, y: chest(x, y + 0.064), 0.022, "sun", spin=0.0, lift=0.0100)
+    for a, z, s in ((-46, 1.300, 0.026), (46, 1.300, 0.026), (-52, 1.180, 0.030), (52, 1.180, 0.030), (180, 1.240, 0.050), (152, 1.335, 0.022), (208, 1.335, 0.022), (150, 1.130, 0.024), (210, 1.130, 0.024)):
+        snowflake(m, cloth, on_chest(a, z), s)
+    for side, _ in SIDES:
+        for s, a in ((3.0, 80), (5.9, 95), (4.2, 20)):
+            snowflake(m, cloth, on_sleeve(side, s, a), 0.022)
+
+
+@part("top.puffer")
+def puffer(m):
+    """A down jacket in fat quilted rolls, zipped to the chin, its hood edged in fleece."""
+    shape = Mesh()
+    roll = 0.066
+    swell = lambda d: 0.019 * abs(sin(pi * d / roll)) ** 0.55
+    heights = [1.000 + 0.011 * i for i in range(41)]
+    shape.loft([([oval(TORSO, z, a, 0.018 + swell(z - 1.000) * smooth((1.47 - z) / 0.08) + over_belt(z)) for a in around(36)], torso_weights) for z in heights], "accent", ends=(True, True))
+    for side, _ in SIDES:
+        _, path, radii, weights = limb(side)
+        line, thick, blends, far = [], [], [], 0.0
+        for i in range(8):
+            for k in range(6 if i < 7 else 7):
+                f = k / 6
+                p = path[i].lerp(path[i + 1], f)
+                far += (p - line[-1]).length if line else 0
+                line.append(p)
+                thick.append(mix(radii[i], radii[i + 1], f) + 0.020 + swell(far))
+                blends.append({b: mix(weights[i].get(b, 0), weights[i + 1].get(b, 0), f) for b in {*weights[i], *weights[i + 1]}})
+        shape.tube(line, thick, blends, "accent", sides=18)
+    cloth = m.fuse(shape, "accent", voxel=0.0085, rounds=3, faces=5200, ease=7)
+    for k in range(1, 6):
+        z = 1.000 + roll * k
+        for a in range(10, 350, 34):
+            crease(m, cloth, [oval(TORSO, z, radians(a + b), 0.09) for b in (0, 17, 34)], 0.0026, "accent", 0.62, 0.0014, 6, 1.0)
+            crease(m, cloth, [oval(TORSO, z + d, radians(a + 17 + b), 0.10) for b, d in ((0, 0.006), (2, 0.026))], 0.0030, "accent", 0.80, 0.0014, 4)
+    patch(m, cloth, lambda u, v: oval(TORSO, mix(1.006, 1.424, (v + 1) / 2), radians(5.0 * u), 0.10), "trim", 1.0, 0.0050, 2, 20, 0.003)
+    crease(m, cloth, [oval(TORSO, z, 0, 0.10) for z in (1.010, 1.21, 1.420)], 0.0030, "metal", 1.0, 0.0075, 20, 1.0)
+    m.box(cloth.on(oval(TORSO, 1.385, 0, 0.10), 0.012)[0], (0.006, 0.004, 0.015), only("Spine2"), "metal", ink=0.0018)
+    for side, _ in SIDES:
+        crease(m, cloth, [oval(TORSO, z, side * radians(a), 0.10) for a, z in ((44, 1.150), (52, 1.105), (58, 1.060))], 0.0060, "trim", 1.0, 0.0030, 8, 1.0)
+        cuff(m, side, 9, 0.026, 0.020, "trim", 0.010)
+    ribbed_hem(m, "trim", 0.978, 0.036, 0.068)
+    hood(m, "accent", "trim")
+    ruff = [Vector((sin(a) * 0.112, 0.046 + cos(a) * mix(0.104, 0.160, smooth((cos(a) + 0.35) / 1.2)), mix(1.452, 1.500, smooth((cos(a) + 0.35) / 1.2)))) for a in around(40)]
+    fluff(m, ruff, 0.026, only("Spine2"), "white", closed=True)
+
+
+# A coat hangs straight from the shoulder: no waist drawn in and no flare, so it never reads as a dress.
+COAT = [(0.580, .212, .176, .020), (0.700, .212, .176, .020), (0.820, .211, .175, .021), (0.950, .201, .160, .026), (1.050, .180, .143, .031), (1.170, .179, .143, .036),
+        (1.260, .184, .143, .041), (1.330, .184, .134, .046), (1.385, .160, .115, .049), (1.422, .116, .096, .049), (1.446, .082, .078, .047)]
+
+
+def on_coat(z, a, grow=0.0):
+    # Eased out over the buckle of the belt beneath.
+    buckle = 0.027 * smooth(1.6 - turn(a) / radians(17)) * smooth(1.7 - abs(z - 1.030) / 0.040)
+    return oval(COAT, z, a, grow + buckle, 2.5)
+
+
+def coat_weights(point):
+    """The body above the hips; below them each side goes with its leg."""
+    loose = smooth((1.00 - point.z) / 0.15) * 0.90
+    left = smooth(0.5 + point.x / 0.16)
+    low = {"Hips": 1 - loose, "LeftUpLeg": loose * left, "RightUpLeg": loose * (1 - left)}
+    high, f = torso_weights(point), smooth((point.z - 0.98) / 0.10)
+    return {bone: mix(low.get(bone, 0), high.get(bone, 0), f) for bone in {*low, *high}}
+
+
+def split(low, wide, shut=0.98):
+    """How far the fronts stand apart, in radians: buttoned down to `shut`, then parted `wide` degrees at the hem."""
+    return lambda z: radians(0.08 + wide * smooth((shut - z) / max(shut - low, 0.01)))
+
+
+def coat_body(m, low, gap, paint="accent", high=1.436):
+    """One straight cloth from the neck to `low`, lined, parted in front by `gap(z)`."""
+    heights = [mix(high, low, i / 22) for i in range(23)]
+    fold = lambda z, a: 0.0030 * smooth((1.22 - z) / 0.1) * sin(z * 60 + 3 * abs(turn(a))) * (0.4 + 0.6 * abs(sin(a)))
+    first = len(m.faces)
+    outer = [([on_coat(z, a, fold(z, a)) for a in around(60, gap(z), 2 * pi - gap(z))], coat_weights) for z in heights]
+    inner = [([on_coat(z, a, -0.013) for a in around(60, gap(z), 2 * pi - gap(z))], coat_weights) for z in reversed(heights)]
+    m.loft([*outer, *inner, outer[0]], paint, closed=False, tone=[1.0] * 23 + [0.55] * 23 + [1.0])
+    return Cloth(m, first)
+
+
+def winter_sleeves(m, paint="accent", grow=0.0, folds=True):
+    """Full sleeves to the wrist, set in square at the shoulder."""
+    shape = Mesh()
+    for side, _ in SIDES:
+        _, path, radii, weights = limb(side)
+        shape.tube(path[:9], [r + g + grow for r, g in zip(radii, (0.026, 0.032, 0.031, 0.028, 0.027, 0.028, 0.029, 0.030, 0.034))], weights[:9], paint, sides=18)
+    cloth = m.fuse(shape, paint, faces=1900, ease=6, crumple=crumpled(9, 0))
+    if folds:
+        for side, _ in SIDES:
+            for s, a, b, drop in ((4.2, 8, 96, 0.34), (4.9, -34, 58, 0.22), (5.6, 4, 84, -0.26), (6.6, 20, 88, 0.18), (1.6, 40, 100, 0.3)):
+                crease(m, cloth, [on_arm(side, s, a), on_arm(side, s + drop * 0.35, (a + b) / 2), on_arm(side, s + drop, b)], 0.0048, paint, 0.76)
+    return cloth
+
+
+def front_edges(m, low, gap, paint="accent", thick=0.0062, tone=0.86, high=1.40):
+    for side, _ in SIDES:
+        binding(m, [on_coat(z, side * gap(z), 0.002) for z in [mix(high, low, i / 14) for i in range(15)]], paint, thick, tone, coat_weights)
+
+
+def coat_hem(m, low, gap, paint="accent", thick=0.0060, tone=0.84):
+    binding(m, [on_coat(low + 0.002, a, 0.001) for a in around(50, gap(low), 2 * pi - gap(low))], paint, thick, tone, coat_weights)
+
+
+def coat_seams(m, cloth, low, paint="accent"):
+    """Side seams and the vent behind."""
+    for side, _ in SIDES:
+        crease(m, cloth, [on_coat(z, side * radians(96), 0.04) for z in (1.16, 1.00, low + 0.01)], 0.0019, paint, 0.66, 0.0014, 10, 1.0)
+    crease(m, cloth, [on_coat(z, pi, 0.04) for z in (1.38, 1.15, low + 0.01)], 0.0019, paint, 0.66, 0.0014, 12, 1.0)
+    crease(m, cloth, [on_coat(z, pi, 0.04) for z in (min(low + 0.22, 0.98), low + 0.10, low + 0.005)], 0.0050, paint, 0.46, 0.0018, 8, 0.8)
+
+
+def flap_pocket(m, cloth, side, a, z, wide, tall, paint="accent", bag=True):
+    """A pocket under a square flap, at `a` degrees round the coat."""
+    spot = lambda u, v: on_coat(z + v * tall, side * radians(a + u * wide), 0.05)
+    if bag:
+        patch(m, cloth, spot, paint, 0.94, 0.008, 5, 4)
+    patch(m, cloth, lambda u, v: spot(u * 1.06, 0.86 + v * 0.30), paint, 1.04, 0.015 if bag else 0.007, 5, 2)
+    p, out, blend = cloth.on(spot(0, 0.72), 0.019 if bag else 0.011)
+    m.ball(p, (0.0085, 0.0085, 0.004), blend, "metal", facing(out), sides=10, rows=4, ink=0.0018)
+
+
+def lapels(m, paint, foot=1.205, wide=1.0, trim=None, tone=0.90):
+    """A broad notched collar, turned back over the chest."""
+    for side, _ in SIDES:
+        inner_ = curve([(0, 0.142, 1.474), (side * 0.072, 0.122, 1.474), (side * 0.100, 0.046, 1.460), (side * 0.076, -0.046, 1.424), (side * 0.036, -0.100, 1.330), (side * 0.010, -0.112, foot)], 18)
+        outer_ = curve([(0, 0.178, 1.420), (side * 0.112, 0.150, 1.424), (side * 0.152, 0.046, 1.420), (side * 0.140 * wide, -0.056, 1.388), (side * 0.112 * wide, -0.108, 1.318), (side * 0.016, -0.120, foot - 0.008)], 18)
+        lift = Vector((0, -0.012, 0.005))
+        m.loft([([a, a + lift, a.lerp(b, 0.5) + lift * 1.6, b + lift, b], torso_weights) for a, b in zip(inner_, outer_)], paint, ends=(True, True), tone=tone, ink=FINE)
+        if trim:
+            binding(m, [b + lift for b in outer_], trim, 0.0046)
+
+
+def fleece_cuffs(m, paint="white", thick=0.022):
+    for side, _ in SIDES:
+        _, path, radii, weights = limb(side)
+        turned_ = facing(path[8] - path[7])
+        r = radii[8] + 0.026
+        fluff(m, [path[8] + turned_ @ Vector((r * cos(a), r * sin(a), 0)) for a in around(16)], thick, weights[8], paint, closed=True)
+
+
+def fleece_collar(m, paint="white", thick=0.031):
+    fluff(m, [Vector((sin(a) * 0.098, 0.044 - cos(a) * 0.092, 1.440 - 0.016 * cos(a))) for a in around(30)], thick, only("Spine2"), paint, closed=True)
+
+
+@part("top.santacoat")
+def santacoat(m):
+    """Red wool cut straight to the thigh, edged in fleece, under a broad belt with a square buckle."""
+    low, gap = 0.830, split(0.830, 13)
+    cloth = coat_body(m, low, gap)
+    winter_sleeves(m)
+    coat_seams(m, cloth, low)
+    fleece_collar(m)
+    fleece_cuffs(m)
+    fluff(m, [on_coat(z, 0, 0.006) for z in (1.415, 1.34, 1.26, 1.18, 1.10, 1.075)], 0.020, torso_weights)
+    for side, _ in SIDES:
+        fluff(m, [on_coat(z, side * (gap(z) + 0.075), 0.004) for z in (1.005, 0.96, 0.91, 0.865)], 0.019, coat_weights)
+    fluff(m, [on_coat(low + 0.004, a, 0.002) for a in around(52, gap(low) + 0.06, 2 * pi - gap(low) - 0.06)], 0.024, coat_weights)
+    waist = both("Hips", "Spine", .3)
+    first = len(m.faces)
+    m.loft([([on_coat(1.036 + dz, a, g) for a in around(44)], waist) for dz, g in ((-0.030, -0.004), (-0.028, 0.011), (0.028, 0.011), (0.030, -0.004))], "leather", ink=INK)
+    strap = Cloth(m, first)
+    for dz in (-0.020, 0.020):
+        for a in range(20, 340, 40):
+            stitches(m, strap, [on_coat(1.036 + dz, radians(a + b), 0.06) for b in (0, 20, 39)], "leather", 1.7, 0.016, 0.0014)
+    front = on_coat(1.036, 0, 0.017)
+    frame = [front + Vector((0.042 * bend(cos(a), 6), -0.004, 0.038 * bend(sin(a), 6))) for a in around(24)]
+    m.tube([*frame, frame[0]], [0.0085] * 25, waist, "metal", sides=8, ends=(False, False), ink=0.0028)
+    m.tube([front + Vector((-0.038, -0.005, 0)), front + Vector((0, -0.012, 0)), front + Vector((0.034, -0.007, 0))], [0.0048] * 3, waist, "metal", sides=6, ink=0.0018)
+    for side, _ in SIDES:
+        flap_pocket(m, cloth, side, 52, 0.930, 14, 0.036, bag=False)
+
+
+@part("top.auroracoat")
+def auroracoat(m):
+    """A midnight greatcoat: the northern lights woven round it above the hem, snow falling through them, and silver frogs."""
+    low, gap = 0.680, split(0.680, 12)
+    cloth = coat_body(m, low, gap)
+    winter_sleeves(m)
+    coat_seams(m, cloth, low)
+    # The lights: three curtains, each hung in waves, from one front edge round to the other.
+    wave = lambda k, a: 0.017 * sin(3 * a + 1.3 * k) + 0.008 * sin(7 * a + 2.1 * k)
+    edges = (0.880, 0.838, 0.796, 0.758)
+    for k, paint in enumerate(("top", "trim", "plum")):
+        rows = []
+        for i in range(4):
+            row = []
+            for a in around(80, 0.02, 2 * pi - 0.02):
+                z = mix(edges[k] + wave(k, a), edges[k + 1] + wave(k + 1, a), i / 3)
+                row.append(on_coat(z, min(max(a, gap(z)), 2 * pi - gap(z)), 0.0060))
+            rows.append((row, coat_weights))
+        m.loft(rows, paint, closed=False, tone=[1.0, 0.95, 0.86, 0.76], ink=0)
+    for k in range(18):
+        a, z, s = k * 137.5, 0.725 + 0.034 * (k * 5 % 9), (0.026, 0.017, 0.012)[k % 3]
+        if turn(radians(a)) > 0.45:
+            snowflake(m, cloth, lambda x, y: on_coat(z + y, radians(a) + x / 0.19, 0.03), s, "white", k, 0.0095)
+    for a, z, s in ((56, 1.150, 0.018), (-60, 1.210, 0.015), (150, 1.300, 0.020), (205, 1.200, 0.026), (170, 1.080, 0.016)):
+        snowflake(m, cloth, lambda x, y: on_coat(z + y, radians(a) + x / 0.17, 0.03), s)
+    fleece_collar(m, thick=0.034)
+    fleece_cuffs(m, thick=0.024)
+    front_edges(m, low, gap, "metal", 0.0040, 1.0, 1.05)
+    coat_hem(m, low, gap, "metal", 0.0050, 1.0)
+    for z in (1.360, 1.290, 1.220, 1.150, 1.080):
+        for g in (-1, 1):
+            for d in (-0.007, 0.007):
+                crease(m, cloth, [on_coat(z, 0, 0.05), on_coat(z + d * 1.4, radians(g * 11), 0.05), on_coat(z, radians(g * 20), 0.05)], 0.0036, "metal", 1.0, 0.0046, 8, 1.0)
+            m.ball(cloth.on(on_coat(z, radians(g * 20), 0.05), 0.004)[0], 0.0088, torso_weights, "metal", sides=9, rows=5, ink=0.0020)
+        m.ball(cloth.on(on_coat(z, 0, 0.05), 0.006)[0], (0.0105, 0.0105, 0.0125), torso_weights, "metal", sides=10, rows=6, ink=0.0022)
+    for side, _ in SIDES:
+        flap_pocket(m, cloth, side, 54, 0.955, 14, 0.036, bag=False)
+
+
+@part("top.overcoat")
+def overcoat(m):
+    """A long wool overcoat worn open, with broad lapels. It goes over a slim top."""
+    low = 0.640
+    gap = lambda z: radians(mix(17, 21, smooth((1.0 - z) / 0.3)))
+    cloth = coat_body(m, low, gap)
+    winter_sleeves(m)
+    coat_seams(m, cloth, low)
+    lapels(m, "accent", 1.180, 1.0, "trim", 0.88)
+    front_edges(m, low, gap, high=1.18)
+    coat_hem(m, low, gap)
+    for side, _ in SIDES:
+        flap_pocket(m, cloth, side, 58, 0.930, 14, 0.036, bag=False)
+        for z in (1.140, 1.060, 0.980):
+            button(m, cloth, on_coat(z, side * radians(30), 0.05), "metal", 0.0120)
+        cuff(m, side, 9, 0.030, 0.020, "accent", 0.010, 0.88)
+
+
+@part("top.peacoat")
+def peacoat(m):
+    """Heavy navy wool to the hip: two rows of big buttons under a collar made to be turned up."""
+    low, gap = 0.880, split(0.880, 3)
+    cloth = coat_body(m, low, gap)
+    winter_sleeves(m)
+    coat_seams(m, cloth, low)
+    lapels(m, "accent", 1.215, 1.10)
+    coat_hem(m, low, gap)
+    # It laps over to the left.
+    crease(m, cloth, [on_coat(z, radians(31), 0.05) for z in (1.190, 1.04, low + 0.004)], 0.0030, "accent", 0.55, 0.0020, 12, 1.0)
+    for z in (1.165, 1.080, 0.995, 0.925):
+        for g in (-1, 1):
+            button(m, cloth, on_coat(z, radians(g * 22), 0.05), "metal", 0.0135)
+    for side, _ in SIDES:
+        cuff(m, side, 9, 0.030, 0.018, "accent", 0.009, 0.88)
+        crease(m, cloth, [on_coat(z, side * radians(a), 0.05) for a, z in ((56, 1.045), (62, 0.995), (68, 0.945))], 0.0070, "accent", 0.55, 0.0030, 8, 1.0)
+
+
+@part("top.parka")
+def parka(m):
+    """A field parka to the thigh: a fleece-edged hood, a storm flap, a drawcord and four deep pockets."""
+    low, gap = 0.835, split(0.835, 5, 0.92)
+    cloth = coat_body(m, low, gap)
+    winter_sleeves(m, grow=0.004)
+    coat_seams(m, cloth, low)
+    coat_hem(m, low, gap, thick=0.0085)
+    patch(m, cloth, lambda u, v: on_coat(mix(0.900, 1.415, (v + 1) / 2), radians(2 + 9 * u), 0.05), "accent", 1.06, 0.0075, 3, 18)
+    for z in (1.375, 1.270, 1.165, 1.060, 0.950):
+        button(m, cloth, on_coat(z, radians(2), 0.05), "metal", 0.0100, 0.0095)
+    cord = [cloth.on(on_coat(1.045, a, 0.05), 0.003)[0] for a in around(40, 0.25, 2 * pi - 0.20)]
+    m.tube(cord, [0.0044] * 40, [coat_weights(p) for p in cord], "trim", sides=6, ink=0.0020)
+    for g in (-1, 1):
+        p = cloth.on(on_coat(1.045, g * 0.22, 0.05), 0.008)[0]
+        m.tube([p, p + Vector((g * 0.006, -0.004, -0.035)), p + Vector((g * 0.010, -0.002, -0.070))], [0.0040] * 3, both("Hips", "Spine", .4), "trim", sides=6, ink=0.0018)
+        m.ball(p + Vector((g * 0.010, -0.002, -0.072)), (0.0065, 0.0065, 0.0095), both("Hips", "Spine", .4), "metal", sides=8, rows=5, ink=0.0018)
+    for side, _ in SIDES:
+        flap_pocket(m, cloth, side, 44, 1.235, 14, 0.042)
+        flap_pocket(m, cloth, side, 48, 0.945, 17, 0.056)
+        cuff(m, side, 9, 0.032, 0.020, "accent", 0.011, 0.86)
+        patch(m, cloth, lambda u, v: on_coat(1.372 + v * 0.016, side * radians(70 + 22 * u), 0.05), "accent", 0.90, 0.005, 4, 2)
+    hood(m, "accent", "trim")
+    fluff(m, [Vector((sin(a) * 0.116, 0.046 + cos(a) * mix(0.106, 0.164, smooth((cos(a) + 0.35) / 1.2)), mix(1.450, 1.500, smooth((cos(a) + 0.35) / 1.2)))) for a in around(40)], 0.030, only("Spine2"), "white", closed=True)
+
+
+@part("top.mackinaw")
+def mackinaw(m):
+    """A lumberjack's coat in big checks, with a fleece collar and square pockets."""
+    low, gap = 0.900, split(0.900, 3, 0.95)
+    step, band_ = 0.082, 0.036
+    first = len(m.faces)
+    coat_body(m, low, gap)
+    for d in (0.0, band_):
+        for k in range(8):
+            m.cut(first, (0, 0, low + 0.022 + step * k + d), (0, 0, 1), lambda p: True)
+        # Bands down the front and back lie across it; those down the sides, from front to back.
+        for k in range(-3, 4):
+            m.cut(first, (step * k + d - band_ / 2, 0, 0), (1, 0, 0), lambda p: abs(p.x) < 0.150)
+            m.cut(first, (0, 0.035 + step * k + d - band_ / 2, 0), (0, 1, 0), lambda p: abs(p.x) >= 0.150)
+    for n in range(first, len(m.faces)):
+        c = sum((m.verts[i] for i in m.faces[n]), Vector()) / len(m.faces[n])
+        if ((c.z - low - 0.022) % step < band_) or (((c.x if abs(c.x) < 0.150 else c.y - 0.035) + band_ / 2) % step < band_):
+            m.paints[n] = "trim"
+    cloth = Cloth(m, first)
+    second = len(m.faces)
+    winter_sleeves(m, folds=False)
+    arms = {side: (limb(side)[1][0], (limb(side)[1][3] - limb(side)[1][1]).normalized()) for side, _ in SIDES}
+
+    def across(p):
+        """How far a point of a sleeve lies from the middle of the arm, to the front and outward."""
+        side = 1 if p.x > 0 else -1
+        path = limb(side)[1]
+        a, b = min(zip(path, path[1:]), key=lambda s: (p - (s[0] + s[1]) / 2).length)
+        way = (b - a).normalized()
+        off = p - a - way * (p - a).dot(way)
+        out = way.cross(Vector((0, 1, 0))).normalized()
+        return off.y, off.dot(out)
+
+    def round_arm(p):
+        """One of four faces of the sleeve, each with a band down its middle."""
+        y, x = across(p)
+        return abs(x if abs(y) > abs(x) else y) < band_ * 0.42
+    for d in (0.0, band_):
+        for side, _ in SIDES:
+            root, way = arms[side]
+            for k in range(7):
+                m.cut(second, root + way * (0.02 + step * k + d), way, lambda p: p.x * side > 0)
+    for n in range(second, len(m.faces)):
+        c = sum((m.verts[i] for i in m.faces[n]), Vector()) / len(m.faces[n])
+        root, way = arms[1 if c.x > 0 else -1]
+        if (((c - root).dot(way) - 0.02) % step < band_) or round_arm(c):
+            m.paints[n] = "trim"
+    coat_hem(m, low, gap, "trim", 0.0070, 0.9)
+    front_edges(m, low, gap, "trim", 0.0050, 0.9, 1.40)
+    for z in (1.330, 1.240, 1.150, 1.060, 0.970):
+        button(m, cloth, on_coat(z, radians(7), 0.05), "leather", 0.0125)
+    for side, _ in SIDES:
+        flap_pocket(m, cloth, side, 44, 1.245, 14, 0.040, "trim")
+        flap_pocket(m, cloth, side, 50, 0.985, 16, 0.046, "trim")
+        cuff(m, side, 9, 0.030, 0.018, "trim", 0.010, 0.9)
+        path = curve([Vector((0, 0.128, 1.466)), Vector((side * 0.066, 0.108, 1.466)), Vector((side * 0.104, 0.044, 1.456)), Vector((side * 0.092, -0.044, 1.424)), Vector((side * 0.046, -0.094, 1.372))], 12)
+        fluff(m, path, 0.029, only("Spine2"), "white")
+
+
+@part("extra.giftpack")
+def giftpack(m):
+    """A red sack on the back, tied with ribbon and full to the top: presents, a candy cane and a parol."""
+    chest = both("Spine1", "Spine2")
+    center = oval(TORSO, 1.200, pi, 0.128)
+    place = lambda x, y, z: center + Vector((x, y, z))
+    first = len(m.faces)
+    m.loft([([place(0.128 * s * bend(cos(a), 2.5) * (1 + 0.02 * cos(9 * a) * g), 0.084 * d * bend(sin(a), 2.5) * (1 + 0.02 * cos(9 * a) * g), z) for a in around(36)], chest)
+            for z, s, d, g in ((-0.150, 0.66, 0.62, 0), (-0.142, 0.88, 0.86, 0), (-0.100, 1.06, 1.08, 0), (-0.030, 1.10, 1.14, 0), (0.040, 1.02, 1.02, 0.6), (0.086, 0.88, 0.86, 1.4), (0.104, 0.86, 0.84, 1.4), (0.136, 1.02, 1.02, 1.4), (0.140, 0.96, 0.95, 1.4), (0.110, 0.80, 0.78, 0))],
+           "accent", ends=(True, True), tone=[0.7, 0.84, 0.95, 1, 1, 0.86, 0.80, 1, 0.9, 0.55])
+    sack = Cloth(m, first)
+    for a, low, high, lean in ((35, -0.120, -0.040, 7), (145, -0.120, -0.030, -7), (70, 0.076, 0.020, 4), (112, 0.076, 0.010, -4), (12, 0.070, 0.0, 5), (168, 0.070, 0.0, -5)):
+        crease(m, sack, [place(0.25 * cos(radians(a + b)), 0.25 * sin(radians(a + b)), z) for b, z in ((0, low), (lean * 0.4, (low + high) / 2), (lean, high))], 0.0060, "accent", 0.74)
+    m.loft([([place((0.115 + g) * bend(cos(a), 2.5), (0.075 + g) * bend(sin(a), 2.5), 0.095 + z) for a in around(36)], chest) for z, g in ((-0.012, -0.004), (-0.010, 0.007), (0.010, 0.007), (0.012, -0.004))], "band", ink=FINE)
+    snowflake(m, sack, lambda x, y: place(x, 0.2, -0.045 + y), 0.056, "white", 0.0, 0.0034)
+    # Presents, each with its ribbon.
+    for x, y, z, size, spin, paint, tape in ((-0.052, 0.012, 0.166, 0.048, 14, "trim", "sun"), (0.056, -0.004, 0.156, 0.042, -18, "sky", "white"), (0.004, 0.034, 0.196, 0.036, 34, "white", "band")):
+        turned_ = Matrix.Rotation(radians(spin), 3, "Z") @ Matrix.Rotation(radians(spin * 0.4), 3, "Y")
+        mid = place(x, y, z)
+        m.box(mid, (size, size, size), chest, paint, turned_, soft=0.10, ink=FINE)
+        m.box(mid, (size * 1.025, size * 0.20, size * 1.025), chest, tape, turned_, soft=0.10, ink=0)
+        m.box(mid, (size * 0.20, size * 1.030, size * 1.030), chest, tape, turned_, soft=0.10, ink=0)
+        knot = mid + turned_ @ Vector((0, 0, size * 1.06))
+        for g in (-1, 1):
+            loop = [knot + turned_ @ Vector((g * size * u, 0, size * v)) for u, v in ((0, 0), (0.34, 0.34), (0.70, 0.36), (0.66, 0.06), (0, 0))]
+            m.tube(curve(loop, 9), [(0.0085, 0.0035)] * 10, chest, tape, sides=6, ink=0.0020, across=(0, 1, 0))
+    cane = curve([place(0.098, 0.030, 0.090), place(0.104, 0.030, 0.200), place(0.106, 0.030, 0.262), place(0.122, 0.030, 0.296), place(0.150, 0.030, 0.294), place(0.162, 0.030, 0.264)], 24)
+    m.tube(cane, [0.0120] * 25, chest, "white", sides=10, ink=FINE)
+    stick = Cloth(m, len(m.faces) - 24 * 10 - 2)
+    for k in range(1, 23, 3):
+        p, way = cane[k], (cane[k + 1] - cane[k - 1]).normalized()
+        ring(m, p, 0.0118, 0.0118, 0.0044, chest, "band", facing(way + Vector((0.25, 0, 0.1))), n=12, ink=0)
+    # The parol: a star of paper with a point toward you, a hoop and two tails, hung at the side.
+    heart = place(-0.172, 0.040, -0.030)
+    out = Vector((-0.55, 0.835, 0)).normalized()
+    across = Vector((0, 0, 1)).cross(out).normalized()
+    at_ = lambda x, y, d=0.0: heart + across * x + Vector((0, 0, y)) + out * d
+    rim = [(r * sin(t), r * cos(t)) for k, t in enumerate(around(10)) for r in ((0.028 if k % 2 else 0.070),)]
+    for k in range(10):
+        a, b = rim[k], rim[(k + 1) % 10]
+        for d in (0.024, -0.024):
+            m.add([at_(0, 0, d), at_(*a), at_(*b)], [(0, 1, 2) if d > 0 else (0, 2, 1)], chest, "sun" if k % 2 else "band", 1.0 if k % 2 else 0.95, 0)
+    m.tube([at_(*rim[k % 10]) for k in range(11)], [0.0032] * 11, chest, "metal", sides=5, ends=(False, False), ink=0.0020)
+    hoop = [at_(0.074 * sin(t), 0.074 * cos(t)) for t in around(26)]
+    m.tube([*hoop, hoop[0]], [0.0036] * 27, chest, "metal", sides=6, ends=(False, False), ink=0.0020)
+    for g in (-1, 1):
+        foot = at_(0.070 * sin(g * 0.8 * pi), 0.070 * cos(g * 0.8 * pi))
+        m.ball(foot, 0.0095, chest, "white", sides=8, rows=5, ink=0.0020)
+        for j in (-1, 0, 1):
+            m.tube([foot, foot + across * (0.008 * j) + Vector((0, 0, -0.034)), foot + across * (0.015 * j) + Vector((0, 0, -0.070))], [(0.0030, 0.0024), (0.0050, 0.0024), (0.0056, 0.0020)], chest, "sun" if j else "white", sides=6, ink=0.0016)
+    m.tube([at_(0, 0.074), place(-0.128, 0.012, 0.092)], [0.0026] * 2, chest, "metal", sides=5, ink=0.0014)
+    for side, _ in SIDES:
+        line = curve([place(side * 0.080, -0.060, 0.120), Vector((side * 0.100, 0.060, 1.482)), oval(TORSO, 1.385, side * radians(48), 0.042), oval(TORSO, 1.270, side * radians(62), 0.044),
+                      oval(TORSO, 1.165, side * radians(96), 0.044), place(side * 0.100, -0.050, -0.100)], 20)
+        m.tube(line, [(0.0195, 0.0085)] * 21, [torso_weights(p) for p in line], "leather", sides=10, ink=FINE)
+
+
 # --- assembly ---------------------------------------------------------------------------------
 
 def rgb(code):
@@ -7109,6 +7629,20 @@ def make_villagers():
     export(OUT / "villagers.glb", rig)
 
 
+def make_store():
+    """What the store sells, in a file of its own: it is only fetched once someone wears a thing from there."""
+    catalog = json.loads((ASSETS / "store/catalog.json").read_text(encoding="utf-8"))
+    sold = [part_ for item in catalog["items"] for part_ in item["parts"]] + [catalog["underHat"]["wears"]]
+    unknown = set(sold) - set(PARTS)
+    if unknown:
+        raise SystemExit(f"catalog.json names unknown parts: {sorted(unknown)}")
+    rig = bare_rig(("idle",))
+    materials = {name: material(name, code) for name, code in palette({}).items()}
+    for name in carried([sold]):
+        build(name, rig, materials)
+    export(ASSETS / "store/wardrobe.glb", rig)
+
+
 # --- pictures ---------------------------------------------------------------------------------
 
 def cel(made):
@@ -7518,9 +8052,14 @@ def main():
     if "--closeups" in args:
         folder, *wanted = args[args.index("--closeups") + 1:]
         return closeups(Path(folder), wanted)
+    if "--store" in args:
+        return make_store()
+    if "--villagers" in args:
+        return make_villagers()
     if not {"--only-preview", "--sheet", "--wardrobe"} & set(args):
         make_player()
         make_villagers()
+        make_store()
     if "--sheet" in args:
         folder = Path(args[args.index("--sheet") + 1]).resolve()
         sheet(folder)

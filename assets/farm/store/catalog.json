@@ -22,6 +22,7 @@
     "shoes": { "name": "Shoes", "replaces": ["shoes.boots"] },
     "extra": { "name": "Extra", "replaces": ["extra.satchel"] }
   },
+  "sets": { "winter": "Winter & Christmas" },
   "underHat": { "hides": "hair.swept", "wears": "hair.cropped", "colors": { "hair": "#a6644c" } },
   "items": [
     { "id": "harbor-beanie", "name": "Harbor Beanie", "slot": "hat", "rarity": "common", "covers": true, "parts": ["hat.beanie"], "colors": { "hat": "#2f5d66", "band": "#e3d3a8" }, "note": "Knitted on the dock between bites." },
@@ -47,6 +48,23 @@
     { "id": "moonlit-gown", "name": "Moonlit Gown", "slot": "outfit", "rarity": "legendary", "parts": ["top.moondress"], "colors": { "top": "#2c3566" }, "note": "Stitched on the night the forest glowed." },
     { "id": "violet-kaftan", "name": "Violet Smoke Kaftan", "slot": "outfit", "rarity": "legendary", "parts": ["top.kaftan"], "colors": { "top": "#7a568f", "trim": "#d6a84a", "accent": "#b98bd0" }, "note": "You did see it." },
     { "id": "ember-afghan", "name": "Ember Coat", "slot": "outfit", "rarity": "legendary", "parts": ["top.afghan", "bottom.patchbells"], "colors": { "accent": "#a8482f", "top": "#f1e4c8", "bottom": "#43507a", "trim": "#d6a84a" }, "note": "Warm from the inside, like the mountain." },
-    { "id": "harvest-crown", "name": "Harvest Crown", "slot": "hat", "rarity": "legendary", "parts": ["hat.leafcrown"], "colors": {}, "note": "Forty harvests, one crown." }
+    { "id": "harvest-crown", "name": "Harvest Crown", "slot": "hat", "rarity": "legendary", "parts": ["hat.leafcrown"], "colors": {}, "note": "Forty harvests, one crown." },
+    { "id": "northwind-earmuffs", "name": "Northwind Earmuffs", "slot": "hat", "rarity": "common", "set": "winter", "parts": ["hat.earmuffs"], "colors": { "hat": "#5f4a7d", "band": "#f3d9e0" }, "note": "The wind has plenty to say. Not today." },
+    { "id": "reindeer-antlers", "name": "Reindeer Antlers", "slot": "hat", "rarity": "common", "set": "winter", "parts": ["hat.antlers"], "colors": { "hat": "#a8733f", "band": "#c4362f", "accent": "#efc3b4" }, "note": "Mind the doorways." },
+    { "id": "frostwork-gloves", "name": "Frostwork Gloves", "slot": "extra", "rarity": "common", "set": "winter", "parts": ["extra.gloves"], "colors": { "leather": "#3f6f86" }, "note": "For mornings when the pump handle bites." },
+    { "id": "trailhead-boots", "name": "Trailhead Boots", "slot": "shoes", "rarity": "common", "set": "winter", "parts": ["shoes.hikers"], "colors": { "leather": "#8a5a34", "band": "#c4362f" }, "note": "They leave the best prints in fresh snow." },
+    { "id": "hearthside-sweater", "name": "Hearthside Sweater", "slot": "outfit", "rarity": "common", "set": "winter", "parts": ["top.sweater", "bottom.jeans"], "colors": { "top": "#f1e6d0", "trim": "#2f6b4f", "band": "#c4362f", "bottom": "#3f5878" }, "note": "Knitted one evening at a time." },
+    { "id": "cabin-hoodie", "name": "Cabin Hoodie", "slot": "outfit", "rarity": "common", "set": "winter", "parts": ["top.hoodie", "bottom.jeans"], "colors": { "accent": "#6b7a86", "trim": "#c8642f", "bottom": "#3a3f4a" }, "note": "First on in the morning, last off at night." },
+    { "id": "lumberjack-coat", "name": "Lumberjack Coat", "slot": "outfit", "rarity": "common", "set": "winter", "parts": ["top.mackinaw", "bottom.jeans"], "colors": { "accent": "#b5382f", "trim": "#2f2a2e", "bottom": "#3f5878" }, "note": "The woodpile will not stack itself." },
+    { "id": "timberline-parka", "name": "Timberline Parka", "slot": "outfit", "rarity": "rare", "set": "winter", "parts": ["top.parka", "bottom.cargo"], "colors": { "accent": "#6f7550", "trim": "#3e4230", "bottom": "#4b4f38" }, "note": "Four pockets, and a snack in every one." },
+    { "id": "harbor-peacoat", "name": "Harbor Peacoat", "slot": "outfit", "rarity": "rare", "set": "winter", "parts": ["top.peacoat", "bottom.jeans"], "colors": { "accent": "#2b3a5a", "bottom": "#4b4f5c" }, "note": "Collar up when the gulls go quiet." },
+    { "id": "shearling-jacket", "name": "Shearling Jacket", "slot": "outfit", "rarity": "epic", "set": "winter", "parts": ["top.jacket", "top.blouse", "bottom.jeans"], "colors": { "accent": "#7a4a2c", "top": "#f1e6d0", "bottom": "#3f4c66" }, "note": "Older than the truck, and in better shape." },
+    { "id": "santa-hat", "name": "Santa Hat", "slot": "hat", "rarity": "rare", "set": "winter", "covers": true, "parts": ["hat.santa"], "colors": { "hat": "#c4302b", "band": "#fbf5ec" }, "note": "Somebody has to wear it." },
+    { "id": "tree-lighting-knit", "name": "Tree Lighting Knit", "slot": "outfit", "rarity": "rare", "set": "winter", "parts": ["top.holidayknit", "bottom.trousers"], "colors": { "top": "#b8322e", "accent": "#2f7a4c", "band": "#f2744f", "bottom": "#3d4a42", "trim": "#2f7a4c" }, "note": "Louder than the carols." },
+    { "id": "snowdrift-puffer", "name": "Snowdrift Puffer", "slot": "outfit", "rarity": "rare", "set": "winter", "parts": ["top.puffer", "bottom.jeans"], "colors": { "accent": "#4f9fb8", "trim": "#2b3a55", "bottom": "#39465f" }, "note": "Fall over as often as you like." },
+    { "id": "evergreen-coat", "name": "Evergreen Coat", "slot": "outfit", "rarity": "rare", "set": "winter", "parts": ["top.overcoat", "top.blouse", "bottom.jeans"], "colors": { "accent": "#2c5a45", "trim": "#d6a84a", "top": "#f4ecdc", "bottom": "#2f4a3e" }, "note": "Cut for the walk home from the tree lot." },
+    { "id": "santa-coat", "name": "Santa Coat", "slot": "outfit", "rarity": "epic", "set": "winter", "parts": ["top.santacoat", "bottom.trousers"], "colors": { "accent": "#c4302b", "leather": "#2e2426", "bottom": "#a82a28", "trim": "#a82a28" }, "note": "The sleigh is by the fence. You know the route." },
+    { "id": "parol-gift-pack", "name": "Parol Gift Pack", "slot": "extra", "rarity": "epic", "set": "winter", "parts": ["extra.giftpack"], "colors": { "accent": "#b8322e", "band": "#d9453a", "trim": "#2f7a4c" }, "note": "A star from home, and something for everyone." },
+    { "id": "aurora-coat", "name": "Aurora Coat", "slot": "outfit", "rarity": "legendary", "set": "winter", "parts": ["top.auroracoat", "bottom.jeans"], "colors": { "accent": "#27305c", "top": "#6fe0b0", "trim": "#3fb3c4", "plum": "#8a62c9", "bottom": "#2b3358", "metal": "#dfe6ee" }, "note": "One clear night, woven in before it faded." }
   ]
 }

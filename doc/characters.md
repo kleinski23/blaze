@@ -30,7 +30,8 @@ One body and one rig, dressed from a wardrobe of swappable parts: a cel-shaded c
 | `scripts/hair-shine.png`, `scripts/blush.png` | The painted sheen on hair and the soft edge of a blush; both go into the GLBs |
 | `assets/farm/people/cast.json` | Who wears what, colours, position, facing, lines |
 | `assets/farm/people/player.glb` | New farmer: the parts they wear, tools, 25 clips |
-| `assets/farm/people/villagers.glb` | Every part some villager wears, `idle` and `walk` only, no tools |
+| `assets/farm/people/villagers.glb` | Every part some villager wears, `idle` and `walk` only, no tools. `--villagers` rebuilds only this |
+| `assets/farm/store/wardrobe.glb` | Every part the store sells: see [store.md](store.md). `--store` rebuilds only this |
 | `src/character/villagers.rs` | Spawn, dress (parts nobody wears are removed, not hidden), tint, idle, turn and speak; asset tests |
 | `src/character/animate.rs` | `rig()` picks the farmer model; skips villager rigs |
 
@@ -60,13 +61,13 @@ The first rebuilds the models, the second only renders the named characters, the
 | `cheeks` | `blush rosy freckles mole scar` |
 | `hair`, from the user's sheet | `swept` (short messy) `bob girlbob layers long ponytail bun pigtails sidebraid halfup curly wavy` |
 | `hair`, more | `short sidepart bowl quiff slick curtain buzz spiky wolf manbun pixie wavybob hime hightail braids lowbun buns`; `cropped tucked` for under hats |
-| `hat` | `straw cap beanie beret bow bucket bandana flowers cowboy witch tophat toque kasa headband slouch`; hippie `floppy sunhat newsboy crochethat daisychain beadband headwrap butterflies circlet`; hemp `leafcap leafbucket leafcrown` |
+| `hat` | `straw cap beanie beret bow bucket bandana flowers cowboy witch tophat toque kasa headband slouch`; hippie `floppy sunhat newsboy crochethat daisychain beadband headwrap butterflies circlet`; hemp `leafcap leafbucket leafcrown`; winter `santa antlers earmuffs` |
 | `face` | `glasses readers shades earrings rounds monocle`; hippie `heartshades bigshades daisyshades hoops leafrings petals`; beards `beard longbeard shortbeard forkbeard braidbeard chops goatee vandyke`; moustaches `moustache handlebar walrus chevron pencil horseshoe` |
-| `top` | `tee striped tank shirt blouse sailor sweater hoodie jacket dress vest coat flannel raincoat kimono poncho labcoat chef`; hemp `leaftee`; hippie `fringevest bellblouse peacetee flowerrobe smock afghan` |
+| `top` | `tee striped tank shirt blouse sailor sweater hoodie jacket dress vest coat flannel raincoat kimono poncho labcoat chef`; hemp `leaftee`; hippie `fringevest bellblouse peacetee flowerrobe smock afghan`; winter `holidayknit puffer santacoat auroracoat overcoat peacoat parka mackinaw` |
 | `top`, hippie dresses (no `bottom`) | `sunmaxi tiedye prairie peasant modmini patchwork crochet mandala kaftan wrapdress hempdress lace moondress pinafore` |
 | `bottom` | `trousers jeans shorts overalls leggings skirt longskirt cargo joggers bells wide`; hippie `patchbells sunskirt cutoffs harem fringeskirt stripeflares` |
 | `shoes` | `boots sneakers wellies loafers sandals flipflops slides gladiators geta clogs cowboy tallboots hikers maryjanes`; hippie boots `gogo fringeboots moccasins platforms grannyboots chelsea daisyboots patchboots slouchboots combats` |
-| `extra` | `apron scarf satchel backpack tie gloves toolbelt basket lantern can guitar`; hippie `lovebeads peacechain crystal garland choker bangles coinbelt fringebag shawl`; hemp `leafchain budjar planter tote` |
+| `extra` | `apron scarf satchel backpack tie gloves toolbelt basket lantern can guitar`; hippie `lovebeads peacechain crystal garland choker bangles coinbelt fringebag shawl`; hemp `leafchain budjar planter tote`; winter `giftpack` |
 
 A character needs one each of `head`, `nose`, `eyes`, `brows`, `mouth` (a beard with `face.walrus` can stand in for the mouth), `hair`, `top` and `shoes`, and a `bottom` unless the top is `top.dress` or one of the hippie dresses. Any beard goes with any moustache, one of each at most. Use `hair.cropped` or `hair.tucked` under hats. `long`, `lowbun` and `braids` also fit under `floppy`, `sunhat` and `crochethat`. `bow flowers headband leafcrown daisychain beadband butterflies circlet` go with any hair; `headwrap` wants hair that lies flat, such as `bun`. Necklaces sit best on tops without a shirt collar. `top.blouse` is slim enough for under `top.coat`; `top.vest` goes over `top.shirt`.
 
@@ -85,6 +86,7 @@ A character needs one each of `head`, `nose`, `eyes`, `brows`, `mouth` (a beard 
 - **Prints** (`decal`, `daisy`, `sunburst`, `hemp_print` and the like) are laid on a `Cloth` point by point, so they follow its folds. Keep each on one face of the cloth; across a sharp edge they distort.
 - **Skirts** come from `gown` and `swing`, which share weights between both legs. `bare_legs` closes them inside.
 - **Export:** `thinned` drops the faces a piece can do without, and stops where its surface would stray more than 1.5 mm from the full one (hair 6 mm, shoes 2.5 mm). It leaves alone faces, bare skin, small details, and cloth that lies over another layer, such as a skirt over its lining. Shading is taken from the full surface. `--full` skips it, to compare. `outline` thins the ink copy further and leaves it off the linings of skirts, where it would show through in motion; `pack` stores tints and weights in smaller numbers. Bevy 0.20.1 widens both on loading.
+- **Coats** are cut straight on `COAT` by `coat_body`, with a split front. Don't give a coat the pleated flare of `pleat`: it reads as a dress.
 - **Belts and hems:** a top is either tucked in (`low=1.012`) or worn over the belt (`over=True`, `over_belt`); anything between lets the belt show through.
 - **Coordinates in the script:** Z up, the character faces -Y, left is +X.
 - **cast.json** is compiled into the game (`include_str!`). Rebuild after editing. Changes to `player` also need the model script.
@@ -97,5 +99,5 @@ A character needs one each of `head`, `nose`, `eyes`, `brows`, `mouth` (a beard 
 - A bag strap crosses the print on `top.tee`.
 - Expressions are parts chosen in `cast.json`; nothing changes them during play yet, and nobody blinks.
 - The head is larger than the old farmer's. Check hats and hair against doorways, and big arm swings against the head.
-- Villagers stand in place. `walk` is exported but unused, and knees show through the short stiff skirts (`apron`, `coat`, `afghan`) at full stride; fix that before anyone walks. Also there are no schedules, quests or trading.
+- Villagers stand in place. `walk` is exported but unused, and knees show through the short stiff skirts (`apron`, `coat`) at full stride; fix that before anyone walks. Also there are no schedules, quests or trading.
 - The workspace's outfit choices do not apply to the new farmer, who is now the default.

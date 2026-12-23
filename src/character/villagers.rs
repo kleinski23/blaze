@@ -12,7 +12,7 @@ use serde::Deserialize;
 
 use super::Player;
 
-pub(super) const WARDROBE: &str = "farm/people/villagers.glb";
+const WARDROBE: &str = "farm/people/villagers.glb";
 /// Worn by everyone, whatever else they have on.
 const BODY: [&str; 2] = ["body.head", "body.arms"];
 /// How near the farmer is when a villager turns to them, and when they speak.
@@ -299,7 +299,9 @@ mod tests {
     fn the_store_sells_only_what_the_models_hold() {
         let store: serde_json::Value =
             serde_json::from_str(include_str!("../../assets/farm/store/catalog.json")).unwrap();
-        let wardrobe = names(&glb("assets/farm/people/villagers.glb"), "nodes");
+        let wardrobe = glb("assets/farm/store/wardrobe.glb");
+        let paints = names(&wardrobe, "materials");
+        let wardrobe = names(&wardrobe, "nodes");
         let farmer = names(&glb("assets/farm/people/player.glb"), "nodes");
         let has = |nodes: &[String], part: &serde_json::Value| {
             let part = part.as_str().unwrap();
@@ -308,6 +310,9 @@ mod tests {
         for item in store["items"].as_array().unwrap() {
             for part in item["parts"].as_array().unwrap() {
                 has(&wardrobe, part);
+            }
+            for paint in item["colors"].as_object().unwrap().keys() {
+                assert!(paints.contains(paint), "{}: no paint {paint}", item["id"]);
             }
         }
         has(&wardrobe, &store["underHat"]["wears"]);
