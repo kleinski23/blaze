@@ -31,6 +31,39 @@ The build includes the paving no longer casting shadows. A one-pass trial withou
 
 Built from a working tree that other work was also changing, so rebuild and remeasure before judging a later change against these numbers.
 
+### Integrated graphics, 2026-12-23
+
+AMD Radeon graphics (Ryzen 5 5625U, 512 MB dedicated), headless Edge, WebGL 2, 1280 × 720, overview at the start point, on the first morning, frame cap and vsync off. A `web-quick` build with switches to hide groups of things in one running game, 4.5 s per sample. Repeats of the same switch differed by about 10%.
+
+| Drawn | Median frame | Draws | Triangles |
+|---|---:|---:|---:|
+| Everything (4 samples) | 405–440 ms | 3,380 | 11.8 million |
+| Without grass (2) | 251, 273 ms | 3,200 | 7.7 million |
+| Without sun shadows (1) | 335 ms | 1,570 | 7.6 million |
+| At half resolution (2) | 316, 354 ms | 3,380 | 11.8 million |
+| Without characters (1) | 403 ms | 1,810 | 10.1 million |
+| Without bloom (1) | 422 ms | 3,370 | 11.8 million |
+| Without characters, shadows and grass (1) | 91 ms, uneven | 810 | 2.8 million |
+
+- Grass is the largest single cost. Characters cost little time here, though they are nearly half of all draws.
+- Dedicated graphics memory was full (about 480 MB) with 1.0 to 1.4 GB more in shared memory. An earlier run on the same build had longer frames (574 ms) and one 13-second stall.
+- The published release build, on the same PC and settings, showed 680 to 890 ms a frame in its own monitor soon after entering.
+
+**After the changes below**, same PC, build profile and start point, one page load for each build, 4 s per sample. Pictures of both builds at the start point looked the same by day, at sunset and at night, and while zooming in.
+
+| View | Median frame before | After | Draws | Triangles | Graphics memory |
+|---|---:|---:|---:|---:|---:|
+| Overview (4 samples) | 390–405 ms | 245–250 ms | 3,380 → 2,915 | 11.8 → 8.1 million | 794 → 691 MB |
+| Close (3) | 189–205 ms | 136–144 ms | 1,665 → 1,220 | 4.5 → 3.4 million | |
+
+- **Grass** draws one triangle a blade instead of three from more than 22 m, which is always the case in the overview. Squares nearer than that are sown again with bent blades as the camera reaches them (`refine` in `grass.rs`), and let go at 26 m. Every blade is still there. A vertex is 16 bytes instead of 28.
+- **Do not use `compress_positions` on a mesh kept only on the GPU.** Bevy 0.20.1 recomputes its bounds from the packed positions as it is extracted, gets none, and unpacks every point to one spot: the grass vanished without an error. Grass packs its own positions and unpacks them with its transform. That also leaves it without the metadata that costs three bind groups a mesh each frame in WebGL 2.
+- **Ground** zones with no slope steeper than the lowest sun can throw no shadow, so 48 of 80 skip the shadow maps (`lies_flat` in `world.rs`).
+- **The campfire** throws no shadows by day, when the sun hides them. Its six maps took over 400 draws. Its light is the same; the shadows fade in as dusk begins (`shaded_share` in `light.rs`).
+- **Automatic resolution** ignored every frame longer than 0.1 s, so it never helped below 10 frames a second. It now ignores only single ones. Tried live: it went from full to half resolution in about 25 s, and the overview from about 260 to 178 ms. It stays off unless picked in Settings.
+- A profile of the new build spends most of what is left in WebGL calls, above all draw submission; game systems are small. Fewer draws is the next lever: characters are nearly half of them.
+- Benchmark with the game's canvas focused. Without focus the game paces its frames differently.
+
 ### Earlier exploratory samples
 
 The release browser build on an RTX 3060 Ti at 1280 × 720 averaged 19.4 ms per frame in the farm overview and 14.9 ms in close view. The overview submitted about 1,456 draws and 14 million triangles, including 3.9 million shadow triangles. These are short exploratory samples. Suppressing WebGL draws left about 18.9 ms per frame, so the next trace should identify time in gameplay systems, visibility, render preparation and browser scheduling before attributing cost to individual systems.
