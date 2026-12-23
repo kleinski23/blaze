@@ -12,8 +12,12 @@ pub(crate) use tracks::Snowpack;
 
 use bevy::{
     asset::RenderAssetUsages,
+    camera::{primitives::Aabb, visibility::NoAutoAabb},
     light::NotShadowCaster,
-    mesh::{AttributeQuantization, Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
+    mesh::{
+        AttributeQuantization, Indices, MeshVertexAttribute, MeshVertexBufferLayoutRef,
+        PrimitiveTopology, VertexAttributeValues, VertexFormat,
+    },
     pbr::{ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline},
     prelude::*,
     render::render_resource::{
@@ -37,6 +41,13 @@ const HIGH: Vec2 = Vec2::new(16.0, 58.0);
 const CHUNK: f32 = 4.0;
 /// Tufts along each side of a chunk.
 const ROWS: u32 = 40;
+/// Squares nearer the camera than this, in metres, show every bend of their blades. The usual
+/// view stands about 37 m off, where a blade is thinner than a pixel; the close one about 12 m.
+const FINE_REACH: f32 = 22.0;
+/// A fine square is kept until it is this far off, so the edge does not flicker.
+const FINE_KEPT: f32 = 26.0;
+/// Rows of a fine square sown each frame, so that walking does not hitch.
+const FINE_ROWS: u32 = 8;
 
 pub(crate) type Meadow = ExtendedMaterial<StandardMaterial, Breeze>;
 
@@ -76,9 +87,29 @@ impl MaterialExtension for Breeze {
     }
 }
 
-/// One square of the field: its south-west corner.
+/// One square of the field.
 #[derive(Component)]
-pub(crate) struct Chunk(Vec2);
+pub(crate) struct Chunk {
+    /// Its south-west corner.
+    corner: Vec2,
+    /// The plain blades it shows from afar.
+    plain: Handle<Mesh>,
+    /// Whether it shows its fine blades now. They are sown as the camera comes near and let go
+    /// as it leaves: those of the whole field would fill a small graphics card's memory.
+    fine: bool,
+}
+
+/// The field as it was last sown.
+#[derive(Resource, Default)]
+pub(crate) struct Sown(Option<(Cleared, Handle<Meadow>)>);
+
+/// A square whose fine blades are being sown, a few rows a frame.
+pub(crate) struct Sowing {
+    chunk: Entity,
+    corner: Vec2,
+    row: u32,
+    blades: Blades,
+}
 
 /// The farmland that has been worked, where no grass grows.
 #[derive(Default, PartialEq)]
@@ -207,13 +238,21 @@ impl<'a> Field<'a> {
         }
     }
 
+    #[cfg(test)]
     fn mesh(&self, corner: Vec2) -> Option<Mesh> {
-        let mut blades = Blades::default();
+        let mut blades = [Blades::fine()];
+        self.sow(corner, 0..ROWS, &mut blades);
+        let [blades] = blades;
+        blades.mesh(middle(corner)).map(|(mesh, _)| mesh)
+    }
+
+    /// Adds these rows of the square at `corner` to each of `sorts`.
+    fn sow(&self, corner: Vec2, rows: std::ops::Range<u32>, sorts: &mut [Blades]) {
         let step = CHUNK / ROWS as f32;
         let first_cell = (corner / step).round();
         let sample_origin = first_cell * step;
         let legs = paths::chunk_legs(sample_origin, sample_origin + CHUNK, &self.spurs);
-        for row in 0..ROWS {
+        for row in rows {
             for column in 0..ROWS {
                 let cell = first_cell + Vec2::new(column as f32, row as f32);
                 let random = |salt: f32| {
@@ -248,45 +287,44 @@ impl<'a> Field<'a> {
                 } else {
                     tall
                 };
-                blades.tuft(at, tall, worn, fullness, random);
-                if tile == Some(Tile::Meadow) && random(4.0) < 0.14 {
-                    blades.flower(at, tall * 1.1 + 0.03, random);
-                } else if tile == Some(Tile::Clover) && random(9.0) < 0.5 {
-                    blades.clover(at, growth, random);
-                } else if tile == Some(Tile::LongGrass) && random(8.0) < 0.12 {
-                    blades.seeds(at, tall * 1.1 + 0.05, random);
-                } else if growth > 0.8 && drift > 0.45 && random(4.0) < 0.012 {
-                    blades.flower(at, tall * 1.1 + 0.03, random);
-                } else if drift > 0.55 && growth > 0.9 && random(8.0) < 0.02 {
-                    blades.seeds(at, tall * 1.25 + 0.05, random);
-                } else if mottle(at.x * 0.8 + 31.0, at.y * 0.8) > 0.68 && random(9.0) < 0.3 {
-                    blades.clover(at, growth, random);
+                let plant = Tuft::new(at, tall, worn, fullness, random);
+                for blades in &mut *sorts {
+                    blades.tuft(&plant, random);
+                    if tile == Some(Tile::Meadow) && random(4.0) < 0.14 {
+                        blades.flower(at, tall * 1.1 + 0.03, random);
+                    } else if tile == Some(Tile::Clover) && random(9.0) < 0.5 {
+                        blades.clover(at, growth, random);
+                    } else if tile == Some(Tile::LongGrass) && random(8.0) < 0.12 {
+                        blades.seeds(at, tall * 1.1 + 0.05, random);
+                    } else if growth > 0.8 && drift > 0.45 && random(4.0) < 0.012 {
+                        blades.flower(at, tall * 1.1 + 0.03, random);
+                    } else if drift > 0.55 && growth > 0.9 && random(8.0) < 0.02 {
+                        blades.seeds(at, tall * 1.25 + 0.05, random);
+                    } else if mottle(at.x * 0.8 + 31.0, at.y * 0.8) > 0.68 && random(9.0) < 0.3 {
+                        blades.clover(at, growth, random);
+                    }
                 }
             }
         }
-        blades.mesh()
     }
 }
 
-#[derive(Default)]
-struct Blades {
-    positions: Vec<[f32; 3]>,
-    colors: Vec<[f32; 4]>,
-    /// x: how freely this point moves. y: the blade's place in the breeze.
-    sway: Vec<[f32; 2]>,
-    indices: Vec<u32>,
+/// The bent leaf covers 0.585 of its length times its root's width, a straight one half.
+const PLAIN_WIDTH: f32 = 1.17;
+
+/// What a tuft's blades share, however plainly they are drawn.
+struct Tuft {
+    at: Vec2,
+    base: f32,
+    tall: f32,
+    fullness: f32,
+    root: [f32; 4],
+    middle: [f32; 4],
+    tip: [f32; 4],
 }
 
-impl Blades {
-    fn point(&mut self, at: Vec3, color: [f32; 4], give: f32, phase: f32) -> u32 {
-        self.positions.push(at.to_array());
-        self.colors.push(color);
-        self.sway.push([give, phase]);
-        self.positions.len() as u32 - 1
-    }
-
-    /// A clump of pointed leaves, dark at the root and sunlit at the tip.
-    fn tuft(&mut self, at: Vec2, tall: f32, worn: f32, fullness: f32, random: impl Fn(f32) -> f32) {
+impl Tuft {
+    fn new(at: Vec2, tall: f32, worn: f32, fullness: f32, random: impl Fn(f32) -> f32) -> Self {
         // The root takes the ground's own colour, so the field has no visible edge.
         let soil = super::earth(at.x, at.y, worn, 0.0);
         let dry = mottle(at.x * 0.9, at.y * 0.9);
@@ -306,7 +344,60 @@ impl Blades {
             1.30 + swathe * 0.42 + 0.10 * random(5.0),
             dry * 0.30 + swathe * 0.34 - 0.04,
         );
-        let base = height(at.x, at.y);
+        Self {
+            at,
+            base: height(at.x, at.y),
+            tall,
+            fullness,
+            root,
+            middle,
+            tip,
+        }
+    }
+}
+
+#[derive(Default)]
+struct Blades {
+    /// Leaves out what cannot be seen from the usual view: the bend in each blade, and the
+    /// shape of the smallest leaves and petals.
+    plain: bool,
+    positions: Vec<[f32; 3]>,
+    colors: Vec<[f32; 4]>,
+    /// x: how freely this point moves. y: the blade's place in the breeze.
+    sway: Vec<[f32; 2]>,
+    indices: Vec<u32>,
+}
+
+impl Blades {
+    fn plain() -> Self {
+        Self {
+            plain: true,
+            ..default()
+        }
+    }
+
+    fn fine() -> Self {
+        Self::default()
+    }
+
+    fn point(&mut self, at: Vec3, color: [f32; 4], give: f32, phase: f32) -> u32 {
+        self.positions.push(at.to_array());
+        self.colors.push(color);
+        self.sway.push([give, phase]);
+        self.positions.len() as u32 - 1
+    }
+
+    /// A clump of pointed leaves, dark at the root and sunlit at the tip.
+    fn tuft(&mut self, plant: &Tuft, random: impl Fn(f32) -> f32) {
+        let Tuft {
+            at,
+            base,
+            tall,
+            fullness,
+            root,
+            middle,
+            tip,
+        } = *plant;
         for blade in 0..6 {
             let b = blade as f32;
             let way = Vec2::from_angle(b * 2.4 + random(6.0) * 6.3 + random(7.0 + b) * 0.8);
@@ -318,6 +409,15 @@ impl Blades {
             let up = |p: Vec2, y: f32| Vec3::new(p.x, base + y, p.y);
             let phase = random(20.0 + b);
             let freedom = (tall / 0.4).min(1.0);
+            if self.plain {
+                // One triangle, broader at the root to cover as much as the bent leaf does.
+                let wide = wide * PLAIN_WIDTH;
+                let a = self.point(up(foot - wide, 0.0), root, 0.0, phase);
+                let c = self.point(up(foot + wide, 0.0), root, 0.0, phase);
+                let f = self.point(up(end, long), tip, freedom, phase);
+                self.indices.extend([a, c, f]);
+                continue;
+            }
             let a = self.point(up(foot - wide, 0.0), root, 0.0, phase);
             let c = self.point(up(foot + wide, 0.0), root, 0.0, phase);
             let d = self.point(
@@ -360,15 +460,21 @@ impl Blades {
                 0.9,
                 random(32.0),
             );
-            let ring: Vec<u32> = (0..10)
+            let points = if self.plain { 5 } else { 10 };
+            let ring: Vec<u32> = (0..points)
                 .map(|i| {
-                    let reach = if i % 2 == 0 { 0.036 } else { 0.014 };
-                    let out = middle + Vec2::from_angle(i as f32 * 0.628_318) * reach;
+                    let reach = match i % 2 {
+                        _ if self.plain => 0.026,
+                        0 => 0.036,
+                        _ => 0.014,
+                    };
+                    let turn = std::f32::consts::TAU / points as f32;
+                    let out = middle + Vec2::from_angle(i as f32 * turn) * reach;
                     self.point(Vec3::new(out.x, y, out.y), petal, 0.9, random(32.0))
                 })
                 .collect();
-            for i in 0..10 {
-                self.indices.extend([hub, ring[(i + 1) % 10], ring[i]]);
+            for i in 0..points {
+                self.indices.extend([hub, ring[(i + 1) % points], ring[i]]);
             }
         }
     }
@@ -417,6 +523,15 @@ impl Blades {
             let hub = self.point(Vec3::new(middle.x, y, middle.y), leaf(0.8), 0.3, phase);
             for i in 0..3 {
                 let turn = i as f32 * 2.094 + k;
+                if self.plain {
+                    let light = 1.05 + 0.3 * random(60.0 + k);
+                    let [a, c] = [-0.75, 0.75].map(|spread: f32| {
+                        let out = middle + Vec2::from_angle(turn + spread) * 0.044;
+                        self.point(Vec3::new(out.x, y + 0.008, out.y), leaf(light), 0.3, phase)
+                    });
+                    self.indices.extend([hub, c, a]);
+                    continue;
+                }
                 let [a, b, c] = [-0.75, 0.0, 0.75].map(|spread: f32| {
                     let reach = if spread == 0.0 { 0.034 } else { 0.042 };
                     let out = middle + Vec2::from_angle(turn + spread) * reach;
@@ -428,30 +543,67 @@ impl Blades {
         }
     }
 
-    fn mesh(self) -> Option<Mesh> {
+    /// Its mesh about `middle`, and the space it fills there, both in units of `REACH`.
+    fn mesh(self, middle: Vec3) -> Option<(Mesh, Aabb)> {
         if self.indices.is_empty() {
             return None;
         }
-        let up = vec![[0.0, 1.0, 0.0]; self.positions.len()];
         // Nothing reads a chunk back once the GPU has it, so keep no second copy in memory.
         let mut mesh = Mesh::new(
             PrimitiveTopology::TriangleList,
             RenderAssetUsages::RENDER_WORLD,
         );
-        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, up);
+        // The shader squares these again. A byte holds the dark greens far better this way.
+        let colors: Vec<_> = self
+            .colors
+            .iter()
+            .map(|color| color.map(|part| part.clamp(0.0, 1.0).sqrt()))
+            .collect();
+        // Every blade is lit like level ground, so the shader needs no normals.
+        let (mut low, mut high) = (Vec3::MAX, Vec3::MIN);
+        let positions = self
+            .positions
+            .iter()
+            .map(|&at| {
+                let at = (Vec3::from(at) - middle) / REACH;
+                (low, high) = (low.min(at), high.max(at));
+                let [x, y, z] = at.to_array().map(|part| (part * 32_767.0).round() as i16);
+                [x, y, z, 0]
+            })
+            .collect();
+        // Not `compress_positions`: Bevy 0.20.1 forgets the bounds it unpacks with when a mesh
+        // is kept only on the GPU, and in a browser every mesh with bounds costs three bind
+        // groups a frame.
+        mesh.insert_attribute(
+            MeshVertexAttribute {
+                format: VertexFormat::Snorm16x4,
+                ..Mesh::ATTRIBUTE_POSITION
+            },
+            VertexAttributeValues::Snorm16x4(positions),
+        );
         mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, self.sway);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, self.colors);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
         mesh.insert_indices(Indices::U32(self.indices));
         // Dense ground cover needs compact vertices to keep GPU memory in check.
         mesh.compress_indices();
-        mesh.compress_normals().expect("normals were just added");
-        mesh.quantize_colors(AttributeQuantization::Float16)
+        mesh.quantize_colors(AttributeQuantization::Unorm8)
             .expect("colors were just added");
         mesh.quantize_float32_attribute(Mesh::ATTRIBUTE_UV_0, AttributeQuantization::Unorm16)
             .expect("sway was just added");
-        Some(mesh)
+        // Room for the wind, and for the petals the plain blades leave out.
+        let room = Vec3::splat(0.12 / REACH);
+        Some((mesh, Aabb::from_min_max(low - room, high + room)))
     }
+}
+
+/// How far a square's points may lie from its middle, in metres. They are kept as fractions of
+/// it, a quarter of a millimetre apart, in two thirds of the memory of floats.
+const REACH: f32 = 8.0;
+
+/// The point a square's blades are placed about, on the ground.
+fn middle(corner: Vec2) -> Vec3 {
+    let at = corner + CHUNK / 2.0;
+    at.extend(height(at.x, at.y)).xzy()
 }
 
 fn corners() -> impl Iterator<Item = Vec2> {
@@ -516,9 +668,10 @@ pub(crate) fn tend(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<Meadow>>,
-    mut drawn: Local<Option<(Cleared, Handle<Meadow>)>>,
+    mut sown: ResMut<Sown>,
     chunks: Query<(Entity, &Chunk)>,
 ) {
+    let drawn = &mut sown.0;
     if drawn.is_some() && !farm.is_changed() {
         return;
     }
@@ -559,20 +712,45 @@ pub(crate) fn tend(
     }
     // All corners come from the same integer-spaced grid.
     let dirty_grid: HashSet<_> = dirty.iter().map(|corner| corner.as_ivec2()).collect();
+    // A square seen up close stays fine through the change.
+    let mut was_fine = HashSet::new();
     for (entity, chunk) in &chunks {
-        if dirty_grid.contains(&chunk.0.as_ivec2()) {
+        let corner = chunk.corner.as_ivec2();
+        if dirty_grid.contains(&corner) {
+            if chunk.fine {
+                was_fine.insert(corner);
+            }
             commands.entity(entity).despawn();
         }
     }
     let field = Field::new(&cleared);
     for corner in dirty {
-        if let Some(mesh) = field.mesh(corner) {
+        let fine = was_fine.contains(&corner.as_ivec2());
+        let mut sorts = vec![Blades::plain()];
+        if fine {
+            sorts.push(Blades::fine());
+        }
+        field.sow(corner, 0..ROWS, &mut sorts);
+        let middle = middle(corner);
+        let mut sorts = sorts.into_iter().filter_map(|blades| blades.mesh(middle));
+        if let Some((plain, bounds)) = sorts.next() {
+            let plain = meshes.add(plain);
+            let shown = sorts
+                .next()
+                .map_or(plain.clone(), |(mesh, _)| meshes.add(mesh));
             commands.spawn((
                 Land,
-                Chunk(corner),
+                Chunk {
+                    corner,
+                    plain,
+                    fine,
+                },
                 NotShadowCaster,
-                Mesh3d(meshes.add(mesh)),
+                Mesh3d(shown),
                 MeshMaterial3d(material.clone()),
+                Transform::from_translation(middle).with_scale(Vec3::splat(REACH)),
+                bounds,
+                NoAutoAabb,
             ));
         }
     }
@@ -582,6 +760,84 @@ pub(crate) fn tend(
         crate::startup::mark("orchard:grass-finish");
     } else {
         crate::startup::mark_latest("orchard:grass-rebuild-finish");
+    }
+}
+
+/// Shows the fine blades of the squares the camera is near, and lets go of those it has left.
+pub(crate) fn refine(
+    sown: Res<Sown>,
+    time: Res<Time<Real>>,
+    cameras: Query<&Transform, With<super::YardCamera>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut chunks: Query<(Entity, &mut Chunk, &mut Mesh3d, &ViewVisibility)>,
+    mut sowing: Local<Option<Sowing>>,
+) {
+    let (Some((cleared, _)), Ok(camera)) = (&sown.0, cameras.single()) else {
+        return;
+    };
+    let away = |corner: Vec2| {
+        let middle = corner + CHUNK / 2.0;
+        camera
+            .translation
+            .distance(Vec3::new(middle.x, 0.0, middle.y))
+    };
+    let mut next: Option<(f32, Entity, Vec2)> = None;
+    for (entity, mut chunk, mut mesh, seen) in &mut chunks {
+        let far = away(chunk.corner);
+        if chunk.fine {
+            if far > FINE_KEPT {
+                chunk.fine = false;
+                mesh.0 = chunk.plain.clone();
+            }
+        } else if far < FINE_REACH && seen.get() && next.is_none_or(|(least, ..)| far < least) {
+            next = Some((far, entity, chunk.corner));
+        }
+    }
+    // Drop a square that has been dug over or left behind since it was begun.
+    if sowing
+        .as_ref()
+        .is_some_and(|new| !chunks.contains(new.chunk) || away(new.corner) > FINE_KEPT)
+    {
+        *sowing = None;
+    }
+    if sowing.is_none() {
+        let Some((_, chunk, corner)) = next else {
+            return;
+        };
+        *sowing = Some(Sowing {
+            chunk,
+            corner,
+            row: 0,
+            blades: Blades::fine(),
+        });
+    }
+    let Some(new) = sowing.as_mut() else {
+        return;
+    };
+    // A slow frame has no smoothness to lose, and would take long over its squares.
+    let rows = if time.delta_secs() > 0.05 {
+        ROWS
+    } else {
+        FINE_ROWS
+    };
+    let end = (new.row + rows).min(ROWS);
+    Field::new(cleared).sow(
+        new.corner,
+        new.row..end,
+        std::slice::from_mut(&mut new.blades),
+    );
+    new.row = end;
+    if end < ROWS {
+        return;
+    }
+    let Some(done) = sowing.take() else {
+        return;
+    };
+    if let Ok((_, mut chunk, mut shown, _)) = chunks.get_mut(done.chunk)
+        && let Some((mesh, _)) = done.blades.mesh(middle(done.corner))
+    {
+        chunk.fine = true;
+        shown.0 = meshes.add(mesh);
     }
 }
 
@@ -671,8 +927,80 @@ mod tests {
         let field = field(&cleared);
         for mesh in corners().filter_map(|corner| field.mesh(corner)) {
             assert!(matches!(mesh.indices(), Some(Indices::U16(_))));
-            assert_eq!(mesh.get_vertex_size(), 28);
+            assert_eq!(mesh.get_vertex_size(), 16);
         }
+    }
+
+    #[test]
+    fn plain_grass_keeps_every_blade_at_a_fraction_of_the_cost() {
+        let cleared = Cleared::default();
+        let mut sorts = [Blades::plain(), Blades::fine()];
+        field(&cleared).sow(Vec2::new(-12.0, 10.0), 0..ROWS, &mut sorts);
+        let [plain, fine] = sorts;
+        let (few, many) = (plain.indices.len(), fine.indices.len());
+        assert!(few * 5 < many * 2, "{few} of {many}");
+        assert!(plain.positions.len() * 3 < fine.positions.len() * 2);
+        // As tall, and rooted over the same ground.
+        let bounds = |blades: &Blades| {
+            let points = blades.positions.iter().copied().map(Vec3::from_array);
+            points.fold((Vec3::MAX, Vec3::MIN), |(low, high), at| {
+                (low.min(at), high.max(at))
+            })
+        };
+        let ((low, high), (fine_low, fine_high)) = (bounds(&plain), bounds(&fine));
+        assert!(low.abs_diff_eq(fine_low, 0.05) && high.abs_diff_eq(fine_high, 0.05));
+    }
+
+    #[test]
+    fn squares_turn_fine_near_the_camera_and_plain_again_behind_it() {
+        let cleared = Cleared::default();
+        let corner = Vec2::new(-12.0, 10.0);
+        let mut app = App::new();
+        app.init_resource::<Assets<Mesh>>()
+            .init_resource::<Time<Real>>()
+            .insert_resource(Sown(Some((Cleared::default(), Handle::default()))))
+            .add_systems(Update, refine);
+        let plain = app
+            .world_mut()
+            .resource_mut::<Assets<Mesh>>()
+            .add(field(&cleared).mesh(corner).unwrap());
+        let square = app
+            .world_mut()
+            .spawn((
+                Chunk {
+                    corner,
+                    plain: plain.clone(),
+                    fine: false,
+                },
+                Mesh3d(plain.clone()),
+                ViewVisibility::default(),
+            ))
+            .id();
+        bevy::camera::visibility::SetViewVisibility::set_visible(
+            &mut app.world_mut().get_mut::<ViewVisibility>(square).unwrap(),
+        );
+        let camera = app
+            .world_mut()
+            .spawn((
+                super::super::YardCamera,
+                Transform::from_xyz(-10.0, 40.0, 12.0),
+            ))
+            .id();
+        let look = |app: &mut App, height: f32| {
+            app.world_mut()
+                .get_mut::<Transform>(camera)
+                .unwrap()
+                .translation
+                .y = height;
+            for _ in 0..ROWS.div_ceil(FINE_ROWS) {
+                app.update();
+            }
+            app.world().get::<Mesh3d>(square).unwrap().0 == plain
+        };
+        assert!(look(&mut app, 40.0), "plain from the usual view");
+        assert!(!look(&mut app, 10.0), "fine up close");
+        assert!(!look(&mut app, 24.0), "kept a little past where it turned");
+        assert!(look(&mut app, 40.0), "plain again");
     }
 
     #[test]
@@ -732,7 +1060,8 @@ mod tests {
     #[test]
     fn blades_are_slender_and_taper_from_root_to_tip() {
         let mut blades = Blades::default();
-        blades.tuft(Vec2::new(-12.0, 10.0), 0.25, 0.0, 1.0, |_| 0.5);
+        let plant = Tuft::new(Vec2::new(-12.0, 10.0), 0.25, 0.0, 1.0, |_| 0.5);
+        blades.tuft(&plant, |_| 0.5);
         for blade in blades.positions.as_chunks::<5>().0 {
             let points: Vec<Vec3> = blade.iter().copied().map(Vec3::from_array).collect();
             let width = points[0].distance(points[1]);

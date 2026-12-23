@@ -37,6 +37,8 @@ pub(crate) struct Adaptive {
     seconds: f32,
     frames: u32,
     scale: f32,
+    /// Whether the last frame took longer than a tenth of a second.
+    slow: bool,
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
@@ -46,14 +48,23 @@ impl Adaptive {
             self.scale = 1.0;
         }
         // Ignore suspended tabs and loading stalls. Changes are intentionally slow.
-        if !dt.is_finite() || dt <= 0.0 || dt > 0.1 {
+        if !dt.is_finite() || dt <= 0.0 || dt > 1.0 {
+            return self.scale;
+        }
+        // One long frame is a stall. One after another is a device that needs the help most.
+        let stall = dt > 0.1 && !self.slow;
+        self.slow = dt > 0.1;
+        if stall {
             return self.scale;
         }
         self.seconds += dt;
         self.frames += 1;
         if self.seconds >= 3.0 {
             let average = self.seconds / self.frames as f32;
-            if average > 0.020 {
+            if average > 0.050 {
+                // Far too slow: get there in half the time.
+                self.scale = (self.scale - 0.10).max(0.5);
+            } else if average > 0.020 {
                 self.scale = (self.scale - 0.05).max(0.5);
             } else if average < 0.017 {
                 self.scale = (self.scale + 0.05).min(1.0);
@@ -138,6 +149,21 @@ mod tests {
             state.sample(0.025);
         }
         assert!((state.scale - 0.95).abs() < 0.001);
+    }
+
+    #[test]
+    fn a_device_below_ten_frames_a_second_gets_a_lower_scale() {
+        let mut state = Adaptive::default();
+        for _ in 0..60 {
+            state.sample(0.4);
+        }
+        assert_eq!(state.scale, 0.5);
+        // Stalls between smooth frames still change nothing.
+        let mut state = Adaptive::default();
+        for _ in 0..1000 {
+            state.sample(0.016);
+            assert_eq!(state.sample(0.4), 1.0);
+        }
     }
 
     #[test]

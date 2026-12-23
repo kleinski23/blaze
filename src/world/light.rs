@@ -122,11 +122,11 @@ fn blend(dusk: f32, [day, set, night]: [Vec3; 3]) -> Vec3 {
 
 /// How the world is lit at one time of day.
 #[derive(Clone, Copy)]
-struct Sky {
+pub(super) struct Sky {
     sun: Vec3,
     lux: f32,
     /// Where the sun stands: its height, then the side it shines from.
-    angle: (f32, f32),
+    pub(super) angle: (f32, f32),
     ambient: Vec3,
     brightness: f32,
     air: Vec3,
@@ -173,7 +173,7 @@ impl Sky {
 
 /// The times of day Settings can hold the sky at, in the order the page lists them after
 /// "Auto", each with the minute the HUD clock shows.
-fn times() -> [(&'static str, u32, Sky); 8] {
+pub(super) fn times() -> [(&'static str, u32, Sky); 8] {
     [
         (
             "Sunrise",
@@ -262,6 +262,8 @@ pub(crate) struct Sun;
 pub(crate) struct Glow {
     lumens: f32,
     fire: bool,
+    /// Throws shadows once the sun no longer drowns them.
+    shadows: bool,
 }
 
 impl Glow {
@@ -270,6 +272,7 @@ impl Glow {
         Self {
             lumens,
             fire: false,
+            shadows: false,
         }
     }
 }
@@ -282,6 +285,7 @@ pub(crate) fn lantern() -> (Glow, PointLight) {
         Glow {
             lumens: 70_000.0,
             fire: false,
+            shadows: false,
         },
         PointLight {
             color: Color::srgb(1.0, 0.66, 0.33),
@@ -452,7 +456,14 @@ pub(crate) fn hour(
     for (mut light, glow, mut transform) in &mut glows {
         // Faint beside the sun, then the main thing you see by.
         if glow.fire {
-            light.intensity = glow.lumens * (0.45 + 0.55 * late) * burn;
+            let shaded = if dark { 1.0 } else { shaded_share(late) };
+            let lumens = if glow.shadows {
+                glow.lumens * shaded
+            } else {
+                glow.lumens + FIRE_SHADED * (1.0 - shaded)
+            };
+            light.intensity = lumens * (0.45 + 0.55 * late) * burn;
+            light.shadow_maps_enabled = glow.shadows && shaded > 0.0;
             transform.translation = heart() + fire::lean(now) * unrest;
         } else {
             light.intensity = glow.lumens * (0.15 + 0.85 * late);
@@ -501,6 +512,17 @@ fn update_clock(minutes: u32) {
     )));
 }
 
+/// The part of the campfire's light that throws shadows, and the part that does not. Most of it
+/// casts none, so what shadows the rest throws stay faint.
+const FIRE_SHADED: f32 = 36_000.0;
+const FIRE_PLAIN: f32 = 90_000.0;
+
+/// How much of `FIRE_SHADED` throws shadows. By day the sun drowns them, and their six maps cost
+/// over 400 draws a frame, so the plain light carries it all. It is handed over as dusk begins.
+fn shaded_share(late: f32) -> f32 {
+    (late / 0.15).clamp(0.0, 1.0)
+}
+
 /// The open fire and the grill, from the middle of the long pit.
 const FIRE_AT: Vec2 = Vec2::new(-0.55, 0.0);
 /// The soup pot hangs over the open fire.
@@ -545,10 +567,13 @@ pub(super) fn fires(
         NotShadowCaster,
         NoFrustumCulling,
     ));
-    // Most of the light casts no shadow, so what shadows the rest throws stay faint.
-    for (lumens, shadow_maps_enabled) in [(90_000.0, false), (36_000.0, true)] {
+    for (lumens, shadow_maps_enabled) in [(FIRE_PLAIN, false), (FIRE_SHADED, true)] {
         commands.spawn((
-            Glow { lumens, fire: true },
+            Glow {
+                lumens,
+                fire: true,
+                shadows: shadow_maps_enabled,
+            },
             PointLight {
                 color: Color::srgb(1.0, 0.52, 0.18),
                 range: 9.0,

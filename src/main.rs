@@ -106,6 +106,7 @@ fn main() {
             .in_set(YardSystems),
     )
     .init_resource::<character::look::Fitting>()
+    .init_resource::<world::Sown>()
     // Last, so a rack is never taken away from under a system that is still setting it up.
     .add_systems(
         Last,
@@ -374,7 +375,7 @@ fn main() {
     app.add_systems(Update, farm::swim.in_set(YardSystems));
     app.add_systems(
         Update,
-        (world::tend, world::stir, world::snow, world::kick_up, world::wear_off)
+        (world::tend, world::refine, world::stir, world::snow, world::kick_up, world::wear_off)
             .after(farm::burst)
             .in_set(YardSystems),
     );

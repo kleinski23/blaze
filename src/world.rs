@@ -14,7 +14,9 @@ pub(crate) mod town;
 use crate::farm::{Movable, Painted, Site, Sites};
 pub(crate) use fire::Fire;
 pub(crate) use light::{Embers, halo};
-pub(crate) use grass::{Meadow, SnowCover, Snowpack, kick_up, snow, soak, stir, tend, wear_off};
+pub(crate) use grass::{
+    Meadow, SnowCover, Snowpack, Sown, kick_up, refine, snow, soak, stir, tend, wear_off,
+};
 pub(crate) use life::{Sway, flutter, flutter_tips, hop, rustle, wildlife};
 pub(crate) use light::{
     minutes, Daylight,
@@ -174,13 +176,18 @@ pub(crate) fn spawn(
     });
     let spurs = paths::spurs(&sites);
     for zone in zones() {
-        commands.spawn((
+        let mesh = terrain_zone(zone, &spurs);
+        let flat = lies_flat(&mesh);
+        let mut land = commands.spawn((
             Land,
             Earth(0),
             Zone(zone),
-            Mesh3d(meshes.add(terrain_zone(zone, &spurs))),
+            Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(soil.clone()),
         ));
+        if flat {
+            land.insert(NotShadowCaster);
+        }
     }
     commands.spawn((
         Land,
@@ -555,7 +562,13 @@ pub(crate) fn reshape_ground(
             if lifted {
                 // Its old bounds would cull the new height.
                 commands.entity(entity).remove::<Aabb>();
-                terrain_zone(zone, &spurs)
+                let mesh = terrain_zone(zone, &spurs);
+                if lies_flat(&mesh) {
+                    commands.entity(entity).insert(NotShadowCaster);
+                } else {
+                    commands.entity(entity).remove::<NotShadowCaster>();
+                }
+                mesh
             } else {
                 if moved
                     && let Some(mut mesh) = meshes.get_mut(mesh.0.id())
@@ -716,6 +729,28 @@ fn terrain_zone(zone: UVec2, spurs: &[[(f32, f32); 2]]) -> Mesh {
     let low = zone * ZONE;
     let high = ((zone + 1) * ZONE).min(UVec2::new(COLS - 1, ROWS - 1));
     grid_mesh(low, high, spurs)
+}
+
+/// The steepest ground that throws no shadow, as rise over run. The sun never stands lower than
+/// 0.42 radians, at sunrise, where a slope has to reach 0.446 before it hides anything.
+const SHADELESS: f32 = 0.42;
+
+/// Whether no part of this ground can throw a shadow. Each zone is 8,192 triangles, drawn again
+/// in every shadow map.
+fn lies_flat(mesh: &Mesh) -> bool {
+    let (Some(positions), Some(indices)) = (
+        mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+            .and_then(bevy::mesh::VertexAttributeValues::as_float3),
+        mesh.indices(),
+    ) else {
+        return false;
+    };
+    let corners: Vec<usize> = indices.iter().collect();
+    corners.chunks_exact(3).all(|corner| {
+        let [a, b, c] = [corner[0], corner[1], corner[2]].map(|i| Vec3::from(positions[i]));
+        let up = (b - a).cross(c - a);
+        up.xz().length() <= SHADELESS * up.y.abs()
+    })
 }
 
 /// The ground from grid point `low` to `high`. Its normals are read from the heights one
@@ -1016,6 +1051,19 @@ mod tests {
             let depth = camera.translation.y / -ray.y;
             assert!(depth > shadows.minimum_distance && depth < shadows.bounds[0]);
         }
+    }
+
+    #[test]
+    fn only_ground_too_level_to_shade_anything_skips_the_shadow_maps() {
+        for (_, _, sky) in light::times() {
+            assert!(SHADELESS < (-sky.angle.0).tan());
+        }
+        let level = zones()
+            .filter(|&zone| lies_flat(&terrain_zone(zone, &[])))
+            .count();
+        assert!(level * 2 > zones().count());
+        // Banks and hills still throw theirs.
+        assert!(level < zones().count());
     }
 
     #[test]
