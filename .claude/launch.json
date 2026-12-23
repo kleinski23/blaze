@@ -14,6 +14,12 @@
         "target/web"
       ],
       "port": 8053
+    },
+    {
+      "name": "page-only",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["scripts/serve-page.py", "8055"],
+      "port": 8055
     }
   ]
 }

@@ -4,6 +4,7 @@ mod animate;
 mod attack;
 mod equipment;
 mod locomotion;
+pub(crate) mod look;
 mod outfit;
 pub(crate) mod villagers;
 pub(crate) use animate::{CAST_RELEASE, animate, strike_pose};
