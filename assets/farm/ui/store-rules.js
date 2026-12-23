@@ -29,8 +29,9 @@ export function readState(saved, catalog) {
   const items = byId(catalog);
   // An item taken out of the catalogue stays owned, in case it comes back.
   const owned = [...new Set(saved.owned)];
-  const worn = Object.fromEntries(Object.entries(saved.worn)
-    .filter(([slot, id]) => owned.includes(id) && items.get(id)?.slot === slot));
+  // An item may have moved to another slot since it was put on.
+  const worn = Object.fromEntries(Object.values(saved.worn)
+    .filter(id => owned.includes(id) && items.has(id)).map(id => [items.get(id).slot, id]));
   return { ...newState(), ...saved, owned, worn, dyes };
 }
 

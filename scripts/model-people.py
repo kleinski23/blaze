@@ -7132,6 +7132,246 @@ def giftpack(m):
         m.tube(line, [(0.0195, 0.0085)] * 21, [torso_weights(p) for p in line], "leather", sides=10, ink=FINE)
 
 
+# --- worn on the back -------------------------------------------------------------------------
+
+def pack_straps(m, top, foot, paint="leather"):
+    """Two straps, from `top(side)` on the bag, over the shoulders and under the arms to `foot(side)`."""
+    for side, _ in SIDES:
+        line = curve([top(side), Vector((side * 0.100, 0.060, 1.482)), oval(TORSO, 1.385, side * radians(48), 0.042), oval(TORSO, 1.270, side * radians(62), 0.044),
+                      oval(TORSO, 1.165, side * radians(96), 0.044), foot(side)], 20)
+        m.tube(line, [(0.0195, 0.0085)] * 21, [torso_weights(p) for p in line], paint, sides=8, ink=FINE)
+
+
+@part("back.daypack")
+def daypack(m):
+    """A round-topped school bag with a zip, a pocket and a hemp leaf sewn on."""
+    chest = both("Spine1", "Spine2")
+    center = oval(TORSO, 1.215, pi, 0.122)
+    place = lambda x, y, z: center + Vector((x, y, z))
+    first = len(m.faces)
+    m.loft([([place(0.128 * s * bend(cos(a), 2.9), 0.076 * d * bend(sin(a), 2.9), z) for a in around(28)], chest)
+            for z, s, d in ((-0.158, 0.80, 0.70), (-0.150, 0.95, 0.92), (-0.100, 1.03, 1.08), (0.000, 1.03, 1.06), (0.080, 0.97, 0.94), (0.128, 0.80, 0.76), (0.152, 0.52, 0.48), (0.158, 0.24, 0.24))],
+           "accent", ends=(True, True), tone=[0.74, 0.86, 0.96, 1, 1, 1.03, 1.05, 1.05])
+    sack = Cloth(m, first)
+    # The zip runs up one side, over the top and down the other.
+    zip_ = [place(0.24 * cos(a), 0.030, 0.02 + 0.24 * sin(a)) for a in around(13, radians(-25), radians(205))]
+    crease(m, sack, zip_, 0.0060, "leather", 0.8, 0.0030, 24, 1.0)
+    crease(m, sack, zip_, 0.0018, "metal", 1.0, 0.0044, 24, 1.0)
+    first = len(m.faces)
+    m.loft([([place(0.096 * s * bend(cos(a), 3.2), 0.070 + 0.036 * d * bend(sin(a), 3.2), z) for a in around(24)], chest)
+            for z, s, d in ((-0.142, 0.86, 0.70), (-0.134, 0.98, 0.96), (-0.080, 1.02, 1.06), (-0.030, 0.98, 0.94), (-0.020, 0.92, 0.80))],
+           "trim", ends=(True, True), tone=[0.78, 0.90, 1, 1.02, 0.94])
+    pocket = Cloth(m, first)
+    crease(m, pocket, [place(x, 0.16, -0.038) for x in (-0.078, 0, 0.078)], 0.0034, "metal", 0.95, 0.0024, 12, 1.0)
+    m.ball(place(0.080, 0.112, -0.052), (0.0060, 0.0050, 0.0140), chest, "metal", sides=8, rows=5, ink=0.0016)
+    hemp_print(m, sack, lambda x, y: place(x, 0.2, 0.030 + y), 0.086, "hemp", lift=0.0034)
+    # A loop to carry it by.
+    m.tube(curve([place(-0.034, -0.030, 0.146), place(-0.024, -0.034, 0.186), place(0.024, -0.034, 0.186), place(0.034, -0.030, 0.146)], 10), [0.0068] * 11, chest, "leather", sides=7, ink=FINE)
+    pack_straps(m, lambda side: place(side * 0.076, -0.055, 0.120), lambda side: place(side * 0.100, -0.045, -0.110))
+
+
+@part("back.bumble")
+def bumble(m):
+    """A plump bee that rides along, looking back the way you came."""
+    chest = both("Spine1", "Spine2")
+    center = oval(TORSO, 1.205, pi, 0.142)
+    place = lambda x, y, z: center + Vector((x, y, z))
+    # Round, in stripes with clean edges; `f` runs from the tail at the bottom to the top of the head.
+    belly = lambda f: (0.136 * sin(pi * f) ** 0.62, 0.104 * sin(pi * f) ** 0.62, -0.160 + 0.320 * f)
+    marks = (0.03, 0.14, 0.26, 0.38, 0.50, 0.97)
+    for k, (low, high) in enumerate(zip(marks, marks[1:])):
+        steps = 3 if k < 4 else 9
+        rings = []
+        for i in range(steps + 1):
+            rx, ry, z = belly(mix(low, high, i / steps))
+            rings.append(([place(rx * cos(a), ry * sin(a), z) for a in around(28)], chest))
+        m.loft(rings, "trim" if k % 2 else "sun", ends=(k == 0, k == 4), tone=[0.80 + 0.05 * k + 0.02 * i for i in range(4)] if k < 4 else 1.0)
+    m.tube([place(0, 0.010, -0.150), place(0, 0.018, -0.196)], [0.016, 0.003], chest, "trim", sides=8, ink=FINE)
+    # The face looks out behind.
+    skin = lambda x, z, lift=0.0: place(x, 0.104 * max(1 - (x / 0.136) ** 2 - (z / 0.170) ** 2, 0) ** 0.5 + lift, z)
+    for g in (-1, 1):
+        m.ball(skin(g * 0.050, 0.052), (0.0165, 0.0080, 0.0215), chest, "pupil", sides=12, rows=6, ink=0)
+        m.ball(skin(g * 0.050 - 0.005, 0.060, 0.0075), (0.0056, 0.0030, 0.0066), chest, "glint", sides=8, rows=4, ink=0)
+        m.ball(skin(g * 0.084, 0.022), (0.0150, 0.0050, 0.0100), chest, "rose", sides=10, rows=4, ink=0)
+        feeler = curve([place(g * 0.034, 0.010, 0.140), place(g * 0.046, 0.018, 0.186), place(g * 0.078, 0.034, 0.206)], 8)
+        m.tube(feeler, [0.0050] * 9, chest, "trim", sides=6, ink=0.0022)
+        m.ball(feeler[-1], 0.0135, chest, "trim", sides=9, rows=6, ink=FINE)
+        # Wings too small to fly on.
+        for lift, long, wide in ((34, 0.150, 0.050), (-4, 0.112, 0.040)):
+            a = radians(lift)
+            way, up = Vector((g * cos(a), 0.30, sin(a))).normalized(), Vector((-g * sin(a), 0, cos(a)))
+            root, out = place(g * 0.112, 0.022, 0.010 + 0.0006 * lift), way.cross(up).normalized()
+            rim = [root + way * (long * (0.5 - 0.5 * cos(t))) + up * (wide * sin(t) * (0.55 + 0.45 * (0.5 - 0.5 * cos(t)))) for t in around(16)]
+            m.loft([([p + out * d for p in rim], chest) for d in (-0.005, 0.005)], "sky", ends=(True, True), ink=FINE)
+    crease(m, Cloth(m, 0), [skin(x, 0.024 - 0.012 * (1 - (x / 0.022) ** 2), 0.03) for x in (-0.022, -0.011, 0, 0.011, 0.022)], 0.0034, "pupil", 1.0, 0.0024, 8, 0.6)
+    pack_straps(m, lambda side: place(side * 0.066, -0.070, 0.110), lambda side: place(side * 0.090, -0.060, -0.080), "trim")
+
+
+class Wing:
+    """One wing's own flat space: `x` away from the spine, `z` up, `d` off its surface to the rear."""
+
+    def __init__(self, side, name, root=(0.040, 1.300), sweep=30, bow=0.0, sway=0.12):
+        self.side, self.arm, self.sway, self.bow = side, name + "Arm", sway, bow
+        self.root = oval(TORSO, root[1], pi, 0.034) + Vector((side * root[0], 0, 0))
+        a = radians(sweep)
+        self.along, self.out = Vector((side * cos(a), sin(a), 0)), Vector((-side * sin(a), cos(a), 0))
+
+    def at(self, x, z, d=0.0):
+        return self.root + self.along * x + Vector((0, 0, z)) + self.out * (d + self.bow * (x * x + z * z))
+
+    def moves(self, p):
+        """The tips follow the arms a little, so the wings stir with every step."""
+        f = self.sway * smooth((p - self.root).length / 0.60)
+        return {"Spine2": 1 - f, self.arm: f} if f > 0.005 else only("Spine2")
+
+
+def reach(outline, a):
+    """How far an outline of (angle, distance) goes at the angle `a`, in degrees above level."""
+    if a <= outline[0][0]:
+        return outline[0][1]
+    for k, ((a0, r0), (a1, r1)) in enumerate(zip(outline, outline[1:])):
+        if a <= a1:
+            before, after = outline[max(k - 1, 0)], outline[min(k + 2, len(outline) - 1)]
+            f, span = (a - a0) / (a1 - a0), a1 - a0
+            m0 = (r1 - before[1]) / (a1 - before[0]) * span
+            m1 = (after[1] - r0) / (after[0] - a0) * span
+            return ((2 * f ** 3 - 3 * f ** 2 + 1) * r0 + (f ** 3 - 2 * f ** 2 + f) * m0 + (3 * f ** 2 - 2 * f ** 3) * r1 + (f ** 3 - f ** 2) * m1)
+    return outline[-1][1]
+
+
+def membrane(m, wing, outline, paint, cells=(), d=0.0, thick=0.010, across=22, start=(0.0, 0.0), tone=1.0):
+    """A thin wing inside `outline`, with raised panes on both faces: (from angle, to angle, from, to, paint), the last two as shares of the way out.
+    No ink: thinned, it would bend less than the sheet and come through the panes."""
+    low, high = outline[0][0], outline[-1][0]
+
+    def spot(a, f, lift):
+        r = reach(outline, a) * f
+        return wing.at(start[0] + r * cos(radians(a)), start[1] + r * sin(radians(a)), lift)
+    slab(m, lambda u, v, g: spot(mix(low, high, u), mix(0.03, 1, v), d + thick / 2 + g), across, 12, paint, wing.moves, thick, tone=tone, ink=0)
+    for a0, a1, near, far, dye in cells:
+        n = 6
+        for face in (-1, 1):
+            lift = d + face * (thick / 2 + 0.0030)
+            # The gap between panes is as wide near the body as at the edge.
+            def pane(i, f):
+                r = max(reach(outline, (a0 + a1) / 2) * f, 0.02)
+                gap = min(degrees(0.0050 / r), (a1 - a0) * 0.42)
+                return spot(mix(a0 + gap, a1 - gap, i / n), f, lift)
+            # Rounded at its outer end.
+            rows = [[pane(i, mix(near, far - 0.05 * (far - near) * abs(2 * i / n - 1) ** 3 * 2, v)) for i in range(n + 1)] for v in (0, 0.17, 0.33, 0.5, 0.67, 0.83, 1)]
+            m.loft([(row, wing.moves) for row in rows], dye, closed=False, tone=[0.86, 0.92, 0.96, 1, 1, 1, 1], ink=0)
+
+
+@part("back.monarch")
+def monarch(m):
+    """A monarch's wings, orange panes in dark leading with a double row of spots."""
+    for side, name in SIDES:
+        wing = Wing(side, name, sweep=28, sway=0.07)
+        fore = ((4, 0.300), (14, 0.400), (28, 0.500), (42, 0.585), (52, 0.590), (62, 0.450), (74, 0.250))
+        hind = ((-84, 0.200), (-70, 0.350), (-54, 0.425), (-36, 0.425), (-18, 0.370), (0, 0.290), (10, 0.200))
+        membrane(m, wing, hind, "trim", [(-79, -62, 0.41, 0.84, "accent"), (-62, -45, 0.41, 0.86, "accent"), (-45, -28, 0.41, 0.86, "accent"), (-28, -10, 0.41, 0.84, "accent"), (-74, -44, 0.10, 0.38, "band"), (-44, -12, 0.10, 0.38, "band")], d=-0.010)
+        membrane(m, wing, fore, "trim", [(6, 21, 0.39, 0.86, "accent"), (21, 34, 0.39, 0.86, "accent"), (34, 47, 0.41, 0.82, "accent"), (47, 60, 0.41, 0.80, "band"), (10, 34, 0.10, 0.36, "accent"), (34, 62, 0.10, 0.38, "accent")], d=0.008)
+        for outline, d, angles, far in ((fore, 0.008, range(9, 60, 6), 0.945), (hind, -0.010, range(-76, -4, 8), 0.940)):
+            for k, a in enumerate(angles):
+                r = reach(outline, a) * (far - 0.02 * (k % 2))
+                for face in (-1, 1):
+                    m.ball(wing.at(r * cos(radians(a)), r * sin(radians(a)), d + face * 0.0055), (0.0088 - 0.0020 * (k % 2), 0.0088 - 0.0020 * (k % 2), 0.0022), wing.moves, "lace", facing(wing.out), sides=8, rows=3, ink=0)
+    # The slip of a body the wings are pinned to.
+    line = [oval(TORSO, z, pi, 0.046) for z in (1.395, 1.350, 1.290, 1.220, 1.160)]
+    m.tube(line, [0.010, 0.024, 0.026, 0.020, 0.006], only("Spine2"), "trim", sides=10)
+
+
+@part("back.dewdrop")
+def dewdrop(m):
+    """Four long dragonfly wings, veined like leaves, a bead of dew at each tip."""
+    for side, name in SIDES:
+        wing = Wing(side, name, sweep=24, bow=0.06, sway=0.16)
+        for lean, long, wide, d in ((34, 0.600, 0.074, 0.010), (-8, 0.500, 0.080, -0.006)):
+            a = radians(lean)
+            spine = lambda f, o=0.0: (cos(a) * long * f - sin(a) * o, sin(a) * long * f + cos(a) * o + 0.030 * sin(pi * f))
+            half = lambda f: wide * (0.12 + 0.88 * smooth(f / 0.55)) * max(1 - max((f - 0.72) / 0.28, 0) ** 2.2, 0) ** 0.5
+            def sheet(u, v, g):
+                v = mix(0, 0.996, v)
+                return wing.at(*spine(v, half(v) * (u * 2 - 1)), d + 0.004 + g)
+            slab(m, sheet, 6, 16, "sky", wing.moves, 0.008)
+            for face in (-1, 1):
+                lift = d + face * 0.0062
+                vein = lambda pts, r: m.tube([wing.at(*spine(*p), lift) for p in pts], r, wing.moves, "trim", sides=5, ink=0)
+                vein([(f / 8 * 0.95, 0) for f in range(9)], [0.0052 - 0.0004 * k for k in range(9)])
+                for k in range(1, 6):
+                    f = 0.10 + 0.135 * k
+                    for g in (-1, 1):
+                        vein([(f, 0), (f + 0.05, g * half(f + 0.05) * 0.5), (f + 0.075, g * half(f + 0.075) * 0.92)], [0.0030, 0.0026, 0.0014])
+                m.ball(wing.at(*spine(0.90, half(0.90) * 0.42), lift), (0.0170, 0.0130, 0.0034), wing.moves, "rose", facing(wing.out), sides=10, rows=4, ink=0)
+            m.ball(wing.at(*spine(1.015), d), 0.0125, wing.moves, "rose", sides=10, rows=6, ink=0.0022)
+    m.tube([oval(TORSO, z, pi, 0.044) for z in (1.390, 1.340, 1.280, 1.210)], [0.010, 0.023, 0.022, 0.006], only("Spine2"), "trim", sides=10)
+
+
+def plume(m, wing, foot, lean, long, wide, d, paint, tone=1.0, tip=None, ink=FINE):
+    """One feather from `foot`, leaning `lean` degrees above level; `tip` dyes its last third."""
+    a = radians(lean)
+    def ring_(f):
+        w = wide * max(sin(pi * min(0.10 + 0.86 * f, 1) ** 0.80), 0.05)
+        sag = -0.10 * long * f * f
+        mid = (foot[0] + cos(a) * long * f - sin(a) * sag, foot[1] + sin(a) * long * f + cos(a) * sag)
+        spot = lambda o, e: wing.at(mid[0] - sin(a) * o, mid[1] + cos(a) * o, d + e)
+        return [spot(w, 0), spot(0, 0.0055), spot(-w, 0), spot(0, -0.0055)], wing.moves
+    parts = ((0, 0.64, paint), (0.64, 1, tip)) if tip else ((0, 1, paint),)
+    for low, high, dye in parts:
+        steps = 6 if not tip else 4
+        m.loft([ring_(mix(low, high, i / steps)) for i in range(steps + 1)], dye, ends=(low == 0, high == 1),
+               tone=[tone * mix(0.84, 1.0, smooth(mix(low, high, i / steps) * 1.6)) for i in range(steps + 1)], ink=ink)
+
+
+def feathered(m, size, long, middle, down, tip=None, flare=1.0, sweep=30, count=7):
+    """A pair of feathered wings, folded half open: long feathers, a second row, and down along the arm."""
+    for side, name in SIDES:
+        wing = Wing(side, name, sweep=sweep, bow=0.08)
+        bone = [(p.x * size, p.y * size) for p in curve([(0.0, -0.010, 0), (0.120, 0.150, 0), (0.270, 0.255, 0), (0.400, 0.250, 0)], 40)]
+        spot = lambda f: bone[min(max(round(f * 40), 0), 40)]
+        for k in range(count):
+            f = k / (count - 1)
+            # The outer hand of the wing, then the inner arm; neighbours lie at different depths.
+            plume(m, wing, spot(1 - 0.36 * f), mix(30 * flare, -46, f), size * mix(0.330, 0.360, sin(pi * f)), size * 0.043, 0.0032 * (k % 2), long, 1.0 - 0.06 * (k % 2), tip)
+            plume(m, wing, spot(0.60 - 0.52 * f), mix(-52, -86, f), size * mix(0.335, 0.215, f), size * 0.041, 0.0032 * (k % 2) - 0.004, long, 0.97 - 0.06 * (k % 2), tip)
+        for face in (-1, 1):
+            for k in range(count + 2):
+                f = k / (count + 1)
+                plume(m, wing, spot(0.98 - 0.90 * f), mix(6, -84, f ** 0.8), size * mix(0.190, 0.165, f), size * 0.036, face * 0.0125, middle, 1.0 - 0.05 * (k % 2))
+            for k in range(count):
+                f = k / (count - 1)
+                plume(m, wing, spot(0.97 - 0.88 * f), mix(-6, -80, f ** 0.8), size * 0.105, size * 0.033, face * 0.0215, down, 1.0 - 0.04 * (k % 2))
+        line = [wing.at(*spot(i / 10)) for i in range(11)]
+        m.tube(line, [size * r for r in (0.030, 0.034, 0.036, 0.036, 0.035, 0.034, 0.033, 0.032, 0.030, 0.026, 0.016)], [wing.moves(p) for p in line], down, sides=10)
+
+
+@part("back.dove")
+def dove(m):
+    """Soft white wings, a little too big to be borrowed."""
+    feathered(m, 0.92, "band", "top", "accent")
+
+
+@part("back.ember")
+def ember(m):
+    """A firebird's wings: coal at the tips, flame at the shoulder, sparks still leaving them."""
+    feathered(m, 1.10, "accent", "sun", "flame", tip="trim", flare=1.7, count=8)
+    for side, name in SIDES:
+        wing = Wing(side, name, sweep=30, bow=0.08)
+        for x, z, r in ((0.60, 0.50, 0.0150), (0.70, 0.36, 0.0110), (0.52, 0.60, 0.0090), (0.72, 0.18, 0.0120), (0.62, 0.02, 0.0090)):
+            # Each spark is a little four-sided diamond.
+            c = wing.at(x, z)
+            tips = [c + wing.along * r, c + wing.out * r, c - wing.along * r, c - wing.out * r, c + Vector((0, 0, r * 1.7)), c - Vector((0, 0, r * 1.7))]
+            m.add(tips, [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (1, 0, 5), (2, 1, 5), (3, 2, 5), (0, 3, 5)], wing.moves, "flame", 1.0, 0.0022)
+        # Three tail plumes hang below, each with an eye like a peacock's.
+        for lean, long in ((-66, 0.40), (-78, 0.46)):
+            a = radians(lean)
+            plume(m, wing, (0.0, -0.06), lean, long, 0.030, -0.018, "accent", 0.98, "trim")
+            for face in (-1, 1):
+                eye = lambda f: wing.at(cos(a) * long * f + sin(a) * 0.10 * long * f * f, -0.06 + sin(a) * long * f - cos(a) * 0.10 * long * f * f, -0.018 + face * 0.0062)
+                m.ball(eye(0.72), (0.0170, 0.0170, 0.0026), wing.moves, "sun", facing(wing.out), sides=10, rows=4, ink=0)
+                m.ball(eye(0.72) + wing.out * face * 0.0020, (0.0090, 0.0090, 0.0024), wing.moves, "flame", facing(wing.out), sides=8, rows=4, ink=0)
+
+
 # --- assembly ---------------------------------------------------------------------------------
 
 def rgb(code):
