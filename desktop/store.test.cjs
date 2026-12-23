@@ -28,7 +28,10 @@ test('the catalogue is whole: odds, slots, prices, ids', async () => {
     assert.ok(catalog.rarities[item.rarity], item.id);
     assert.ok(!item.set || catalog.sets[item.set], item.id);
     assert.ok(Object.values(item.colors).every(code => /^#[0-9a-f]{6}$/.test(code)), item.id);
+    assert.ok(Object.keys(item.areas).length && Object.keys(item.areas).every(area => item.colors[area]), item.id);
+    assert.ok(fs.existsSync(path.join(root, `assets/farm/store/${item.id}-dye.webp`)), item.id);
   }
+  assert.ok(Object.values(catalog.dyes).every(code => /^#[0-9a-f]{6}$/.test(code)));
 });
 
 test('a capsule is paid for, and none opens without the coins', async () => {
@@ -113,4 +116,39 @@ test('damaged saves are refused and good ones survive', async () => {
   assert.deepEqual(read.worn, { hat: 'mesa-hat' });
   assert.deepEqual(read.owned, good.owned);
   assert.equal(read.embers, 5);
+});
+
+test('owned clothes can be dyed, part by part, and go back to their first colours', async () => {
+  const { newState, readState, wear, look, dye, Refusal } = await load();
+  const { Ember: ember, Pine: pine } = catalog.dyes;
+  const first = { ...newState(), owned: ['harbor-beanie', 'aurora-coat'] };
+  const beanie = catalog.items.find(item => item.id === 'harbor-beanie');
+  let state = dye(wear(first, catalog, 'harbor-beanie'), catalog, 'harbor-beanie', { hat: ember, band: beanie.colors.band });
+  assert.deepEqual(state.dyes, { 'harbor-beanie': { hat: ember } });
+  assert.deepEqual(look(state, catalog).wear['hat.beanie'], { ...beanie.colors, hat: ember });
+  assert.deepEqual(readState(JSON.parse(JSON.stringify(state)), catalog), state);
+  assert.equal(state.embers + state.threads, 0);
+  state = dye(state, catalog, 'harbor-beanie', { band: pine });
+  assert.deepEqual(state.dyes, { 'harbor-beanie': { band: pine } });
+  assert.deepEqual(dye(state, catalog, 'harbor-beanie', beanie.colors).dyes, {});
+  // Only a legendary takes any colour at all.
+  assert.throws(() => dye(state, catalog, 'harbor-beanie', { hat: '#123456' }), Refusal);
+  assert.equal(dye(state, catalog, 'aurora-coat', { accent: '#123456' }).dyes['aurora-coat'].accent, '#123456');
+  assert.throws(() => dye(state, catalog, 'aurora-coat', { accent: 'red' }), Refusal);
+  assert.throws(() => dye(state, catalog, 'harbor-beanie', { ink: ember }), Refusal);
+  assert.throws(() => dye(state, catalog, 'mesa-hat', { hat: ember }), Refusal);
+});
+
+test('a save from before dyes still opens, and a damaged one is refused', async () => {
+  const { newState, readState } = await load();
+  const { dyes, ...old } = { ...newState(), embers: 7, owned: ['mesa-hat'] };
+  assert.deepEqual(readState(old, catalog).dyes, {});
+  assert.equal(readState(old, catalog).embers, 7);
+  for (const bad of [[], 'red', { 'mesa-hat': null }, { 'mesa-hat': { hat: 'red' } }]) {
+    assert.equal(readState({ ...old, dyes: bad }, catalog), null, JSON.stringify(bad));
+  }
+  // A part that can no longer be dyed is left alone.
+  const { colorsOf } = await load();
+  const hat = catalog.items.find(item => item.id === 'mesa-hat');
+  assert.deepEqual(colorsOf({ dyes: { 'mesa-hat': { gone: '#ffffff' } } }, hat), hat.colors);
 });

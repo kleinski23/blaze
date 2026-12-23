@@ -10,9 +10,10 @@ export const RARITIES = ['common', 'rare', 'epic', 'legendary'];
 export class Refusal extends Error {}
 
 export function newState() {
-  return { version: 1, embers: 0, threads: 0, owned: [], worn: {}, sinceRare: 0, sinceLegendary: 0, opened: 0 };
+  return { version: 1, embers: 0, threads: 0, owned: [], worn: {}, dyes: {}, sinceRare: 0, sinceLegendary: 0, opened: 0 };
 }
 
+const isColor = code => typeof code === 'string' && /^#[0-9a-f]{6}$/.test(code);
 const count = value => Number.isSafeInteger(value) && value >= 0;
 
 /** A saved state, checked against the catalogue, or null if it is not one. */
@@ -21,12 +22,16 @@ export function readState(saved, catalog) {
   if (!['embers', 'threads', 'sinceRare', 'sinceLegendary', 'opened'].every(key => count(saved[key]))) return null;
   if (!Array.isArray(saved.owned) || !saved.worn || typeof saved.worn !== 'object') return null;
   if (!saved.owned.every(id => typeof id === 'string')) return null;
+  // Saves from before clothes could be dyed have no dyes.
+  const dyes = saved.dyes ?? {};
+  if (typeof dyes !== 'object' || Array.isArray(dyes)) return null;
+  if (!Object.values(dyes).every(paints => paints && typeof paints === 'object' && Object.values(paints).every(isColor))) return null;
   const items = byId(catalog);
   // An item taken out of the catalogue stays owned, in case it comes back.
   const owned = [...new Set(saved.owned)];
   const worn = Object.fromEntries(Object.entries(saved.worn)
     .filter(([slot, id]) => owned.includes(id) && items.get(id)?.slot === slot));
-  return { ...newState(), ...saved, owned, worn };
+  return { ...newState(), ...saved, owned, worn, dyes };
 }
 
 export function byId(catalog) {
@@ -120,6 +125,29 @@ export function wear(state, catalog, id) {
   return { ...state, worn };
 }
 
+/** An item's colours, with whatever the player dyed. */
+export function colorsOf(state, item) {
+  const dyed = Object.entries(state.dyes[item.id] ?? {}).filter(([paint]) => item.areas[paint]);
+  return { ...item.colors, ...Object.fromEntries(dyed) };
+}
+
+/** Dyes an owned item: a colour for each area named. Areas left out go back to how they came. */
+export function dye(state, catalog, id, paints) {
+  const item = find(catalog, id);
+  if (!state.owned.includes(id)) throw new Refusal('You do not own this yet.');
+  const pots = Object.values(catalog.dyes);
+  const any = catalog.rarities[item.rarity].anyColor;
+  const kept = {};
+  for (const [paint, code] of Object.entries(paints)) {
+    if (!item.areas[paint]) throw new Refusal('That part cannot be dyed.');
+    if (code === item.colors[paint]) continue;
+    if (!(any ? isColor(code) : pots.includes(code))) throw new Refusal('That dye is not in the store.');
+    kept[paint] = code;
+  }
+  const { [id]: _, ...dyes } = state.dyes;
+  return { ...state, dyes: Object.keys(kept).length ? { ...dyes, [id]: kept } : dyes };
+}
+
 /** Adds a pack's coins. Only for test money until a server takes payments: see doc/store.md. */
 export function topUp(state, catalog, packId) {
   const pack = catalog.packs.find(pack => pack.id === packId);
@@ -136,7 +164,7 @@ export function look(state, catalog) {
   for (const [slot, id] of Object.entries(state.worn)) {
     const item = items.get(id);
     for (const part of catalog.slots[slot].replaces) hide.add(part);
-    for (const part of item.parts) put(part, item.colors);
+    for (const part of item.parts) put(part, colorsOf(state, item));
     if (item.covers) {
       hide.add(catalog.underHat.hides);
       put(catalog.underHat.wears, catalog.underHat.colors);

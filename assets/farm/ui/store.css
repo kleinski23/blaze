@@ -226,6 +226,22 @@
 #farm-store .store-detail :is(h3, .eyebrow) { color: #4a2a12; }
 #farm-ui #farm-store .store-detail .rarity { color: #fff; }
 #farm-store .store-detail .store-actions { justify-content: center; margin-top: 6px; }
+/* Dyeing */
+#farm-store .store-vat { gap: 7px; }
+#farm-store .store-vat::before { display: none; }
+#farm-store .store-vat h3 { font-size: 20px; }
+#farm-store .store-vat .store-actions { margin-top: 0; }
+#farm-store :is(.store-areas, .store-mix) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+#farm-ui #farm-store .store-areas button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 11px 0 7px; border-radius: 99px; font-size: 14px; }
+#farm-ui #farm-store .store-areas button[aria-pressed="true"] { border-color: #fff1c8; box-shadow: 0 0 0 3px #a65a10; }
+#farm-store .store-areas i { width: 20px; height: 20px; border: 2px solid #f6ead0; border-radius: 50%; background: var(--dye); }
+#farm-store .store-dyes { display: grid; grid-template-columns: repeat(6, 42px); gap: 3px; }
+#farm-ui #farm-store .store-dye { width: 42px; min-height: 34px; padding: 0; border: 2px solid #392211; border-radius: 9px; background: var(--dye); box-shadow: inset 0 2px #ffffff40; }
+#farm-ui #farm-store .store-dye[aria-pressed="true"] { border-color: #fff8e4; outline: 3px solid #392211; outline-offset: 0; z-index: 1; }
+#farm-ui #farm-store .store-dye:focus-visible { outline: 3px solid #1f6f8c; outline-offset: 2px; z-index: 2; }
+#farm-ui #farm-store .store-mix button { min-height: 40px; padding: 0 14px; font-size: 14px; }
+#farm-store .store-mixer { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; }
+#farm-ui #farm-store .store-mixer input { width: 48px; height: 40px; padding: 2px; border: 2px solid #392211; border-radius: 9px; background: #fff8e4; cursor: pointer; }
 #farm-store .store-empty { padding: 60px 10px; color: var(--moss); text-align: center; }
 
 /* Top up */
@@ -266,6 +282,7 @@
   #farm-store .store-shelf { display: flex; flex-direction: column; height: auto; }
   #farm-store .store-detail { order: -1; }
   #farm-store .store-detail img { width: 150px; }
+  #farm-ui #farm-store .store-dye { min-height: 42px; }
   #farm-store .store-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
   #farm-store .store-topup .store-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
