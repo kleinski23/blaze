@@ -75,6 +75,27 @@ AMD Radeon graphics (Ryzen 5 5625U, 512 MB dedicated), headless Edge, WebGL 2, 1
 - Old and new pictures matched by eye with all 27 villagers lined up in front of the camera, by day and at night, and with the farmer changing into store clothes and back.
 - A joined skinned mesh needs `generate_skinned_mesh_bounds` and `DynamicSkinnedMeshBounds`. Without them villagers vanished from view, while their shadows stayed. The ordinary view did not show it; the line-up did.
 
+### Low graphics, 2026-12-23
+
+**Settings → Graphics → Low** is a mode of its own ([quality.rs](../src/quality.rs)); Full draws what it did before. It holds from start to close. `?graphics=low` or `full` decides for one visit, and `ORCHARD_GRAPHICS=low` for a native run.
+
+Low has a quarter of the grass, each blade plain and twice as broad, in 8 m meshes; no sun or fire shadows, bloom, edge smoothing or character outlines; path stones with half the sides; villagers who stand still; 75% resolution unless changed, kept apart from Full's choice; and WebGPU where the browser has it.
+
+The same integrated-graphics PC and method as above, release builds as the installer unpacks them, one page load each, 4 s samples after 45 s to settle.
+
+| Mode | Overview, median frame | Average fps | Close, median frame | Average fps |
+|---|---:|---:|---:|---:|
+| Full, WebGL 2 | 253–260 ms | 4 | 147–148 ms | 7 |
+| Low, WebGPU | 36–41 ms | 23–24 | 29 ms | 34 |
+
+Full submitted 1,647 draws in overview, as it did before Low was added. The farm was entered after 82 s in Full and 27 s in Low.
+
+- WebGPU is a large part of the gain. An earlier Low build, on an older commit, took 89–104 ms in overview on WebGL 2, and with still villagers 39–41 ms on WebGPU.
+- Low is held back by the processor, not the graphics chip. What is left is spread thinly over Bevy's work for each object, so the next gain is fewer objects: merging fixed scenery.
+- Night, snow and the settings panel were checked by eye on WebGPU. Interiors, sailing and diving were not.
+
+`scripts/build-installer.ps1` packs the game with both renderers, a launcher and an installer into `target/installer/Blaze Valley Setup.exe`.
+
 ### Earlier exploratory samples
 
 The release browser build on an RTX 3060 Ti at 1280 × 720 averaged 19.4 ms per frame in the farm overview and 14.9 ms in close view. The overview submitted about 1,456 draws and 14 million triangles, including 3.9 million shadow triangles. These are short exploratory samples. Suppressing WebGL draws left about 18.9 ms per frame, so the next trace should identify time in gameplay systems, visibility, render preparation and browser scheduling before attributing cost to individual systems.

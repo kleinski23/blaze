@@ -41,6 +41,13 @@ const HIGH: Vec2 = Vec2::new(16.0, 58.0);
 const CHUNK: f32 = 4.0;
 /// Tufts along each side of a chunk.
 const ROWS: u32 = 40;
+/// The same in low graphics, where blades are broader to cover for the ones left out.
+const LOW_ROWS: u32 = 20;
+/// How much broader.
+const LOW_WIDTH: f32 = 2.0;
+/// Chunks along each side of a mesh in low graphics. Every mesh costs the processor time each
+/// frame, and the thinner grass leaves room to join them.
+const LOW_SPAN: u32 = 2;
 /// Squares nearer the camera than this, in metres, show every bend of their blades. The usual
 /// view stands about 37 m off, where a blade is thinner than a pixel; the close one about 12 m.
 const FINE_REACH: f32 = 22.0;
@@ -132,6 +139,8 @@ struct Field<'a> {
     cleared: &'a Cleared,
     /// Rocks and trunks, which the grass grows long about.
     rocks: Vec<(Vec2, f32)>,
+    /// Sown for low graphics.
+    sparse: bool,
 }
 
 impl<'a> Field<'a> {
@@ -140,6 +149,7 @@ impl<'a> Field<'a> {
             ground: Ground::new(&cleared.sites),
             spurs: paths::spurs(&cleared.sites),
             cleared,
+            sparse: crate::quality::low(),
             rocks: relief::BOULDERS
                 .map(|(x, z, size)| (Vec2::new(x, z), relief::BOULDER_GIRTH * size))
                 .into_iter()
@@ -238,6 +248,31 @@ impl<'a> Field<'a> {
         }
     }
 
+    fn rows(&self) -> u32 {
+        if self.sparse { LOW_ROWS } else { ROWS }
+    }
+
+    /// The side of the square one mesh covers.
+    fn span(&self) -> f32 {
+        CHUNK * if self.sparse { LOW_SPAN as f32 } else { 1.0 }
+    }
+
+    /// The corner of the mesh that holds the chunk at `corner`.
+    fn block(&self, corner: Vec2) -> Vec2 {
+        LOW + ((corner - LOW) / self.span()).floor() * self.span()
+    }
+
+    /// Adds every chunk of the mesh at `block` to each of `sorts`.
+    fn sow_block(&self, block: Vec2, sorts: &mut [Blades]) {
+        if self.sparse {
+            for corner in corners().filter(|&corner| self.block(corner) == block) {
+                self.sow(corner, 0..LOW_ROWS, sorts);
+            }
+        } else {
+            self.sow(block, 0..ROWS, sorts);
+        }
+    }
+
     #[cfg(test)]
     fn mesh(&self, corner: Vec2) -> Option<Mesh> {
         let mut blades = [Blades::fine()];
@@ -248,12 +283,12 @@ impl<'a> Field<'a> {
 
     /// Adds these rows of the square at `corner` to each of `sorts`.
     fn sow(&self, corner: Vec2, rows: std::ops::Range<u32>, sorts: &mut [Blades]) {
-        let step = CHUNK / ROWS as f32;
+        let step = CHUNK / self.rows() as f32;
         let first_cell = (corner / step).round();
         let sample_origin = first_cell * step;
         let legs = paths::chunk_legs(sample_origin, sample_origin + CHUNK, &self.spurs);
         for row in rows {
-            for column in 0..ROWS {
+            for column in 0..self.rows() {
                 let cell = first_cell + Vec2::new(column as f32, row as f32);
                 let random = |salt: f32| {
                     ((cell.x * 12.9898 + cell.y * 78.233 + salt).sin() * 43_758.547)
@@ -361,6 +396,8 @@ struct Blades {
     /// Leaves out what cannot be seen from the usual view: the bend in each blade, and the
     /// shape of the smallest leaves and petals.
     plain: bool,
+    /// How much broader than usual the plain blades are.
+    broad: f32,
     positions: Vec<[f32; 3]>,
     colors: Vec<[f32; 4]>,
     /// x: how freely this point moves. y: the blade's place in the breeze.
@@ -372,6 +409,7 @@ impl Blades {
     fn plain() -> Self {
         Self {
             plain: true,
+            broad: if crate::quality::low() { LOW_WIDTH } else { 1.0 },
             ..default()
         }
     }
@@ -411,7 +449,7 @@ impl Blades {
             let freedom = (tall / 0.4).min(1.0);
             if self.plain {
                 // One triangle, broader at the root to cover as much as the bent leaf does.
-                let wide = wide * PLAIN_WIDTH;
+                let wide = wide * PLAIN_WIDTH * self.broad;
                 let a = self.point(up(foot - wide, 0.0), root, 0.0, phase);
                 let c = self.point(up(foot + wide, 0.0), root, 0.0, phase);
                 let f = self.point(up(end, long), tip, freedom, phase);
@@ -710,8 +748,14 @@ pub(crate) fn tend(
     if !first_sowing {
         crate::startup::mark_latest("orchard:grass-rebuild-start");
     }
+    let field = Field::new(&cleared);
     // All corners come from the same integer-spaced grid.
-    let dirty_grid: HashSet<_> = dirty.iter().map(|corner| corner.as_ivec2()).collect();
+    let mut dirty_grid = HashSet::new();
+    let dirty: Vec<Vec2> = dirty
+        .into_iter()
+        .map(|corner| field.block(corner))
+        .filter(|block| dirty_grid.insert(block.as_ivec2()))
+        .collect();
     // A square seen up close stays fine through the change.
     let mut was_fine = HashSet::new();
     for (entity, chunk) in &chunks {
@@ -723,15 +767,14 @@ pub(crate) fn tend(
             commands.entity(entity).despawn();
         }
     }
-    let field = Field::new(&cleared);
     for corner in dirty {
         let fine = was_fine.contains(&corner.as_ivec2());
         let mut sorts = vec![Blades::plain()];
         if fine {
             sorts.push(Blades::fine());
         }
-        field.sow(corner, 0..ROWS, &mut sorts);
-        let middle = middle(corner);
+        field.sow_block(corner, &mut sorts);
+        let middle = middle(corner + (field.span() - CHUNK) / 2.0);
         let mut sorts = sorts.into_iter().filter_map(|blades| blades.mesh(middle));
         if let Some((plain, bounds)) = sorts.next() {
             let plain = meshes.add(plain);
@@ -949,6 +992,36 @@ mod tests {
         };
         let ((low, high), (fine_low, fine_high)) = (bounds(&plain), bounds(&fine));
         assert!(low.abs_diff_eq(fine_low, 0.05) && high.abs_diff_eq(fine_high, 0.05));
+    }
+
+    #[test]
+    fn low_graphics_sows_a_quarter_of_the_blades_in_a_quarter_of_the_meshes() {
+        let cleared = Cleared::default();
+        let sown = |sparse| {
+            let field = Field {
+                sparse,
+                ..field(&cleared)
+            };
+            let blocks: HashSet<_> = corners().map(|at| field.block(at).as_ivec2()).collect();
+            let mut blades = 0;
+            for block in &blocks {
+                let block = block.as_vec2();
+                let mut sorts = [Blades::plain()];
+                field.sow_block(block, &mut sorts);
+                let [sort] = sorts;
+                blades += sort.indices.len() / 3;
+                // Everything has to lie within reach of the middle it is packed about.
+                let middle = middle(block + (field.span() - CHUNK) / 2.0);
+                for point in &sort.positions {
+                    let off = (Vec3::from(*point) - middle).abs();
+                    assert!(off.max_element() < REACH, "{point:?} from {middle}");
+                }
+            }
+            (blocks.len(), blades)
+        };
+        let ((chunks, full), (blocks, low)) = (sown(false), sown(true));
+        assert_eq!(chunks, blocks * 4);
+        assert!(low * 5 > full && low * 3 < full, "{low} of {full}");
     }
 
     #[test]

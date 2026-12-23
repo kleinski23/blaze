@@ -456,7 +456,13 @@ pub(crate) fn hour(
     for (mut light, glow, mut transform) in &mut glows {
         // Faint beside the sun, then the main thing you see by.
         if glow.fire {
-            let shaded = if dark { 1.0 } else { shaded_share(late) };
+            let shaded = if crate::quality::low() {
+                0.0
+            } else if dark {
+                1.0
+            } else {
+                shaded_share(late)
+            };
             let lumens = if glow.shadows {
                 glow.lumens * shaded
             } else {
@@ -578,7 +584,7 @@ pub(super) fn fires(
                 color: Color::srgb(1.0, 0.52, 0.18),
                 range: 9.0,
                 radius: 0.3,
-                shadow_maps_enabled,
+                shadow_maps_enabled: shadow_maps_enabled && !crate::quality::low(),
                 ..default()
             },
             Transform::from_translation(heart()),

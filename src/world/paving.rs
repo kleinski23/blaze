@@ -70,7 +70,7 @@ impl Paving {
 
     /// A low rounded stone, with its rim buried in the terrain.
     fn stone(&mut self, at: Vec2, radius: Vec2, turn: f32, high: f32, color: [f32; 3], key: u32) {
-        let sides = 12;
+        let sides = if crate::quality::low() { 6 } else { 12 };
         let high = high.min(radius.min_element() * 0.22);
         let ring: Vec<Vec2> = (0..sides)
             .map(|i| {

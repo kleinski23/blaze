@@ -339,6 +339,8 @@
         <h2 id="settings-heading">Settings</h2>
         <label>Music <output id="music-volume-value">30%</output><input id="music-volume" type="range" min="0" max="100" value="30"></label>
         <label>Master <output id="master-volume-value">80%</output><input id="master-volume" type="range" min="0" max="100" value="80"></label>
+        <label>Graphics <select id="graphics"><option value="full">Full</option><option value="low">Low, for slow computers</option></select></label>
+        <p id="graphics-note" role="status" hidden>Changes the next time you open the game.</p>
         <label>Render resolution <select id="render-scale"><option value="1">100%</option><option value="0.85">85%</option><option value="0.75">75%</option><option value="0.5">50%</option><option value="auto">Automatic</option></select></label>
         <label>Sharpen image <input id="sharpen" type="checkbox"></label>
         <label>Video <button id="fullscreen-toggle" type="button">Fullscreen</button></label>
@@ -1082,6 +1084,20 @@
     };
     seeThrough.addEventListener("change", applySeeThrough);
     applySeeThrough();
+    // Low graphics is a mode of its own: Full never reads its settings. The game picks it up as it
+    // starts. ?graphics=low or full decides for one visit and leaves the saved choice alone.
+    const graphics = document.querySelector("#graphics");
+    const askedGraphics = new URLSearchParams(location.search).get("graphics");
+    const savedGraphics = localStorage.getItem("orchard-graphics") === "low" ? "low" : "full";
+    const runningGraphics = ["low", "full"].includes(askedGraphics) ? askedGraphics : savedGraphics;
+    document.documentElement.dataset.graphics = runningGraphics;
+    graphics.value = runningGraphics;
+    graphics.addEventListener("change", () => {
+      localStorage.setItem("orchard-graphics", graphics.value);
+      const note = document.querySelector("#graphics-note");
+      note.hidden = graphics.value === runningGraphics;
+      if (askedGraphics === "low") note.textContent = "This shortcut always opens in Low. Open the game from its main shortcut for Full.";
+    });
     const renderScale = document.querySelector("#render-scale");
     const updateCanvasScale = () => {
       const value = Number(document.documentElement.dataset.effectiveRenderScale);
@@ -1093,11 +1109,13 @@
       attributes: true, attributeFilter: ["data-effective-render-scale"]
     });
     updateCanvasScale();
-    const savedScale = localStorage.getItem("orchard-render-scale");
-    renderScale.value = ["1", "0.85", "0.75", "0.5", "auto"].includes(savedScale) ? savedScale : "1";
+    const lowGraphics = runningGraphics === "low";
+    const scaleKey = lowGraphics ? "orchard-render-scale-low" : "orchard-render-scale";
+    const savedScale = localStorage.getItem(scaleKey);
+    renderScale.value = ["1", "0.85", "0.75", "0.5", "auto"].includes(savedScale) ? savedScale : lowGraphics ? "0.75" : "1";
     const applyRenderScale = () => {
       document.documentElement.dataset.renderScale = renderScale.value;
-      localStorage.setItem("orchard-render-scale", renderScale.value);
+      localStorage.setItem(scaleKey, renderScale.value);
     };
     renderScale.addEventListener("change", applyRenderScale);
     applyRenderScale();
@@ -1693,10 +1711,13 @@
       if (event.detail > 0 && !shop.contains(button) && !button.closest(".bag-panel")) canvas.focus({ preventScroll: true });
     });
 
-    // WebGL 2 is the default. ?renderer=webgpu tries the WebGPU build and falls back to WebGL 2
-    // where the browser has no WebGPU adapter or the build is not deployed.
+    // WebGL 2 is the default for Full, WebGPU for low graphics, where it halves the processor's
+    // work. ?renderer=webgpu or webgl2 picks one. WebGPU falls back to WebGL 2 where the browser
+    // has no adapter or the build is not deployed.
     async function loadRenderer() {
-      if (new URLSearchParams(location.search).get("renderer") === "webgpu") {
+      const asked = new URLSearchParams(location.search).get("renderer");
+      const low = document.documentElement.dataset.graphics === "low";
+      if (asked === "webgpu" || (low && asked !== "webgl2")) {
         try {
           if (await navigator.gpu?.requestAdapter()) {
             const renderer = await import("./pkg-gpu/bevy_horde.js");

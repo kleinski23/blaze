@@ -240,6 +240,27 @@ pub(crate) fn idle(
     }
 }
 
+/// Low graphics leaves the villagers standing as they are once they have found their pose. Every
+/// bone that breathes is worked out again each frame, in view or not.
+pub(crate) fn settle(
+    mut commands: Commands,
+    villagers: Query<(), With<Villager>>,
+    parents: Query<&ChildOf>,
+    rigs: Query<(Entity, &AnimationPlayer), With<AnimationGraphHandle>>,
+) {
+    for (entity, rig) in &rigs {
+        if rig
+            .playing_animations()
+            .any(|(_, clip)| clip.elapsed() > 1.0)
+            && parents
+                .iter_ancestors(entity)
+                .any(|up| villagers.contains(up))
+        {
+            commands.entity(entity).remove::<AnimationPlayer>();
+        }
+    }
+}
+
 /// Turns a villager to the farmer as they come near, and has them say something.
 pub(crate) fn greet(
     time: Res<Time>,

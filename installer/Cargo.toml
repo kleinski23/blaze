@@ -1,0 +1,14 @@
+# The Windows package: the game's launcher and its one-file installer.
+# Built by scripts/build-installer.ps1. No dependencies, and no part of the game's own build.
+[package]
+name = "blaze-valley-windows"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"

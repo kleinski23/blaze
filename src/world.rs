@@ -135,6 +135,9 @@ pub(crate) fn spawn(
         }),
         Transform::from_translation(CAMERA_OFFSET).looking_at(CAMERA_TARGET, Vec3::Y),
     ));
+    if crate::quality::low() {
+        camera.insert(Msaa::Off).remove::<Bloom>();
+    }
     // Distance fog is one more uniform buffer in every material's fragment stage, and WebGL 2
     // allows only 12. Light.rs sets its colour and reach each frame.
     if cfg!(any(not(target_arch = "wasm32"), feature = "webgpu")) {
@@ -163,7 +166,8 @@ pub(crate) fn spawn(
         DirectionalLight {
             illuminance: 11_500.0,
             color: Color::srgb(1.0, 0.89, 0.71),
-            shadow_maps_enabled: true,
+            // The shadow pass draws most of the farm a second time.
+            shadow_maps_enabled: !crate::quality::low(),
             ..default()
         },
         Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, -0.95, -0.55, 0.0)),

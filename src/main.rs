@@ -11,6 +11,7 @@ mod grade;
 mod grain;
 mod mipmaps;
 mod perf;
+mod quality;
 mod resolution;
 mod shade;
 mod shafts;
@@ -133,6 +134,7 @@ fn main() {
         Update,
         (
             character::villagers::idle,
+            character::villagers::settle.run_if(quality::low),
             character::villagers::greet,
             character::villagers::ink_throws_no_shadow,
         )
@@ -379,7 +381,14 @@ fn main() {
     app.add_systems(Update, farm::swim.in_set(YardSystems));
     app.add_systems(
         Update,
-        (world::tend, world::refine, world::stir, world::snow, world::kick_up, world::wear_off)
+        (
+            world::tend,
+            world::refine.run_if(|| !quality::low()),
+            world::stir,
+            world::snow,
+            world::kick_up,
+            world::wear_off,
+        )
             .after(farm::burst)
             .in_set(YardSystems),
     );
