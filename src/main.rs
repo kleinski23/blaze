@@ -61,6 +61,7 @@ fn main() {
         grade::GradePlugin,
         shade::ShadePlugin,
     ))
+    .add_observer(character::join::arrive)
     .add_observer(canopy::grow)
     .add_systems(PostUpdate, (grain::paint, mipmaps::mipmap))
     .add_systems(Update, perf::monitor)
@@ -106,6 +107,7 @@ fn main() {
             .in_set(YardSystems),
     )
     .init_resource::<character::look::Fitting>()
+    .init_resource::<character::join::Finishes>()
     .init_resource::<world::Sown>()
     // Last, so a rack is never taken away from under a system that is still setting it up.
     .add_systems(
@@ -114,14 +116,16 @@ fn main() {
     )
     .add_systems(
         PostUpdate,
-        character::look::fit
+        (character::look::fit, character::join::farmer)
+            .chain()
             .after(character::dress)
             .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
             .in_set(YardSystems),
     )
     .add_systems(
         PostUpdate,
-        character::villagers::dress
+        (character::villagers::dress, character::join::villagers)
+            .chain()
             .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
             .in_set(YardSystems),
     )
