@@ -1,16 +1,15 @@
 //! Clothes from the store on the farmer. The page says what is worn (`assets/farm/ui/store.js`);
-//! the pieces come out of the townsfolk's wardrobe, whose skeleton is the farmer's own.
+//! the pieces come out of a file of their own, whose skeleton is the farmer's own.
 
 use std::collections::{HashMap, HashSet};
 
 use bevy::{gltf::GltfMaterialName, mesh::skinning::SkinnedMesh, prelude::*};
 use serde::Deserialize;
 
-use super::{
-    Player,
-    animate::rig,
-    villagers::{WARDROBE, hex},
-};
+use super::{Player, animate::rig, villagers::hex};
+
+/// Everything the store sells, fetched the first time the farmer wears any of it.
+const WARDROBE: &str = "farm/store/wardrobe.glb";
 
 /// What `look()` in `store-rules.js` makes.
 #[derive(Deserialize, Default)]

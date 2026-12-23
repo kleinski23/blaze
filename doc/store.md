@@ -4,8 +4,8 @@ The store sells clothes for the farmer, for looks only. Players spend **Embers**
 
 ## State
 
-- Done: the panel (Capsules, Shop, Wardrobe, Top up), 24 items, balances, saving, odds and guarantees, and dressing the farmer.
-- Checked on 22 December 2026: all the Rust tests, the rules in `desktop/store.test.cjs`, and the browser build, where every item was worn in the farm and a capsule bought and opened. Walking, running, sitting, undressing and reloading were tried in bought clothes.
+- Done: the panel (Capsules, Shop, Wardrobe, Top up), 41 items, seventeen of them a winter and Christmas set, balances, saving, odds and guarantees, and dressing the farmer.
+- Checked on 22 December 2026: all the Rust tests, the rules in `desktop/store.test.cjs`, and the browser build, where each of the first 24 items was worn in the farm and a capsule bought and opened. Walking, running, sitting, undressing and reloading were tried in bought clothes. On 23 December the winter coats and jackets were rendered standing, walking and running, and most of them worn in the farm.
 - **Not checked:** how the sounds sound, and the store on a real phone.
 - **Not built:** real payments. See below.
 
@@ -20,6 +20,7 @@ The store sells clothes for the farmer, for looks only. Players spend **Embers**
 | `assets/farm/ui/farm-rest.js` | Stops the farm's frames while the store covers it, so the machine runs smoothly on a slow graphics chip. The farm stands still, as in a hidden tab |
 | `assets/farm/ui/store-rules.js` | The rules, with no page in them |
 | `assets/farm/ui/store.js`, `store.css` | The panel |
+| `assets/farm/store/wardrobe.glb` | The clothes themselves, from `scripts/model-people.py`. Fetched only once someone wears something bought |
 | `src/character/look.rs` | Puts the clothes on the farmer |
 
 ## Rules
@@ -46,9 +47,10 @@ blender -b --factory-startup --python-exit-code 1 -P scripts/model-capsule.py
 ## Changing things
 
 - **Coin name:** `coin` in the catalogue. The panel's title follows it.
-- **New item:** add it to `items`. Its `parts` must be in `villagers.glb`, which holds only what someone in `cast.json` wears. `covers` marks a hat that needs short hair under it. Then make its picture:
+- **New item:** add it to `items`. `covers` marks a hat that needs short hair under it, and `set` puts it under one of the `sets`, which have a button of their own in the shop. Then rebuild the clothes and make its picture:
 
 ```powershell
+blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py -- --store
 blender -b --factory-startup --python-exit-code 1 -P scripts/render-store.py -- new-item-id
 ```
 
@@ -57,7 +59,7 @@ blender -b --factory-startup --python-exit-code 1 -P scripts/render-store.py -- 
 
 ## How the farmer is dressed
 
-The panel writes what to hide and what to wear, as JSON, to `data-look` on the page. The game loads the townsfolk's wardrobe out of sight, moves the wanted parts to the farmer, ties them to the farmer's bones by name and removes the rest. Both models have the same 65 bones in the same rest pose, so nothing has to be made twice. It does not work with `?farmer=old` or natively.
+The panel writes what to hide and what to wear, as JSON, to `data-look` on the page. The game loads `wardrobe.glb` out of sight, moves the wanted parts to the farmer, ties them to the farmer's bones by name and removes the rest. Both models have the same 65 bones in the same rest pose, so nothing has to be made twice. It does not work with `?farmer=old` or natively.
 
 ## Before taking real money
 

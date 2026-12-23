@@ -26,6 +26,7 @@ test('the catalogue is whole: odds, slots, prices, ids', async () => {
   for (const item of catalog.items) {
     assert.ok(catalog.slots[item.slot], item.id);
     assert.ok(catalog.rarities[item.rarity], item.id);
+    assert.ok(!item.set || catalog.sets[item.set], item.id);
     assert.ok(Object.values(item.colors).every(code => /^#[0-9a-f]{6}$/.test(code)), item.id);
   }
 });

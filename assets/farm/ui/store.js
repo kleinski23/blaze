@@ -37,7 +37,7 @@ export async function setupStore(controls, canvas) {
     return;
   }
   const items = byId(catalog);
-  const { coin, thread, rarities, pity, slots } = catalog;
+  const { coin, thread, rarities, pity, slots, sets } = catalog;
 
   function read() {
     const text = localStorage.getItem(storageKey);
@@ -289,10 +289,10 @@ export async function setupStore(controls, canvas) {
   function paintShelf() {
     const wardrobe = tab === 'wardrobe';
     const pool = catalog.items.filter(item => !wardrobe || state.owned.includes(item.id));
-    const shown = pool.filter(item => slot === 'all' || item.slot === slot);
+    const shown = pool.filter(item => slot === 'all' || item.slot === slot || item.set === slot);
     if (!shown.includes(items.get(chosen))) chosen = null;
     const filters = el('div', { className: 'store-filters', role: 'group', ariaLabel: 'Show' },
-      ...[['all', 'All'], ...Object.entries(slots).map(([key, { name }]) => [key, name])].map(([key, name]) =>
+      ...[['all', 'All'], ...Object.entries(sets), ...Object.entries(slots).map(([key, { name }]) => [key, name])].map(([key, name]) =>
         press(`slot-${key}`, () => { slot = key; paint(); }, { ariaPressed: String(slot === key) }, name)),
       el('p', { className: 'store-count' }, el('b', {}, String(catalog.items.filter(item => state.owned.includes(item.id)).length)), ` of ${catalog.items.length} collected`));
     const cards = shown.map(item => {
