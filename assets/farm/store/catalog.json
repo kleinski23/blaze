@@ -1,0 +1,52 @@
+{
+  "coin": { "one": "Ember", "many": "Embers" },
+  "thread": { "one": "Thread", "many": "Threads" },
+  "pull": { "price": 100, "ten": 900 },
+  "pity": { "rare": 10, "legendary": 60 },
+  "rarities": {
+    "common": { "name": "Common", "odds": 70, "price": 120, "refund": 5, "threads": 60 },
+    "rare": { "name": "Rare", "odds": 22, "price": 300, "refund": 15, "threads": 150 },
+    "epic": { "name": "Epic", "odds": 6.5, "price": 800, "refund": 50, "threads": 400 },
+    "legendary": { "name": "Legendary", "odds": 1.5, "price": 1800, "refund": 150, "threads": 900 }
+  },
+  "packs": [
+    { "id": "spark", "name": "Spark", "coins": 100, "price": "$0.99" },
+    { "id": "kindling", "name": "Kindling", "coins": 550, "price": "$4.99" },
+    { "id": "campfire", "name": "Campfire", "coins": 1200, "price": "$9.99" },
+    { "id": "beacon", "name": "Beacon", "coins": 2600, "price": "$19.99" }
+  ],
+  "slots": {
+    "outfit": { "name": "Outfit", "replaces": ["top.shirt", "top.vest", "bottom.trousers"] },
+    "hat": { "name": "Hat", "replaces": [] },
+    "face": { "name": "Face", "replaces": [] },
+    "shoes": { "name": "Shoes", "replaces": ["shoes.boots"] },
+    "extra": { "name": "Extra", "replaces": ["extra.satchel"] }
+  },
+  "underHat": { "hides": "hair.swept", "wears": "hair.cropped", "colors": { "hair": "#a6644c" } },
+  "items": [
+    { "id": "harbor-beanie", "name": "Harbor Beanie", "slot": "hat", "rarity": "common", "covers": true, "parts": ["hat.beanie"], "colors": { "hat": "#2f5d66", "band": "#e3d3a8" }, "note": "Knitted on the dock between bites." },
+    { "id": "courier-cap", "name": "Courier Cap", "slot": "hat", "rarity": "common", "covers": true, "parts": ["hat.cap"], "colors": { "hat": "#d9574a", "band": "#f2ead8", "accent": "#f2ead8" }, "note": "Crosses town in four minutes." },
+    { "id": "ledger-specs", "name": "Ledger Specs", "slot": "face", "rarity": "common", "parts": ["face.readers"], "colors": {}, "note": "For reading very small seed labels." },
+    { "id": "market-sneakers", "name": "Market Sneakers", "slot": "shoes", "rarity": "common", "parts": ["shoes.sneakers"], "colors": { "shoes": "#6aa6a0", "band": "#d9574a" }, "note": "Broken in on Saturday mornings." },
+    { "id": "puddle-wellies", "name": "Puddle Wellies", "slot": "shoes", "rarity": "common", "parts": ["shoes.wellies"], "colors": { "shoes": "#efb23a", "sole": "#6b3d28", "band": "#c8642f" }, "note": "Drizzle days are good days." },
+    { "id": "cinder-scarf", "name": "Cinder Scarf", "slot": "extra", "rarity": "common", "parts": ["extra.scarf"], "colors": { "band": "#c4553f" }, "note": "Still smells faintly of campfire." },
+    { "id": "leaf-tee", "name": "Leaf Tee Set", "slot": "outfit", "rarity": "common", "parts": ["top.leaftee", "bottom.shorts"], "colors": { "top": "#efe3c4", "trim": "#4f8a3f", "bottom": "#a98a5c" }, "note": "The unofficial farm uniform." },
+    { "id": "dockside-stripes", "name": "Dockside Stripes", "slot": "outfit", "rarity": "common", "parts": ["top.striped", "bottom.jeans"], "colors": { "top": "#f1eadc", "trim": "#2f5d86", "bottom": "#3f5878" }, "note": "Every harbor has one." },
+    { "id": "trimmer-flannel", "name": "Trimmer's Flannel", "slot": "outfit", "rarity": "rare", "parts": ["top.flannel", "bottom.cargo"], "colors": { "top": "#b5382f", "trim": "#4a3226", "bottom": "#6d6a4c" }, "note": "Pockets for shears, snips and snacks." },
+    { "id": "drizzle-coat", "name": "Drizzle Raincoat", "slot": "outfit", "rarity": "rare", "parts": ["top.raincoat", "bottom.trousers"], "colors": { "accent": "#efb23a", "trim": "#c8642f", "bottom": "#43507a", "top": "#43507a" }, "note": "Watering day, every day." },
+    { "id": "daisy-chain", "name": "Daisy Chain", "slot": "hat", "rarity": "rare", "parts": ["hat.daisychain"], "colors": {}, "note": "Picked along the meadow gate." },
+    { "id": "mesa-hat", "name": "Mesa Hat", "slot": "hat", "rarity": "rare", "covers": true, "parts": ["hat.cowboy"], "colors": { "hat": "#9a6a42", "band": "#6b3d28", "trim": "#6b3d28" }, "note": "Shade for the climb up the east ramp." },
+    { "id": "heart-shades", "name": "Heart Shades", "slot": "face", "rarity": "rare", "parts": ["face.heartshades"], "colors": { "band": "#c4553f" }, "note": "Everything looks better through them." },
+    { "id": "campfire-guitar", "name": "Campfire Guitar", "slot": "extra", "rarity": "rare", "parts": ["extra.guitar"], "colors": { "band": "#c4553f" }, "note": "Knows three songs. So do you." },
+    { "id": "painted-combats", "name": "Painted Combats", "slot": "shoes", "rarity": "rare", "parts": ["shoes.combats"], "colors": { "shoes": "#3d3f46", "sole": "#26242c" }, "note": "One petal for every row you planted." },
+    { "id": "tide-kimono", "name": "Seventh Tide Kimono", "slot": "outfit", "rarity": "epic", "parts": ["top.kimono", "bottom.wide"], "colors": { "top": "#2f6f86", "trim": "#f1eadc", "band": "#d9675a", "bottom": "#2b3a55" }, "note": "Worn the day the sea pulls out." },
+    { "id": "ridge-poncho", "name": "Ridge Poncho", "slot": "outfit", "rarity": "epic", "parts": ["top.poncho", "top.tank", "bottom.bells"], "colors": { "accent": "#c8642f", "band": "#efb23a", "trim": "#5a3d38", "top": "#f1eadc", "bottom": "#5f6b48" }, "note": "Woven wide enough to share." },
+    { "id": "tiedye-sundress", "name": "Tie-dye Sundress", "slot": "outfit", "rarity": "epic", "parts": ["top.tiedye"], "colors": {}, "note": "No two come out of the bucket alike." },
+    { "id": "haze-hat", "name": "Haze Witch Hat", "slot": "hat", "rarity": "epic", "covers": true, "parts": ["hat.witch"], "colors": { "hat": "#5b3f7d", "band": "#5f9b45" }, "note": "The bud on the brim is real. Probably." },
+    { "id": "butterfly-crown", "name": "Butterfly Crown", "slot": "hat", "rarity": "epic", "parts": ["hat.butterflies"], "colors": {}, "note": "They followed you home from the hedgerow." },
+    { "id": "moonlit-gown", "name": "Moonlit Gown", "slot": "outfit", "rarity": "legendary", "parts": ["top.moondress"], "colors": { "top": "#2c3566" }, "note": "Stitched on the night the forest glowed." },
+    { "id": "violet-kaftan", "name": "Violet Smoke Kaftan", "slot": "outfit", "rarity": "legendary", "parts": ["top.kaftan"], "colors": { "top": "#7a568f", "trim": "#d6a84a", "accent": "#b98bd0" }, "note": "You did see it." },
+    { "id": "ember-afghan", "name": "Ember Coat", "slot": "outfit", "rarity": "legendary", "parts": ["top.afghan", "bottom.patchbells"], "colors": { "accent": "#a8482f", "top": "#f1e4c8", "bottom": "#43507a", "trim": "#d6a84a" }, "note": "Warm from the inside, like the mountain." },
+    { "id": "harvest-crown", "name": "Harvest Crown", "slot": "hat", "rarity": "legendary", "parts": ["hat.leafcrown"], "colors": {}, "note": "Forty harvests, one crown." }
+  ]
+}

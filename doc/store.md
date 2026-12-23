@@ -1,0 +1,68 @@
+# Ember Market
+
+The store sells clothes for the farmer, for looks only. Players spend **Embers** (the premium coin) on capsules or on an item outright. It is separate from the farm's own gold.
+
+## State
+
+- Done: the panel (Capsules, Shop, Wardrobe, Top up), 24 items, balances, saving, odds and guarantees, and dressing the farmer.
+- Checked on 22 December 2026: all the Rust tests, the rules in `desktop/store.test.cjs`, and the browser build, where every item was worn in the farm and a capsule bought and opened. Walking, running, sitting, undressing and reloading were tried in bought clothes.
+- **Not checked:** how the sounds sound, and the store on a real phone.
+- **Not built:** real payments. See below.
+
+## Files
+
+| File | Role |
+| --- | --- |
+| `assets/farm/store/catalog.json` | Coin names, prices, odds, guarantees, packs and items. Most changes need only this file |
+| `assets/farm/store/*.webp` | Pictures: items from `scripts/render-store.py`; coins, packs, capsules and the machine from `scripts/model-capsule.py` |
+| `assets/farm/store/machine.glb` | The capsule machine with its two clips, `pull` and `open`, from `scripts/model-capsule.py` |
+| `assets/farm/ui/capsule-machine.js` | Draws the machine in the panel: the tumbling capsules, light and sparks |
+| `assets/farm/ui/farm-rest.js` | Stops the farm's frames while the store covers it, so the machine runs smoothly on a slow graphics chip. The farm stands still, as in a hidden tab |
+| `assets/farm/ui/store-rules.js` | The rules, with no page in them |
+| `assets/farm/ui/store.js`, `store.css` | The panel |
+| `src/character/look.rs` | Puts the clothes on the farmer |
+
+## Rules
+
+| | Common | Rare | Epic | Legendary |
+| --- | --- | --- | --- | --- |
+| Odds for each capsule | 70% | 22% | 6.5% | 1.5% |
+| Price in Embers | 120 | 300 | 800 | 1,800 |
+| A repeat gives, in Threads | 5 | 15 | 50 | 150 |
+| Price in Threads | 60 | 150 | 400 | 900 |
+
+One capsule costs 100 Embers, ten cost 900. Ten in a row always hold a Rare or better, and sixty a Legendary. The odds, the guarantees and how near they are all show in the panel. Every item can be bought without a capsule. A change is saved before it is shown, so closing the page cannot lose or repeat a capsule.
+
+## The machine
+
+It is worked by the buttons, or by hand: click its handle to open one capsule, then click the capsule. By then the prize is already chosen and saved, so the show can be skipped or closed at any moment. The capsule takes the colour of the best rarity inside. With reduced motion on, the prize shows at once. Without WebGL 2 a picture of the machine stands in, and everything else works.
+
+To change the model or its clips, edit `scripts/model-capsule.py` and run it. Add `-- --no-pictures` or `-- --only-pictures` to do half. The page finds the parts by name, so keep their names.
+
+```powershell
+blender -b --factory-startup --python-exit-code 1 -P scripts/model-capsule.py
+```
+
+## Changing things
+
+- **Coin name:** `coin` in the catalogue. The panel's title follows it.
+- **New item:** add it to `items`. Its `parts` must be in `villagers.glb`, which holds only what someone in `cast.json` wears. `covers` marks a hat that needs short hair under it. Then make its picture:
+
+```powershell
+blender -b --factory-startup --python-exit-code 1 -P scripts/render-store.py -- new-item-id
+```
+
+- Never reuse or rename an item's `id`: saves hold it.
+- **See the panel without building the game:** `python scripts/serve-page.py`, then remove `hidden` from `#farm-ui` in the browser's tools.
+
+## How the farmer is dressed
+
+The panel writes what to hide and what to wear, as JSON, to `data-look` on the page. The game loads the townsfolk's wardrobe out of sight, moves the wanted parts to the farmer, ties them to the farmer's bones by name and removes the rest. Both models have the same 65 bones in the same rest pose, so nothing has to be made twice. It does not work with `?farmer=old` or natively.
+
+## Before taking real money
+
+On this computer and with `?dev`, the packs add Embers for free. Everywhere else their buttons are off. Balances are in the browser's storage, where a player can edit them, so payments need these first:
+
+1. Accounts and a server that owns balances and items, and opens the capsules itself.
+2. A payment provider whose confirmed webhook, not the browser, adds the Embers, once for each payment. Handle refunds. Ask the provider first about the cannabis theme and paid random items.
+3. Legal advice for each country sold to. Paid random items are restricted or banned in some places, and app stores require published odds. Decide on an age limit and spending limits.

@@ -11,7 +11,7 @@ use serde::Deserialize;
 
 use super::Player;
 
-const WARDROBE: &str = "farm/people/villagers.glb";
+pub(super) const WARDROBE: &str = "farm/people/villagers.glb";
 /// Worn by everyone, whatever else they have on.
 const BODY: [&str; 2] = ["body.head", "body.arms"];
 /// How near the farmer is when a villager turns to them, and when they speak.
@@ -80,7 +80,7 @@ pub(crate) fn spawn(
     }
 }
 
-fn hex(code: &str) -> Color {
+pub(super) fn hex(code: &str) -> Color {
     Srgba::hex(code).map_or(Color::WHITE, Color::Srgba)
 }
 

@@ -1,0 +1,115 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const catalog = JSON.parse(fs.readFileSync(path.join(root, 'assets/farm/store/catalog.json'), 'utf8'));
+const load = () => import('../assets/farm/ui/store-rules.js');
+
+/** The same numbers every run. */
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+
+test('the catalogue is whole: odds, slots, prices, ids', async () => {
+  const { RARITIES } = await load();
+  assert.deepEqual(Object.keys(catalog.rarities), RARITIES);
+  assert.equal(RARITIES.reduce((sum, key) => sum + catalog.rarities[key].odds, 0), 100);
+  assert.equal(new Set(catalog.items.map(item => item.id)).size, catalog.items.length);
+  for (const key of RARITIES) assert.ok(catalog.items.some(item => item.rarity === key), key);
+  for (const item of catalog.items) {
+    assert.ok(catalog.slots[item.slot], item.id);
+    assert.ok(catalog.rarities[item.rarity], item.id);
+    assert.ok(Object.values(item.colors).every(code => /^#[0-9a-f]{6}$/.test(code)), item.id);
+  }
+});
+
+test('a capsule is paid for, and none opens without the coins', async () => {
+  const { newState, pull, Refusal } = await load();
+  const one = pull({ ...newState(), embers: 150 }, catalog, 1, seeded(1));
+  assert.equal(one.state.embers, 50);
+  assert.equal(one.drops.length, 1);
+  assert.deepEqual(one.state.owned, [one.drops[0].id]);
+  const ten = pull({ ...newState(), embers: 900 }, catalog, 10, seeded(1));
+  assert.equal(ten.state.embers, 0);
+  assert.equal(ten.drops.length, 10);
+  assert.throws(() => pull(one.state, catalog, 1), Refusal);
+  assert.throws(() => pull({ ...newState(), embers: 9999 }, catalog, 3), Refusal);
+});
+
+test('the guarantees hold on the unluckiest rolls', async () => {
+  const { newState, pull } = await load();
+  let state = { ...newState(), embers: 1e6 };
+  const rarities = [];
+  for (let i = 0; i < 120; i++) {
+    const opened = pull(state, catalog, 1, () => 0);
+    state = opened.state;
+    rarities.push(opened.drops[0].rarity);
+  }
+  assert.equal(rarities.indexOf('legendary'), 59);
+  assert.equal(rarities.lastIndexOf('legendary'), 119);
+  for (let i = 0; i + 10 <= rarities.length; i++) {
+    assert.ok(rarities.slice(i, i + 10).some(rarity => rarity !== 'common'), `capsules ${i + 1} to ${i + 10}`);
+  }
+});
+
+test('ordinary capsules follow the published odds', async () => {
+  const { newState, pull, RARITIES } = await load();
+  const random = seeded(7);
+  const seen = Object.fromEntries(RARITIES.map(key => [key, 0]));
+  const runs = 40000;
+  for (let i = 0; i < runs; i++) seen[pull({ ...newState(), embers: 100 }, catalog, 1, random).drops[0].rarity]++;
+  for (const key of RARITIES) {
+    const p = catalog.rarities[key].odds / 100;
+    assert.ok(Math.abs(seen[key] / runs - p) < 4 * Math.sqrt(p * (1 - p) / runs), `${key}: ${seen[key] / runs}`);
+  }
+});
+
+test('a repeat turns into threads, and threads buy what is missing', async () => {
+  const { newState, pull, buy, Refusal } = await load();
+  const owned = catalog.items.map(item => item.id);
+  const { state, drops } = pull({ ...newState(), embers: 100, owned }, catalog, 1, seeded(3));
+  assert.ok(drops[0].again);
+  assert.equal(state.threads, catalog.rarities[drops[0].rarity].refund);
+  assert.equal(state.owned.length, owned.length);
+  const bought = buy({ ...newState(), threads: 60 }, catalog, 'harbor-beanie', 'threads');
+  assert.equal(bought.threads, 0);
+  assert.throws(() => buy({ ...bought, threads: 60 }, catalog, 'harbor-beanie', 'threads'), Refusal);
+  assert.throws(() => buy(newState(), catalog, 'harbor-beanie'), Refusal);
+  assert.throws(() => buy({ ...newState(), embers: 9999 }, catalog, 'nothing'), Refusal);
+});
+
+test('one item a slot; a covering hat changes the hair', async () => {
+  const { newState, wear, look, Refusal } = await load();
+  let state = { ...newState(), owned: ['harbor-beanie', 'daisy-chain', 'moonlit-gown'] };
+  assert.deepEqual(look(state, catalog), { hide: [], wear: {} });
+  state = wear(wear(state, catalog, 'harbor-beanie'), catalog, 'moonlit-gown');
+  let made = look(state, catalog);
+  assert.deepEqual(made.hide, ['bottom.trousers', 'hair.swept', 'top.shirt', 'top.vest']);
+  assert.deepEqual(Object.keys(made.wear).sort(), ['hair.cropped', 'hat.beanie', 'top.moondress']);
+  state = wear(state, catalog, 'daisy-chain');
+  made = look(state, catalog);
+  assert.ok(!made.hide.includes('hair.swept'));
+  assert.ok(!made.wear['hat.beanie']);
+  assert.deepEqual(wear(state, catalog, 'daisy-chain').worn, { outfit: 'moonlit-gown' });
+  assert.throws(() => wear(state, catalog, 'mesa-hat'), Refusal);
+});
+
+test('damaged saves are refused and good ones survive', async () => {
+  const { newState, readState } = await load();
+  for (const bad of [null, [], {}, { version: 2 }, { ...newState(), embers: -1 }, { ...newState(), embers: 1.5 },
+    { ...newState(), threads: '9' }, { ...newState(), owned: [1] }, { ...newState(), worn: null }]) {
+    assert.equal(readState(bad, catalog), null, JSON.stringify(bad));
+  }
+  const good = { ...newState(), embers: 5, owned: ['mesa-hat', 'retired-item'], worn: { hat: 'mesa-hat', face: 'mesa-hat', shoes: 'puddle-wellies' } };
+  const read = readState(JSON.parse(JSON.stringify(good)), catalog);
+  assert.deepEqual(read.worn, { hat: 'mesa-hat' });
+  assert.deepEqual(read.owned, good.owned);
+  assert.equal(read.embers, 5);
+});

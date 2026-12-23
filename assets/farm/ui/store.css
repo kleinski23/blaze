@@ -1,0 +1,274 @@
+/* The store panel: a walnut and brass frame round deep green, like the workshops. Rarity is
+   always written out as well as coloured. */
+#farm-ui .corner .quick { grid-template-columns: repeat(6, var(--shortcut)); }
+#farm-ui .quick #open-store { --shortcut-icon: url('../store/ember.webp'); }
+
+#farm-store {
+  --common: #cdb98d;
+  --rare: #62bfe0;
+  --epic: #c398ee;
+  --legendary: #ffbd4f;
+  --gold: #e1bd78;
+  --cream: #f6ead0;
+  --moss: #b9c9b2;
+  --line: #ac804e66;
+  --frame: 26px;
+  box-sizing: border-box;
+  pointer-events: auto;
+  width: min(1180px, 100vw - 16px);
+  height: min(780px, 100dvh - 16px);
+  max-width: none;
+  max-height: none;
+  padding: var(--frame);
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--cream);
+  font: 15px/1.5 Georgia, 'Palatino Linotype', serif;
+}
+#farm-store[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+#farm-store::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 78px solid transparent;
+  border-image: url('generated/cannabis-workshops-v2/panel-frame.png') 220 fill / 78px stretch;
+}
+#farm-store::backdrop { background: #0a1713b8; }
+#farm-store :is(h3, h4, p, ul) { margin: 0; }
+#farm-store ul { padding: 0; list-style: none; }
+#farm-store h3 { color: #fff1ce; font: 500 28px/1.15 Georgia, serif; letter-spacing: -.02em; text-wrap: balance; }
+#farm-store .eyebrow { color: var(--gold); font: 700 11px/1.4 system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; }
+#farm-store .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#farm-store [data-rarity="common"] { --tone: var(--common); }
+#farm-store [data-rarity="rare"] { --tone: var(--rare); }
+#farm-store [data-rarity="epic"] { --tone: var(--epic); }
+#farm-store [data-rarity="legendary"] { --tone: var(--legendary); }
+#farm-store img { display: block; max-width: 100%; height: auto; aspect-ratio: 1; }
+
+/* Buttons: walnut, and gold for the one that matters most. */
+#farm-ui #farm-store button {
+  min-height: 44px;
+  border: 1px solid #a27a45;
+  border-radius: 10px;
+  background: linear-gradient(#5b3b26, #40281a);
+  box-shadow: inset 0 1px #e8c58a33, 0 3px 9px #03120d66;
+  color: var(--cream);
+  font: 600 15px/1.2 Georgia, serif;
+  text-shadow: none;
+  cursor: pointer;
+  transition: filter .15s, translate .1s;
+}
+#farm-ui #farm-store button.gold { border-color: #f3d594; background: linear-gradient(#e2b765, #b37f35); box-shadow: inset 0 1px #fff0c4, 0 4px 14px #03120d88; color: #2a1a0c; }
+#farm-ui #farm-store button:enabled:hover { filter: brightness(1.13); }
+#farm-ui #farm-store button:enabled:active { translate: 0 1px; }
+#farm-ui #farm-store button:disabled { filter: grayscale(.55); opacity: .55; cursor: default; }
+#farm-ui #farm-store :is(button, summary):focus-visible { outline: 3px solid #ffe7a8; outline-offset: 2px; }
+#farm-store .store-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+#farm-ui #farm-store .store-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 18px; }
+
+/* The top: sign, tabs, purse */
+#farm-store > header { position: relative; z-index: 2; display: flex; align-items: center; gap: 14px; padding: 2px 4px 12px 0; }
+#farm-ui #farm-store h2 {
+  position: relative;
+  flex: none;
+  width: 252px;
+  aspect-ratio: 4.35;
+  margin: -8px 0 0 -6px;
+  background: url('structures/titles.png') center 22.2% / 100% auto no-repeat;
+  color: #fff1ca;
+  font: 700 18px/1.1 Georgia, serif;
+  text-shadow: 0 1px 2px #260f05;
+}
+#farm-store h2 span { position: absolute; inset: 55% 8% auto 37%; translate: 0 -50%; text-align: center; white-space: nowrap; }
+#farm-store .store-tabs { display: flex; flex: 1; justify-content: center; gap: 4px; }
+#farm-ui #farm-store .store-tabs button { padding: 0 16px; border: 0; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; background: none; box-shadow: none; color: var(--moss); font-size: 17px; }
+#farm-ui #farm-store .store-tabs button[aria-selected="true"] { border-color: var(--gold); background: linear-gradient(transparent, #e1bd7826); color: #fff1ce; }
+#farm-store .store-purse { display: flex; gap: 8px; font-size: 17px; font-variant-numeric: tabular-nums; }
+#farm-store .store-purse > span { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px 0 6px; border: 1px solid #8a673a; border-radius: 99px; background: #1d120bcc; box-shadow: inset 0 2px 6px #0008; }
+#farm-ui #farm-store .store-purse button { position: relative; width: 28px; min-height: 28px; margin-right: -7px; padding: 0; border-radius: 50%; background: linear-gradient(#6f9b56, #45703c); border-color: #a9c98a; font: 700 18px/1 system-ui, sans-serif; }
+#farm-store .store-purse button::after { content: ''; position: absolute; inset: -8px; }
+#farm-ui #farm-store .hud-close {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: url('generated/cannabis-workshops-v2/utility-socket.png') center / contain no-repeat;
+  box-shadow: none;
+  color: #ffe5a7;
+  font-size: 0;
+}
+#farm-store .money { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+#farm-store .money i { width: 1.6em; height: 1.6em; background: url('../store/ember.webp') center / contain no-repeat; }
+#farm-store .money.thread i { background-image: url('../store/thread.webp'); }
+
+#farm-ui #farm-store #store-page:focus-visible { outline: none; }
+#store-page { position: relative; min-height: 0; overflow: auto; padding: 4px; scrollbar-width: thin; scrollbar-color: #a7874f transparent; }
+#farm-store .store-notice { min-height: 1.5em; padding-top: 6px; color: #ffcf8a; text-align: center; }
+#farm-ui #farm-store .rarity { display: inline-block; padding: 2px 10px; border-radius: 99px; background: var(--tone); color: #1d150c; font: 700 12px/1.5 system-ui, sans-serif; }
+#farm-store .halo { display: grid; place-items: center; background: radial-gradient(closest-side, color-mix(in srgb, var(--tone, var(--gold)) 46%, transparent), transparent); }
+
+/* Capsules */
+#farm-store .store-capsules { position: relative; display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); gap: 20px; height: 100%; min-height: 0; }
+#farm-store .store-machine { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; background: radial-gradient(60% 70% at 25% 52%, #2f6b4f 0, #12382c 52%, transparent 100%); }
+#farm-store [data-scene]:not([data-scene="rest"]) .store-machine { background: radial-gradient(60% 75% at 50% 50%, #245a43 0, #0a241c 62%, #061712 100%); }
+#farm-store .store-seat { min-height: 0; pointer-events: none; }
+#farm-store .store-seat:not(.live) { z-index: 1; background: url('../store/machine.webp') center / contain no-repeat; }
+#farm-store .store-capsules:not([data-scene="rest"]) .store-seat { grid-column: 1 / -1; grid-row: 1; margin-bottom: 86px; }
+#farm-store [data-scene="drops"] .store-seat:not(.live) { visibility: hidden; }
+#farm-store .store-pitch { position: relative; display: grid; gap: 13px; align-content: safe center; min-height: 0; padding: 6px 14px 6px 6px; overflow: auto; scrollbar-width: thin; scrollbar-color: #a7874f transparent; animation: store-in .35s ease-out; }
+#farm-store .store-pitch > p:not(.eyebrow) { color: var(--moss); }
+#farm-store .store-prizes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+#farm-store .store-prizes li { display: grid; justify-items: center; gap: 2px; padding: 6px 6px 9px; border: 1px solid color-mix(in srgb, var(--tone) 60%, transparent); border-radius: 12px; background: linear-gradient(#0b2a22aa, #3b2a12aa); font-size: 14px; text-align: center; }
+#farm-store .store-prizes img { width: 128px; }
+#farm-store .store-promises { display: grid; gap: 9px; padding: 11px 14px 13px; border: 1px solid var(--line); border-radius: 12px; background: #071d17aa; }
+#farm-store .store-promise { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14px; }
+#farm-store .store-promise b { color: var(--tone); }
+#farm-store .store-promise i { grid-column: 1 / -1; height: 7px; border-radius: 9px; background: linear-gradient(var(--tone), var(--tone)) left / calc(var(--full) * 100%) 100% no-repeat #04130f; box-shadow: 0 0 0 1px #ac804e55; }
+#farm-ui #farm-store .store-open button { position: relative; flex: 1; min-height: 58px; font-size: 18px; }
+#farm-store .store-open em { position: absolute; top: -10px; right: -6px; padding: 2px 9px; border-radius: 99px; background: #9d3f2a; color: #fff4dc; font: 700 12px/1.5 system-ui, sans-serif; box-shadow: 0 2px 6px #0007; }
+#farm-ui #farm-store .store-odds summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 44px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 10px; background: #071d1799; color: var(--cream); font: 600 13px/1.4 system-ui, sans-serif; cursor: pointer; }
+#farm-store .store-odds .odd { color: var(--tone); }
+#farm-store .store-odds > :not(summary) { margin-top: 12px; }
+#farm-store .store-odds > p { color: var(--moss); font-size: 14px; }
+#farm-store .store-odds li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 4px; border-bottom: 1px dotted #ac804e88; font-size: 14px; }
+#farm-store .store-odds li.owned::before { content: '✓'; color: #9fd08c; }
+#farm-store .store-odds li span { margin-left: auto; }
+#farm-store .store-cue { position: absolute; inset: auto 0 20px; justify-content: center; }
+#farm-ui #farm-store .store-cue .gold { min-height: 56px; padding: 0 34px; font-size: 19px; animation: store-beckon 1.5s ease-in-out infinite; }
+@keyframes store-in { from { opacity: 0; translate: 14px 0; } }
+@keyframes store-beckon { 50% { scale: 1.05; box-shadow: inset 0 1px #fff0c4, 0 0 26px #ffcf6e; } }
+
+/* What came out */
+#farm-store .store-drops { position: relative; grid-column: 1; grid-row: 1; display: grid; grid-template-rows: auto minmax(0, auto) auto; gap: 12px; justify-items: center; align-content: center; min-height: 0; }
+#farm-store [data-scene="drops"] { grid-template-columns: minmax(0, 1fr); }
+#farm-store .store-drops ul { display: grid; grid-template-columns: minmax(200px, 330px); gap: 12px; width: 100%; max-width: 940px; min-height: 0; padding: 6px; overflow: auto; grid-auto-rows: max-content; justify-content: center; }
+#farm-store .store-drops ul[data-many="true"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#farm-store .store-drops li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  padding: 10px 8px 12px;
+  overflow: hidden;
+  border: 2px solid var(--tone);
+  border-radius: 14px;
+  background: linear-gradient(#0d2f26ee, #2b1d11ee);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--tone) 38%, transparent), inset 0 1px #fff3;
+  text-align: center;
+  animation: store-pop .5s calc(var(--i) * 110ms) cubic-bezier(.3, 1.5, .6, 1) backwards;
+}
+#farm-store .store-drops li::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 38%, #fff7 50%, transparent 62%) 160% 0 / 250% 100% no-repeat; pointer-events: none; }
+#farm-store .store-drops li:is([data-rarity="epic"], [data-rarity="legendary"])::after { animation: store-shine 2.8s calc(var(--i) * 110ms + .4s) ease-out infinite; }
+#farm-store .store-drops ul[data-many="false"] b { font-size: 24px; }
+#farm-store .store-drops ul[data-many="false"] p { color: var(--moss); }
+#farm-store .store-drops ul[data-many="true"] img { width: clamp(72px, 13dvh, 118px); }
+#farm-store .store-drops ul[data-many="false"] img { width: min(260px, 36dvh); }
+#farm-store .store-drops small { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+#farm-store .store-drops .new { color: #a8dd92; font-weight: 700; }
+#farm-store .store-drops .store-actions { justify-content: center; }
+@keyframes store-pop { from { opacity: 0; scale: .4; translate: 0 40px; } }
+@keyframes store-shine { 0% { background-position: 160% 0; } 45%, 100% { background-position: -80% 0; } }
+
+/* Shop and wardrobe */
+#farm-store .store-shelf { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 320px; gap: 12px 18px; height: 100%; }
+#farm-store .store-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#farm-ui #farm-store .store-filters button { padding: 0 15px; border-color: var(--line); border-radius: 99px; background: #071d1799; box-shadow: none; color: var(--moss); font-size: 14px; }
+#farm-ui #farm-store .store-filters button[aria-pressed="true"] { border-color: var(--gold); background: linear-gradient(#7a5530, #553620); color: #fff1ce; }
+#farm-store .store-count { margin-left: auto; color: var(--moss); font-size: 14px; }
+#farm-store .store-count b { color: var(--gold); font-size: 17px; }
+#farm-store .store-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; position: relative; grid-auto-rows: max-content; align-content: start; overflow: auto; padding: 5px; scrollbar-width: thin; scrollbar-color: #a7874f transparent; }
+#farm-ui #farm-store .store-card {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  padding: 8px 8px 11px;
+  border: 1px solid color-mix(in srgb, var(--tone, #ac804e) 55%, transparent);
+  border-radius: 13px;
+  background: linear-gradient(#12382ddd, #2b1d11dd);
+  box-shadow: inset 0 1px #ffffff1f, 0 4px 12px #03120d66;
+  color: var(--cream);
+  font-size: 15px;
+  text-align: center;
+}
+#farm-ui #farm-store button.store-card:hover img { scale: 1.06; }
+#farm-store .store-card img { transition: scale .2s; }
+#farm-ui #farm-store .store-card[aria-pressed="true"] { border-color: var(--tone); background: linear-gradient(#1d5140, #4a3117); box-shadow: 0 0 0 2px var(--tone), 0 0 20px color-mix(in srgb, var(--tone) 45%, transparent); }
+#farm-store .store-card small { color: var(--moss); font-size: 13px; }
+#farm-store .store-card .on { color: #a8dd92; font-weight: 700; }
+/* The chosen item lies on parchment, where dark ink reads best. */
+#farm-store .store-detail {
+  --common: #75664a;
+  --rare: #22647c;
+  --epic: #74488f;
+  --legendary: #a65a10;
+  grid-area: 1 / 2 / span 2;
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  align-content: safe center;
+  gap: 9px;
+  padding: 12px;
+  overflow: auto;
+  border: 7px solid transparent;
+  border-image: url('structures/badge-rails.png') 100 / 13px repeat;
+  border-radius: 14px;
+  background: #fae7bf url('structures/paper.png') center / 320px repeat padding-box;
+  color: #392211;
+  text-align: center;
+}
+#farm-store .store-detail::before { content: ''; width: 210px; height: 24px; background: url('sol-luna/divider.webp') center / contain no-repeat; }
+#farm-store .store-detail :is(h3, .eyebrow) { color: #4a2a12; }
+#farm-ui #farm-store .store-detail .rarity { color: #fff; }
+#farm-store .store-detail .store-actions { justify-content: center; margin-top: 6px; }
+#farm-store .store-empty { padding: 60px 10px; color: var(--moss); text-align: center; }
+
+/* Top up */
+#farm-store .store-topup { display: grid; justify-items: center; align-content: safe center; gap: 12px; max-width: 980px; min-height: 100%; margin: 0 auto; }
+#farm-store .store-terms { padding: 6px 18px; border: 1px solid var(--line); border-radius: 99px; background: #071d1799; color: var(--moss); text-align: center; }
+#farm-store .store-topup .store-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; margin-top: 8px; }
+#farm-store .store-topup .store-card { font-size: 18px; }
+#farm-store .store-topup .money { color: #ffdc9a; font-size: 20px; font-weight: 700; }
+#farm-ui #farm-store .store-topup .store-card button { width: 100%; margin-top: 6px; }
+
+@media (max-width: 980px) {
+  #farm-ui #farm-store h2 { width: 190px; font-size: 14px; }
+  #farm-ui #farm-store .store-tabs button { padding: 0 9px; font-size: 15px; }
+  #farm-store .store-shelf { grid-template-columns: minmax(0, 1fr) 250px; }
+}
+@media (max-width: 760px) {
+  #farm-store { --frame: 15px; }
+  #farm-store::before { border-width: 48px; border-image-width: 48px; }
+  #farm-store > header { flex-wrap: wrap; justify-content: space-between; gap: 4px 6px; padding-bottom: 8px; }
+  #farm-ui #farm-store h2 { width: 196px; margin: 0; font-size: 14px; }
+  #farm-store .store-purse { order: 5; flex: 1 0 100%; justify-content: center; font-size: 15px; }
+  #farm-store .store-purse > span { height: 34px; }
+  #farm-ui #farm-store .hud-close { margin-left: auto; }
+  #farm-store .store-tabs { order: 9; flex: 1 0 100%; }
+  #farm-ui #farm-store .store-tabs button { flex: 1; padding: 0 2px; }
+  #farm-store h3 { font-size: 23px; }
+  /* One column that scrolls as a whole. The machine stands at the top of it. */
+  #farm-store .store-capsules[data-scene="rest"] { grid-template-columns: minmax(0, 1fr); height: auto; }
+  #farm-store .store-capsules:not([data-scene="rest"]) { grid-template-columns: minmax(0, 1fr); }
+  #farm-store [data-scene="rest"] :is(.store-machine, .store-seat) { height: min(330px, 46dvh); }
+  #farm-store .store-machine { background-image: radial-gradient(70% 70% at 50% 52%, #2f6b4f 0, #12382c 60%, transparent 100%); }
+  #farm-store .store-pitch { padding: 0 4px; overflow: visible; }
+  #farm-store .store-prizes { grid: auto-flow / 1fr 1fr; }
+  /* The two buttons that matter stay in reach while the rest scrolls. */
+  #farm-store .store-open { position: sticky; bottom: -4px; z-index: 1; padding: 10px 0 6px; background: linear-gradient(transparent, #06251b 30%); }
+  #farm-ui #farm-store .store-open button { gap: 5px; padding: 0 4px; min-height: 52px; font-size: 16px; white-space: nowrap; }
+  #farm-store .store-drops ul[data-many="true"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #farm-store .store-shelf { display: flex; flex-direction: column; height: auto; }
+  #farm-store .store-detail { order: -1; }
+  #farm-store .store-detail img { width: 150px; }
+  #farm-store .store-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+  #farm-store .store-topup .store-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #farm-store *, #farm-store *::after { animation: none !important; transition: none !important; }
+}

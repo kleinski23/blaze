@@ -105,6 +105,19 @@ fn main() {
             .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
             .in_set(YardSystems),
     )
+    .init_resource::<character::look::Fitting>()
+    // Last, so a rack is never taken away from under a system that is still setting it up.
+    .add_systems(
+        Last,
+        character::look::order.run_if(in_state(Session::Yard)),
+    )
+    .add_systems(
+        PostUpdate,
+        character::look::fit
+            .after(character::dress)
+            .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
+            .in_set(YardSystems),
+    )
     .add_systems(
         PostUpdate,
         character::villagers::dress

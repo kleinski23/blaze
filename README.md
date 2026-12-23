@@ -143,6 +143,10 @@ The main HUD artwork lives in `assets/farm/ui/sol-luna`. Use this set for HUD fr
 
 Upgrade the hoe, watering can, basket and rod on the Skills tab: Wooden, Copper, Steel, then Iron, for 40, 120 and 320 coins. Hoe, can and basket need Farming level 2, 3 and 4, and reach 2, 4 and 7 beds. The rod needs the same Fishing levels, and brings bites sooner with less line strain.
 
+### Ember Market
+
+The flame button in the web game opens a store of outfits, hats and other clothes, for looks only: open capsules with published odds, buy items outright, and wear them. Coins cannot be bought with real money yet. See [the store](doc/store.md).
+
 ### Developer mode
 
 `cargo run --locked -- --dev`, or add `?dev` to the game's web address. It has its own save, so the real farm is untouched: 999,999 coins, every tool at Iron, top levels, full stock, rolled joints of every strain in the backpack (smoke as many as you like), no tiring and no snapped lines.

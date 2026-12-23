@@ -125,6 +125,7 @@
   <link rel="stylesheet" href="assets/farm/hud.css?v=angler-2">
   <link rel="stylesheet" href="assets/farm/ui/workshops.css?v=individual-2">
   <link rel="stylesheet" href="assets/farm/ui/controls.css?v=aligned-1">
+  <link rel="stylesheet" href="assets/farm/ui/store.css?v=3">
   <link rel="preload" as="image" href="assets/farm/ui/farm-icons.webp" fetchpriority="low">
 </head>
 <body>
@@ -288,6 +289,7 @@
           <button type="button" id="farm-camera" data-action="camera" aria-keyshortcuts="R" title="View (R)">Close view</button>
           <button type="button" id="open-chat" aria-keyshortcuts="Enter" aria-label="Chat" title="Chat (Enter)"></button>
           <button id="farm-dial-switch" type="button" aria-controls="farm-radar" aria-pressed="false" aria-label="Map" title="Map"></button>
+          <button type="button" id="open-store" aria-label="Store" aria-haspopup="dialog" title="Store" hidden></button>
           <button type="button" id="open-settings" aria-label="Settings" aria-controls="farm-settings" title="Settings">
             <span class="hud-icon hud-icon-settings" aria-hidden="true"></span>
           </button>
@@ -745,6 +747,7 @@
     import "./assets/farm/ui/banter.js";
     import { setupHotbar } from "./assets/farm/ui/hotbar.js";
     import { setupSolar } from "./assets/farm/ui/solar.js";
+    import { setupStore } from "./assets/farm/ui/store.js?v=2";
     const canvas = document.querySelector("#yard");
     const rename = document.querySelector("#sign-rename");
     const renameInput = document.querySelector("#rename-input");
@@ -987,6 +990,7 @@
     });
     const seeds = controls.querySelector("#seeds");
     setupHotbar(controls, canvas);
+    setupStore(controls, canvas);
     const bag = controls.querySelector(".bag");
     const report = controls.querySelector("#daily-report");
     const rewards = report.querySelector("form");
