@@ -66,12 +66,12 @@ AMD Radeon graphics (Ryzen 5 5625U, 512 MB dedicated), headless Edge, WebGL 2, 1
 
 **Joining each person's pieces**, the same day (`join.rs`). A person was 35 to 57 pieces, one for each paint of each part, and each is a draw, again in every shadow map. Now they are one mesh for each finish: clothes, shiny, hair, blush and outline.
 
-| View | Draws before | After | Median frame before | After |
+| View | Draws before | After | Median frame before, 2 loads | After, 3 loads |
 |---|---:|---:|---:|---:|
-| Overview | 2,918 | 1,646 | 399 ms (341-505) | 476 ms (430-523) |
-| Close | 1,220 | 798 | 244 ms (242-253) | 242 ms (225-263) |
+| Overview | 2,918 | 1,646 | 292, 245 ms | 252, 317, 283 ms |
+| Close | 1,220 | 798 | 168, 139 ms | 130, 198, 157 ms |
 
-- **No gain in frame time is shown.** The PC was busy with other programs (one reading was 93% processor load), and the old build took 399 ms here against 245-250 ms earlier that day. One page load for each build, five samples of 3 s. Measure again on a quiet PC before relying on either number.
+- **No gain in frame time on this PC.** Builds took turns, one page load each, five samples of 3 s. The same build differed by more from load to load than the two builds did. The quickest single samples were 239 against 248 ms in the overview and 137 against 128 ms close up. An earlier try and a last pair were thrown out because other programs had the processor. A faster graphics card, which waits more on draws, was not tried.
 - Old and new pictures matched by eye with all 27 villagers lined up in front of the camera, by day and at night, and with the farmer changing into store clothes and back.
 - A joined skinned mesh needs `generate_skinned_mesh_bounds` and `DynamicSkinnedMeshBounds`. Without them villagers vanished from view, while their shadows stayed. The ordinary view did not show it; the line-up did.
 
