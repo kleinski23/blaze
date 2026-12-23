@@ -2,18 +2,18 @@ use bevy::{animation::AnimationTargetId, gltf::Gltf, prelude::*};
 
 use super::Player;
 
-/// The farmer's model. The modular one in `people/` is opted into until it takes over.
+/// The farmer's model: the modular one in `people/`. The old one is a switch away, for comparing.
 pub(super) fn rig() -> &'static str {
     #[cfg(target_arch = "wasm32")]
-    let new = web_sys::window()
+    let old = web_sys::window()
         .and_then(|window| window.location().search().ok())
-        .is_some_and(|query| query.contains("farmer=new"));
+        .is_some_and(|query| query.contains("farmer=old"));
     #[cfg(not(target_arch = "wasm32"))]
-    let new = std::env::var("ORCHARD_FARMER").is_ok_and(|value| value == "new");
-    if new {
-        "farm/people/player.glb"
-    } else {
+    let old = std::env::var("ORCHARD_FARMER").is_ok_and(|value| value == "old");
+    if old {
         "farm/supplier-rig.glb"
+    } else {
+        "farm/people/player.glb"
     }
 }
 /// Looked up by name: a clip added to the GLB must not change what the others play.
@@ -55,8 +55,10 @@ const DRAWN: f32 = 0.2;
 pub(crate) const CAST_RELEASE: f32 = 0.38;
 const CAST_END: f32 = 1.2;
 /// Ground speeds the clips were made for, so planted feet do not slide.
-const WALK_CLIP_SPEED: f32 = 1.74;
-const RUN_CLIP_SPEED: f32 = 1.93;
+const WALK_CLIP_SPEED: f32 = 1.74 * super::SIZE;
+const RUN_CLIP_SPEED: f32 = 1.93 * super::SIZE;
+/// Legs that went any faster would blur, so a sprint slides a little instead.
+const QUICKEST: f32 = 1.7;
 
 /// The graph, a node for each of [`CLIPS`], and the smoking arm laid over walking and running.
 type Clips = (
@@ -214,12 +216,12 @@ pub(crate) fn animate(
                 "cast" => (fishing * f32::from(casting), 0.0),
                 "fish" => (fishing * f32::from(!casting), 1.0),
                 "climb" => (climb, 0.0),
-                "crawl" => (crawl, pace / super::CRAWL_SPEED),
+                "crawl" => (crawl, pace / (super::CRAWL_SPEED * super::SIZE)),
                 "walk" => (
                     moving * (1.0 - running) * upright,
                     (pace / WALK_CLIP_SPEED).max(0.5),
                 ),
-                "run" => (moving * running * upright, (pace / RUN_CLIP_SPEED).max(0.7)),
+                "run" => (moving * running * upright, (pace / RUN_CLIP_SPEED).clamp(0.7, QUICKEST)),
                 "swim" => (swim, 0.6 + farmer.gait_blend * 0.6),
                 _ => (0.0, 0.0),
             };
@@ -479,8 +481,15 @@ mod tests {
     }
 
     #[test]
-    fn imported_player_has_the_clips_and_the_generated_head() {
-        let bytes = std::fs::read(format!("assets/{}", rig())).unwrap();
+    fn both_farmers_have_the_clips_and_wear_a_head() {
+        farmer_wears("farm/people/player.glb", "body.head", true);
+        farmer_wears("farm/people/player.glb", "top.shirt", true);
+        farmer_wears("farm/supplier-rig.glb", "Head_Male_Swept", true);
+        farmer_wears("farm/supplier-rig.glb", "Head_Female_Swept", false);
+    }
+
+    fn farmer_wears(model: &str, part: &str, expected: bool) {
+        let bytes = std::fs::read(format!("assets/{model}")).unwrap();
         let len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
         let glb: serde_json::Value = serde_json::from_slice(&bytes[20..20 + len]).unwrap();
         let names: Vec<_> = glb["animations"]
@@ -490,16 +499,13 @@ mod tests {
             .map(|clip| clip["name"].as_str().unwrap())
             .collect();
         assert_eq!(names, CLIPS);
-        let worn = |name: &str| {
-            glb["nodes"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|node| node["name"] == name)
-                .unwrap_or_else(|| panic!("missing part {name}"))["extras"]["worn"]
-                .as_bool()
-        };
-        assert_eq!(worn("Head_Male_Swept"), Some(true));
-        assert_eq!(worn("Head_Female_Swept"), Some(false));
+        let worn = glb["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|node| node["name"] == part)
+            .unwrap_or_else(|| panic!("missing part {part}"))["extras"]["worn"]
+            .as_bool();
+        assert_eq!(worn, Some(expected), "{part}");
     }
 }

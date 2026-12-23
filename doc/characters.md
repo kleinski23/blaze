@@ -1,73 +1,101 @@
-# Modular characters: handoff
+# Modular characters
 
-Branch `claude/modular-characters`. It is based on `claude/strain-registry`, whose commit is not in `main` yet. No pull request is open.
+One body and one rig, dressed from a wardrobe of swappable parts: a cel-shaded chibi with a big round head, layered hair, a drawn face and an ink outline.
 
-**Goal:** an original farmer and villagers in a soft, Coral Island-like style, easy to redesign, with costumes and items.
+![Design sheet](../design/characters-sheet.png)
+
+![The wider wardrobe: hippie outfits, accessories, boots and the rest](../design/characters-wardrobe.png)
+
+![Ten hairstyles from the front, three quarters, the side and behind](../design/characters-hair.png)
+
+![Every beard and moustache from the front, three quarters and the side](../design/characters-beards.png)
+
+![The villagers, from the exported file under plain lighting](../design/characters-cast.png)
 
 ## State
 
-- Done: modular models, five villagers in the game, the optional new farmer. 411 tests pass (1 ignored). The wasm target passed `cargo check` after the code was wired in.
-- Seen: still renders of the idle pose only ([cast](../design/characters-cast.png), [farmer](../design/characters-farmer.png)). The cast image shows farmer, Marisol, Bram on top and Nia, Theo, Ines below.
-- **Not seen:** the running game, any other animation, tools or props in hand.
+- Done: the farmer, 27 villagers (ten of them in the hippie clothes), and the wardrobe below, exported to both GLBs. The new farmer is now the default; the old one is kept behind a switch.
+- Checked: the exported files were loaded back into Blender, dressed from `cast.json`, and rendered in idle, walk, run, water, till, chop, fish, swim, crawl, music and joint poses with their tools. Every clip, bone, tool and part name the asset tests ask for is there.
+- Checked in the game (browser build, WebGL 2, 22 December 2026): the farmer standing and walking, Marisol and Sol up close with their speech, and others from further off. No errors from the game about them. `cargo test`: 431 passed in the game and 6 in the library, 1 ignored.
+- **Not checked:** the other villagers up close in the game, the farmer's tool, swim and crawl clips there, the bench, ladder and boat at the new size, and the native game past its start screen. On the PC used (integrated AMD graphics, 512 MB) it runs out of graphics memory entering the farm, with the old characters too.
+- **Speed:** on that PC the browser build drew about 1.7 frames a second at the start point (four 15-second runs, 1.61 to 1.81, at 1096×822), against 1.0 to 1.2 with the full-weight models in the same build at 549×412. One page load each in an unoptimised `web-quick` build, and other runs that day fell anywhere from 0.5 to 1.3, so take it as a direction, not a figure. The scene is slow there either way; simpler far-off versions are the next thing to try.
+- **In the game the outline and painted shading show, the two-step cel light does not.** Characters use Bevy's smooth standard material; `grain.wesl` has a `toon` step, but `grain.rs` skips skinned meshes. The pictures on the sheet light the models in two steps.
 
 ## Files
 
 | File | Role |
 | --- | --- |
-| `scripts/model-people.py` | Builds every part in code, skins it, exports both GLBs, renders previews |
+| `scripts/model-people.py` | Builds every part in code, skins it, exports both GLBs, renders pictures |
+| `scripts/hair-locks.npz` | 271 KB of hair locks, cut from the VRoid Project's HairSample_Male and HairSample_Female (CC0), which the hairstyles are arranged from |
+| `scripts/hair-shine.png`, `scripts/blush.png` | The painted sheen on hair and the soft edge of a blush; both go into the GLBs |
 | `assets/farm/people/cast.json` | Who wears what, colours, position, facing, lines |
-| `assets/farm/people/player.glb` | New farmer: all parts, tools, 25 clips |
-| `assets/farm/people/villagers.glb` | All parts, `idle` and `walk` only, no tools |
-| `src/character/villagers.rs` | Spawn, dress, tint, idle, turn and speak; asset tests |
+| `assets/farm/people/player.glb` | New farmer: the parts they wear, tools, 25 clips |
+| `assets/farm/people/villagers.glb` | Every part some villager wears, `idle` and `walk` only, no tools |
+| `src/character/villagers.rs` | Spawn, dress (parts nobody wears are removed, not hidden), tint, idle, turn and speak; asset tests |
 | `src/character/animate.rs` | `rig()` picks the farmer model; skips villager rigs |
-
-Small changes: `world.rs` (villagers block walking), `farm/solid.rs` (placement test), `farm/smoke.rs` (breath smoke uses the farmer's head, not a villager's), `farm/reward.rs` (`say`), `main.rs` (systems).
 
 ## Run
 
-```bash
+```powershell
+blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py
+blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py -- --only-preview target/people farmer
+blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py -- --sheet target/people
+blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py -- --wardrobe target/people
 cargo test --locked --bins
-ORCHARD_FARMER=new cargo run --locked
-blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py -- --preview target/people
+cargo run --locked
 ```
 
-PowerShell: `$env:ORCHARD_FARMER="new"; cargo run --locked`. In the browser add `?farmer=new`. Without the switch the old farmer is used.
+The first rebuilds the models, the second only renders the named characters, the third only renders the design sheet and the fourth only the wardrobe sheet. `--closeups FOLDER hair` renders every part of a slot, or one part by name, on the farmer's head (hair from four sides). Add `--all-parts` to the first to put the whole wardrobe in both files (large); by default they carry only what `cast.json` names, so **rerun it after changing anyone's `parts`**. For the old farmer set `ORCHARD_FARMER=old`, or add `?farmer=old` in the browser. Made with Blender 4.5.18 LTS; the pictures use EEVEE and need a graphics driver.
 
-`--preview` is optional and renders front, angle and back with Cycles on the CPU. Leave it off to only rebuild the models.
+## Wardrobe
+
+| Slot | Parts |
+| --- | --- |
+| `body` | `head arms` (neck, ears, arms), always worn |
+| `head` | `soft round sharp square heart`: the face shape |
+| `eyes` | `round lash doll cat gentle keen sleepy narrow wide star dot happy rest wink` |
+| `nose` | `button small pointed round broad long` |
+| `brows` | `soft bold stern worried thin bushy flat short` |
+| `mouth` | `smile smirk flat frown laugh oh grin cat pout` |
+| `cheeks` | `blush rosy freckles mole scar` |
+| `hair`, from the user's sheet | `swept` (short messy) `bob girlbob layers long ponytail bun pigtails sidebraid halfup curly wavy` |
+| `hair`, more | `short sidepart bowl quiff slick curtain buzz spiky wolf manbun pixie wavybob hime hightail braids lowbun buns`; `cropped tucked` for under hats |
+| `hat` | `straw cap beanie beret bow bucket bandana flowers cowboy witch tophat toque kasa headband slouch`; hippie `floppy sunhat newsboy crochethat daisychain beadband headwrap butterflies circlet`; hemp `leafcap leafbucket leafcrown` |
+| `face` | `glasses readers shades earrings rounds monocle`; hippie `heartshades bigshades daisyshades hoops leafrings petals`; beards `beard longbeard shortbeard forkbeard braidbeard chops goatee vandyke`; moustaches `moustache handlebar walrus chevron pencil horseshoe` |
+| `top` | `tee striped tank shirt blouse sailor sweater hoodie jacket dress vest coat flannel raincoat kimono poncho labcoat chef`; hemp `leaftee`; hippie `fringevest bellblouse peacetee flowerrobe smock afghan` |
+| `top`, hippie dresses (no `bottom`) | `sunmaxi tiedye prairie peasant modmini patchwork crochet mandala kaftan wrapdress hempdress lace moondress pinafore` |
+| `bottom` | `trousers jeans shorts overalls leggings skirt longskirt cargo joggers bells wide`; hippie `patchbells sunskirt cutoffs harem fringeskirt stripeflares` |
+| `shoes` | `boots sneakers wellies loafers sandals flipflops slides gladiators geta clogs cowboy tallboots hikers maryjanes`; hippie boots `gogo fringeboots moccasins platforms grannyboots chelsea daisyboots patchboots slouchboots combats` |
+| `extra` | `apron scarf satchel backpack tie gloves toolbelt basket lantern can guitar`; hippie `lovebeads peacechain crystal garland choker bangles coinbelt fringebag shawl`; hemp `leafchain budjar planter tote` |
+
+A character needs one each of `head`, `nose`, `eyes`, `brows`, `mouth` (a beard with `face.walrus` can stand in for the mouth), `hair`, `top` and `shoes`, and a `bottom` unless the top is `top.dress` or one of the hippie dresses. Any beard goes with any moustache, one of each at most. Use `hair.cropped` or `hair.tucked` under hats. `long`, `lowbun` and `braids` also fit under `floppy`, `sunhat` and `crochethat`. `bow flowers headband leafcrown daisychain beadband butterflies circlet` go with any hair; `headwrap` wants hair that lies flat, such as `bun`. Necklaces sit best on tops without a shirt collar. `top.blouse` is slim enough for under `top.coat`; `top.vest` goes over `top.shirt`.
 
 ## Rules that keep it working
 
-- **Skeleton:** the script takes bones, clips and tools from `assets/farm/supplier-rig.glb`. Keep the `mixamorig:`, `Tool_` and `Tip_` names. Rerun the script if that file changes.
+- **Skeleton:** the script takes bones, clips and tools from `assets/farm/supplier-rig.glb` and does not move them. Keep the `mixamorig:`, `Tool_` and `Tip_` names. Rerun the script if that file changes.
 - **Parts:** a function marked `@part("slot.name")`. The dot matters: `villagers.rs` treats dotted node names as parts.
-- **Colours:** material names `skin hair eyes lips blush top trim bottom shoes sole hat band accent`. `lash` follows `hair`.
-- **Height tables** (`HEAD`, `TORSO`, `SKIRT`) must run from low to high. A reversed `SKIRT` collapsed the skirts.
+- **Colours a character can set:** `skin hair eyes lips blush top trim bottom shoes sole hat band accent leather metal lace`. Hair is painted darker than its colour, so choose one lighter than the result you want.
+- **Hair** is arranged from the artist's locks: `group("M" or "F", ...)` picks them, `put` places them, and `tress` and `sheet_of` add new locks of the same make. `undercap` closes the scalp. `rounded` gives hair and head the shading of a soft ball, so light falls cleanly on them.
+- **Pictures on materials:** `hair` and `blush` multiply a picture by the character's colour. Keep that order in `material`, or the export loses the colour or the clear edge.
+- **Head:** `CROWN` and `FACES` hold widths and depths by height; `SCULPT` is the relief of the face, measured from the VRoid Project's Base_Female model (CC0). From the side the head is about as deep as it is wide. `warp` fits the hair to it, so change them together.
+- **Beards and moustaches** are each one form made by `brushed`: thin where it leaves the skin, its lower edge drawn to a few points, with fine lines on it. `mane` makes a beard, `sweep` a moustache of two swept halves and `droop` one combed down over the lip. Don't build them from many separate locks; at this size that looks messy and stuck on. New ones go in `WHISKERS`, for their shading.
+- **Ink:** `Mesh.add(ink=...)` sets the outline's width; 0 leaves it off. It is a copy of the part pushed outward and turned inside out, so the `ink` material must stay single sided.
+- **Face pieces** are flat shapes drawn with `fill` and `stroke` and laid on the head. Each needs its own `lift`, or it flickers against or sinks into the one below.
+- **Cloth** made with `fuse` melts overlapping closed shapes into one skin and gives back a `Cloth`. Lay seams (`crease`), thread (`stitches`), pockets (`pocket`) and patches (`patch`) on that; they take their weights from it, so they move with it.
+- **Prints** (`decal`, `daisy`, `sunburst`, `hemp_print` and the like) are laid on a `Cloth` point by point, so they follow its folds. Keep each on one face of the cloth; across a sharp edge they distort.
+- **Skirts** come from `gown` and `swing`, which share weights between both legs. `bare_legs` closes them inside.
+- **Export:** `thinned` drops the faces a piece can do without, and stops where its surface would stray more than 1.5 mm from the full one (hair 6 mm, shoes 2.5 mm). It leaves alone faces, bare skin, small details, and cloth that lies over another layer, such as a skirt over its lining. Shading is taken from the full surface. `--full` skips it, to compare. `outline` thins the ink copy further and leaves it off the linings of skirts, where it would show through in motion; `pack` stores tints and weights in smaller numbers. Bevy 0.20.1 widens both on loading.
+- **Belts and hems:** a top is either tucked in (`low=1.012`) or worn over the belt (`over=True`, `over_belt`); anything between lets the belt show through.
 - **Coordinates in the script:** Z up, the character faces -Y, left is +X.
 - **cast.json** is compiled into the game (`include_str!`). Rebuild after editing. Changes to `player` also need the model script.
 - `at` is x, z in game metres. `face` is degrees from south.
-- Every character needs shoes, a top, and a bottom unless the top is `top.dress`. Use `hair.cropped` under `hat.cap`.
-
-Parts now: `hair.short cropped swept bob bun curly`, `hat.straw cap beanie`, `face.glasses beard`, `top.tee shirt dress vest coat`, `bottom.trousers shorts skirt`, `shoes.boots sneakers`, `extra.apron scarf satchel`. `body.head` and `body.arms` are always worn.
-
-## To fix
-
-Visible in the renders:
-
-1. Proportions are tall and thin. A bigger head, shorter legs and thicker arms would be closer to the target style. The skeleton sets limb lengths, so changing those affects clips and tool grips.
-2. Shoulders and the vest top are angular.
-3. Hands are stiff, and there is a small seam at the forearm.
-4. Trousers have a ridge at the hips.
-5. Shoe soles look like flat plates.
-6. The coat tails on Ines read as two flaps.
-
-Check in the game:
-
-7. Clipping in walk, run, sit, crawl, climb and swim, especially skirts, coat, apron and satchel.
-8. Tool grips, headphones and smoking props. They were fitted to the old hands and head.
-9. Villager spots against buildings and decorations.
+- **Size:** the models are 2.04 m tall in Blender and drawn at `SIZE` (0.78, in `src/character.rs`), which makes them about 1.59 m: two-thirds of a lamp post. Walking speed on the ground is unchanged; heights, reach and step rate follow `SIZE`.
 
 ## Limits
 
-- Villagers stand in place. `walk` is exported but unused; there are no schedules, quests or trading.
-- Speech shows only in the browser, in the bubble over the farmer.
-- The workspace's outfit choices do not apply to the new farmer.
-- Made with Blender 4.5.18 LTS. Blender 5.x has not been tried with this script. On the Intel Mac used, the Blender window crashes in Metal startup, but headless build and CPU render work.
+- All 27 villagers together wear about 1.33 million triangles, down from 1.67 million before thinning. `player.glb` is 5.6 MB and `villagers.glb` 30 MB (14.8 MB if the server compresses it), against 36.8 MB (19 MB) before thinning and 2.1 MB in the last commit. That is a lot for the browser build: every visitor downloads every villager's clothes. Measure it before publishing.
+- A bag strap crosses the print on `top.tee`.
+- Expressions are parts chosen in `cast.json`; nothing changes them during play yet, and nobody blinks.
+- The head is larger than the old farmer's. Check hats and hair against doorways, and big arm swings against the head.
+- Villagers stand in place. `walk` is exported but unused, and knees show through the short stiff skirts (`apron`, `coat`, `afghan`) at full stride; fix that before anyone walks. Also there are no schedules, quests or trading.
+- The workspace's outfit choices do not apply to the new farmer, who is now the default.

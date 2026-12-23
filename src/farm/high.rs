@@ -151,7 +151,7 @@ pub(crate) fn come_down(
         SIGHT
     };
     let view = cameras.single().ok().and_then(|(camera, transform)| {
-        let middle = farmer.translation() + Vec3::Y * 0.8;
+        let middle = farmer.translation() + Vec3::Y * 0.8 * crate::character::SIZE;
         let edge = middle + transform.right() * sight;
         let size = camera.logical_viewport_size()?;
         let at = camera.world_to_viewport(transform, middle).ok()?;

@@ -126,7 +126,12 @@ fn main() {
     )
     .add_systems(
         Update,
-        (character::villagers::idle, character::villagers::greet).in_set(YardSystems),
+        (
+            character::villagers::idle,
+            character::villagers::greet,
+            character::villagers::ink_throws_no_shadow,
+        )
+            .in_set(YardSystems),
     )
     .init_resource::<farm::signs::Editor>()
     .add_systems(

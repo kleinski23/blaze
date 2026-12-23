@@ -5,6 +5,7 @@ use std::{collections::HashMap, sync::LazyLock};
 
 use bevy::{
     gltf::{Gltf, GltfMaterialName},
+    light::NotShadowCaster,
     prelude::*,
 };
 use serde::Deserialize;
@@ -18,7 +19,7 @@ const BODY: [&str; 2] = ["body.head", "body.arms"];
 const NOTICE: f32 = 3.0;
 const GREET: f32 = 1.6;
 /// Room a villager takes up.
-pub(crate) const GIRTH: f32 = 0.28;
+pub(crate) const GIRTH: f32 = 0.28 * super::SIZE;
 
 #[derive(Deserialize)]
 struct Cast {
@@ -36,6 +37,12 @@ struct Look {
     /// Which way they look when alone, in degrees from south.
     face: f32,
     lines: Vec<String>,
+}
+
+impl Look {
+    fn wears(&self, part: &str) -> bool {
+        BODY.contains(&part) || self.parts.iter().any(|worn| worn == part)
+    }
 }
 
 static CAST: LazyLock<Cast> = LazyLock::new(|| {
@@ -73,7 +80,8 @@ pub(crate) fn spawn(
                 line: 0,
             },
             Transform::from_xyz(at.x, crate::world::relief::footing(at), at.y)
-                .with_rotation(Quat::from_rotation_y(look.face.to_radians())),
+                .with_rotation(Quat::from_rotation_y(look.face.to_radians()))
+                .with_scale(Vec3::splat(super::SIZE)),
             Visibility::Inherited,
             WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(WARDROBE))),
         ));
@@ -84,14 +92,19 @@ pub(super) fn hex(code: &str) -> Color {
     Srgba::hex(code).map_or(Color::WHITE, Color::Srgba)
 }
 
-/// Shows each villager's own parts and paints them their own colours.
+/// Leaves each villager their own parts and paints them their own colours.
+///
+/// The rest of the wardrobe is taken away, not hidden: with everyone carrying all of it there
+/// would be thousands of idle meshes to keep track of.
 // A Bevy system spells out its query filters in its signature.
 #[allow(clippy::type_complexity)]
 pub(crate) fn dress(
     mut commands: Commands,
     villagers: Query<&Villager>,
     parents: Query<&ChildOf>,
-    parts: Query<(Entity, &Name), Added<Name>>,
+    // The pieces of a part, one for each paint, hang below it and are named after it.
+    parts: Query<(Entity, &Name), (Added<Name>, Without<Mesh3d>)>,
+    names: Query<&Name>,
     paints: Query<
         (Entity, &GltfMaterialName, &MeshMaterial3d<StandardMaterial>),
         Added<GltfMaterialName>,
@@ -113,17 +126,18 @@ pub(crate) fn dress(
         let Some(look) = owner(entity) else {
             continue;
         };
-        let worn = BODY.contains(&name.as_str()) || look.parts.iter().any(|p| p == name.as_str());
-        commands.entity(entity).insert(if worn {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        });
+        if !look.wears(name) {
+            commands.entity(entity).try_despawn();
+        }
     }
     for (entity, name, material) in &paints {
         let Some(look) = owner(entity) else {
             continue;
         };
+        let part = parents.get(entity).and_then(|up| names.get(up.parent()));
+        if part.is_ok_and(|part| !look.wears(part)) {
+            continue;
+        }
         // Lashes follow the hair, darker.
         let code = if name.0 == "lash" {
             look.colors
@@ -148,7 +162,20 @@ pub(crate) fn dress(
                 })
             })
             .clone();
-        commands.entity(entity).insert(MeshMaterial3d(twin));
+        commands.entity(entity).try_insert(MeshMaterial3d(twin));
+    }
+}
+
+/// The outlines throw no shadow of their own: it would fall inside the one of what they surround,
+/// and drawing it costs as much as drawing them.
+pub(crate) fn ink_throws_no_shadow(
+    mut commands: Commands,
+    paints: Query<(Entity, &GltfMaterialName), Added<GltfMaterialName>>,
+) {
+    for (entity, name) in &paints {
+        if name.0 == "ink" {
+            commands.entity(entity).try_insert(NotShadowCaster);
+        }
     }
 }
 
@@ -265,6 +292,64 @@ mod tests {
                 assert!(materials.contains(paint), "{}: no paint {paint}", look.name);
                 assert!(Srgba::hex(code).is_ok(), "{}: bad colour {code}", look.name);
             }
+        }
+    }
+
+    #[test]
+    fn the_store_sells_only_what_the_models_hold() {
+        let store: serde_json::Value =
+            serde_json::from_str(include_str!("../../assets/farm/store/catalog.json")).unwrap();
+        let wardrobe = names(&glb("assets/farm/people/villagers.glb"), "nodes");
+        let farmer = names(&glb("assets/farm/people/player.glb"), "nodes");
+        let has = |nodes: &[String], part: &serde_json::Value| {
+            let part = part.as_str().unwrap();
+            assert!(nodes.iter().any(|node| node == part), "no part {part}");
+        };
+        for item in store["items"].as_array().unwrap() {
+            for part in item["parts"].as_array().unwrap() {
+                has(&wardrobe, part);
+            }
+        }
+        has(&wardrobe, &store["underHat"]["wears"]);
+        has(&farmer, &store["underHat"]["hides"]);
+        for slot in store["slots"].as_object().unwrap().values() {
+            for part in slot["replaces"].as_array().unwrap() {
+                has(&farmer, part);
+            }
+        }
+    }
+
+    #[test]
+    fn a_villager_keeps_only_what_they_wear_with_every_painted_piece_of_it() {
+        let mut app = App::new();
+        app.init_resource::<Assets<StandardMaterial>>()
+            .add_systems(Update, dress);
+        let who = Villager {
+            who: 0,
+            greeted: false,
+            line: 0,
+        };
+        let world = app.world_mut();
+        let body = world.spawn(who).id();
+        let mut hang = |part: &str| {
+            let part_entity = world.spawn((Name::new(part.to_owned()), ChildOf(body))).id();
+            let piece = world
+                .spawn((
+                    Name::new(format!("{part}.ink")),
+                    Mesh3d::default(),
+                    ChildOf(part_entity),
+                ))
+                .id();
+            (part_entity, piece)
+        };
+        let worn = hang(&CAST.villagers[0].parts[0]);
+        let spare = hang("hat.nobody-has-this");
+        app.update();
+        for entity in [worn.0, worn.1] {
+            assert!(app.world().get_entity(entity).is_ok());
+        }
+        for entity in [spare.0, spare.1] {
+            assert!(app.world().get_entity(entity).is_err());
         }
     }
 

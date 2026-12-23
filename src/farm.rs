@@ -212,7 +212,7 @@ pub(crate) fn ladder(height: f32) -> (Vec3, Quat) {
         * Vec3::new(
             0.065 * grip,
             0.0,
-            1.15 * BUILDING_SCALE + 0.35 - slope * height,
+            1.15 * BUILDING_SCALE + 0.35 * crate::character::SIZE - slope * height,
         );
     (
         Vec3::new(tower_at().x + out.x, height, tower_at().y + out.z),

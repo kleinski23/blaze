@@ -813,7 +813,7 @@ pub(crate) fn collect(
     let Ok(farmer) = farmer.single() else {
         return;
     };
-    let chest = farmer.translation + Vec3::Y * 0.9;
+    let chest = farmer.translation + Vec3::Y * 0.9 * crate::character::SIZE;
     for (entity, mut transform, mut loot) in &mut loot {
         loot.age += time.delta_secs();
         let t = loot.age / FLIGHT;

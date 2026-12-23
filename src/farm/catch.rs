@@ -115,7 +115,7 @@ pub(crate) fn hold_up(
     let age = now - catch.at;
     let leap = (age / LEAP).clamp(0.0, 1.0);
     let from = farmer.translation + farmer.rotation * Vec3::Z * catch.reach;
-    let to = farmer.translation + Vec3::Y * 2.2;
+    let to = farmer.translation + Vec3::Y * 2.2 * crate::character::SIZE;
     let at = from.lerp(to, leap) + Vec3::Y * (leap * (1.0 - leap) * 2.4 + (age * 3.0).sin() * 0.04);
     // Gold flies as it reaches the hand: more the rarer it is, and again for a best.
     if leap >= 1.0 && *cheered != Some(catch.at) {

@@ -6,9 +6,9 @@ use super::{Burst, Farm, Tool};
 use crate::{character::Player, world::YardCamera};
 
 /// Metres from the farmer's feet to the clear air above their hat where words float.
-const OVERHEAD: f32 = 2.45;
+const OVERHEAD: f32 = 2.45 * crate::character::SIZE;
 /// The same, over a fish held up.
-const OVER_CATCH: f32 = 2.8;
+const OVER_CATCH: f32 = 2.8 * crate::character::SIZE;
 
 pub(crate) fn announce(farm: Res<Farm>, burst: Res<Burst>) {
     let text = if let Some(coins) = burst.sale {
