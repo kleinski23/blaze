@@ -4,7 +4,7 @@ The store sells clothes for the farmer, for looks only. Players spend **Embers**
 
 ## State
 
-- Done: the panel (Capsules, Shop, Wardrobe, Top up), 41 items, seventeen of them a winter and Christmas set, balances, saving, odds and guarantees, and dressing the farmer.
+- Done: the panel (Capsules, Shop, Wardrobe, Top up), 49 items, seventeen of them a winter and Christmas set and ten worn on the back, balances, saving, odds and guarantees, and dressing the farmer.
 - Checked on 22 December 2026: all the Rust tests, the rules in `desktop/store.test.cjs`, and the browser build, where each of the first 24 items was worn in the farm and a capsule bought and opened. Walking, running, sitting, undressing and reloading were tried in bought clothes. On 23 December the winter coats and jackets were rendered standing, walking and running, and most of them worn in the farm.
 - **Not checked:** how the sounds sound, and the store on a real phone.
 - **Not built:** real payments. See below.
@@ -58,6 +58,8 @@ blender -b --factory-startup --python-exit-code 1 -P scripts/render-store.py -- 
 blender -b --factory-startup --python-exit-code 1 -P scripts/render-store.py -- --dyes new-item-id
 ```
 
+- **Backs:** the `back` slot holds packs, wings and the guitar, and puts the farmer's satchel away. A new wing starts from `Wing` in `model-people.py`: its tips follow the arms a little, so it stirs as the farmer walks. Leave the ink off a wide, thin sheet (`membrane`), or it shows through the panes.
+- An item can move to another slot: whoever wears it keeps it on.
 - Never reuse or rename an item's `id`: saves hold it.
 - **See the panel without building the game:** `python scripts/serve-page.py`, then remove `hidden` from `#farm-ui` in the browser's tools.
 

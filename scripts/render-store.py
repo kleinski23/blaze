@@ -22,8 +22,9 @@ STORE = HERE.parent / "assets/farm/store"
 SIZE = 360
 # Middle, height of the picture in metres, and the angle the farmer is seen from.
 FRAMES = {"hat": (1.62, 1.12, 24), "face": (1.50, 0.86, 12), "shoes": (0.22, 0.62, 30),
-          "extra": (1.25, 1.10, 24), "outfit": (0.98, 2.16, 24)}
-FRAME_BY_ITEM = {"campfire-guitar": (0.98, 1.9, 205)}
+          "extra": (1.25, 1.10, 24), "back": (1.30, 1.16, 205), "outfit": (0.98, 2.16, 24)}
+FRAME_BY_ITEM = {"campfire-guitar": (0.98, 1.9, 205), "parol-gift-pack": (1.25, 1.10, 24),
+                 **dict.fromkeys(("dewdrop-wings", "monarch-wings", "dove-wings"), (1.38, 1.44, 183)), "emberwing": (1.36, 1.66, 183)}
 
 source = (HERE / "model-people.py").read_text(encoding="utf-8")
 body, call, _ = source.rpartition("\nmain()")

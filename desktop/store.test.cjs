@@ -105,6 +105,19 @@ test('one item a slot; a covering hat changes the hair', async () => {
   assert.throws(() => wear(state, catalog, 'mesa-hat'), Refusal);
 });
 
+test('a back item goes with an extra, puts the satchel away, and stays on after moving slot', async () => {
+  const { newState, readState, wear, look } = await load();
+  let state = { ...newState(), owned: ['campfire-guitar', 'cinder-scarf', 'emberwing'], worn: { extra: 'campfire-guitar' } };
+  // The guitar was an extra until there was a slot for backs.
+  state = readState(state, catalog);
+  assert.deepEqual(state.worn, { back: 'campfire-guitar' });
+  state = wear(wear(state, catalog, 'cinder-scarf'), catalog, 'emberwing');
+  assert.deepEqual(state.worn, { back: 'emberwing', extra: 'cinder-scarf' });
+  const made = look(state, catalog);
+  assert.deepEqual(made.hide, ['extra.satchel']);
+  assert.deepEqual(Object.keys(made.wear).sort(), ['back.ember', 'extra.scarf']);
+});
+
 test('damaged saves are refused and good ones survive', async () => {
   const { newState, readState } = await load();
   for (const bad of [null, [], {}, { version: 2 }, { ...newState(), embers: -1 }, { ...newState(), embers: 1.5 },

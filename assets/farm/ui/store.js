@@ -3,7 +3,7 @@
 import { capsuleMachine } from './capsule-machine.js?v=2';
 import { restFarm, wakeFarm } from './farm-rest.js';
 import { dyedPictures } from './store-dyes.js';
-import { RARITIES, Refusal, buy, byId, chance, colorsOf, dye, look, newState, pull, pullPrice, readState, topUp, wear } from './store-rules.js?v=2';
+import { RARITIES, Refusal, buy, byId, chance, colorsOf, dye, look, newState, pull, pullPrice, readState, topUp, wear } from './store-rules.js?v=3';
 
 const ART = 'assets/farm/store/';
 const TABS = [['capsules', 'Capsules'], ['shop', 'Shop'], ['wardrobe', 'Wardrobe'], ['topup', 'Top up']];
