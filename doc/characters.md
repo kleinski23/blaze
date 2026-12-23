@@ -18,7 +18,7 @@ One body and one rig, dressed from a wardrobe of swappable parts: a cel-shaded c
 - Checked: the exported files were loaded back into Blender, dressed from `cast.json`, and rendered in idle, walk, run, water, till, chop, fish, swim, crawl, music and joint poses with their tools. Every clip, bone, tool and part name the asset tests ask for is there.
 - Checked in the game (browser build, WebGL 2, 22 December 2026): the farmer standing and walking, Marisol and Sol up close with their speech, and others from further off. No errors from the game about them. On 23 December, at the new size: sitting on the garden and swing benches, climbing the water tower and coming down, and the hoe, watering can, seeds and trowel, axe, hand weeding and basket, sitting in a boat, and casting the rod from it. The farmer is lifted slightly on the ladder (`RUNG_LIFT` in `src/farm/scenery.rs`), because the rungs did not shrink. `cargo test`: 432 passed in the game and 6 in the library, 1 ignored.
 - **Not checked:** the other villagers up close in the game, the farmer's swim and crawl clips there, sitting on the camp and park benches, and the native game past its start screen. On the PC used (integrated AMD graphics, 512 MB) it runs out of graphics memory entering the farm, with the old characters too.
-- **Speed:** the earlier figures here (1.7 frames a second against 1.0 to 1.2) are withdrawn: they were read in a browser pane that was probably hidden, which holds a page to about one frame a second. Measured again on 23 December with nothing limiting the frame rate, hiding every character at the start point changed the frame time by about 5%, which is within the noise. The scenery is what is slow; see [the measurement](farm-performance.md#integrated-graphics-2026-12-23).
+- **Speed:** each person is joined into one mesh for each paint finish, which took the draws at the start point from 2,918 to 1,646. No gain in frame time is shown yet: the PC was too busy to measure it. See [the measurement](farm-performance.md#integrated-graphics-2026-12-23).
 - **In the game the outline and painted shading show, the two-step cel light does not.** Characters use Bevy's smooth standard material; `grain.wesl` has a `toon` step, but `grain.rs` skips skinned meshes. The pictures on the sheet light the models in two steps.
 
 ## Files
@@ -33,6 +33,7 @@ One body and one rig, dressed from a wardrobe of swappable parts: a cel-shaded c
 | `assets/farm/people/villagers.glb` | Every part some villager wears, `idle` and `walk` only, no tools. `--villagers` rebuilds only this |
 | `assets/farm/store/wardrobe.glb` | Every part the store sells: see [store.md](store.md). `--store` rebuilds only this |
 | `src/character/villagers.rs` | Spawn, dress (parts nobody wears are removed, not hidden), tint, idle, turn and speak; asset tests |
+| `src/character/join.rs` | Joins what each person wears into one mesh for each finish: villagers once, when dressed; the farmer again after each change of clothes. A new kind of paint finish costs everyone who wears it a draw, a new colour does not |
 | `src/character/animate.rs` | `rig()` picks the farmer model; skips villager rigs |
 
 ## Run

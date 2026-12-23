@@ -16,7 +16,7 @@ use bevy::{
 pub(crate) struct Weld;
 
 /// A part's mesh where it stands in its model, with its paint baked into its vertices.
-fn painted(mesh: &Mesh, at: Transform, paint: LinearRgba) -> Option<Mesh> {
+pub(crate) fn painted(mesh: &Mesh, at: Transform, paint: LinearRgba) -> Option<Mesh> {
     // Mirrored parts would turn inside out.
     if at.scale.x * at.scale.y * at.scale.z < 0.0 {
         return None;
@@ -37,7 +37,7 @@ fn painted(mesh: &Mesh, at: Transform, paint: LinearRgba) -> Option<Mesh> {
 }
 
 /// What two parts must share to become one: every look but the colour, and the same vertex data.
-fn kind(material: &StandardMaterial, mesh: &Mesh) -> Option<String> {
+pub(crate) fn kind(material: &StandardMaterial, mesh: &Mesh) -> Option<String> {
     let layout: Vec<_> = mesh
         .try_attributes()
         .ok()?

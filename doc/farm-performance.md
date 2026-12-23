@@ -64,6 +64,17 @@ AMD Radeon graphics (Ryzen 5 5625U, 512 MB dedicated), headless Edge, WebGL 2, 1
 - A profile of the new build spends most of what is left in WebGL calls, above all draw submission; game systems are small. Fewer draws is the next lever: characters are nearly half of them.
 - Benchmark with the game's canvas focused. Without focus the game paces its frames differently.
 
+**Joining each person's pieces**, the same day (`join.rs`). A person was 35 to 57 pieces, one for each paint of each part, and each is a draw, again in every shadow map. Now they are one mesh for each finish: clothes, shiny, hair, blush and outline.
+
+| View | Draws before | After | Median frame before | After |
+|---|---:|---:|---:|---:|
+| Overview | 2,918 | 1,646 | 399 ms (341-505) | 476 ms (430-523) |
+| Close | 1,220 | 798 | 244 ms (242-253) | 242 ms (225-263) |
+
+- **No gain in frame time is shown.** The PC was busy with other programs (one reading was 93% processor load), and the old build took 399 ms here against 245-250 ms earlier that day. One page load for each build, five samples of 3 s. Measure again on a quiet PC before relying on either number.
+- Old and new pictures matched by eye with all 27 villagers lined up in front of the camera, by day and at night, and with the farmer changing into store clothes and back.
+- A joined skinned mesh needs `generate_skinned_mesh_bounds` and `DynamicSkinnedMeshBounds`. Without them villagers vanished from view, while their shadows stayed. The ordinary view did not show it; the line-up did.
+
 ### Earlier exploratory samples
 
 The release browser build on an RTX 3060 Ti at 1280 × 720 averaged 19.4 ms per frame in the farm overview and 14.9 ms in close view. The overview submitted about 1,456 draws and 14 million triangles, including 3.9 million shadow triangles. These are short exploratory samples. Suppressing WebGL draws left about 18.9 ms per frame, so the next trace should identify time in gameplay systems, visibility, render preparation and browser scheduling before attributing cost to individual systems.

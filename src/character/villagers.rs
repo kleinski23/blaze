@@ -4,7 +4,8 @@
 use std::{collections::HashMap, sync::LazyLock};
 
 use bevy::{
-    gltf::{Gltf, GltfMaterialName},
+    asset::RenderAssetUsages,
+    gltf::{Gltf, GltfLoaderSettings, GltfMaterialName},
     light::NotShadowCaster,
     prelude::*,
 };
@@ -62,6 +63,11 @@ pub(crate) struct Villager {
     line: usize,
 }
 
+/// The wardrobe's meshes stay off the GPU. Nobody is drawn from them, only from what `join.rs` makes.
+fn off_the_gpu(settings: &mut GltfLoaderSettings) {
+    settings.load_meshes = RenderAssetUsages::MAIN_WORLD;
+}
+
 pub(crate) fn spawn(
     mut commands: Commands,
     farm: Option<Res<crate::farm::Farm>>,
@@ -83,7 +89,12 @@ pub(crate) fn spawn(
                 .with_rotation(Quat::from_rotation_y(look.face.to_radians()))
                 .with_scale(Vec3::splat(super::SIZE)),
             Visibility::Inherited,
-            WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(WARDROBE))),
+            WorldAssetRoot(
+                assets
+                    .load_builder()
+                    .with_settings(off_the_gpu)
+                    .load(GltfAssetLabel::Scene(0).from_asset(WARDROBE)),
+            ),
         ));
     }
 }
@@ -195,7 +206,12 @@ pub(crate) fn idle(
         return;
     }
     if clip.is_none() {
-        let file = file.get_or_insert_with(|| assets.load(WARDROBE));
+        let file = file.get_or_insert_with(|| {
+            assets
+                .load_builder()
+                .with_settings(off_the_gpu)
+                .load(WARDROBE)
+        });
         let Some(idle) = files
             .get(&*file)
             .and_then(|gltf| gltf.named_animations.get("idle"))

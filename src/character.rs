@@ -3,6 +3,7 @@ use bevy::prelude::*;
 mod animate;
 mod attack;
 mod equipment;
+pub(crate) mod join;
 mod locomotion;
 pub(crate) mod look;
 mod outfit;
