@@ -336,7 +336,7 @@ pub(crate) fn hour(
     mut ambient: ResMut<GlobalAmbientLight>,
     mut vignette: ResMut<crate::grade::Vignette>,
     mut sky: ResMut<ClearColor>,
-    mut glows: Query<(&mut PointLight, &Glow, &mut Transform), Without<Sun>>,
+    mut glows: Query<(&mut PointLight, &Glow, &mut Transform, &mut Visibility), Without<Sun>>,
     mut hazes: Query<
         (&Transform, &mut DistanceFog),
         (With<super::YardCamera>, Without<Sun>, Without<Glow>),
@@ -453,7 +453,12 @@ pub(crate) fn hour(
     let calm = crate::farm::calm();
     let unrest = if calm { 0.2 } else { 1.0 };
     let burn = 1.0 + (fire::flicker(now, 0.0) - 1.0) * unrest;
-    for (mut light, glow, mut transform) in &mut glows {
+    let faint = if crate::quality::low() && !dark {
+        low_faint(late)
+    } else {
+        1.0
+    };
+    for (mut light, glow, mut transform, mut shown) in &mut glows {
         // Faint beside the sun, then the main thing you see by.
         if glow.fire {
             let shaded = if crate::quality::low() {
@@ -472,7 +477,15 @@ pub(crate) fn hour(
             light.shadow_maps_enabled = glow.shadows && shaded > 0.0;
             transform.translation = heart() + fire::lean(now) * unrest;
         } else {
-            light.intensity = glow.lumens * (0.15 + 0.85 * late);
+            light.intensity = glow.lumens * (0.15 * faint + 0.85 * late);
+            if crate::quality::low() {
+                // Even a dark lamp is weighed for every pixel in its reach. Hidden ones are not.
+                shown.set_if_neq(if light.intensity > 0.0 {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                });
+            }
         }
     }
     let Some(embers) = embers else {
@@ -527,6 +540,12 @@ const FIRE_PLAIN: f32 = 90_000.0;
 /// over 400 draws a frame, so the plain light carries it all. It is handed over as dusk begins.
 fn shaded_share(late: f32) -> f32 {
     (late / 0.15).clamp(0.0, 1.0)
+}
+
+/// How much of their daytime glow Low leaves the lamps. The sun drowns it at noon, so there they
+/// are put out, and it comes back as dusk begins.
+fn low_faint(late: f32) -> f32 {
+    (late / 0.1).clamp(0.0, 1.0)
 }
 
 /// The open fire and the grill, from the middle of the long pit.
@@ -701,13 +720,9 @@ pub(crate) fn street_lamps(
     for lamp in &lamps {
         lamp_post(
             &mut |piece| {
-                assets.post.spawn(
-                    &mut commands,
-                    &mut meshes,
-                    &mut materials,
-                    Some(lamp),
-                    piece,
-                );
+                assets
+                    .post
+                    .fix(&mut commands, &mut meshes, &mut materials, lamp, piece);
             },
             Vec2::ZERO,
             [iron, bark, brass, stone],
@@ -1119,6 +1134,16 @@ mod tests {
         app.update();
         assert_eq!(mesh_parts(app.world(), second), parts);
         assert_eq!(app.world().resource::<Assets<Mesh>>().len(), 1);
+    }
+
+    #[test]
+    fn low_puts_the_lamps_out_only_while_the_sun_drowns_them() {
+        assert_eq!(low_faint(0.0), 0.0);
+        assert!(low_faint(0.05) > 0.0);
+        // From dusk on they glow as in Full.
+        for late in [0.1, 0.5, 1.0] {
+            assert_eq!(low_faint(late), 1.0);
+        }
     }
 
     #[test]

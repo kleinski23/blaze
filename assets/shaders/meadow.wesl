@@ -1,6 +1,12 @@
 import package::shaders::cloud::cloud_mask;
 // The grassfield's vertex stage: blades stir in a travelling breeze and lean away from the
 // farmer.
+@if(LOW_GRAPHICS) import package::shaders::plain::plain_lighting;
+@if(LOW_GRAPHICS) import bevy_pbr::render::{
+    forward_io::FragmentOutput,
+    pbr_fragment::pbr_input_from_standard_material,
+    pbr_functions::main_pass_post_lighting_processing,
+};
 import bevy_pbr::render::{
     forward_io::{Vertex, VertexOutput},
     mesh_functions::get_world_from_local,
@@ -49,5 +55,15 @@ fn vertex(in: Vertex) -> VertexOutput {
     // Stored as square roots, which keeps the dark greens smooth in one byte.
     let blade = in.color.rgb * in.color.rgb * sheen * cooled * (1.0 - 0.12 * stir.w);
     out.color = vec4<f32>(mix(blade, vec3<f32>(0.74, 0.80, 0.86), frost), in.color.a);
+    return out;
+}
+
+// Low graphics only. Full lights the blades with the standard material's own shader.
+@if(LOW_GRAPHICS)
+@fragment
+fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    let pbr_input = pbr_input_from_standard_material(in, is_front);
+    var out: FragmentOutput;
+    out.color = main_pass_post_lighting_processing(pbr_input, plain_lighting(pbr_input));
     return out;
 }

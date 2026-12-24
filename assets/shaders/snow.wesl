@@ -1,6 +1,7 @@
 // The lying snow: the sheet rises from the ground as the fall deepens, and sinks and shades
 // where it has been trodden. The mesh is built in world space, so its entity keeps an
 // identity transform.
+@if(LOW_GRAPHICS) import package::shaders::plain::plain_lighting;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_fragment::pbr_input_from_standard_material,
@@ -69,7 +70,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.base_color.a,
     );
     var out: FragmentOutput;
+    @if(!LOW_GRAPHICS)
     out.color = apply_pbr_lighting(pbr_input);
+    @if(LOW_GRAPHICS)
+    out.color = plain_lighting(pbr_input);
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
     return out;
 }

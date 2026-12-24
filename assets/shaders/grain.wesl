@@ -1,4 +1,5 @@
 import package::shaders::cloud::cloud_mask;
+@if(LOW_GRAPHICS) import package::shaders::plain::{flat_noise, plain_lighting};
 // A hand-painted surface grain laid over the standard material, fixed in world space so it
 // stays the same size on every prop and never crawls with the camera.
 import bevy_pbr::render::{
@@ -53,6 +54,24 @@ fn noise(p: vec3<f32>) -> f32 {
     return mix(low, high, s.z);
 }
 
+// Broad washes, brush dabs, then fine tooth. The finest stays a few pixels wide. Last are
+// sparse flecks of darker pigment, like grit caught in the paint.
+@if(!LOW_GRAPHICS)
+fn paint_grain(p: vec3<f32>) -> vec4<f32> {
+    let wash = noise(p * 1.7) - 0.5;
+    let dab = noise(p * 8.0 + vec3<f32>(noise(p * 3.0) * 2.0)) - 0.5;
+    let tooth = noise(p * 30.0) - 0.5;
+    let fleck = smoothstep(0.78, 0.92, noise(p * 19.0 + vec3<f32>(7.3)));
+    return vec4<f32>(wash, dab, tooth, fleck);
+}
+
+// Low keeps the washes and dabs, from a flat noise slid sideways with height.
+@if(LOW_GRAPHICS)
+fn paint_grain(p: vec3<f32>) -> vec4<f32> {
+    let lie = p.xz + p.y * vec2<f32>(0.79, 0.61);
+    return vec4<f32>(flat_noise(lie * 1.7) - 0.5, flat_noise(lie * 8.0) - 0.5, 0.0, 0.0);
+}
+
 // Interleaved gradient noise: a steady, even dither for fading a surface out pixel by pixel.
 fn dither(pixel: vec2<f32>) -> f32 {
     return fract(52.9829189 * fract(dot(pixel, vec2<f32>(0.06711056, 0.00583715))));
@@ -104,13 +123,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     if dither(in.position.xy) < veil {
         discard;
     }
-    // Broad washes, brush dabs, then fine tooth. The finest stays a few pixels wide.
-    let wash = noise(p * 1.7) - 0.5;
-    let dab = noise(p * 8.0 + vec3<f32>(noise(p * 3.0) * 2.0)) - 0.5;
-    let tooth = noise(p * 30.0) - 0.5;
-    // Sparse flecks of darker pigment, like grit caught in the paint.
-    let fleck = smoothstep(0.78, 0.92, noise(p * 19.0 + vec3<f32>(7.3)));
-    let shade = 1.0 + wash * 0.24 + dab * 0.18 + tooth * 0.12 - fleck * 0.06;
+    let grit = paint_grain(p);
+    let dab = grit.y;
+    let tooth = grit.z;
+    let shade = 1.0 + grit.x * 0.24 + dab * 0.18 + tooth * 0.12 - grit.w * 0.06;
     // Darker grain leans warm, like pigment settling into paper.
     let tint = mix(vec3<f32>(1.04, 0.99, 0.94), vec3<f32>(1.0), clamp(shade, 0.0, 1.0));
     pbr_input.material.base_color = vec4<f32>(
@@ -150,7 +166,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             mix(pbr_input.material.perceptual_roughness, 0.85, cover);
     }
     var out: FragmentOutput;
+    @if(!LOW_GRAPHICS)
     out.color = apply_pbr_lighting(pbr_input);
+    @if(LOW_GRAPHICS)
+    out.color = plain_lighting(pbr_input);
     out.color = vec4<f32>(toon(out.color.rgb, pbr_input.material.base_color.rgb), out.color.a);
     // A cheap sky wash, without a reflection pass or another texture lookup.
     let fresnel = pow(1.0 - clamp(abs(dot(normalize(toward), pbr_input.world_normal)), 0.0, 1.0), 5.0);

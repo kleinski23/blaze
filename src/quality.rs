@@ -3,11 +3,24 @@
 
 use std::sync::OnceLock;
 
+use bevy::render::render_resource::RenderPipelineDescriptor;
+
 /// Whether this run draws the lighter farm: `data-graphics="low"` on the page, or
 /// `ORCHARD_GRAPHICS=low` for a native run.
 pub(crate) fn low() -> bool {
     static LOW: OnceLock<bool> = OnceLock::new();
     *LOW.get_or_init(chosen)
+}
+
+/// Has a material's shaders built with their cheaper parts in Low. Full's are untouched.
+pub(crate) fn lighten(descriptor: &mut RenderPipelineDescriptor) {
+    if !low() {
+        return;
+    }
+    descriptor.vertex.shader_defs.push("LOW_GRAPHICS".into());
+    if let Some(fragment) = &mut descriptor.fragment {
+        fragment.shader_defs.push("LOW_GRAPHICS".into());
+    }
 }
 
 #[cfg(target_arch = "wasm32")]

@@ -73,6 +73,14 @@ impl MaterialExtension for Breeze {
         "shaders/meadow.wesl".into()
     }
 
+    fn fragment_shader() -> ShaderRef {
+        if crate::quality::low() {
+            "shaders/meadow.wesl".into()
+        } else {
+            ShaderRef::Default
+        }
+    }
+
     // The blades move in the vertex shader, which a prepass or shadow pass would not follow.
     fn enable_prepass() -> bool {
         false
@@ -90,6 +98,7 @@ impl MaterialExtension for Breeze {
     ) -> Result<(), SpecializedMeshPipelineError> {
         // A leaf is seen from either side, lit like the ground under it.
         descriptor.primitive.cull_mode = None;
+        crate::quality::lighten(descriptor);
         Ok(())
     }
 }

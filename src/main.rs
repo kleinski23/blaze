@@ -16,6 +16,7 @@ mod resolution;
 mod shade;
 mod shafts;
 mod startup;
+mod still;
 mod visual;
 mod weather;
 mod weld;
@@ -351,6 +352,11 @@ fn main() {
             .run_if(resource_exists::<custom_world::Custom>),
     );
     app.add_observer(weld::weld);
+    if quality::low() {
+        app.init_resource::<still::Stills>()
+            .add_observer(still::learn)
+            .add_systems(PostUpdate, still::join.before(grain::paint));
+    }
     app.add_systems(
         PostUpdate,
         visual::heighten.before(bevy::transform::TransformSystems::Propagate),

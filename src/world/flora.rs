@@ -172,15 +172,15 @@ fn plant(
     size: f32,
     turn: f32,
 ) {
-    let model = visual::scene(
-        commands,
-        assets,
-        format!("farm/flora/{name}.glb#Scene0"),
-        Transform::from_xyz(at.x, relief::lift(at.x, at.y), at.y)
-            .with_rotation(Quat::from_rotation_y(turn))
-            .with_scale(Vec3::splat(size)),
-        None,
-    );
+    let path = format!("farm/flora/{name}.glb#Scene0");
+    let place = Transform::from_xyz(at.x, relief::lift(at.x, at.y), at.y)
+        .with_rotation(Quat::from_rotation_y(turn))
+        .with_scale(Vec3::splat(size));
+    if crate::quality::low() {
+        commands.spawn((crate::still::Still::model(path).growing(at), place));
+        return;
+    }
+    let model = visual::scene(commands, assets, path, place, None);
     commands.entity(model).insert(Greenery(at));
     // Stones stay put; everything that grows gives way.
     if !matches!(name, "boulder" | "flat-rock" | "pebbles") {

@@ -4,6 +4,8 @@ use bevy::{
     prelude::*,
 };
 
+use crate::still::{Place, Still};
+
 #[derive(Clone, Copy)]
 pub(crate) enum Shape {
     Round,
@@ -131,6 +133,22 @@ pub(crate) fn scene(
     model.id()
 }
 
+/// A model that stays where it is put and is never looked for again. In low graphics it is joined
+/// with its neighbours.
+pub(crate) fn fixture(
+    commands: &mut Commands,
+    assets: &AssetServer,
+    path: String,
+    transform: Transform,
+) {
+    // Trees are grown, not loaded, and shed leaves and fruit.
+    if crate::quality::low() && !path.ends_with("-tree.glb#Scene0") {
+        commands.spawn((Still::model(path), transform));
+    } else {
+        scene(commands, assets, path, transform, None);
+    }
+}
+
 fn rounded_box() -> Mesh {
     let mut mesh = Sphere::new(0.5).mesh().uv(16, 12);
     let Some(VertexAttributeValues::Float32x3(positions)) =
@@ -243,6 +261,12 @@ impl<'a> Visuals<'a> {
         self.materials.add(material)
     }
 
+    /// Adds a piece that never moves apart from `parent`, nor is looked for by itself.
+    pub(crate) fn fix(&mut self, commands: &mut Commands, parent: Entity, piece: Piece) {
+        self.assets
+            .fix(commands, self.meshes, self.materials, parent, piece);
+    }
+
     pub(crate) fn spawn(
         &mut self,
         commands: &mut Commands,
@@ -255,6 +279,23 @@ impl<'a> Visuals<'a> {
 }
 
 impl VisualAssets {
+    /// Adds a piece that never moves apart from `parent`, nor is looked for by itself.
+    pub(crate) fn fix(
+        &mut self,
+        commands: &mut Commands,
+        meshes: &mut Assets<Mesh>,
+        materials: &mut Assets<StandardMaterial>,
+        parent: Entity,
+        piece: Piece,
+    ) {
+        if crate::quality::low() {
+            let (mesh, material, at) = self.make(meshes, materials, piece);
+            commands.spawn((Still::piece(mesh, material).on(Place::On(parent)), at));
+        } else {
+            self.spawn(commands, meshes, materials, Some(parent), piece);
+        }
+    }
+
     pub(crate) fn spawn(
         &mut self,
         commands: &mut Commands,
@@ -263,6 +304,24 @@ impl VisualAssets {
         parent: Option<Entity>,
         piece: Piece,
     ) -> Entity {
+        let (mesh, material, at) = self.make(meshes, materials, piece);
+        // A piece of its own is never moved. In low graphics it is joined with its neighbours.
+        if parent.is_none() && crate::quality::low() {
+            return commands.spawn((Still::piece(mesh, material), at)).id();
+        }
+        let mut entity = commands.spawn((Mesh3d(mesh), MeshMaterial3d(material), at));
+        if let Some(parent) = parent {
+            entity.insert(ChildOf(parent));
+        }
+        entity.id()
+    }
+
+    fn make(
+        &mut self,
+        meshes: &mut Assets<Mesh>,
+        materials: &mut Assets<StandardMaterial>,
+        piece: Piece,
+    ) -> (Handle<Mesh>, Handle<StandardMaterial>, Transform) {
         let mesh = self.shapes[piece.shape as usize]
             .get_or_insert_with(|| {
                 let mesh = match piece.shape {
@@ -309,17 +368,10 @@ impl VisualAssets {
             self.palette.push((piece.color, material.clone()));
             material
         };
-        let mut entity = commands.spawn((
-            Mesh3d(mesh),
-            MeshMaterial3d(material),
-            Transform::from_translation(piece.center.into())
-                .with_rotation(Quat::from_rotation_y(piece.yaw) * Quat::from_rotation_z(piece.roll))
-                .with_scale(piece.size.into()),
-        ));
-        if let Some(parent) = parent {
-            entity.insert(ChildOf(parent));
-        }
-        entity.id()
+        let at = Transform::from_translation(piece.center.into())
+            .with_rotation(Quat::from_rotation_y(piece.yaw) * Quat::from_rotation_z(piece.roll))
+            .with_scale(piece.size.into());
+        (mesh, material, at)
     }
 }
 

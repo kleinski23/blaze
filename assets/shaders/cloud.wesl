@@ -1,4 +1,5 @@
-import package::shaders::ripple::noise;
+@if(!LOW_GRAPHICS) import package::shaders::ripple::noise;
+@if(LOW_GRAPHICS) import package::shaders::plain::flat_noise as noise;
 
 // Both the meadow and the ground sample the same moving patch of sky.
 fn cloud_mask(ground: vec2<f32>, time: f32) -> f32 {

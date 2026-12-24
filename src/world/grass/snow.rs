@@ -78,10 +78,11 @@ impl MaterialExtension for Drift {
 
     fn specialize(
         _: &MaterialExtensionPipeline,
-        _: &mut RenderPipelineDescriptor,
+        descriptor: &mut RenderPipelineDescriptor,
         _: &MeshVertexBufferLayoutRef,
         _: MaterialExtensionKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
+        crate::quality::lighten(descriptor);
         Ok(())
     }
 }

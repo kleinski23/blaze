@@ -3,6 +3,7 @@
 
 use bevy::prelude::*;
 
+use crate::still::{Place, Still};
 use crate::visual::{self, Piece, Shape::Bevel, Visuals};
 
 /// The mesa: middle, radius of its top, height, and the way its ramp faces.
@@ -305,14 +306,13 @@ pub(super) fn bridge(commands: &mut Commands, art: &mut Visuals) {
 /// The boulders about the hills and the ravine, half bedded in the ground.
 pub(super) fn boulders(commands: &mut Commands, assets: &AssetServer) {
     for (i, (x, z, size)) in BOULDERS.into_iter().enumerate() {
-        visual::scene(
+        visual::fixture(
             commands,
             assets,
-            "farm/flora/boulder.glb#Scene0",
+            "farm/flora/boulder.glb#Scene0".into(),
             Transform::from_xyz(x, lift(x, z) - 0.06 * size, z)
                 .with_rotation(Quat::from_rotation_y(i as f32 * 2.4))
                 .with_scale(Vec3::splat(size)),
-            None,
         );
     }
 }
@@ -394,15 +394,16 @@ pub(super) fn plant_islands(commands: &mut Commands, assets: &AssetServer) {
             let out = ((i as f32 + 0.5) / count as f32).sqrt() * 0.66;
             let offset = Vec2::from_angle(index as f32 * 1.9 + i as f32 * 2.399_963) * out;
             let at = Vec2::new(x, z) + offset * radius;
-            let grown = visual::scene(
-                commands,
-                assets,
-                format!("{model}#Scene0"),
+            let path = format!("{model}#Scene0");
+            let place =
                 Transform::from_xyz(at.x, island_height(offset.length(), crown) - 0.05, at.y)
                     .with_rotation(Quat::from_rotation_y((index + i) as f32 * 2.4))
-                    .with_scale(Vec3::splat(size)),
-                None,
-            );
+                    .with_scale(Vec3::splat(size));
+            if crate::quality::low() && !model.ends_with("-tree.glb") {
+                commands.spawn((Still::model(path).on(Place::Island), place));
+                continue;
+            }
+            let grown = visual::scene(commands, assets, path, place, None);
             // Out of the way of the dive, with the rest of the land.
             commands.entity(grown).insert(super::Land);
         }

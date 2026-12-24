@@ -1910,6 +1910,9 @@ pub(super) fn model(
         commands
             .entity(arm)
             .insert((Arm(direction), arm_shown(arms, direction)));
+        if crate::quality::low() {
+            commands.entity(arm).insert(crate::weld::Weld);
+        }
     }
     root
 }
