@@ -21,16 +21,19 @@ pub fn serve(listener: TcpListener, root: PathBuf) {
     }
 }
 
-/// The file a request names, or nothing if it points outside the game's folder.
+/// The file a request names, or nothing if it points outside the game's folder. A folder,
+/// asked for with its closing slash, means the page inside it.
 pub fn resolve(root: &Path, target: &str) -> Option<PathBuf> {
     let path = decode(target.split(['?', '#']).next()?)?;
-    let path = if path == "/" { "/index.html" } else { &path };
     let mut file = root.to_path_buf();
     for part in path.split('/').filter(|part| !part.is_empty()) {
         if part.starts_with('.') || part.contains(['\\', ':', '\0']) {
             return None;
         }
         file.push(part);
+    }
+    if path.ends_with('/') {
+        file.push("index.html");
     }
     Some(file)
 }
@@ -211,6 +214,11 @@ mod tests {
         assert_eq!(
             resolve(root, "/assets/a%20b.glb"),
             Some(root.join("assets").join("a b.glb"))
+        );
+        // The Town editor is opened by its folder.
+        assert_eq!(
+            resolve(root, "/workspace/?embed"),
+            Some(root.join("workspace").join("index.html"))
         );
         for escape in [
             "/../x",
