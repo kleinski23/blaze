@@ -7,7 +7,6 @@ capture (see mixamo.py), and the tools are fitted to the captured hands.
 from math import cos, pi, radians, sin, tau
 from pathlib import Path
 
-import subprocess
 import sys
 
 import bpy
@@ -16,6 +15,7 @@ from mathutils import Matrix, Vector, bvhtree, kdtree
 
 sys.path.append(str(Path(__file__).parent))
 import leisure
+from align_climb import align_climb
 from clean_texture import clean
 from mixamo import retarget
 
@@ -810,7 +810,13 @@ for obj in list(bpy.context.scene.objects):
     if obj.parent is None and obj is not scaled:
         obj.parent = scaled
 
-bpy.ops.export_scene.gltf(filepath=str(assets / "supplier-rig.glb"), export_format="GLB",
-                          export_extras=True, export_yup=True, export_animations=True,
-                          export_animation_mode="ACTIONS")
-subprocess.run(["node", str(root / "scripts/align-climb.cjs")], check=True)
+# The game keeps its old model until the new one is exported, corrected and checked.
+baked = assets / "supplier-rig.new.glb"
+try:
+    bpy.ops.export_scene.gltf(filepath=str(baked), export_format="GLB",
+                              export_extras=True, export_yup=True, export_animations=True,
+                              export_animation_mode="ACTIONS")
+    align_climb(baked)
+    baked.replace(assets / "supplier-rig.glb")
+finally:
+    baked.unlink(missing_ok=True)
