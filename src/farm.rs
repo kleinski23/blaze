@@ -226,8 +226,9 @@ pub(crate) fn by_ladder(at: Vec3) -> bool {
     horizontal(at).distance(horizontal(ladder(0.0).0)) < 0.9
 }
 
+/// Reaches a little past the ring a click on the greenhouse walks to.
 fn near_greenhouse(sites: &Sites, position: Vec2) -> bool {
-    position.distance(sites.at(Site::Greenhouse)) < 2.9
+    position.distance(sites.at(Site::Greenhouse)) < 3.2
 }
 
 fn near_nursery(sites: &Sites, position: Vec2) -> bool {
