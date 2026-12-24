@@ -12,7 +12,7 @@ use super::{
     Command, Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, POND, Sites, assembly, bed_at, boons, coast,
     coop, dock_at, grid, horizontal, house_at, ladder, pointer, solid, stand_at,
 };
-use crate::world::campfire_at;
+use crate::world::{campfire_at, town::Layout};
 use crate::{character::Player, visual, world::YardCamera};
 
 /// The pieces that join up with their own kind; the model of each is half a run.
@@ -735,6 +735,16 @@ impl Piece {
         }
     }
 
+    /// Whether it is the same piece in the same place, whatever its sign says.
+    fn stands_as(self, other: Self) -> bool {
+        let plain = |piece| Self {
+            caption: None,
+            power_id: 0,
+            ..piece
+        };
+        plain(self) == plain(other)
+    }
+
     pub(super) fn joins(self) -> bool {
         self.item.joins()
     }
@@ -887,7 +897,7 @@ impl TryFrom<Vec<Stored>> for Yard {
                         && !piece.movable
                         && !crate::world::town::tree_clear(piece.centre())
                     {
-                        yard.plant_tree(piece);
+                        yard.plant_tree(piece, crate::world::town::layout());
                     } else {
                         yard.0.push(piece);
                     }
@@ -897,10 +907,11 @@ impl TryFrom<Vec<Stored>> for Yard {
                     for piece in Piece::from_square(item, x, z, turn) {
                         if let Some(piece) = yard.nearest_room(piece) {
                             if piece.item.is_tree() {
-                                yard.plant_tree(Piece {
+                                let piece = Piece {
                                     movable: false,
                                     ..piece
-                                });
+                                };
+                                yard.plant_tree(piece, crate::world::town::layout());
                             } else {
                                 yard.add(piece);
                             }
@@ -973,12 +984,16 @@ impl Yard {
 
     /// The grounds as a new farm finds them.
     pub(super) fn planted() -> Self {
+        Self::planted_in(crate::world::town::layout())
+    }
+
+    fn planted_in(town: &Layout) -> Self {
         let mut yard = Self::default();
-        yard.plant();
+        yard.plant(town);
         yard.seat_gate();
         yard.clear_structures(&Sites::default());
         yard.fence_the_house(&Sites::default());
-        yard.settle_town(&Default::default());
+        yard.settle_town(town, &Default::default());
         yard.settle_camp();
         yard
     }
@@ -1024,21 +1039,105 @@ impl Yard {
     /// turned and taken down like any other. A sign keeps what was written on it.
     pub(super) fn settle_town(
         &mut self,
+        town: &Layout,
         signs: &std::collections::BTreeMap<String, super::signs::Caption>,
     ) {
         if let Some(lamp) = Item::named(STREET_LAMP) {
-            for &(x, z) in crate::world::town::lanterns() {
+            for &(x, z) in &town.lanterns {
                 self.add(Piece::settled(lamp, Vec2::new(x, z)));
             }
         }
-        for building in crate::world::town::buildings() {
+        for building in &town.buildings {
             if let Some(item) = Item::named(&building.model) {
                 self.add(Piece {
                     caption: signs.get(&building.sign).copied(),
-                    ..Piece::settled(item, building.at)
+                    ..Piece::settled(item, building.at.into())
                 });
             }
         }
+    }
+
+    /// Brings a farm set out from the town `was` up to `now`, changing only what differs
+    /// between them. What the player stood in the way stays, as does anything `taken`.
+    /// Returns whether everything found room.
+    pub(super) fn follow_town(
+        &mut self,
+        was: &Layout,
+        now: &Layout,
+        taken: impl Fn(Vec2) -> bool,
+    ) -> bool {
+        let start = Self::planted_in(now).0;
+        let of_town = |piece: &Piece| piece.item.is_tree() || piece.item.of_town();
+        let after: Vec<Piece> = start.iter().copied().filter(of_town).collect();
+        let mut before = Self::planted_in(was).0;
+        before.retain(of_town);
+        let among = |pieces: &[Piece], piece: Piece| pieces.iter().any(|p| p.stands_as(piece));
+        let mut gone: Vec<Piece> = before
+            .iter()
+            .copied()
+            .filter(|&piece| !among(&after, piece))
+            .collect();
+        let mut moves = Vec::new();
+        for &piece in &after {
+            if among(&before, piece) || among(&self.0, piece) {
+                continue;
+            }
+            // One gone and one new of a kind is a move, which keeps what its sign says.
+            let from = gone.iter().position(|old| old.item == piece.item);
+            let old = from.map(|index| gone.swap_remove(index)).and_then(|old| {
+                let index = self.0.iter().position(|p| p.stands_as(old)).or_else(|| {
+                    // The player may have moved that building, or a structure pushed the tree.
+                    self.0.iter().position(|p| {
+                        p.item == old.item
+                            && (p.item.is_building() || p.item.is_tree() && !p.movable)
+                            && !among(&before, *p)
+                            && !among(&after, *p)
+                    })
+                })?;
+                Some(self.0.remove(index))
+            });
+            // A new building pushes trees aside. One the player cut down stays gone.
+            let pushed = from.is_some()
+                && piece.item.is_tree()
+                && !now.trees.iter().any(|tree| {
+                    !was.trees.contains(tree) && cell_of(Vec2::new(tree.0, tree.1)) == piece.cell()
+                });
+            if old.is_some() || !pushed {
+                moves.push((piece, old));
+            }
+        }
+        self.0
+            .retain(|piece| !gone.iter().any(|old| old.stands_as(*piece)));
+        let mut left = Vec::new();
+        let mut all = true;
+        for (piece, old) in moves {
+            let blocked = piece.cells().any(|cell| {
+                bed_at(cell).is_some()
+                    || taken(middle(cell))
+                    // What a new farm starts with may stand close, as it does there.
+                    || self
+                        .pieces()
+                        .any(|p| !among(&start, p) && p.cells().any(|other| other == cell))
+            });
+            let caption = old.and_then(|old| old.caption);
+            if blocked || !self.add(Piece { caption, ..piece }) {
+                all = false;
+                left.extend(old);
+            }
+        }
+        for old in left {
+            let back = if self.occupied(old.cells()) {
+                self.nearest_room(old).map_or(old, |room| Piece {
+                    caption: old.caption,
+                    movable: old.movable,
+                    ..room
+                })
+            } else {
+                old
+            };
+            self.add(back);
+        }
+        all
     }
 
     /// A wooden fence behind and beside the house, open at the front to the camp,
@@ -1098,7 +1197,7 @@ impl Yard {
             .all(|piece| sites.tree_clear(piece.centre()))
     }
 
-    fn plant_tree(&mut self, mut piece: Piece) {
+    fn plant_tree(&mut self, mut piece: Piece, town: &Layout) {
         // A trunk that would land in a bed stands just outside the field instead.
         if bed_at(piece.cell()).is_some() {
             let free = grid::around(piece.cell())
@@ -1112,7 +1211,7 @@ impl Yard {
                 .find(|moved| !self.occupied(moved.cells()));
             piece = free.unwrap_or(piece);
         }
-        if crate::world::town::tree_clear(piece.centre()) {
+        if town.tree_clear(piece.centre()) {
             if !self.occupied(piece.cells()) {
                 self.add(piece);
             }
@@ -1125,7 +1224,7 @@ impl Yard {
                     movable: piece.movable,
                     ..Piece::new(piece.item, cell_of(Vec2::new(x, z)), piece.turn)
                 };
-                if !self.occupied(moved.cells()) && crate::world::town::tree_clear(moved.centre()) {
+                if !self.occupied(moved.cells()) && town.tree_clear(moved.centre()) {
                     self.add(moved);
                     return;
                 }
@@ -1156,8 +1255,9 @@ impl Yard {
     }
 
     /// Sets out the town's trees and the two fruit trees wherever their hex is still free.
-    pub(super) fn plant(&mut self) {
-        let town = crate::world::town::trees()
+    pub(super) fn plant(&mut self, town: &Layout) {
+        let trees = town
+            .trees
             .iter()
             .map(|&(x, z, size, turn, kind)| {
                 let key = if z > 24.0 {
@@ -1176,14 +1276,15 @@ impl Yard {
             })
             .collect::<Vec<_>>();
         let fruit = FRUIT_TREES.map(|(key, at)| (key, at, 0));
-        for (key, at, turn) in fruit.into_iter().chain(town) {
+        for (key, at, turn) in fruit.into_iter().chain(trees) {
             let Some(item) = Item::named(key) else {
                 continue;
             };
-            self.plant_tree(Piece {
+            let piece = Piece {
                 movable: false,
                 ..Piece::new(item, cell_of(at), turn)
-            });
+            };
+            self.plant_tree(piece, town);
         }
     }
 
@@ -2223,6 +2324,120 @@ mod tests {
         legacy.as_object_mut().unwrap().remove("movable");
         let legacy: Piece = serde_json::from_value(legacy).unwrap();
         assert!(!legacy.movable);
+    }
+
+    /// The built-in town, and the same after `edit`.
+    fn edited(edit: impl Fn(&mut Layout)) -> (Layout, Layout) {
+        let was = crate::world::town::built_in().clone();
+        let mut now = was.clone();
+        edit(&mut now);
+        (was, now)
+    }
+
+    fn town_of(yard: &Yard) -> Vec<String> {
+        let mut town: Vec<_> = yard
+            .pieces()
+            .filter(|p| p.item.is_tree() || p.item.of_town())
+            .map(|p| format!("{p:?}"))
+            .collect();
+        town.sort();
+        town
+    }
+
+    #[test]
+    fn a_farm_under_way_ends_up_with_the_edited_town_and_back_again() {
+        let (was, now) = edited(|town| {
+            town.lanterns.push((7.0, 0.25));
+            town.lanterns.remove(3);
+            town.lanterns[0].0 += 1.5;
+            town.buildings[0].at = (9.5, 3.5);
+            town.buildings.remove(5);
+            town.trees.push((-1.0, 5.0, 1.0, 0.0, 0));
+            town.trees.remove(8);
+        });
+        let mut yard = Yard::planted();
+        let others = yard.pieces().filter(|p| !p.item.is_tree() && !p.item.of_town());
+        let others: Vec<_> = others.collect();
+        assert!(yard.follow_town(&was, &now, |_| false));
+        assert_eq!(town_of(&yard), town_of(&Yard::planted_in(&now)));
+        for piece in others {
+            assert!(yard.pieces().any(|p| p == piece), "{piece:?}");
+        }
+        // Doing it twice changes nothing, as when the page closes before the first save.
+        let once = yard.clone();
+        assert!(yard.follow_town(&was, &now, |_| false));
+        assert_eq!(yard, once);
+        assert!(yard.follow_town(&now, &was, |_| false));
+        assert_eq!(town_of(&yard), town_of(&Yard::planted()));
+    }
+
+    #[test]
+    fn town_edits_leave_what_the_player_put_there() {
+        let (was, now) = edited(|town| {
+            town.lanterns.push((7.0, 0.25));
+            town.buildings[0].at = (9.5, 3.5);
+        });
+        let mut yard = Yard::planted();
+        let lone = Piece::new(item("berry-bush"), cell_of(Vec2::new(7.0, 0.25)), 0);
+        let bush = Piece::new(item("berry-bush"), cell_of(Vec2::new(9.5, 3.5)), 0);
+        yard.add(lone);
+        yard.add(bush);
+        let before = yard.clone();
+        assert!(!yard.follow_town(&was, &now, |_| false));
+        // Neither fits, so the cabin is still where it was.
+        let sorted = |yard: &Yard| {
+            let mut all: Vec<_> = yard.pieces().map(|p| format!("{p:?}")).collect();
+            all.sort();
+            all
+        };
+        assert_eq!(sorted(&yard), sorted(&before));
+        // Nor does either on ground a house or a bed takes.
+        let mut yard = Yard::planted();
+        let before = yard.clone();
+        assert!(!yard.follow_town(&was, &now, |_| true));
+        assert_eq!(sorted(&yard), sorted(&before));
+    }
+
+    #[test]
+    fn what_the_player_took_down_or_moved_is_not_brought_back() {
+        let mut yard = Yard::planted();
+        let lot = &crate::world::town::built_in().buildings[0];
+        let cabin = Piece::settled(item(&lot.model), lot.at.into());
+        let lamp = yard.pieces().find(|p| p.item.is_lamp()).unwrap();
+        yard.remove(lamp);
+        yard.remove(cabin);
+        let moved = Piece::new(cabin.item, cell_of(Vec2::new(9.5, 3.5)), 1);
+        yard.add(moved);
+        // An edit to something else leaves both alone.
+        let (was, now) = edited(|town| town.lanterns.push((7.0, 0.25)));
+        let lamps = |yard: &Yard| yard.pieces().filter(|p| p.item.is_lamp()).count();
+        let count = lamps(&yard);
+        assert!(yard.follow_town(&was, &now, |_| false));
+        assert_eq!(lamps(&yard), count + 1);
+        assert!(!yard.pieces().any(|p| p == lamp || p == cabin));
+        assert!(yard.pieces().any(|p| p == moved));
+        // Moving that cabin in the editor takes the one there is, not a second.
+        let mut next = now.clone();
+        next.buildings[0].at = (-2.0, 24.0);
+        yard.follow_town(&now, &next, |_| false);
+        let cabins = yard.pieces().filter(|p| p.item == cabin.item).count();
+        assert_eq!(cabins, was.buildings.iter().filter(|b| b.model == lot.model).count());
+    }
+
+    #[test]
+    fn a_moved_building_keeps_its_sign_and_cut_trees_stay_down() {
+        let mut yard = Yard::planted();
+        let (was, now) = edited(|town| town.buildings[0].at = (9.5, 3.5));
+        let lot = &was.buildings[0];
+        let cabin = Piece::settled(item(&lot.model), lot.at.into());
+        let caption = super::super::signs::Caption::try_from("Nook".to_owned()).ok();
+        assert!(caption.is_some());
+        yard.rename(cabin, caption);
+        yard.0.retain(|piece| !piece.item.is_tree());
+        yard.follow_town(&was, &now, |_| false);
+        let at = Piece::settled(cabin.item, Vec2::new(9.5, 3.5));
+        assert!(yard.pieces().any(|p| p.stands_as(at) && p.caption == caption));
+        assert!(!yard.pieces().any(|p| p.item.is_tree()));
     }
 
     #[test]
