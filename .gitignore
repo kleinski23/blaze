@@ -4,3 +4,5 @@ __pycache__/
 .claude/settings.local.json
 .claude/*.lock
 /save-backup.json
+# Raw Mixamo downloads may not be passed on; see scripts/mixamo.py.
+/doc/art-reference/mixamo/

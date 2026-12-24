@@ -1,10 +1,13 @@
 """Bake a Mixamo FBX clip onto the farmer's rig.
 
 Download clips from mixamo.com as "FBX Binary, Without Skin, 30 fps" into
-doc/art-reference/mixamo. Only the motion is read; the raw files are never shipped.
+doc/art-reference/mixamo/clips. Only the motion is read. Never commit the raw files: Mixamo lets
+the motion ship inside a game, but the files themselves may not be passed on. Git ignores the
+folder, so keep a copy outside the repository and put it back there to bake.
 """
 import bpy
 from math import pi
+from pathlib import Path
 
 from mathutils import Matrix, Vector
 
@@ -34,6 +37,10 @@ def retarget(rig, path, name, climbing=False, lift=0.0):
     the game moves the farmer itself. `lift` raises the hips, and like the travel returned is in
     the rig's world units.
     """
+    if not Path(path).is_file():
+        raise FileNotFoundError(
+            f"No clip at {path}. Raw Mixamo files are not in git: put your own copy back there, "
+            'or download the clip from mixamo.com as "FBX Binary, Without Skin, 30 fps".')
     fps = bpy.context.scene.render.fps
     before = set(bpy.data.objects)
     had = set(bpy.data.actions)
