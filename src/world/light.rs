@@ -11,6 +11,7 @@ use bevy::{
 use super::fire::{self, Fire};
 use crate::{
     farm::Farm,
+    grain::{self, Painted},
     visual::{Piece, Shape::*, VisualAssets, Visuals},
 };
 
@@ -300,7 +301,7 @@ pub(crate) fn lantern() -> (Glow, PointLight) {
 #[derive(Resource)]
 pub(crate) struct Embers {
     pub(super) fire: Handle<Fire>,
-    pub(super) glass: Handle<StandardMaterial>,
+    pub(super) glass: Handle<Painted>,
 }
 
 /// The soft bloom about a lantern at `at`, `width` across.
@@ -343,7 +344,7 @@ pub(crate) fn hour(
     >,
     embers: Option<Res<Embers>>,
     mut fires: ResMut<Assets<Fire>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut painted: ResMut<Assets<Painted>>,
 ) {
     let now = time.elapsed_secs();
     let day = farm.day();
@@ -484,12 +485,12 @@ pub(crate) fn hour(
     }
     // Only as it changes: taking a material mutably uploads it again.
     let lit = glass((late * 50.0).round() / 50.0);
-    if materials
+    if painted
         .get(&embers.glass)
-        .is_some_and(|pane| pane.base_color != lit)
-        && let Some(mut pane) = materials.get_mut(&embers.glass)
+        .is_some_and(|pane| pane.base.base_color != lit)
+        && let Some(mut pane) = painted.get_mut(&embers.glass)
     {
-        pane.base_color = lit;
+        pane.base.base_color = lit;
     }
 }
 
@@ -545,13 +546,10 @@ pub(super) fn fires(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
+    painted: &mut Assets<Painted>,
     burning: &mut Assets<Fire>,
 ) {
-    let pane = materials.add(StandardMaterial {
-        base_color: glass(0.0),
-        unlit: true,
-        ..default()
-    });
+    let pane = painted.add(grain::glowing(glass(0.0)));
     let flames = burning.add(Fire::default());
     commands.insert_resource(Embers {
         fire: flames.clone(),
@@ -1002,13 +1000,14 @@ mod tests {
     fn prop_app() -> App {
         let mut app = App::new();
         let mut fires = Assets::<Fire>::default();
-        let mut materials = Assets::<StandardMaterial>::default();
+        let mut painted = Assets::<Painted>::default();
         let embers = Embers {
             fire: fires.add(Fire::default()),
-            glass: materials.add(StandardMaterial::default()),
+            glass: painted.add(grain::glowing(Color::BLACK)),
         };
         app.insert_resource(Assets::<Mesh>::default())
-            .insert_resource(materials)
+            .insert_resource(Assets::<StandardMaterial>::default())
+            .insert_resource(painted)
             .insert_resource(fires)
             .insert_resource(embers)
             .add_systems(Update, (street_lamps, fire_pits));
@@ -1017,7 +1016,7 @@ mod tests {
 
     type MeshPart = (
         AssetId<Mesh>,
-        Option<AssetId<StandardMaterial>>,
+        Option<bevy::asset::UntypedAssetId>,
         Option<AssetId<Fire>>,
         Transform,
     );
@@ -1032,7 +1031,11 @@ mod tests {
                     world.get::<Mesh3d>(child)?.0.id(),
                     world
                         .get::<MeshMaterial3d<StandardMaterial>>(child)
-                        .map(|m| m.0.id()),
+                        .map(|m| m.0.id().untyped())
+                        .or_else(|| {
+                            let glass = world.get::<MeshMaterial3d<Painted>>(child)?;
+                            Some(glass.0.id().untyped())
+                        }),
                     world.get::<MeshMaterial3d<Fire>>(child).map(|m| m.0.id()),
                     *world.get::<Transform>(child).unwrap(),
                 ))
@@ -1052,6 +1055,9 @@ mod tests {
         app.update();
         let parts = mesh_parts(app.world(), first);
         assert!(parts.len() > 10);
+        // The glass is seen through with the rest of the lamp when it hides the farmer.
+        let glass = app.world().resource::<Embers>().glass.id().untyped();
+        assert!(parts.iter().any(|part| part.1 == Some(glass)));
         let counts = (
             app.world().resource::<Assets<Mesh>>().len(),
             app.world().resource::<Assets<StandardMaterial>>().len(),
