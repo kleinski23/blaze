@@ -1437,7 +1437,12 @@
           piece.dataset.decor = decor;
           piece.setAttribute("aria-label", price ? `${name} · ${price} coins` : name);
           const art = document.createElement("img");
+          // Fetched once the menu shows them, not while the farm is still loading.
+          art.loading = "lazy";
           art.src = `assets/farm/ui/build/${picture}.webp`;
+          art.addEventListener("error", () => {
+            setTimeout(() => { art.src = `assets/farm/ui/build/${picture}.webp?again`; }, 1000);
+          }, { once: true });
           art.alt = "";
           art.draggable = false;
           piece.append(art);

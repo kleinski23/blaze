@@ -499,4 +499,18 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn a_click_on_the_greenhouse_ends_within_reach_of_it() {
+        let farm = Farm::default();
+        let middle = farm.sites.at(Site::Greenhouse);
+        for turn in 0..8 {
+            let from = middle + Vec2::from_angle(turn as f32 * 0.785) * 8.0;
+            for to in Place::Greenhouse.approaches(&farm, from) {
+                // The walk stops this far short.
+                let stop = to + (to - middle).normalize() * work::ARRIVED;
+                assert!(super::super::near_greenhouse(&farm.sites, stop));
+            }
+        }
+    }
 }
