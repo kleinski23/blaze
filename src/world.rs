@@ -106,6 +106,7 @@ pub(crate) fn spawn(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut burning: ResMut<Assets<Fire>>,
+    mut painted: ResMut<Assets<crate::grain::Painted>>,
     mut images: ResMut<Assets<Image>>,
 ) {
     #[cfg(target_arch = "wasm32")]
@@ -219,7 +220,13 @@ pub(crate) fn spawn(
         ));
     }
     life::butterflies(&mut commands, &mut meshes, &mut materials);
-    light::fires(&mut commands, &mut meshes, &mut materials, &mut burning);
+    light::fires(
+        &mut commands,
+        &mut meshes,
+        &mut materials,
+        &mut painted,
+        &mut burning,
+    );
     let mut visuals = Visuals::new(&mut meshes, &mut materials);
     relief::bridge(&mut commands, &mut visuals);
     meadow_gate(&mut commands, &mut visuals);

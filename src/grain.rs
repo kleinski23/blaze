@@ -32,6 +32,19 @@ pub(crate) struct Grain {
     pub(crate) snow: Vec4,
 }
 
+/// A paint for something that glows by itself, such as lamp glass: it takes no grain, rain or snow,
+/// and is only seen through like the rest of the scenery.
+pub(crate) fn glowing(color: Color) -> Painted {
+    Painted {
+        base: StandardMaterial {
+            base_color: color,
+            unlit: true,
+            ..default()
+        },
+        extension: Grain::elsewhere(),
+    }
+}
+
 impl Grain {
     /// A paint that knows nothing of the farmer, so it hides nobody.
     fn elsewhere() -> Self {

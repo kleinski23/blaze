@@ -5,6 +5,7 @@ import package::shaders::cloud::cloud_mask;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_fragment::pbr_input_from_standard_material,
+    pbr_types::STANDARD_MATERIAL_FLAGS_UNLIT_BIT,
     pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing},
     mesh_bindings::mesh,
     mesh_view_bindings::{view, globals, lights},
@@ -122,6 +123,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         * max(upright, raised);
     if dither(in.position.xy) < veil {
         discard;
+    }
+    // Lamp glass glows by itself: no grain, light or weather.
+    if (pbr_input.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) != 0u {
+        var glow: FragmentOutput;
+        glow.color = main_pass_post_lighting_processing(pbr_input, pbr_input.material.base_color);
+        return glow;
     }
     let grit = paint_grain(p);
     let dab = grit.y;

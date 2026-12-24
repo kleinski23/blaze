@@ -168,6 +168,7 @@ pub(crate) fn string_lights(
     mut materials: ResMut<Assets<StandardMaterial>>,
     farm: Res<Farm>,
     embers: Option<Res<Embers>>,
+    painted: Res<Assets<crate::grain::Painted>>,
     hung: Query<Entity, With<Strung>>,
     mut shown: Local<Option<(Vec<Pole>, bool)>>,
     mut glass: Local<Vec<Handle<StandardMaterial>>>,
@@ -177,7 +178,7 @@ pub(crate) fn string_lights(
     let Some(embers) = embers else {
         return;
     };
-    let pane = materials.get(&embers.glass).map(|pane| pane.base_color);
+    let pane = painted.get(&embers.glass).map(|pane| pane.base.base_color);
     let lit = filament(pane.unwrap_or(Color::BLACK).to_linear());
     // The plain warm bulb first, then the colours of the Christmas series.
     let tints = std::iter::once(Vec3::ONE).chain(SERIES);
@@ -317,6 +318,7 @@ mod tests {
         materials: ResMut<Assets<StandardMaterial>>,
         farm: Res<Farm>,
         embers: Option<Res<Embers>>,
+        painted: Res<Assets<crate::grain::Painted>>,
         hung: Query<Entity, With<Strung>>,
         mut shown: Local<Option<(Vec<Pole>, bool)>>,
         glass: Local<Vec<Handle<StandardMaterial>>>,
@@ -330,6 +332,7 @@ mod tests {
             materials,
             farm,
             embers,
+            painted,
             hung,
             shown,
             glass,
@@ -343,13 +346,14 @@ mod tests {
         use super::super::Fire;
         let mut app = App::new();
         let mut fires = Assets::<Fire>::default();
-        let mut materials = Assets::<StandardMaterial>::default();
+        let mut painted = Assets::<crate::grain::Painted>::default();
         let embers = Embers {
             fire: fires.add(Fire::default()),
-            glass: materials.add(StandardMaterial::default()),
+            glass: painted.add(crate::grain::glowing(Color::BLACK)),
         };
         app.insert_resource(Assets::<Mesh>::default())
-            .insert_resource(materials)
+            .insert_resource(Assets::<StandardMaterial>::default())
+            .insert_resource(painted)
             .insert_resource(fires)
             .insert_resource(embers)
             .insert_resource(Farm::default())
