@@ -54,9 +54,19 @@ jobs:
         if: steps.bindgen.outputs.cache-hit != 'true'
         run: cargo install wasm-bindgen-cli --version ${{ env.WASM_BINDGEN }} --locked
 
+      # The Town editor needs three.js. The install scripts skipped here are only for the desktop app.
+      - name: Install the editor's packages
+        if: matrix.renderer == 'webgl2'
+        run: npm ci --prefix desktop --omit=dev --ignore-scripts --no-audit --no-fund
+
       - name: Build
         shell: pwsh
         run: ./scripts/build-web.ps1 ${{ matrix.flags }}
+
+      # Copying skips these without an error when the packages are missing.
+      - name: Check the editor's files
+        if: matrix.renderer == 'webgl2'
+        run: test -f target/web/workspace/vendor/three/three.module.js
 
       - uses: actions/upload-artifact@v4
         with:
