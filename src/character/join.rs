@@ -40,6 +40,8 @@ struct Group {
     kind: String,
     material: StandardMaterial,
     ink: bool,
+    /// Painted for this one person.
+    own: bool,
     skin: SkinnedMesh,
     mesh: Mesh,
 }
@@ -66,7 +68,13 @@ fn merge<'a>(
         let material = materials.get(&material.0)?;
         let color = material.base_color.to_linear();
         let Some((kind, mesh)) = weld::painted(meshes.get(&mesh.0)?, Transform::IDENTITY, color)
-            .and_then(|mesh| Some((weld::kind(material, &mesh)?, mesh)))
+            .and_then(|mut mesh| {
+                // Places on a picture would keep it from joining the pieces that have none.
+                if material.base_color_texture.is_none() {
+                    mesh.remove_attribute(Mesh::ATTRIBUTE_UV_0);
+                }
+                Some((weld::kind(material, &mesh)?, mesh))
+            })
         else {
             warn!("A piece of {} could not be joined", paint.0);
             continue;
@@ -88,6 +96,9 @@ fn merge<'a>(
                 kind,
                 material: material.clone(),
                 ink,
+                own: material.emissive != LinearRgba::BLACK
+                    || (material.base_color_texture.is_some()
+                        && !matches!(paint.0.as_str(), "hair" | "blush")),
                 skin: skin.clone(),
                 mesh,
             }),
@@ -131,16 +142,24 @@ fn hang(
     for group in groups {
         let mut mesh = group.mesh;
         pack(&mut mesh);
-        let finish = finishes.0.entry(group.kind).or_insert_with(|| {
-            materials.add(StandardMaterial {
-                base_color: Color::WHITE,
-                ..group.material
-            })
-        });
+        let finish = StandardMaterial {
+            base_color: Color::WHITE,
+            ..group.material
+        };
+        // A bought print or glow goes when the clothes do. The rest are used again and again.
+        let finish = if group.own {
+            materials.add(finish)
+        } else {
+            finishes
+                .0
+                .entry(group.kind)
+                .or_insert_with(|| materials.add(finish))
+                .clone()
+        };
         let mut joined = commands.spawn((
             Joined,
             Mesh3d(meshes.add(mesh)),
-            MeshMaterial3d(finish.clone()),
+            MeshMaterial3d(finish),
             group.skin,
             DynamicSkinnedMeshBounds,
             ChildOf(body),

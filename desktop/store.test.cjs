@@ -29,8 +29,19 @@ test('the catalogue is whole: odds, slots, prices, ids', async () => {
     assert.ok(!item.set || catalog.sets[item.set], item.id);
     assert.ok(Object.values(item.colors).every(code => /^#[0-9a-f]{6}$/.test(code)), item.id);
     assert.ok(Object.keys(item.areas).length && Object.keys(item.areas).every(area => item.colors[area]), item.id);
-    assert.ok(fs.existsSync(path.join(root, `assets/farm/store/${item.id}-dye.webp`)), item.id);
+    const has = name => assert.ok(fs.existsSync(path.join(root, `assets/farm/store/${name}.webp`)), name);
+    has(`${item.id}-dye`);
+    assert.ok(!item.prints || item.prints.every(area => item.areas[area]), item.id);
+    if (item.prints) has(`${item.id}-print`);
+    assert.equal(item.upgrades?.length ?? 0, item.rarity === 'legendary' ? catalog.designs.length - 1 : 0, item.id);
+    for (const [i, more] of (item.upgrades ?? []).entries()) {
+      const name = `${item.id}-${catalog.designs[i + 1].id}`;
+      has(name);
+      has(`${name}-dye`);
+      if (item.prints && more.parts) has(`${name}-print`);
+    }
   }
+  for (const id of Object.keys(catalog.prints)) assert.ok(fs.existsSync(path.join(root, `assets/farm/store/prints/${id}.png`)), id);
   assert.ok(Object.values(catalog.dyes).every(code => /^#[0-9a-f]{6}$/.test(code)));
 });
 
@@ -150,6 +161,61 @@ test('owned clothes can be dyed, part by part, and go back to their first colour
   assert.throws(() => dye(state, catalog, 'aurora-coat', { accent: 'red' }), Refusal);
   assert.throws(() => dye(state, catalog, 'harbor-beanie', { ink: ember }), Refusal);
   assert.throws(() => dye(state, catalog, 'mesa-hat', { hat: ember }), Refusal);
+});
+
+test('prints go on the cloth that takes them, in any dye, and come off again', async () => {
+  const { newState, readState, wear, look, print, Refusal } = await load();
+  const { Snow: snow } = catalog.dyes;
+  const first = wear({ ...newState(), owned: ['snowdrift-puffer', 'aurora-coat', 'ledger-specs'] }, catalog, 'snowdrift-puffer');
+  let state = print(first, catalog, 'snowdrift-puffer', { accent: { print: 'stars', color: snow }, bottom: null });
+  assert.deepEqual(state.prints, { 'snowdrift-puffer': { accent: { print: 'stars', color: snow } } });
+  const made = look(state, catalog);
+  assert.deepEqual(made.prints['top.puffer'], { accent: { print: 'stars', color: snow } });
+  assert.deepEqual(readState(JSON.parse(JSON.stringify(state)), catalog), state);
+  assert.deepEqual(print(state, catalog, 'snowdrift-puffer', {}), first);
+  assert.ok(!('prints' in look(first, catalog)));
+  assert.throws(() => print(state, catalog, 'snowdrift-puffer', { trim: { print: 'stars', color: snow } }), Refusal);
+  assert.throws(() => print(state, catalog, 'snowdrift-puffer', { accent: { print: 'toString', color: snow } }), Refusal);
+  assert.throws(() => print(state, catalog, 'snowdrift-puffer', { accent: { print: 'stars', color: '#123456' } }), Refusal);
+  assert.throws(() => print(state, catalog, 'ledger-specs', { liner: { print: 'stars', color: snow } }), Refusal);
+  assert.throws(() => print(state, catalog, 'moonlit-gown', { top: { print: 'stars', color: snow } }), Refusal);
+  state = print(state, catalog, 'aurora-coat', { accent: { print: 'moons', color: '#123456' } });
+  assert.equal(state.prints['aurora-coat'].accent.color, '#123456');
+});
+
+test('a legendary is upgraded one design at a time, and can go back', async () => {
+  const { newState, readState, wear, look, upgrade, design, designOf, Refusal } = await load();
+  const [, kindled, radiant] = catalog.designs.map(({ threads }) => threads);
+  const coat = catalog.items.find(item => item.id === 'aurora-coat');
+  let state = wear({ ...newState(), threads: kindled + radiant - 1, owned: ['aurora-coat', 'mesa-hat'] }, catalog, 'aurora-coat');
+  assert.ok(!('glow' in look(state, catalog)));
+  assert.throws(() => design(state, catalog, 'aurora-coat', 1), Refusal);
+  state = upgrade(state, catalog, 'aurora-coat');
+  assert.equal(state.threads, radiant - 1);
+  assert.deepEqual(look(state, catalog).glow['top.auroracoat'], coat.upgrades[0].glow);
+  assert.throws(() => upgrade(state, catalog, 'aurora-coat'), Refusal);
+  state = upgrade({ ...state, threads: radiant }, catalog, 'aurora-coat');
+  assert.equal(state.threads, 0);
+  assert.ok(look(state, catalog).wear['plus.aurora']);
+  assert.deepEqual(readState(JSON.parse(JSON.stringify(state)), catalog), state);
+  assert.throws(() => upgrade({ ...state, threads: 9999 }, catalog, 'aurora-coat'), Refusal);
+  assert.throws(() => upgrade({ ...state, threads: 9999 }, catalog, 'mesa-hat'), Refusal);
+  assert.throws(() => upgrade({ ...state, threads: 9999 }, catalog, 'moonlit-gown'), Refusal);
+  state = design(state, catalog, 'aurora-coat', 0);
+  assert.deepEqual(designOf(state, coat), { owned: 2, on: 0 });
+  assert.ok(!look(state, catalog).wear['plus.aurora']);
+});
+
+test('saves from before prints and upgrades still open, and damaged ones are refused', async () => {
+  const { newState, readState } = await load();
+  const { prints, designs, ...old } = { ...newState(), embers: 7, owned: ['mesa-hat'] };
+  assert.deepEqual(readState(old, catalog), { ...newState(), embers: 7, owned: ['mesa-hat'] });
+  for (const bad of [[], 'stars', { 'mesa-hat': null }, { 'mesa-hat': { hat: 'stars' } }, { 'mesa-hat': { hat: { print: 'stars', color: 'red' } } }]) {
+    assert.equal(readState({ ...old, prints: bad }, catalog), null, JSON.stringify(bad));
+  }
+  for (const bad of [[], { 'aurora-coat': 2 }, { 'aurora-coat': { owned: 1, on: 2 } }, { 'aurora-coat': { owned: -1, on: -1 } }]) {
+    assert.equal(readState({ ...old, designs: bad }, catalog), null, JSON.stringify(bad));
+  }
 });
 
 test('a save from before dyes still opens, and a damaged one is refused', async () => {

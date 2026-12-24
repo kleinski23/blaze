@@ -3,7 +3,14 @@
 
 use std::collections::{HashMap, HashSet};
 
-use bevy::{gltf::GltfMaterialName, mesh::skinning::SkinnedMesh, prelude::*};
+use bevy::{
+    asset::RenderAssetUsages,
+    gltf::GltfMaterialName,
+    image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor},
+    mesh::skinning::SkinnedMesh,
+    prelude::*,
+    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
+};
 use serde::Deserialize;
 
 use super::{Player, animate::rig, villagers::hex};
@@ -18,6 +25,19 @@ struct Look {
     hide: HashSet<String>,
     /// Parts to put on, each with its paints.
     wear: HashMap<String, HashMap<String, String>>,
+    /// The prints on those parts, by paint.
+    #[serde(default)]
+    prints: HashMap<String, HashMap<String, Print>>,
+    /// How brightly the paints of those parts shine by themselves.
+    #[serde(default)]
+    glow: HashMap<String, HashMap<String, f32>>,
+}
+
+#[derive(Deserialize)]
+struct Print {
+    /// A picture in `farm/store/prints`: black for the cloth, white for the print.
+    print: String,
+    color: String,
 }
 
 #[derive(Resource, Default)]
@@ -27,6 +47,8 @@ pub(crate) struct Fitting {
     /// A wardrobe out of sight, which the clothes are taken from.
     rack: Option<Entity>,
     waiting: bool,
+    /// The pictures of the prints in the look.
+    prints: HashMap<String, Handle<Image>>,
     /// How many bought parts were put on.
     on: usize,
 }
@@ -88,9 +110,54 @@ pub(crate) fn order(
         ));
         fitting.rack = Some(rack.id());
     }
+    fitting.prints = look
+        .prints
+        .values()
+        .flat_map(HashMap::values)
+        .map(|print| {
+            let path = format!("farm/store/prints/{}.png", print.print);
+            (print.print.clone(), assets.load(path))
+        })
+        .collect();
     fitting.waiting = !asked.is_empty() || !fitting.asked.is_empty();
     fitting.look = look;
     fitting.asked = asked;
+}
+
+/// One repeat of a print in its two colours.
+fn printed(picture: &Image, cloth: Color, ink: Color) -> Option<Image> {
+    let Extent3d { width, height, .. } = picture.texture_descriptor.size;
+    let data = picture.data.as_ref()?;
+    let texels = (width * height) as usize;
+    // Grey, or grey spread over four channels. Smaller copies may follow the full size (see
+    // mipmaps.rs), so the length of the data does not tell which.
+    let wide = picture.texture_descriptor.format.block_copy_size(None)? as usize;
+    let (cloth, ink) = (cloth.to_linear(), ink.to_linear());
+    let shades: Vec<[u8; 4]> = (0..=u8::MAX)
+        .map(|share| Srgba::from(cloth.mix(&ink, f32::from(share) / 255.0)).to_u8_array())
+        .collect();
+    let colored = data
+        .chunks_exact(wide)
+        .take(texels)
+        .flat_map(|texel| shades[usize::from(texel[0])])
+        .collect();
+    let mut image = Image::new(
+        Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        colored,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    );
+    image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+        address_mode_u: ImageAddressMode::Repeat,
+        address_mode_v: ImageAddressMode::Repeat,
+        ..ImageSamplerDescriptor::linear()
+    });
+    Some(image)
 }
 
 /// Changes the farmer's clothes once both models are there.
@@ -109,12 +176,25 @@ pub(crate) fn fit(
         &SkinnedMesh,
         &GltfMaterialName,
         &MeshMaterial3d<StandardMaterial>,
+        &Mesh3d,
     )>,
     names: Query<&Name>,
     rigs: Query<Entity, With<AnimationPlayer>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    meshes: Res<Assets<Mesh>>,
+    mut images: ResMut<Assets<Image>>,
+    assets: Option<Res<AssetServer>>,
 ) {
     if !fitting.waiting {
+        return;
+    }
+    // A print that cannot be had leaves its cloth plain.
+    if let Some(assets) = assets
+        && fitting
+            .prints
+            .values()
+            .any(|picture| !images.contains(picture) && !assets.load_state(picture).is_failed())
+    {
         return;
     }
     let Ok(farmer) = farmers.single() else {
@@ -168,7 +248,7 @@ pub(crate) fn fit(
             commands.entity(part).despawn();
             continue;
         };
-        for (piece, up, skin, paint, material) in &pieces {
+        for (piece, up, skin, paint, material, mesh) in &pieces {
             if up.parent() != part {
                 continue;
             }
@@ -189,11 +269,33 @@ pub(crate) fn fit(
                 inverse_bindposes: skin.inverse_bindposes.clone(),
                 joints,
             });
-            let color = paints.get(&paint.0).map(|code| hex(code));
-            if let (Some(base_color), Some(base)) = (color, materials.get(&material.0).cloned()) {
-                let twin = materials.add(StandardMaterial { base_color, ..base });
-                commands.entity(piece).insert(MeshMaterial3d(twin));
+            let Some(mut twin) = materials.get(&material.0).cloned() else {
+                continue;
+            };
+            if let Some(code) = paints.get(&paint.0) {
+                twin.base_color = hex(code);
             }
+            let glow = fitting.look.glow.get(name);
+            if let Some(&glow) = glow.and_then(|paints| paints.get(&paint.0)) {
+                twin.emissive = twin.base_color.to_linear() * glow;
+            }
+            let print = fitting.look.prints.get(name);
+            // Cloth that was not laid out for a print stays plain.
+            if let Some(print) = print.and_then(|paints| paints.get(&paint.0))
+                && meshes
+                    .get(&mesh.0)
+                    .is_some_and(|mesh| mesh.contains_attribute(Mesh::ATTRIBUTE_UV_0))
+                && let Some(image) = fitting
+                    .prints
+                    .get(&print.print)
+                    .and_then(|picture| images.get(picture))
+                    .and_then(|picture| printed(picture, twin.base_color, hex(&print.color)))
+            {
+                twin.base_color = Color::WHITE;
+                twin.base_color_texture = Some(images.add(image));
+            }
+            let twin = materials.add(twin);
+            commands.entity(piece).insert(MeshMaterial3d(twin));
         }
         commands
             .entity(part)
@@ -248,6 +350,8 @@ mod tests {
     fn bought_clothes_move_to_the_farmer_and_come_off_again() {
         let mut app = App::new();
         app.init_resource::<Assets<StandardMaterial>>()
+            .init_resource::<Assets<Mesh>>()
+            .init_resource::<Assets<Image>>()
             .init_resource::<Fitting>()
             .add_systems(Update, fit);
         let world = app.world_mut();
@@ -263,7 +367,7 @@ mod tests {
             .unwrap(),
             rack: Some(rack),
             waiting: true,
-            on: 0,
+            ..default()
         };
         app.update();
         let world = app.world();
@@ -298,6 +402,77 @@ mod tests {
             app.world().get::<Visibility>(own[1]),
             Some(&Visibility::Inherited)
         );
+    }
+
+    #[test]
+    fn a_print_is_drawn_in_both_colours_and_an_upgrade_shines() {
+        let mut app = App::new();
+        app.init_resource::<Assets<StandardMaterial>>()
+            .init_resource::<Assets<Mesh>>()
+            .init_resource::<Assets<Image>>()
+            .add_systems(Update, fit);
+        let world = app.world_mut();
+        let farmer = world.spawn(Player::default()).id();
+        let rack = world.spawn_empty().id();
+        model(world, farmer, &["body.head"]);
+        let (_, hung) = model(world, rack, &["hat.cap", "hat.plain"]);
+        let laid_out = world.resource_mut::<Assets<Mesh>>().add(Cuboid::default());
+        let piece = world.get::<Children>(hung[0]).unwrap()[0];
+        world.entity_mut(piece).insert(Mesh3d(laid_out));
+        let mut picture = Image::new(
+            Extent3d {
+                width: 4,
+                ..default()
+            },
+            TextureDimension::D2,
+            [[0; 4], [255; 4], [0; 4], [255; 4]].concat(),
+            TextureFormat::Rgba8UnormSrgb,
+            RenderAssetUsages::default(),
+        );
+        // The smaller copies that mipmaps.rs adds in the game.
+        picture.data.as_mut().unwrap().extend([128; 12]);
+        picture.texture_descriptor.mip_level_count = 3;
+        let picture = world.resource_mut::<Assets<Image>>().add(picture);
+        let stars = r##"{"hat":{"print":"stars","color":"#00ff00"}}"##;
+        world.insert_resource(Fitting {
+            asked: "a hat".into(),
+            look: serde_json::from_str(&format!(
+                r##"{{"hide":[],"wear":{{"hat.cap":{{"hat":"#ff0000"}},"hat.plain":{{"hat":"#ff0000"}}}},
+                "prints":{{"hat.cap":{stars},"hat.plain":{stars}}},"glow":{{"hat.plain":{{"hat":2.0}}}}}}"##
+            ))
+            .unwrap(),
+            rack: Some(rack),
+            waiting: true,
+            prints: HashMap::from([("stars".into(), picture)]),
+            ..default()
+        });
+        app.update();
+        let world = app.world();
+        let paint = |part: Entity| {
+            let piece = world.get::<Children>(part).unwrap()[0];
+            let paint = world
+                .get::<MeshMaterial3d<StandardMaterial>>(piece)
+                .unwrap();
+            world
+                .resource::<Assets<StandardMaterial>>()
+                .get(&paint.0)
+                .unwrap()
+        };
+        let cap = paint(hung[0]);
+        assert_eq!(cap.base_color, Color::WHITE);
+        let image = world
+            .resource::<Assets<Image>>()
+            .get(cap.base_color_texture.as_ref().unwrap())
+            .unwrap();
+        assert_eq!(
+            image.data.as_deref(),
+            Some(&[[255, 0, 0, 255], [0, 255, 0, 255]].concat().repeat(2)[..])
+        );
+        // This one has no places for a print, so it keeps its colour.
+        let plain = paint(hung[1]);
+        assert!(plain.base_color_texture.is_none());
+        assert_eq!(plain.base_color, hex("#ff0000"));
+        assert_eq!(plain.emissive.red, 2.0);
     }
 
     #[test]

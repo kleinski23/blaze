@@ -2,8 +2,8 @@
 // everything for sale is in assets/farm/store/catalog.json.
 import { capsuleMachine } from './capsule-machine.js?v=2';
 import { restFarm, wakeFarm } from './farm-rest.js';
-import { dyedPictures } from './store-dyes.js';
-import { RARITIES, Refusal, buy, byId, chance, colorsOf, dye, look, newState, pull, pullPrice, readState, topUp, wear } from './store-rules.js?v=3';
+import { dyedPictures } from './store-dyes.js?v=2';
+import { RARITIES, Refusal, buy, byId, chance, colorsOf, design, designOf, dye, look, newState, print, printsOf, pull, pullPrice, readState, topUp, upgrade, wear } from './store-rules.js?v=4';
 
 const ART = 'assets/farm/store/';
 const TABS = [['capsules', 'Capsules'], ['shop', 'Shop'], ['wardrobe', 'Wardrobe'], ['topup', 'Top up']];
@@ -15,6 +15,9 @@ function el(tag, options = {}, ...children) {
   made.append(...children.filter(child => child !== null));
   return made;
 }
+
+/** How light a colour looks, from 0 to 1. */
+const brightness = code => [.299, .587, .114].reduce((sum, part, i) => sum + part * Number.parseInt(code.slice(1 + i * 2, 3 + i * 2), 16) / 255, 0);
 
 const SOUNDS = { coin: 'pickup_coin', crank: 'fish_reel', drop: 'ui_click', lift: 'fish_cast', prize: 'success' };
 
@@ -38,7 +41,7 @@ export async function setupStore(controls, canvas) {
     return;
   }
   const items = byId(catalog);
-  const { coin, thread, rarities, pity, slots, sets, dyes } = catalog;
+  const { coin, thread, rarities, pity, slots, sets, dyes, designs } = catalog;
 
   function read() {
     const text = localStorage.getItem(storageKey);
@@ -71,8 +74,11 @@ export async function setupStore(controls, canvas) {
   let tab = 'capsules';
   let slot = 'all';
   let chosen = null;
-  // While an item is being dyed: its colours so far, and the area the next dye goes on.
+  // While an item is being changed: its colours and prints so far, the area being worked on, and
+  // whether the shelf shows cloth colours ('dye'), prints ('print') or the print's colours ('ink').
   let vat = null;
+  // A design being looked at before it is bought.
+  let trial = null;
   let drops = null;
   // What the machine is doing: null at rest, or 'pull', 'ready' (a capsule waits) or 'open'.
   let act = null;
@@ -109,14 +115,19 @@ export async function setupStore(controls, canvas) {
 
   const badge = rarity => el('span', { className: 'rarity', data: { rarity } }, rarities[rarity].name);
   const picture = (item, size = 160) => el('img', { src: `${ART}${item.id}.webp`, alt: '', width: size, height: size, loading: 'lazy' });
-  const dyed = dyedPictures(ART, id => {
+  const dyed = dyedPictures(ART, designs.map(({ id }) => id), id => {
     if (panel.open && tab === 'wardrobe' && state.owned.includes(id)) paint();
   });
   /** An owned item as the player dyed it, or in the colours given. */
-  function ownPicture(item, size, colors = colorsOf(state, item)) {
+  function ownPicture(item, size, colors = colorsOf(state, item), prints = printsOf(state, item, catalog), step = designOf(state, item).on) {
     const image = picture(item, size);
-    if (Object.keys(item.areas).some(area => colors[area] !== item.colors[area])) image.src = dyed(item, colors) ?? image.src;
+    image.src = ownSource(item, colors, prints, step);
     return image;
+  }
+  function ownSource(item, colors, prints, step) {
+    const file = [item.id, designs[step].id].filter(Boolean).join('-');
+    const changed = Object.keys(prints).length || Object.keys(item.areas).some(area => colors[area] !== item.colors[area]);
+    return (changed && dyed(item, colors, prints, file)) || `${ART}${file}.webp`;
   }
   const money = (amount, kind = 'ember') => el('span', { className: `money ${kind}` },
     el('i', { ariaHidden: 'true' }), amount.toLocaleString('en'),
@@ -278,54 +289,97 @@ export async function setupStore(controls, canvas) {
     return el('div', { className: 'store-capsules', data: { scene: act ?? (drops ? 'drops' : 'rest') } }, ...parts);
   }
 
-  /** The colours of an owned item, area by area. Nothing is kept until it is saved. */
+  /** The colours and prints of an owned item, area by area. Nothing is kept until it is saved. */
   function paintVat(item) {
+    const takes = item.prints?.includes(vat.area);
+    const put = takes ? vat.prints[vat.area] : null;
+    const mode = !takes || (vat.mode === 'ink' && !put) ? (takes ? 'print' : 'dye') : vat.mode;
+    const now = mode === 'ink' ? put.color : vat.colors[vat.area];
+    const choose = code => {
+      if (mode === 'ink') vat.prints[vat.area] = { ...put, color: code };
+      else vat.colors[vat.area] = code;
+    };
     const pot = ([name, code]) => {
-      const button = press(`dye-${code}`, () => { vat.colors[vat.area] = code; paint(); },
-        { className: 'store-dye', ariaLabel: name, title: name, ariaPressed: String(vat.colors[vat.area] === code) });
+      const button = press(`dye-${code}`, () => { choose(code); paint(); },
+        { className: 'store-dye', ariaLabel: name, title: name, ariaPressed: String(now === code) });
       button.style.setProperty('--dye', code);
       return button;
     };
+    const swatch = ([id, name]) => {
+      const button = press(`print-${id}`, () => {
+        // A first print starts in a colour that shows on its cloth.
+        if (id) vat.prints[vat.area] = { print: id, color: put?.color ?? (brightness(vat.colors[vat.area]) > .5 ? dyes.Pine : dyes.Snow) };
+        else delete vat.prints[vat.area];
+        paint();
+      }, { className: 'store-dye store-print', ariaLabel: name, title: name, ariaPressed: String((put?.print ?? '') === id) });
+      button.style.setProperty('--dye', vat.colors[vat.area]);
+      if (id) {
+        const cut = el('i', { ariaHidden: 'true' });
+        cut.style.setProperty('--ink', put?.color ?? (brightness(vat.colors[vat.area]) > .5 ? dyes.Pine : dyes.Snow));
+        cut.style.maskImage = `url("${new URL(`${ART}prints/${id}.png`, document.baseURI)}")`;
+        button.append(cut);
+      }
+      return button;
+    };
     let mixer = null;
-    if (rarities[item.rarity].anyColor) {
-      const input = el('input', { type: 'color', value: vat.colors[vat.area], data: { key: 'mix' } });
+    if (rarities[item.rarity].anyColor && mode !== 'print') {
+      const input = el('input', { type: 'color', value: now, data: { key: 'mix' } });
       input.addEventListener('input', () => {
-        vat.colors[vat.area] = input.value;
+        choose(input.value);
         // Painting the whole panel would close the browser's colour picker.
-        page.querySelector('.store-detail img').src = dyed(item, vat.colors) ?? `${ART}${item.id}.webp`;
+        page.querySelector('.store-detail img').src = ownSource(item, vat.colors, vat.prints, designOf(state, item).on);
       });
       input.addEventListener('change', paint);
       mixer = el('label', { className: 'store-mixer' }, 'Any colour', input);
     }
     const first = item.colors[vat.area];
     return el('aside', { className: 'store-detail store-vat', data: { rarity: item.rarity } },
-      el('span', { className: 'halo' }, ownPicture(item, 160, vat.colors)),
-      el('h3', {}, `Dye: ${item.name}`),
-      el('div', { className: 'store-areas', role: 'group', ariaLabel: 'Part to dye' }, ...Object.entries(item.areas).map(([area, name]) => {
+      el('span', { className: 'halo' }, ownPicture(item, 160, vat.colors, vat.prints)),
+      el('h3', {}, item.name),
+      el('div', { className: 'store-areas', role: 'group', ariaLabel: 'Part to change' }, ...Object.entries(item.areas).map(([area, name]) => {
         const button = press(`area-${area}`, () => { vat.area = area; paint(); }, { ariaPressed: String(vat.area === area) },
           el('i', { ariaHidden: 'true' }), name);
         button.style.setProperty('--dye', vat.colors[area]);
         return button;
       })),
-      el('div', { className: 'store-dyes', role: 'group', ariaLabel: `Colour of ${item.areas[vat.area]}` },
-        ...Object.entries(dyes).map(pot)),
-      el('div', { className: 'store-mix' }, mixer,
-        press('undye', () => { vat.colors[vat.area] = first; paint(); }, { disabled: vat.colors[vat.area] === first }, 'First colour')),
+      takes ? el('div', { className: 'store-modes', role: 'group', ariaLabel: `What to change on ${item.areas[vat.area]}` },
+        ...[['dye', 'Colour'], ['print', 'Print'], ['ink', 'Print colour']].map(([key, name]) =>
+          press(`mode-${key}`, () => { vat.mode = key; paint(); }, { ariaPressed: String(mode === key), disabled: key === 'ink' && !put }, name))) : null,
+      mode === 'print'
+        ? el('div', { className: 'store-dyes store-prints', role: 'group', ariaLabel: `Print on ${item.areas[vat.area]}` },
+          ...Object.entries(catalog.prints).map(swatch))
+        : el('div', { className: 'store-dyes', role: 'group', ariaLabel: `${mode === 'ink' ? 'Colour of the print on' : 'Colour of'} ${item.areas[vat.area]}` },
+          ...Object.entries(dyes).map(pot)),
+      el('div', { className: 'store-mix' }, mixer, mode === 'print'
+        ? press('unprint', () => { delete vat.prints[vat.area]; paint(); }, { disabled: !put }, 'No print')
+        : mode === 'ink' ? null
+          : press('undye', () => { vat.colors[vat.area] = first; paint(); }, { disabled: vat.colors[vat.area] === first }, 'First colour')),
       el('div', { className: 'store-actions' },
         press('dye-save', () => {
           const paints = Object.fromEntries(Object.keys(item.areas).map(area => [area, vat.colors[area]]));
-          if (commit(saved => dye(saved, catalog, item.id, paints))) {
+          if (commit(saved => print(dye(saved, catalog, item.id, paints), catalog, item.id, vat.prints))) {
             vat = null;
-            say(`${item.name} saved in its new colours.`);
+            say(`${item.name} saved in its new look.`);
           }
           paint();
           page.querySelector('[data-key="dye"]')?.focus({ preventScroll: true });
-        }, { className: 'gold' }, 'Save colours'),
+        }, { className: 'gold' }, 'Save'),
         press('dye-cancel', () => {
           vat = null;
           paint();
           page.querySelector('[data-key="dye"]')?.focus({ preventScroll: true });
         }, {}, 'Cancel')));
+  }
+
+  /** The designs of an item that can be upgraded. One not bought yet can be looked at first. */
+  function paintDesigns(item, step) {
+    const { owned } = designOf(state, item);
+    return el('div', { className: 'store-designs', role: 'group', ariaLabel: 'Design' }, ...designs.slice(0, item.upgrades.length + 1).map(({ name, threads }, i) =>
+      press(`design-${i}`, () => {
+        trial = i > owned ? { id: item.id, step: i } : null;
+        if (!trial) commit(saved => design(saved, catalog, item.id, i));
+        paint();
+      }, { ariaPressed: String(step === i) }, el('span', {}, name), i > owned ? money(threads, 'thread') : null)));
   }
 
   function paintDetail(item) {
@@ -338,20 +392,32 @@ export async function setupStore(controls, canvas) {
     const owned = state.owned.includes(item.id);
     const worn = state.worn[item.slot] === item.id;
     const { price, threads } = rarities[item.rarity];
+    const upgrades = owned && tab === 'wardrobe' && item.upgrades;
+    const got = designOf(state, item);
+    const step = upgrades && trial?.id === item.id && trial.step > got.owned ? trial.step : got.on;
+    const wanted = step > got.owned;
     const change = rule => () => { commit(rule); paint(); };
     const get = purse => change(saved => buy(saved, catalog, item.id, purse));
     return el('aside', { className: 'store-detail', data: { rarity: item.rarity } },
-      el('p', { className: 'eyebrow' }, slots[item.slot].name), el('span', { className: 'halo' }, tab === 'wardrobe' ? ownPicture(item, 240) : picture(item, 240)), badge(item.rarity),
-      el('h3', {}, item.name), el('p', {}, item.note),
+      el('p', { className: 'eyebrow' }, slots[item.slot].name), el('span', { className: 'halo' }, tab === 'wardrobe' ? ownPicture(item, 240, undefined, undefined, step) : picture(item, 240)), badge(item.rarity),
+      el('h3', {}, item.name), el('p', {}, item.note), upgrades ? paintDesigns(item, step) : null,
       el('div', { className: 'store-actions' }, ...(owned
-        ? [press('wear', change(saved => wear(saved, catalog, item.id)), { className: worn ? '' : 'gold' }, worn ? 'Take off' : 'Wear'),
-          press('dye', () => {
+        ? [wanted ? press('upgrade', () => {
+          if (commit(saved => upgrade(saved, catalog, item.id))) {
+            trial = null;
+            say(`${item.name} is now ${designs[got.owned + 1].name}.`);
+          }
+          paint();
+        }, { className: 'gold', disabled: step > got.owned + 1 || state.threads < designs[step].threads },
+        step > got.owned + 1 ? `Needs ${designs[step - 1].name} first` : 'Upgrade') : null,
+          press('wear', change(saved => wear(saved, catalog, item.id)), { className: worn || wanted ? '' : 'gold' }, worn ? 'Take off' : 'Wear'),
+          wanted ? null : press('dye', () => {
             show('wardrobe');
             chosen = item.id;
-            vat = { id: item.id, area: Object.keys(item.areas)[0], colors: { ...colorsOf(state, item) } };
+            vat = { id: item.id, area: Object.keys(item.areas)[0], mode: 'dye', colors: { ...colorsOf(state, item) }, prints: { ...printsOf(state, item, catalog) } };
             paint();
             page.querySelector('.store-detail').scrollIntoView({ block: 'nearest' });
-          }, {}, 'Dye')]
+          }, {}, 'Customize')]
         : [press('buy', get('embers'), { className: 'gold', disabled: state.embers < price }, 'Buy', money(price)),
           press('swap', get('threads'), { disabled: state.threads < threads }, 'Trade', money(threads, 'thread'))])));
   }
@@ -370,7 +436,7 @@ export async function setupStore(controls, canvas) {
       const worn = state.worn[item.slot] === item.id;
       return press(`item-${item.id}`, () => {
         chosen = item.id;
-        vat = null;
+        vat = trial = null;
         paint();
         page.querySelector('.store-detail').scrollIntoView({ block: 'nearest' });
       }, { className: 'store-card', ariaPressed: String(chosen === item.id), data: { rarity: item.rarity } },
@@ -419,7 +485,7 @@ export async function setupStore(controls, canvas) {
   function show(name) {
     if (drops) putAway();
     tab = name;
-    chosen = vat = null;
+    chosen = vat = trial = null;
     say('');
     paint();
     page.scrollTop = 0;
