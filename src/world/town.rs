@@ -6,7 +6,7 @@
 use std::sync::LazyLock;
 
 use bevy::prelude::*;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 const EMBEDDED: &str = include_str!("../../assets/farm/town.json");
 
@@ -49,6 +49,53 @@ struct Town {
     paths: Vec<Vec<(f32, f32)>>,
     lanterns: Vec<(f32, f32)>,
     structures: Structures,
+}
+
+/// What a farm takes over from the town as pieces of its own. A farm set out from an edited
+/// town keeps this in its save, so a later edit changes only what differs.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Layout {
+    pub(crate) buildings: Vec<Lot>,
+    pub(crate) trees: Vec<(f32, f32, f32, f32, usize)>,
+    pub(crate) lanterns: Vec<(f32, f32)>,
+}
+
+// The numbers are read from JSON, which has no NaN.
+impl Eq for Layout {}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Lot {
+    pub(crate) model: String,
+    pub(crate) at: (f32, f32),
+    half_width: f32,
+    pub(crate) sign: String,
+}
+
+impl From<&Town> for Layout {
+    fn from(town: &Town) -> Self {
+        let lot = |b: &Building| Lot {
+            model: b.model.clone(),
+            at: b.at.into(),
+            half_width: b.half_width,
+            sign: b.sign.clone(),
+        };
+        Self {
+            buildings: town.buildings.iter().map(lot).collect(),
+            trees: town.trees.clone(),
+            lanterns: town.lanterns.clone(),
+        }
+    }
+}
+
+impl Layout {
+    pub(crate) fn tree_clear(&self, at: Vec2) -> bool {
+        self.buildings.iter().all(|b| {
+            let delta = at - Vec2::from(b.at);
+            let outside = delta.abs() - Vec2::new(b.half_width, 1.85);
+            outside.max(Vec2::ZERO).length_squared() >= 2.5 * 2.5
+                && crown_clear(delta, b.half_width)
+        })
+    }
 }
 
 /// The farm's own buildings: where each stands, and the turn of the water tower.
@@ -296,6 +343,20 @@ static TOWN: LazyLock<Town> = LazyLock::new(|| {
     parse(EMBEDDED).expect("assets/farm/town.json is not a valid town")
 });
 
+static LAYOUT: LazyLock<Layout> = LazyLock::new(|| Layout::from(&*TOWN));
+static BUILT_IN: LazyLock<Layout> = LazyLock::new(|| {
+    Layout::from(&parse(EMBEDDED).expect("assets/farm/town.json is not a valid town"))
+});
+
+/// The town being played, as a farm takes it over.
+pub(crate) fn layout() -> &'static Layout {
+    &LAYOUT
+}
+
+pub(crate) fn built_in() -> &'static Layout {
+    &BUILT_IN
+}
+
 pub(crate) fn fountain() -> Vec2 {
     TOWN.fountain
 }
@@ -462,11 +523,7 @@ fn a_moved_structure_is_written_into_the_town() {
 }
 
 pub(crate) fn tree_clear(at: Vec2) -> bool {
-    buildings().iter().all(|b| {
-        let outside = (at - b.at).abs() - Vec2::new(b.half_width, 1.85);
-        outside.max(Vec2::ZERO).length_squared() >= 2.5 * 2.5
-            && crown_clear(at - b.at, b.half_width)
-    })
+    layout().tree_clear(at)
 }
 
 pub(super) fn spawn(commands: &mut Commands, assets: &AssetServer) {

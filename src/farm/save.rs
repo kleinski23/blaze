@@ -2,11 +2,14 @@ use super::coop::{CAPACITY, Coop};
 use super::{
     BASE_BEDS, BEDS, Crop, FIELD_BEDS, FIRST_FIELD, Farm, Finds, Market, PLANTERS, Plot, Waters,
 };
+use crate::world::town;
 use bevy::prelude::*;
 use serde::{Deserialize, Deserializer, Serialize, de::Error};
 
 /// 24 added solar storage; 25 keys strain tables by strain ID instead of listing them in order.
 const VERSION: u32 = 25;
+const TOWN_CROWDED: &str =
+    "Some town edits did not fit on your farm. What stood there was kept.";
 const MAX_BYTES: usize = 196_608;
 const STORAGE_UNAVAILABLE: &str = "Autosave is unavailable. Progress is kept for this session.";
 const INVALID_SAVE: &str = "This farm save could not be loaded. The original save is still stored.";
@@ -78,6 +81,9 @@ pub(super) struct Snapshot {
     /// Saves from before the town's buildings and lamps were yard pieces get them.
     #[serde(default)]
     town_settled: bool,
+    /// The edited town this farm was last set out from. None is the built-in one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    town: Option<town::Layout>,
     /// Saves from before the camp's furniture and poles were yard pieces get them.
     #[serde(default)]
     camp_settled: bool,
@@ -182,6 +188,7 @@ impl Snapshot {
             port_moved: true,
             homestead: true,
             town_settled: true,
+            town: (town::layout() != town::built_in()).then(|| town::layout().clone()),
             camp_settled: true,
             finish: farm.finish,
             harvest: farm.harvest,
@@ -240,7 +247,7 @@ impl Snapshot {
             farm.join_upright_fences();
         }
         if !self.trees_planted {
-            farm.yard.plant();
+            farm.yard.plant(town::layout());
         }
         if !self.gate_placed {
             farm.yard.seat_gate();
@@ -248,7 +255,7 @@ impl Snapshot {
             farm.yard.move_gate();
         }
         if !self.town_settled {
-            farm.yard.settle_town(&farm.signs);
+            farm.yard.settle_town(town::layout(), &farm.signs);
         }
         if !self.camp_settled {
             farm.yard.settle_camp();
@@ -281,6 +288,8 @@ impl Snapshot {
         if !self.homestead {
             farm.sites.resettle();
         }
+        let was = self.town.as_ref().unwrap_or(town::built_in());
+        farm.follow_town(was, town::layout());
         farm.yard.clear_structures(&farm.sites);
         if !self.homestead {
             farm.yard.fence_the_house(&farm.sites);
@@ -374,6 +383,20 @@ impl Snapshot {
     }
 }
 
+impl Farm {
+    /// Carries what changed in the Town editor over to a farm already under way.
+    fn follow_town(&mut self, was: &town::Layout, now: &town::Layout) {
+        if was == now {
+            return;
+        }
+        let (sites, houses) = (self.sites, &self.houses);
+        let taken = |at| sites.covers_ground(at, 0.0) || houses.covers(at, 0.0);
+        if !self.yard.follow_town(was, now, taken) {
+            self.message = TOWN_CROWDED;
+        }
+    }
+}
+
 enum Commit {
     Saved,
     Changed,
@@ -392,12 +415,14 @@ pub(crate) fn load() -> (Farm, FarmSave) {
         dev: storage::dev(),
         ..default()
     };
+    let mut town = None;
     let (backend, original) = match storage::Backend::open(farm.dev).and_then(|backend| {
         let original = backend.read()?;
         Ok((backend, original))
     }) {
         Ok((backend, Some(value))) => match Snapshot::decode(&value) {
             Some(snapshot) => {
+                town = Some(snapshot.town.clone());
                 snapshot.restore(&mut farm);
                 (Some(backend), Some(value))
             }
@@ -415,10 +440,15 @@ pub(crate) fn load() -> (Farm, FarmSave) {
         }
     };
     refill(&mut farm);
+    let mut committed = Snapshot::capture(&farm);
+    // A town edited since is saved at once, so it is not laid out anew on every start.
+    if let Some(town) = town {
+        committed.town = town;
+    }
     let save = FarmSave {
         backend,
         original,
-        committed: Snapshot::capture(&farm),
+        committed,
         retry_at: 0.0,
     };
     (farm, save)
@@ -731,6 +761,41 @@ mod tests {
         );
         restored.advance_solar(1.0, 1.0, false);
         assert!(!restored.solar_cells().is_empty());
+    }
+
+    #[test]
+    fn a_farm_set_out_from_an_edited_town_follows_the_next_edit() {
+        let lamps = |farm: &Farm| {
+            let yard = farm.yard.pieces();
+            yard.filter(|p| p.item.entry().key == "street-lamp").count()
+        };
+        let mut farm = Farm::default();
+        let built_in = lamps(&farm);
+        let mut town = town::built_in().clone();
+        town.lanterns.push((7.0, 0.25));
+        farm.follow_town(town::built_in(), &town);
+        assert_eq!((lamps(&farm), farm.message), (built_in + 1, ""));
+
+        // Saved with that town, then loaded with the built-in one back in place.
+        let mut saved = Snapshot::capture(&farm);
+        assert!(saved.town.is_none());
+        saved.town = Some(town);
+        let saved = serde_json::to_string(&saved).unwrap();
+        let mut loaded = Farm::default();
+        Snapshot::decode(&saved).unwrap().restore(&mut loaded);
+        assert_eq!(lamps(&loaded), built_in);
+        assert!(Snapshot::capture(&loaded).town.is_none());
+    }
+
+    #[test]
+    fn a_town_edit_with_no_room_says_so() {
+        let mut farm = Farm::default();
+        let mut town = town::built_in().clone();
+        // The middle of a bed.
+        let bed = super::super::PLOT_ORIGIN + super::super::grid::center(super::super::plot_cell(4));
+        town.lanterns.push(bed.into());
+        farm.follow_town(town::built_in(), &town);
+        assert_eq!(farm.message, TOWN_CROWDED);
     }
 
     #[test]
