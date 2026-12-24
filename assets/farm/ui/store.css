@@ -229,7 +229,8 @@
 /* Dyeing */
 #farm-store .store-vat { gap: 7px; }
 #farm-store .store-vat::before { display: none; }
-#farm-store .store-vat h3 { font-size: 20px; }
+#farm-store .store-vat h3 { font-size: 20px; line-height: 1.1; }
+#farm-store .store-vat .halo img { width: 132px; height: 132px; }
 #farm-store .store-vat .store-actions { margin-top: 0; }
 #farm-store :is(.store-areas, .store-mix) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
 #farm-ui #farm-store .store-areas button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 11px 0 7px; border-radius: 99px; font-size: 14px; }
@@ -239,6 +240,17 @@
 #farm-ui #farm-store .store-dye { width: 42px; min-height: 34px; padding: 0; border: 2px solid #392211; border-radius: 9px; background: var(--dye); box-shadow: inset 0 2px #ffffff40; }
 #farm-ui #farm-store .store-dye[aria-pressed="true"] { border-color: #fff8e4; outline: 3px solid #392211; outline-offset: 0; z-index: 1; }
 #farm-ui #farm-store .store-dye:focus-visible { outline: 3px solid #1f6f8c; outline-offset: 2px; z-index: 2; }
+#farm-store .store-modes { display: grid; grid-auto-flow: column; }
+#farm-ui #farm-store .store-modes button { min-height: 36px; padding: 0 11px; border-radius: 0; font-size: 14px; }
+#farm-ui #farm-store .store-modes button:first-child { border-radius: 9px 0 0 9px; }
+#farm-ui #farm-store .store-modes button:last-child { border-radius: 0 9px 9px 0; }
+#farm-ui #farm-store :is(.store-modes, .store-designs) button[aria-pressed="true"] { border-color: #fff1c8; box-shadow: 0 0 0 3px #a65a10; z-index: 1; }
+#farm-store .store-prints { grid-template-columns: repeat(4, 64px); }
+#farm-ui #farm-store .store-print { display: grid; width: 64px; min-height: 47px; overflow: hidden; }
+#farm-store .store-print i { width: 100%; height: 100%; background: var(--ink); mask: center / 40px repeat; mask-mode: luminance; }
+#farm-store .store-designs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+#farm-ui #farm-store .store-designs button { display: grid; justify-items: center; align-content: center; min-height: 46px; padding: 2px 13px; font-size: 14px; }
+#farm-store .store-designs .money { font-size: 13px; }
 #farm-ui #farm-store .store-mix button { min-height: 40px; padding: 0 14px; font-size: 14px; }
 #farm-store .store-mixer { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; }
 #farm-ui #farm-store .store-mixer input { width: 48px; height: 40px; padding: 2px; border: 2px solid #392211; border-radius: 9px; background: #fff8e4; cursor: pointer; }

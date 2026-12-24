@@ -7323,11 +7323,12 @@ def plume(m, wing, foot, lean, long, wide, d, paint, tone=1.0, tip=None, ink=FIN
                tone=[tone * mix(0.84, 1.0, smooth(mix(low, high, i / steps) * 1.6)) for i in range(steps + 1)], ink=ink)
 
 
-def feathered(m, size, long, middle, down, tip=None, flare=1.0, sweep=30, count=7):
+def feathered(m, size, long, middle, down, tip=None, flare=1.0, sweep=30, count=7, root=(0.040, 1.300), lean=0):
     """A pair of feathered wings, folded half open: long feathers, a second row, and down along the arm."""
     for side, name in SIDES:
-        wing = Wing(side, name, sweep=sweep, bow=0.08)
-        bone = [(p.x * size, p.y * size) for p in curve([(0.0, -0.010, 0), (0.120, 0.150, 0), (0.270, 0.255, 0), (0.400, 0.250, 0)], 40)]
+        wing = Wing(side, name, root, sweep=sweep, bow=0.08)
+        turned = Matrix.Rotation(radians(lean), 3, "Z")
+        bone = [(p.x * size, p.y * size) for p in curve([turned @ Vector(p) for p in ((0.0, -0.010, 0), (0.120, 0.150, 0), (0.270, 0.255, 0), (0.400, 0.250, 0))], 40)]
         spot = lambda f: bone[min(max(round(f * 40), 0), 40)]
         for k in range(count):
             f = k / (count - 1)
@@ -7370,6 +7371,199 @@ def ember(m):
                 eye = lambda f: wing.at(cos(a) * long * f + sin(a) * 0.10 * long * f * f, -0.06 + sin(a) * long * f - cos(a) * 0.10 * long * f * f, -0.018 + face * 0.0062)
                 m.ball(eye(0.72), (0.0170, 0.0170, 0.0026), wing.moves, "sun", facing(wing.out), sides=10, rows=4, ink=0)
                 m.ball(eye(0.72) + wing.out * face * 0.0020, (0.0090, 0.0090, 0.0024), wing.moves, "flame", facing(wing.out), sides=8, rows=4, ink=0)
+
+
+# --- added to a legendary by its last upgrade -------------------------------------------------
+
+def loose_star(m, c, out, size, weights, paint="metal", n=5, inner=0.46, spin=0.0):
+    """A star that hangs in the air, plump on both faces and turned toward `out`."""
+    c, out = Vector(c), Vector(out).normalized()
+    up = (Vector((0, 0, 1)) - out * out.z).normalized()
+    side = up.cross(out)
+    rim = [c + (side * sin(t + spin) + up * cos(t + spin)) * (size * (inner if k % 2 else 1.0)) for k, t in enumerate(around(2 * n))]
+    count = len(rim)
+    m.add([*rim, c + out * size * 0.30, c - out * size * 0.30],
+          [f for k in range(count) for f in ((k, (k + 1) % count, count), ((k + 1) % count, k, count + 1))], weights, paint, 1.0, 0.0026)
+
+
+def diamond(m, c, r, weights, paint, tall=1.7):
+    c = Vector(c)
+    tips = [c + Vector(v) * r for v in ((1, 0, 0), (0, 1, 0), (-1, 0, 0), (0, -1, 0), (0, 0, tall), (0, 0, -tall))]
+    m.add(tips, [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (1, 0, 5), (2, 1, 5), (3, 2, 5), (0, 3, 5)], weights, paint, 1.0, 0.0022)
+
+
+@part("plus.moon")
+def plus_moon(m):
+    """A crescent moon risen behind the shoulders, and stars that have come off the gown to circle it."""
+    back = only("Spine2")
+    center, tall = Vector((0, 0.285, 1.640)), 0.400
+    rows = []
+    for t in around(33, radians(-128), radians(128)):
+        # Horns up: thickest underneath.
+        f = max(cos(t * 90 / 128), 0.0)
+        wide, deep = 0.004 + 0.062 * f ** 1.1, 0.004 + 0.016 * f
+        way = Vector((sin(t), 0, -cos(t)))
+        mid = center + way * (tall - wide)
+        rows.append(([mid + way * wide * cos(b) + Vector((0, deep * sin(b), 0)) for b in around(10)], back))
+    m.loft(rows, "metal", ends=(True, True))
+    for t, drop, size in ((-52, 0.10, 0.026), (52, 0.13, 0.026), (-84, 0.07, 0.018), (84, 0.05, 0.018)):
+        top = center + Vector((sin(radians(t)), 0, -cos(radians(t)))) * (tall - 0.010)
+        m.tube([top, top - Vector((0, 0, drop))], [0.0022, 0.0022], back, "metal", sides=5, ink=0)
+        loose_star(m, top - Vector((0, 0, drop + size * 0.8)), (0, 1, 0), size, back)
+    for side in (-1, 1):
+        loose_star(m, center + Vector((side * 0.400, 0, 0.235)), (0, 1, 0), 0.036, back, "metal", 4, 0.30)
+    hips = only("Hips")
+    for k in range(22):
+        f = k / 21
+        a = 2 * pi * (0.08 + 1.62 * f)
+        z = 0.250 + 0.640 * f
+        r = mix(0.500, 0.330, f)
+        spot = Vector((sin(a) * r, 0.02 - cos(a) * r * 0.86, z + 0.018 * sin(k * 2.2)))
+        loose_star(m, spot, (sin(a), -cos(a), 0.1), (0.042, 0.024, 0.031)[k % 3], hips, ("metal", "white", "metal")[k % 3], (5, 4, 4)[k % 3], (0.46, 0.30, 0.34)[k % 3], k)
+
+
+@part("plus.smoke")
+def plus_smoke(m):
+    """Violet smoke: a bank of it rolls round the hem, and three plumes climb from it and thin out."""
+    def sway(p):
+        f = smooth((p.z - 0.92) / 0.16)
+        high = torso_weights(p)
+        return {b: w for b, w in {**{b: w * f for b, w in high.items()}, "Hips": 1 - f + f * high.get("Hips", 0)}.items() if w > 0.001}
+
+    around_ = lambda a, r, z: Vector((sin(a) * r, 0.02 - cos(a) * r * 0.84, z))
+    clouds = {"accent": Mesh(), "plum": Mesh()}
+
+    def puff(p, r, dye):
+        clouds[dye].ball(p, (r, r, r * 0.88), sway(p), dye, sides=12, rows=8)
+    for k in range(30):
+        a = k * 2 * pi / 30
+        puff(around_(a, 0.425 + 0.022 * sin(k * 2.7), 0.125 + 0.024 * sin(k * 1.9)), (0.076, 0.056, 0.068, 0.050)[k % 4], "plum" if k % 10 in (7, 8, 9) else "accent")
+    for turn_, dye in ((0.6, "accent"), (0.6 + 2 * pi / 3, "plum"), (0.6 + 4 * pi / 3, "accent")):
+        for k in range(46):
+            f = k / 45
+            # Billows, each smaller than the one below it.
+            swell = 1 + 0.26 * abs(sin(f * 8.5 * pi))
+            a = turn_ + 2.1 * f + 0.14 * sin(f * 9)
+            puff(around_(a, mix(0.440, 0.375, f) + 0.022 * sin(f * 14), 0.170 + 0.930 * f), (0.060 * (1 - f) ** 0.8 + 0.010) * swell, dye)
+    for dye, shapes in clouds.items():
+        m.fuse(shapes, dye, 0.0095, 3, 3000, tone=lambda p: mix(0.86, 1.03, 0.5 + 0.5 * sin(p.z * 34 + p.x * 9)), ink=FINE)
+    for k in range(9):
+        p = around_(k * 2.4, mix(0.500, 0.400, k / 8), 0.38 + 0.085 * k)
+        diamond(m, p, 0.0135 - 0.003 * (k % 2), sway(p), "metal")
+
+
+@part("plus.flames")
+def plus_flames(m):
+    """The coat has caught: fire licks up from the hem, the cuffs and the collar, and never burns a stitch."""
+    def tongue(foot, up, out, tall, wide, weights, curl=0.0):
+        """One flame, fat below the middle and bent over at its tip, with a paler heart on its outer face."""
+        up, out = Vector(up).normalized(), Vector(out).normalized()
+        side = up.cross(out).normalized()
+        for grow, lift, dye, ink in ((1.0, 0.0, "band", FINE), (0.72, 0.0090, "sun", 0), (0.42, 0.0170, "flame", 0)):
+            rows = []
+            for i in range(11):
+                f = i / 10
+                # Round at the foot, drawn out to a point that whips over.
+                w = wide * grow * max((min(f / 0.26, 1) * (2 - min(f / 0.26, 1))) ** 0.5 * max(1 - f, 0) ** 0.85 * 1.18, 0.03)
+                bow = curl * tall * (sin(f * 4.4) * 0.34 + f * f) * grow
+                mid = Vector(foot) + up * (tall * (grow * f + (1 - grow) * 0.05)) + side * bow + out * (lift + 0.10 * tall * f * f)
+                rows.append(([mid + side * w * cos(t) + out * w * 0.30 * sin(t) for t in around(10)], weights))
+            m.loft(rows, dye, ends=(True, True), ink=ink)
+    for k in range(15):
+        a = 0.44 + (2 * pi - 0.88) * k / 14
+        p, q = on_coat(0.748, a, 0.052), on_coat(0.748, a, 0.152)
+        tongue(p, (0, 0, 1), q - p, (0.215, 0.130, 0.180, 0.115)[k % 4], (0.050, 0.036, 0.044, 0.032)[k % 4], coat_weights(p), (-1) ** (k // 2) * 0.42)
+    for k in range(9):
+        a = mix(radians(82), radians(278), k / 8)
+        p, q = mantle(a, 0.20, 0.034), mantle(a, 0.20, 0.134)
+        tongue(p, (0, 0.10, 1), q - p, (0.120, 0.175, 0.140)[k % 3], 0.036, only("Spine2"), (-1) ** k * 0.38)
+    for side, _ in SIDES:
+        _, path, radii, weights = limb(side)
+        along = (path[8] - path[7]).normalized()
+        way = facing(along)
+        for k in range(6):
+            t = k / 6 * 2 * pi
+            out = way @ Vector((cos(t), sin(t), 0))
+            tongue(path[8] + out * (radii[8] + 0.040), -along, out, (0.125, 0.090)[k % 2], 0.027, weights[8], (-1) ** k * 0.36)
+    for k in range(12):
+        a, z = k * 2.4 + 0.5, 0.86 + 0.052 * k
+        p = on_coat(min(z, 1.40), a, 0.135)
+        p.z = z
+        diamond(m, p, 0.0115 - 0.003 * (k % 2), coat_weights(p), "flame")
+
+
+@part("plus.halo")
+def plus_halo(m):
+    """A ring of light over the harvest crown, tall leaves standing in it, and buds adrift round the brim."""
+    ring_at = lambda a, z=2.085, r=0.190: Vector((sin(a) * r, 0.075 - cos(a) * r * 1.02, z - 0.030 * cos(a)))
+    line = [ring_at(a) for a in around(56)]
+    m.tube([*line, line[0]], [0.0095] * 57, H, "metal", sides=9, ends=(False, False), ink=0.0026)
+    for k in range(16):
+        a = k * pi / 8
+        out = Vector((sin(a), -cos(a), 0.25))
+        long = 0.070 if k % 2 == 0 else 0.040
+        p = ring_at(a)
+        m.tube([p, p + out.normalized() * long * 0.6, p + out.normalized() * long], [0.0058, 0.0040, 0.0008], H, "metal", sides=6, ink=0.0018)
+    # Tall leaves at the front and sides, taller than the crown's own.
+    for a, big in ((0, 0.170), (-34, 0.140), (34, 0.140), (-72, 0.120), (72, 0.120), (180, 0.130)):
+        p = hair_at(a, 36 - 9 * cos(radians(a)), 0.092) + Vector((0, 0, 0.020))
+        out = (p - SKULL).normalized()
+        hemp_leaf(m, p, out + Vector((0, 0, 0.1)), Vector((0, 0, 1)) + out * 0.35, big, "hemp", None, 1.04, 7)
+    for k in range(7):
+        a = (k + 0.5) * 2 * pi / 7
+        p = Vector((sin(a) * 0.400, 0.066 - cos(a) * 0.400, 1.830 + 0.050 * sin(k * 2.3)))
+        bud(m, p, Vector((sin(a) * 0.3, -cos(a) * 0.3, 1)), 0.040, H)
+        diamond(m, p - Vector((0, 0, 0.040)), 0.0080, H, "metal")
+
+
+@part("plus.aurora")
+def plus_aurora(m):
+    """The lights have left the cloth: three curtains of them drift round the coat, with ice between."""
+    def weigh(p):
+        f = smooth((p.z - 0.96) / 0.14)
+        high = torso_weights(p)
+        return {b: w for b, w in {**{b: w * f for b, w in high.items()}, "Hips": 1 - f + f * high.get("Hips", 0)}.items() if w > 0.001}
+    for k, dye in enumerate(("top", "trim", "plum")):
+        rows = [[], [], [], []]
+        for i in range(73):
+            f = i / 72
+            a = k * 2 * pi / 3 + 2 * pi * 0.82 * f
+            fade = sin(pi * f) ** 0.6
+            r = 0.405 - 0.055 * f + 0.024 * sin(f * 26 + k)
+            low = 0.560 + 0.440 * f + 0.026 * sin(f * 15 + 2 * k)
+            for j, row in enumerate(rows):
+                h = j / 3
+                lean = r - 0.030 * h
+                row.append(Vector((sin(a) * lean, 0.02 - cos(a) * lean * 0.84, low + 0.125 * fade * h + 0.002 * h)))
+        # Two faces, close together, so it shows from inside as well.
+        inner = [[p - Vector((p.x, p.y, 0)).normalized() * 0.006 for p in row] for row in rows]
+        m.loft([(row, weigh) for row in [*rows, *reversed(inner), rows[0]]], dye, closed=False, tone=[1, 1, 0.94, 0.86, 0.86, 0.94, 1, 1, 1], ink=0)
+    for k in range(14):
+        a, f = k * 2.4 + 0.8, k / 13
+        r = mix(0.440, 0.360, f)
+        p = Vector((sin(a) * r, 0.02 - cos(a) * r * 0.84, 0.560 + 0.760 * f))
+        loose_star(m, p, (sin(a), -cos(a), 0), (0.027, 0.018)[k % 2], weigh(p), "metal", 6, 0.34, 0.2 * k)
+
+
+@part("plus.phoenix")
+def plus_phoenix(m):
+    """What the fire kept back: a second pair of wings under the first, a long bright tail, and a crest of flame."""
+    feathered(m, 0.74, "sun", "accent", "flame", tip="trim", flare=0.2, sweep=48, count=6, root=(0.034, 1.130), lean=-34)
+    for side, name in SIDES:
+        wing = Wing(side, name, root=(0.012, 1.100), sweep=26, sway=0.0)
+        for lean, long, wide, d in ((-86, 0.820, 0.036, -0.004), (-76, 0.700, 0.033, -0.010), (-66, 0.560, 0.030, -0.016)):
+            a = radians(lean)
+            plume(m, wing, (0.004, 0.0), lean, long, wide, d, "accent", 1.0, "trim")
+            eye = lambda f: wing.at(0.004 + cos(a) * long * f + sin(a) * 0.10 * long * f * f, sin(a) * long * f - cos(a) * 0.10 * long * f * f, d)
+            for f, size in ((0.86, 0.0260), (0.62, 0.0190), (0.40, 0.0150)):
+                for face in (-1, 1):
+                    m.ball(eye(f) + wing.out * face * 0.0062, (size, size, 0.0030), wing.moves, "sun", facing(wing.out), sides=12, rows=4, ink=0)
+                    m.ball(eye(f) + wing.out * face * 0.0085, (size * 0.54, size * 0.54, 0.0026), wing.moves, "flame", facing(wing.out), sides=10, rows=4, ink=0)
+        big = Wing(side, name, sweep=30, bow=0.08)
+        for k, (x, z) in enumerate(((0.80, 0.50), (0.76, 0.26), (0.66, 0.66), (0.44, 0.70), (0.84, 0.38), (0.70, -0.08), (0.52, -0.24), (0.30, 0.56))):
+            diamond(m, big.at(x, z), (0.0160, 0.0110, 0.0135)[k % 3], big.moves, "flame")
+
+
 
 
 # --- assembly ---------------------------------------------------------------------------------
@@ -7681,10 +7875,80 @@ def thinned(mesh, faces, normals, keep, kind):
     return out, ways
 
 
+# The paints of each part that take a print, from the store's catalogue.
+PRINTED = {}
+for _item in json.loads((ASSETS / "store/catalog.json").read_text(encoding="utf-8"))["items"]:
+    for _part in _item["parts"]:
+        PRINTED.setdefault(_part, set()).update(_item.get("prints", ()))
+# The size of one repeat of a print, in metres: large enough to read from the game's camera.
+REPEAT = 0.22
+CONES = ("top.moondress", "top.kaftan")
+
+
+def cloth_places(name, points, weights, normals):
+    """Where a face lies on its print, in repeats. Each sleeve, leg and body is rolled out flat, joined at the back or
+    underneath; level places are laid flat from above; bags and shoes from their six sides."""
+    kind = name.split(".")[0]
+    middle = sum(points, Vector()) / len(points)
+    normal = sum(normals, Vector())
+    normal = normal.normalized() if normal.length > 1e-6 else Vector((0, 0, 1))
+    share = {}
+    for blend in weights:
+        total = sum(blend.values()) or 1
+        for bone, weight in blend.items():
+            share[bone] = share.get(bone, 0) + weight / total / len(weights)
+
+    def rolled(center, along, ahead, count, far):
+        """Round `along`; `ahead` is the way opposite the join. A corner must come out the same for every face that
+        shares it, or the file grows by half: `center` may only depend on the point."""
+        ahead = (ahead - along * ahead.dot(along)).normalized()
+        aside = along.cross(ahead)
+        angle = lambda p: atan2((p - center(p)).dot(aside), (p - center(p)).dot(ahead))
+        around_ = angle(middle)
+        out = []
+        for p in points:
+            a = angle(p)
+            a += 2 * pi * round((around_ - a) / (2 * pi))
+            out.append((a / (2 * pi) * count, far(p)))
+        return out
+
+    up = Vector((0, 0, 1))
+    if kind in ("shoes", "back") or name in ("extra.backpack", "extra.giftpack"):
+        axis = max(range(3), key=lambda k: abs(normal[k]))
+        a, b = ((1, 2), (0, 2), (0, 1))[axis]
+        return [(p[a] / REPEAT, p[b] / REPEAT) for p in points]
+    for side, left in SIDES:
+        if sum(share.get(left + bone, 0) for bone in ("Arm", "ForeArm", "Hand")) > 0.5 and kind == "top":
+            s, e, w = at(left + "Arm"), at(left + "ForeArm"), at(left + "Hand")
+            upper = (middle - e).dot((w - s).normalized()) < 0
+            a, b, before = (s, e, 0) if upper else (e, w, (e - s).length)
+            along = (b - a).normalized()
+            return rolled(lambda p: a, along, Vector((side, 0, 0.35)), 2, lambda p: -(before + (p - a).dot(along)) / REPEAT)
+        if kind == "bottom" and middle.z < 0.86 and middle.x * side > 0:
+            return rolled(lambda p: down_leg(side, p.z), up, Vector((side, 0, 0)), 3, lambda p: p.z / REPEAT)
+    if kind == "hat":
+        # A dome: rolled round the sides, laid flat over the crown.
+        rise = lambda p: atan2(p.z - SKULL.z, Vector((p.x - SKULL.x, p.y - SKULL.y)).length)
+        if normal.z < 0.78 and rise(middle) < radians(52):
+            return rolled(lambda p: Vector((SKULL.x, SKULL.y, 0)), up, Vector((0, -1, 0)), 7, lambda p: rise(p) * 0.31 / REPEAT)
+        return [(p.x / REPEAT, p.y / REPEAT) for p in points]
+    if abs(normal.z) > 0.78:
+        return [(p.x / REPEAT, p.y / REPEAT) for p in points]
+    if kind == "extra":
+        return rolled(lambda p: Vector((0, 0.046, 0)), up, Vector((0, -1, 0)), 4, lambda p: p.z / REPEAT)
+    if name in CONES and middle.z < 1.02:
+        # A flared skirt is cut from a ring, so its print fans out and is never stretched.
+        spread, top = 0.21, 0.72
+        flat = rolled(lambda p: Vector((0, 0.028, 0)), up, Vector((0, -1, 0)), 1, lambda p: top + (1.04 - p.z) * 1.03)
+        return [(far * sin(a * 2 * pi * spread) / REPEAT, -far * cos(a * 2 * pi * spread) / REPEAT) for a, far in flat]
+    return rolled(lambda p: Vector((0, 0.030, 0)), up, Vector((0, -1, 0)), 5, lambda p: p.z / REPEAT)
+
+
 def build(name, rig, materials):
     """Make the part `name` as a mesh skinned to `rig`, with its ink line around it."""
     mesh = Mesh()
     PARTS[name](mesh)
+    printed = PRINTED.get(name, set())
     form = bpy.data.meshes.new("form")
     form.from_pydata(mesh.verts, [], mesh.faces)
     outward(form)
@@ -7725,6 +7989,15 @@ def build(name, rig, materials):
         for loop in data.loops:
             i = loop.vertex_index
             layer.data[loop.index].uv = mesh.uvs.get(i, PLAIN)
+    if printed & set(used):
+        layer = data.uv_layers.new(name="UVMap")
+        # Blender starts every face with a layout of its own, which would tear the pieces that take no print.
+        layer.data.foreach_set("uv", [0.0] * (2 * len(data.loops)))
+        for polygon, paint in zip(data.polygons, paints):
+            if paint in printed:
+                places = cloth_places(name, [verts[i] for i in polygon.vertices], [weights[i] for i in polygon.vertices], [normals[i] for i in polygon.vertices])
+                for loop, place in zip(polygon.loop_indices, places):
+                    layer.data[loop].uv = place
     if keep < 1 or name.split(".")[0] in ("hair", "head"):
         spun = into.to_3x3()
         # The ink takes no light; its normals only have to be there.
@@ -7780,12 +8053,42 @@ def outfit(look):
     return ["body.head", "body.arms", *look["parts"]]
 
 
+def unused(book):
+    """Leaves out the vertex data nothing points to any more."""
+    kept = {n for shape in book["meshes"] for piece in shape["primitives"] for n in (*piece["attributes"].values(), piece["indices"])}
+    kept |= {skin["inverseBindMatrices"] for skin in book.get("skins", ())}
+    kept |= {n for clip in book.get("animations", ()) for step in clip["samplers"] for n in (step["input"], step["output"])}
+    gone = {entry["bufferView"] for n, entry in enumerate(book["accessors"]) if n not in kept} - {book["accessors"][n]["bufferView"] for n in kept}
+    fresh = {old: new for new, old in enumerate(sorted(kept))}
+    views = {old: new for new, old in enumerate(n for n in range(len(book["bufferViews"])) if n not in gone)}
+    book["accessors"] = [book["accessors"][n] for n in sorted(kept)]
+    book["bufferViews"] = [book["bufferViews"][n] for n in views]
+    for entry in (*book["accessors"], *book.get("images", ())):
+        entry["bufferView"] = views[entry["bufferView"]]
+    for shape in book["meshes"]:
+        for piece in shape["primitives"]:
+            piece["attributes"] = {name: fresh[n] for name, n in piece["attributes"].items()}
+            piece["indices"] = fresh[piece["indices"]]
+    for skin in book.get("skins", ()):
+        skin["inverseBindMatrices"] = fresh[skin["inverseBindMatrices"]]
+    for clip in book.get("animations", ()):
+        for step in clip["samplers"]:
+            step["input"], step["output"] = fresh[step["input"]], fresh[step["output"]]
+
+
 def pack(path):
     """Stores tints in bytes and bone weights in shorts, a third less to download. Bevy widens both again as it loads."""
     data = path.read_bytes()
     size = struct.unpack_from("<I", data, 12)[0]
     book, body = json.loads(data[20:20 + size]), data[28 + size:]
     small = {}
+    for shape in book["meshes"]:
+        printed = PRINTED.get(shape["name"])
+        for piece in shape["primitives"]:
+            # Only cloth that takes a print needs its places.
+            if printed and book["materials"][piece["material"]]["name"] not in printed:
+                piece["attributes"].pop("TEXCOORD_0", None)
+    unused(book)
     for shape in book["meshes"]:
         for piece in shape["primitives"]:
             for name in ("COLOR_0", "WEIGHTS_0"):
@@ -7872,7 +8175,7 @@ def make_villagers():
 def make_store():
     """What the store sells, in a file of its own: it is only fetched once someone wears a thing from there."""
     catalog = json.loads((ASSETS / "store/catalog.json").read_text(encoding="utf-8"))
-    sold = [part_ for item in catalog["items"] for part_ in item["parts"]] + [catalog["underHat"]["wears"]]
+    sold = [part_ for item in catalog["items"] for more in (item, *item.get("upgrades", ())) for part_ in more.get("parts", ())] + [catalog["underHat"]["wears"]]
     unknown = set(sold) - set(PARTS)
     if unknown:
         raise SystemExit(f"catalog.json names unknown parts: {sorted(unknown)}")

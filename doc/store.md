@@ -22,6 +22,9 @@ The store sells clothes for the farmer, for looks only. Players spend **Embers**
 | `assets/farm/ui/store.js`, `store.css` | The panel |
 | `assets/farm/ui/store-dyes.js` | Draws the picture of an item in the colours it was dyed |
 | `assets/farm/store/<item>-dye.webp` | What that is drawn from: the farmer with the item's areas black, then each area alone in white. Fetched only for an item being dyed or worn dyed in the wardrobe |
+| `assets/farm/store/prints/*.png` | One repeat of each print, white on black, from `scripts/draw-prints.py`. Used by the panel and the game |
+| `assets/farm/store/<item>-print.webp` | Where each point of the item's cloth lies on a print, for the panel's pictures |
+| `assets/farm/store/<item>-<design>.webp` | A legendary in one of its upgrades, with a `-dye` and sometimes a `-print` of its own |
 | `assets/farm/store/wardrobe.glb` | The clothes themselves, from `scripts/model-people.py`. Fetched only once someone wears something bought |
 | `src/character/look.rs` | Puts the clothes on the farmer |
 
@@ -56,6 +59,7 @@ blender -b --factory-startup --python-exit-code 1 -P scripts/model-capsule.py
 blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py -- --store
 blender -b --factory-startup --python-exit-code 1 -P scripts/render-store.py -- new-item-id
 blender -b --factory-startup --python-exit-code 1 -P scripts/render-store.py -- --dyes new-item-id
+blender -b --factory-startup --python-exit-code 1 -P scripts/render-store.py -- --prints new-item-id
 ```
 
 - **Backs:** the `back` slot holds packs, wings and the guitar, and puts the farmer's satchel away. A new wing starts from `Wing` in `model-people.py`: its tips follow the arms a little, so it stirs as the farmer walks. Leave the ink off a wide, thin sheet (`membrane`), or it shows through the panes.
@@ -66,6 +70,20 @@ blender -b --factory-startup --python-exit-code 1 -P scripts/render-store.py -- 
 ## Dyeing
 
 Anything owned can be dyed in the Wardrobe, one area at a time, as often as the player likes and at no cost. There are 24 dyes. A rarity with `anyColor` (Legendary) also takes any colour at all. The save keeps only the areas that differ from the item's first colours, under `dyes`; saves from before that still open. The Shop always shows the first colours. The game needs nothing new for this: `look()` sends it the dyed colours in place of the first ones.
+
+## Prints
+
+Cloth named in an item's `prints` takes any of the twelve prints in `prints`, each in a colour of its own, from the same **Customize** panel as the dyes and just as free. Leave out cloth with a pattern already modelled into it, such as the beanie's.
+
+`cloth_places` in `model-people.py` rolls each sleeve, leg and body out flat and writes where every corner lies on the print into `wardrobe.glb`. One repeat is 22 cm, so that it can be read from the game's camera. A corner must get the same place from every face that shares it, or the file grows by half. The game draws each print once in its two colours (`printed` in `look.rs`) and lays it on the cloth.
+
+A new print is a function in `scripts/draw-prints.py` and a name in the catalogue. After changing `cloth_places`, rebuild the clothes and make the pictures again with `--prints`.
+
+## Upgrades
+
+Every legendary has two further designs, bought with Threads in the Wardrobe one after the other: **Kindled** (150) makes some of its paints shine, and **Radiant** (300) adds pieces to it. A design can be looked at before it is bought, and a player can go back to an earlier one. Prices are under `designs`. Each item's `upgrades` list what a design adds: `glow`, how brightly a paint shines, and `parts`, the pieces (`plus.*` in `model-people.py`). Dyes and prints carry over.
+
+The save keeps prints under `prints` and upgrades under `designs`; saves from before them still open.
 
 ## How the farmer is dressed
 

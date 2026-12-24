@@ -10,10 +10,11 @@ export const RARITIES = ['common', 'rare', 'epic', 'legendary'];
 export class Refusal extends Error {}
 
 export function newState() {
-  return { version: 1, embers: 0, threads: 0, owned: [], worn: {}, dyes: {}, sinceRare: 0, sinceLegendary: 0, opened: 0 };
+  return { version: 1, embers: 0, threads: 0, owned: [], worn: {}, dyes: {}, prints: {}, designs: {}, sinceRare: 0, sinceLegendary: 0, opened: 0 };
 }
 
 const isColor = code => typeof code === 'string' && /^#[0-9a-f]{6}$/.test(code);
+const plain = value => value && typeof value === 'object' && !Array.isArray(value);
 const count = value => Number.isSafeInteger(value) && value >= 0;
 
 /** A saved state, checked against the catalogue, or null if it is not one. */
@@ -26,13 +27,18 @@ export function readState(saved, catalog) {
   const dyes = saved.dyes ?? {};
   if (typeof dyes !== 'object' || Array.isArray(dyes)) return null;
   if (!Object.values(dyes).every(paints => paints && typeof paints === 'object' && Object.values(paints).every(isColor))) return null;
+  // Nor do saves from before prints and upgrades have those.
+  const { prints = {}, designs = {} } = saved;
+  if (!plain(prints) || !Object.values(prints).every(areas => plain(areas)
+    && Object.values(areas).every(put => plain(put) && typeof put.print === 'string' && isColor(put.color)))) return null;
+  if (!plain(designs) || !Object.values(designs).every(got => plain(got) && count(got.owned) && count(got.on) && got.on <= got.owned)) return null;
   const items = byId(catalog);
   // An item taken out of the catalogue stays owned, in case it comes back.
   const owned = [...new Set(saved.owned)];
   // An item may have moved to another slot since it was put on.
   const worn = Object.fromEntries(Object.values(saved.worn)
     .filter(id => owned.includes(id) && items.has(id)).map(id => [items.get(id).slot, id]));
-  return { ...newState(), ...saved, owned, worn, dyes };
+  return { ...newState(), ...saved, owned, worn, dyes, prints, designs };
 }
 
 export function byId(catalog) {
@@ -149,6 +155,54 @@ export function dye(state, catalog, id, paints) {
   return { ...state, dyes: Object.keys(kept).length ? { ...dyes, [id]: kept } : dyes };
 }
 
+/** The prints on an item, by area: each a print and its colour. */
+export function printsOf(state, item, catalog) {
+  return Object.fromEntries(Object.entries(state.prints[item.id] ?? {})
+    .filter(([area, put]) => item.prints?.includes(area) && catalog.prints[put.print]));
+}
+
+/** Puts prints on an owned item, one for each area named. Areas left out go back to plain. */
+export function print(state, catalog, id, prints) {
+  const item = find(catalog, id);
+  if (!state.owned.includes(id)) throw new Refusal('You do not own this yet.');
+  const pots = Object.values(catalog.dyes);
+  const any = catalog.rarities[item.rarity].anyColor;
+  const kept = {};
+  for (const [area, put] of Object.entries(prints)) {
+    if (!put) continue;
+    if (!item.prints?.includes(area)) throw new Refusal('That part takes no print.');
+    if (!Object.hasOwn(catalog.prints, put.print)) throw new Refusal('That print is not in the store.');
+    if (!(any ? isColor(put.color) : pots.includes(put.color))) throw new Refusal('That dye is not in the store.');
+    kept[area] = { print: put.print, color: put.color };
+  }
+  const { [id]: _, ...rest } = state.prints;
+  return { ...state, prints: Object.keys(kept).length ? { ...rest, [id]: kept } : rest };
+}
+
+/** How far an item is upgraded: the last design owned, and the one in use. 0 is the first. */
+export function designOf(state, item) {
+  const { owned = 0, on = 0 } = state.designs[item.id] ?? {};
+  const last = item.upgrades?.length ?? 0;
+  return { owned: Math.min(owned, last), on: Math.min(on, last) };
+}
+
+/** Buys the next design of an owned item with threads, and puts it to use. */
+export function upgrade(state, catalog, id) {
+  const item = find(catalog, id);
+  if (!state.owned.includes(id)) throw new Refusal('You do not own this yet.');
+  const next = designOf(state, item).owned + 1;
+  if (next > (item.upgrades?.length ?? 0)) throw new Refusal('There is no further design.');
+  const paid = pay(state, 'threads', catalog.designs[next].threads, catalog.thread.many);
+  return { ...paid, designs: { ...paid.designs, [id]: { owned: next, on: next } } };
+}
+
+/** Goes back to an earlier design, or forward again to one already bought. */
+export function design(state, catalog, id, on) {
+  const { owned } = designOf(state, find(catalog, id));
+  if (!count(on) || on > owned) throw new Refusal('You do not own that design yet.');
+  return { ...state, designs: { ...state.designs, [id]: { owned, on } } };
+}
+
 /** Adds a pack's coins. Only for test money until a server takes payments: see doc/store.md. */
 export function topUp(state, catalog, packId) {
   const pack = catalog.packs.find(pack => pack.id === packId);
@@ -161,17 +215,28 @@ export function look(state, catalog) {
   const items = byId(catalog);
   const hide = new Set();
   const wears = {};
+  const prints = {};
+  const glow = {};
   const put = (part, colors) => { wears[part] = colors; };
   for (const [slot, id] of Object.entries(state.worn)) {
     const item = items.get(id);
     for (const part of catalog.slots[slot].replaces) hide.add(part);
-    for (const part of item.parts) put(part, colorsOf(state, item));
+    const more = item.upgrades?.[designOf(state, item).on - 1];
+    const printed = printsOf(state, item, catalog);
+    for (const part of [...item.parts, ...more?.parts ?? []]) {
+      put(part, colorsOf(state, item));
+      if (Object.keys(printed).length) prints[part] = printed;
+      if (more?.glow) glow[part] = more.glow;
+    }
     if (item.covers) {
       hide.add(catalog.underHat.hides);
       put(catalog.underHat.wears, catalog.underHat.colors);
     }
   }
-  return { hide: [...hide].sort(), wear: wears };
+  const made = { hide: [...hide].sort(), wear: wears };
+  if (Object.keys(prints).length) made.prints = prints;
+  if (Object.keys(glow).length) made.glow = glow;
+  return made;
 }
 
 /** The chance of one item from one ordinary capsule, in percent. */
