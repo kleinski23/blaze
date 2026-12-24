@@ -311,7 +311,7 @@ impl Farm {
             && !relief::uneven(at)
     }
 
-    pub(super) fn paint_tile(&mut self, cell: IVec2, tile: Tile) {
+    pub(crate) fn paint_tile(&mut self, cell: IVec2, tile: Tile) {
         if !self.paintable(cell) {
             self.message = "Ground tiles go on level land with no bed in use.";
         } else if self.paint.on(cell) != Some(tile) {

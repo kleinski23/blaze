@@ -91,10 +91,62 @@ The same integrated-graphics PC and method as above, release builds as the insta
 Full submitted 1,647 draws in overview, as it did before Low was added. The farm was entered after 82 s in Full and 27 s in Low.
 
 - WebGPU is a large part of the gain. An earlier Low build, on an older commit, took 89–104 ms in overview on WebGL 2, and with still villagers 39–41 ms on WebGPU.
-- Low is held back by the processor, not the graphics chip. What is left is spread thinly over Bevy's work for each object, so the next gain is fewer objects: merging fixed scenery.
+- Low was held back by the processor here, by Bevy's work for each object. The next section deals with that.
 - Night, snow and the settings panel were checked by eye on WebGPU. Interiors, sailing and diving were not.
 
 `scripts/build-installer.ps1` packs the game with both renderers, a launcher and an installer into `target/installer/Blaze Valley Setup.exe`.
+
+### Joined scenery in Low, 2026-12-23
+
+Low joins scenery that never moves into one mesh per finish for each 16 m of ground ([still.rs](../src/still.rs)): wild plants, rocks, the jetty, port, bridge and camp pieces. Lamp posts, field debris, lotus floats, fences and the coop are joined each on its own. A block is joined again when paving, shaped ground or a building covers or bares one of its plants. Plants no longer sway in Low. Trees stay apart, as they shake and shed.
+
+The game's objects fell from 20,700 to about 8,000, and those with a mesh from 8,364 to about 3,450.
+
+Same PC, quick (not release) WebGPU builds taken in turn, one 4 s sample per launch. Ranges cover the settled samples.
+
+| View | Resolution | Processor time a frame, before | After | Average fps, before | After |
+|---|---|---:|---:|---:|---:|
+| Overview | 75% | 28–30 ms | 21–23 ms | 24–28 | 24–27 |
+| Close | 75% | 24–25 ms | 18–20 ms | 37–39 | 36–42 |
+| Overview | 50% | 28 ms | 21 ms | 35 | 38 |
+| Close | 50% | 19 ms | 19 ms | 48 | 52 |
+
+- One After sample, taken while the PC was busy, had 33 ms of processor time and is left out of the range.
+- At 75% the graphics chip is now the limit in overview, so average fps there did not rise. Every few frames the game waits about 100 ms for it to catch up, before and after. Lowering the resolution raises fps, so the cost is mostly pixels. The next section deals with that.
+- Blocks of 8 m drew 4% fewer triangles and were no faster.
+- Paving over plants and removing it, night and snow were checked in the game. Moving a building and working the field were not.
+
+### Cheaper pixels in Low, 2026-12-23
+
+WebGPU timestamps put 32–34 of the 34–36 ms the graphics chip spent on a Low overview frame in the main opaque pass. Water, grading and tone mapping took about 1.5 ms together. Variants of the shader, switched every half second within one page so that other programs disturbed them alike, split that pass up:
+
+| Variant | Opaque pass, overview |
+|---|---:|
+| Low as it was | 36.4 ms |
+| No painted grain | 29.9 ms |
+| No grain, a bare sun and sky | 15.4 ms |
+| No scenery pixels at all | 11.9 ms |
+
+So Low builds the scenery, grass and snow shaders with `LOW_GRAPHICS` (`lighten` in [quality.rs](../src/quality.rs)):
+
+- [plain.wesl](../assets/shaders/plain.wesl) lights them with the same sun, lamps, sky and highlights as Bevy's shader, without shadows, reflections or lamps with a size. **It ignores shadow maps, so a light that casts shadows in Low needs them added there.** Characters and see-through things keep Bevy's lighting.
+- The grain keeps its washes and dabs, from two flat noises instead of five solid ones. The fine tooth and flecks are gone.
+- Outdoor lamps are out by day. The sun drowned their faint glow, but every pixel in reach still paid for it, about 4 ms in overview. They come up as dusk begins.
+
+Same PC, quick WebGPU builds at 75%, one launch each. Before is the joined scenery above.
+
+| View | Graphics chip, before | After | Average fps, before | After |
+|---|---:|---:|---:|---:|
+| Overview, day | 34 ms | 17 ms | 19 | 36 |
+| Overview, night | 34 ms | 19 ms | 28 | 44 |
+| Close, day | 24 ms | 10 ms | 42 | 57 |
+| Close, night | 22 ms | 12 ms | 43 | 55 |
+| Close, winter | 23 ms | 11 ms | 39 | 55 |
+
+- The before overview read 19 fps here but 24–27 in the runs above, so trust the chip times over the fps.
+- Most of what is left of the pass is there without any scenery pixels: 3 million triangles, the grass and the characters. In close view the processor is the limit again.
+- Full took 111.5 ms of the chip in overview with the old code and the new.
+- Low on WebGL 2 was checked by eye by day and at night. Interiors, sailing and diving were not.
 
 ### Earlier exploratory samples
 

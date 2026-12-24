@@ -525,6 +525,13 @@ fn land_mesh(positions: Vec<[f32; 3]>, colors: Vec<[f32; 4]>, indices: Vec<u32>)
 #[derive(Component)]
 pub(crate) struct Earth(usize);
 
+/// Whether paving, shaped ground or a building has taken the place of what grew at `at`.
+pub(crate) fn covered(farm: &crate::farm::Farm, at: Vec2) -> bool {
+    farm.painted().at(at).is_some_and(|tile| !tile.is_turf())
+        || sculpt::near(at)
+        || farm.sites().covers_ground(at, 0.3)
+}
+
 /// Redraws the paths and bare earth, and clears plants from under a moved building.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn reshape_ground(
@@ -538,6 +545,7 @@ pub(crate) fn reshape_ground(
     ground: Query<(Entity, &Earth, Option<&Zone>, &Mesh3d)>,
     mut plants: Query<(&flora::Greenery, &mut Visibility)>,
     mut meshes: ResMut<Assets<Mesh>>,
+    stills: Option<ResMut<crate::still::Stills>>,
 ) {
     let sites = *farm.sites();
     let moved = drawn.0 != sites;
@@ -646,16 +654,14 @@ pub(crate) fn reshape_ground(
     *drawn = (sites, farm.painted().clone(), farm.sculpt().clone());
     // A plant under a building's default place was never sown, so only moves matter.
     for (plant, mut visibility) in &mut plants {
-        let paved = farm
-            .painted()
-            .at(plant.0)
-            .is_some_and(|tile| !tile.is_turf());
-        let shifted = sculpt::near(plant.0);
-        visibility.set_if_neq(if paved || shifted || sites.covers_ground(plant.0, 0.3) {
+        visibility.set_if_neq(if covered(&farm, plant.0) {
             Visibility::Hidden
         } else {
             Visibility::Inherited
         });
+    }
+    if let Some(mut stills) = stills {
+        stills.recheck(|at| covered(&farm, at));
     }
     #[cfg(target_arch = "wasm32")]
     crate::startup::mark_latest("orchard:ground-rebuild-finish");

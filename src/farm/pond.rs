@@ -191,7 +191,7 @@ pub(super) fn dress(art: &mut Visuals, commands: &mut Commands, assets: &AssetSe
         let place = Transform::from_translation(at)
             .with_rotation(Quat::from_rotation_y(turn))
             .with_scale(Vec3::splat(size));
-        visual::scene(commands, assets, path, place, None);
+        visual::fixture(commands, assets, path, place);
     };
     let on = |at: Vec2, y: f32| Vec3::new(at.x, y, at.y);
     let flora = |name: &str| format!("farm/flora/{name}.glb#Scene0");
@@ -272,14 +272,13 @@ pub(super) fn dress(art: &mut Visuals, commands: &mut Commands, assets: &AssetSe
         .into_iter()
         .enumerate()
     {
-        visual::scene(
+        visual::fixture(
             commands,
             assets,
-            "farm/flora/flat-rock.glb#Scene0",
+            "farm/flora/flat-rock.glb#Scene0".into(),
             Transform::from_xyz(jetty_root().x + x, -0.05, jetty_root().y + z)
                 .with_rotation(Quat::from_rotation_y(i as f32 * 2.4))
                 .with_scale(Vec3::new(1.1, 0.45, 1.1)),
-            None,
         );
     }
 }
@@ -322,9 +321,9 @@ fn lotus(art: &mut Visuals, commands: &mut Commands, assets: &AssetServer) {
             let k = i as f32;
             let at = Vec2::from_angle(k * 2.4 + clump as f32) * (0.27 * k.sqrt());
             let wide = 0.34 + 0.14 * (k * 2.9).sin().abs();
-            art.spawn(
+            art.fix(
                 commands,
-                Some(float),
+                float,
                 Piece::new(
                     Shape::Cylinder,
                     (at.x, surface + k * 0.0008, at.y),
@@ -345,9 +344,9 @@ fn lotus(art: &mut Visuals, commands: &mut Commands, assets: &AssetServer) {
                 for petal in 0..ring {
                     let turn = petal as f32 * TAU / ring as f32 + ring as f32;
                     let way = Vec2::new(turn.cos(), -turn.sin()) * out;
-                    art.spawn(
+                    art.fix(
                         commands,
-                        Some(float),
+                        float,
                         Piece::new(
                             Shape::Round,
                             (at.x + way.x, base + lift, at.y + way.y),
@@ -359,9 +358,9 @@ fn lotus(art: &mut Visuals, commands: &mut Commands, assets: &AssetServer) {
                     );
                 }
             }
-            art.spawn(
+            art.fix(
                 commands,
-                Some(float),
+                float,
                 Piece::new(
                     Shape::Round,
                     (at.x, base + 0.085, at.y),

@@ -1,4 +1,5 @@
 use super::*;
+use crate::still::{Place, Still};
 use scenery::Layer;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -228,8 +229,14 @@ pub(super) fn scatter(farm: &Farm, assets: &AssetServer, commands: &mut Commands
             let root = commands
                 .spawn((Layer::Debris(i, kind), pose, Visibility::Hidden))
                 .id();
+            let low = crate::quality::low();
             let mut model = |path: String, place: Transform| {
-                crate::visual::scene(commands, assets, path, place, Some(root))
+                if low && kind != Tree {
+                    let still = Still::model(path).on(Place::On(root));
+                    commands.spawn((still, place)).id()
+                } else {
+                    crate::visual::scene(commands, assets, path, place, Some(root))
+                }
             };
             let whole = |size: f32| Transform::from_scale(Vec3::splat(size));
             let world = |name: &str| format!("farm/world/{name}.glb#Scene0");
@@ -267,7 +274,8 @@ pub(super) fn scatter(farm: &Farm, assets: &AssetServer, commands: &mut Commands
                     };
                     let mut grass = Vec::new();
                     for (n, (name, x, z, size)) in clumps.into_iter().enumerate() {
-                        let spin = turn + n as f32 * 1.9;
+                        // In low graphics beds share a few clumps, and only the bed is turned.
+                        let spin = if low { 0.0 } else { turn } + n as f32 * 1.9;
                         let place = whole(size)
                             .with_translation(Vec3::new(x, 0.0, z))
                             .with_rotation(Quat::from_rotation_y(spin));
@@ -275,7 +283,7 @@ pub(super) fn scatter(farm: &Farm, assets: &AssetServer, commands: &mut Commands
                         grass.push((clump, pose.transform_point(place.translation), spin));
                     }
                     // Grass parts around the farmer; a thicket is too dense to give.
-                    if kind == TallGrass {
+                    if kind == TallGrass && !low {
                         for (clump, foot, spin) in grass {
                             commands
                                 .entity(clump)

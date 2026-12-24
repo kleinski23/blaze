@@ -45,11 +45,13 @@ pub(crate) fn build_lounge(
             if at.x + 0.45 > super::coast(at.y) {
                 continue;
             }
-            commands.spawn((
-                Mesh3d(flag.clone()),
-                MeshMaterial3d(stones[(row * 2 + column) % stones.len()].clone()),
-                Transform::from_xyz(at.x, 0.0, at.y),
-            ));
+            let stone = stones[(row * 2 + column) % stones.len()].clone();
+            let at = Transform::from_xyz(at.x, 0.0, at.y);
+            if crate::quality::low() {
+                commands.spawn((crate::still::Still::piece(flag.clone(), stone), at));
+            } else {
+                commands.spawn((Mesh3d(flag.clone()), MeshMaterial3d(stone), at));
+            }
         }
     }
     for (model, x, z, turn) in FURNITURE {

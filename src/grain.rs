@@ -4,10 +4,12 @@ use std::collections::{HashMap, HashSet};
 
 use bevy::{
     camera::primitives::Aabb,
-    mesh::skinning::SkinnedMesh,
-    pbr::{ExtendedMaterial, MaterialExtension},
+    mesh::{MeshVertexBufferLayoutRef, skinning::SkinnedMesh},
+    pbr::{ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline},
     prelude::*,
-    render::render_resource::{AsBindGroup, ShaderType},
+    render::render_resource::{
+        AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+    },
     shader::ShaderRef,
 };
 
@@ -81,6 +83,16 @@ impl From<&Grain> for GrainData {
 impl MaterialExtension for Grain {
     fn fragment_shader() -> ShaderRef {
         "shaders/grain.wesl".into()
+    }
+
+    fn specialize(
+        _: &MaterialExtensionPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        _: MaterialExtensionKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        crate::quality::lighten(descriptor);
+        Ok(())
     }
 }
 

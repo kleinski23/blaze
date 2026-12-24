@@ -394,7 +394,7 @@ fn beach(art: &mut Visuals, commands: &mut Commands, assets: &AssetServer) {
         let place = Transform::from_translation(at)
             .with_rotation(Quat::from_rotation_y(turn))
             .with_scale(Vec3::splat(size));
-        visual::scene(commands, assets, path, place, None);
+        visual::fixture(commands, assets, path, place);
     };
     let flora = |name: &str| format!("farm/flora/{name}.glb#Scene0");
     let ashore = |x: f32, z: f32| Vec3::new(x, relief::footing(Vec2::new(x, z)), z);

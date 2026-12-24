@@ -10,7 +10,7 @@ pub(super) fn spawn(commands: &mut Commands, assets: &AssetServer, art: &mut Vis
             Visibility::Inherited,
         ))
         .id();
-    visual::scene(
+    let wood = visual::scene(
         commands,
         assets,
         "farm/coop-wood.glb#Scene0",
@@ -20,13 +20,17 @@ pub(super) fn spawn(commands: &mut Commands, assets: &AssetServer, art: &mut Vis
     let cedar = Color::srgb(0.47, 0.25, 0.15);
     let cream = Color::srgb(0.83, 0.70, 0.48);
     let dark = Color::srgb(0.23, 0.15, 0.10);
-    visual::scene(
+    let trim = visual::scene(
         commands,
         assets,
         "farm/coop-trim.glb#Scene0",
         Transform::IDENTITY,
         Some(base),
     );
+    if crate::quality::low() {
+        commands.entity(wood).insert(crate::weld::Weld);
+        commands.entity(trim).insert(crate::weld::Weld);
+    }
     for (index, (x, z)) in [(-0.8, 0.52), (0.25, 0.6), (0.75, 0.05)]
         .into_iter()
         .enumerate()
