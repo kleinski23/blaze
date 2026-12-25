@@ -200,9 +200,15 @@ fn play_music(
             settings.music * settings.master * track.gain * fade(playlist.elapsed),
         ));
         track.retry -= dt;
-        if track.player.paused() && track.gain > 0.0 && track.retry <= 0.0 {
+        // A track whose file the host refused still counts as playing, but never will.
+        let refused =
+            track.player.network_state() == web_sys::HtmlMediaElement::NETWORK_NO_SOURCE;
+        if (refused || track.player.paused()) && track.gain > 0.0 && track.retry <= 0.0 {
+            if refused {
+                track.player.load();
+            }
             let _ = track.player.play();
-            track.retry = 1.0;
+            track.retry = if refused { 10.0 } else { 1.0 };
         }
         if !active && track.gain == 0.0 {
             let _ = track.player.pause();

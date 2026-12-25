@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Blaze Valley</title>
   <link rel="icon" href="data:,">
+  <script src="assets/farm/ui/retry.js"></script>
   <style>
     body { margin: 0; background: #29383d; color: #fff; font: 1rem system-ui, sans-serif; }
     main { position: fixed; inset: 0; }
@@ -1460,9 +1461,6 @@
           // Fetched once the menu shows them, not while the farm is still loading.
           art.loading = "lazy";
           art.src = `assets/farm/ui/build/${picture}.webp`;
-          art.addEventListener("error", () => {
-            setTimeout(() => { art.src = `assets/farm/ui/build/${picture}.webp?again`; }, 1000);
-          }, { once: true });
           art.alt = "";
           art.draggable = false;
           piece.append(art);
