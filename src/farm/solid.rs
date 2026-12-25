@@ -109,6 +109,11 @@ pub(super) fn hull_stops(from: Vec2, to: Vec2) -> bool {
         .any(|along| SEA.stops(from + ahead * along, to + ahead * along))
 }
 
+/// Whether the middle of a hull cannot be at `at`.
+pub(super) fn blocks_hull(at: Vec2) -> bool {
+    quay(-0.54, 0.0, 0.9, 6.0).grown(BEAM).gap(at) < 0.0 || SEA.covers(at)
+}
+
 /// A slab on the harbour, placed as the pier model has it: from the walkway at `dock_at()`.
 fn quay(x: f32, z: f32, half_x: f32, half_z: f32) -> Shape {
     Shape::Slab(dock_at() + Vec2::new(x, z), Vec2::new(half_x, half_z))

@@ -135,10 +135,13 @@ let message = { text: "", at: 0 };
 
 function onMessage(text) {
   text = text.trim();
-  if (!text) return;
   const now = performance.now();
   // The page rewrites the same text every frame; only a change, or a pause, counts.
-  if (text === message.text && now - message.at < 3000) return;
+  const standing = text === message.text && now - message.at < 3000;
+  if (standing) message.at = now;
+  // Cleared in between, the same words are said anew.
+  else if (!text) message = { text, at: now };
+  if (standing || !text) return;
   message = { text, at: now };
   note(text);
   const strain = /^([A-Z][\w' ]+): .+\.$/.exec(text);
