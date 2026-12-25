@@ -147,6 +147,12 @@ Upgrade the hoe, watering can, basket and rod on the Skills tab: Wooden, Copper,
 
 The flame button in the web game opens a store of outfits, hats and other clothes, for looks only: open capsules with published odds, buy items outright, and wear them. Coins cannot be bought with real money yet. See [the store](doc/store.md).
 
+### Kickabout
+
+**Play football** on the first page opens a small village pitch for you, a teammate and a keeper. The farm is not loaded for it. Run with the arrow keys and pass with **S**. Hold **D** to shoot, move the star with up or down, and let go when the bar is gold. With WASD, pass with **J** and shoot with **K**. **Shift** sprints and **Esc** leaves. Add `?play=football` to the game's web address to go straight there.
+
+The rules are in `src/football/play.rs`, apart from all drawing. The moves, except the farm's own idle and walk, are posed in `scripts/football.py`; rebuild them and the kit with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py -- --football`.
+
 ### Developer mode
 
 `cargo run --locked -- --dev`, or add `?dev` to the game's web address. It has its own save, so the real farm is untouched: 999,999 coins, every tool at Iron, top levels, full stock, rolled joints of every strain in the backpack (smoke as many as you like), no tiring and no snapped lines.

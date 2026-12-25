@@ -34,6 +34,15 @@ pub(crate) enum Session {
     Character,
     LoadingSave,
     Yard,
+    /// Football, which needs neither a character nor the farm.
+    Pitch,
+}
+
+/// What a button on a page leads to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Choice {
+    Continue,
+    Football,
 }
 
 #[derive(SystemSet, Clone, Debug, Eq, Hash, PartialEq)]
@@ -45,14 +54,15 @@ pub(crate) struct Curtain {
     idle_frames: u8,
     yard_started: f32,
     recap: Option<u64>,
-    pressed: bool,
+    pressed: Option<Choice>,
 }
 
 #[derive(Component)]
 struct Page;
 
+/// A button.
 #[derive(Component)]
-struct Continue;
+struct Action;
 
 impl Plugin for Opening {
     fn build(&self, app: &mut App) {
@@ -64,13 +74,18 @@ impl Plugin for Opening {
             .add_systems(OnEnter(Session::LoadingSave), begin_load)
             .add_systems(Update, finish_load.run_if(in_state(Session::LoadingSave)))
             .add_systems(OnEnter(Session::Yard), show_recap)
+            .add_systems(OnEnter(Session::Pitch), warm_up)
             .add_systems(
                 Update,
                 (advance, highlight).run_if(resource_exists::<Curtain>),
             )
             .add_systems(
                 Last,
-                reveal.run_if(in_state(Session::Yard).and_then(resource_exists::<Curtain>)),
+                reveal.run_if(
+                    in_state(Session::Yard)
+                        .or_else(in_state(Session::Pitch))
+                        .and_then(resource_exists::<Curtain>),
+                ),
             );
         if let Some(render) = app.get_sub_app_mut(RenderApp) {
             render.add_systems(ExtractSchedule, check_pipelines);
@@ -181,7 +196,7 @@ fn cover(commands: &mut Commands) -> Curtain {
         idle_frames: 0,
         yard_started: 0.0,
         recap: None,
-        pressed: false,
+        pressed: None,
     }
 }
 
@@ -191,7 +206,7 @@ fn page(
     pages: &Query<Entity, With<Page>>,
     title: &str,
     body: &str,
-    action: Option<&str>,
+    actions: &[(&str, Choice)],
 ) {
     for entity in pages {
         commands.entity(entity).despawn();
@@ -237,11 +252,11 @@ fn page(
                         TextColor(ink),
                     ));
                 }
-                if let Some(label) = action {
+                for &(label, choice) in actions {
                     panel
                         .spawn((
                             Hovered::default(),
-                            Continue,
+                            Action,
                             Node {
                                 min_height: px(48),
                                 padding: UiRect::horizontal(px(16)),
@@ -251,11 +266,13 @@ fn page(
                             },
                             BackgroundColor(Color::srgb(0.87, 0.73, 0.48)),
                         ))
-                        .observe(|click: On<PointerClick>, mut curtain: ResMut<Curtain>| {
-                            if click.button == PointerButton::Primary {
-                                curtain.pressed = true;
-                            }
-                        })
+                        .observe(
+                            move |click: On<PointerClick>, mut curtain: ResMut<Curtain>| {
+                                if click.button == PointerButton::Primary {
+                                    curtain.pressed = Some(choice);
+                                }
+                            },
+                        )
                         .with_child((
                             Text::new(label),
                             TextFont::from_font_size(18.0),
@@ -272,12 +289,17 @@ fn sign_in(
     pages: Query<Entity, With<Page>>,
     mut time: ResMut<Time<Virtual>>,
     mut next: ResMut<NextState<Session>>,
+    mut asked: Local<bool>,
 ) {
     time.pause();
     // A building moved in build mode loads the game again, straight back to the yard.
     if resumed() {
         next.set(Session::LoadingSave);
+    } else if curtain.is_none() && !*asked && wants_football() {
+        // Only the first time, or there would be no leaving the pitch.
+        next.set(Session::Pitch);
     }
+    *asked = true;
     #[cfg(target_arch = "wasm32")]
     mark("orchard:sign-in");
     let new_curtain;
@@ -293,7 +315,10 @@ fn sign_in(
         &pages,
         "Blaze Valley",
         "",
-        Some("Sign in locally"),
+        &[
+            ("Sign in locally", Choice::Continue),
+            ("Play football", Choice::Football),
+        ],
     );
     if curtain.is_none() {
         // The first state enters before Startup, so its camera is created here.
@@ -316,6 +341,24 @@ fn resumed() -> bool {
     false
 }
 
+/// Whether the address, or the environment of a native run, asks for the pitch.
+#[cfg(target_arch = "wasm32")]
+fn wants_football() -> bool {
+    web_sys::window()
+        .and_then(|window| window.location().search().ok())
+        .is_some_and(|query| {
+            query
+                .trim_start_matches('?')
+                .split('&')
+                .any(|pair| pair == "play=football")
+        })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn wants_football() -> bool {
+    std::env::var("ORCHARD_PLAY").is_ok_and(|choice| choice == "football")
+}
+
 fn character(mut commands: Commands, curtain: Res<Curtain>, pages: Query<Entity, With<Page>>) {
     #[cfg(target_arch = "wasm32")]
     mark("orchard:character-select");
@@ -325,7 +368,7 @@ fn character(mut commands: Commands, curtain: Res<Curtain>, pages: Query<Entity,
         &pages,
         "Choose your character",
         "",
-        Some("Farmer"),
+        &[("Farmer", Choice::Continue)],
     );
 }
 
@@ -362,7 +405,7 @@ struct SaveLoad(bevy::tasks::Task<LoadedYard>);
 fn begin_load(mut commands: Commands, curtain: Res<Curtain>, pages: Query<Entity, With<Page>>) {
     #[cfg(target_arch = "wasm32")]
     mark("orchard:loading-save");
-    page(&mut commands, &curtain, &pages, "Loading farm", "", None);
+    page(&mut commands, &curtain, &pages, "Loading farm", "", &[]);
     #[cfg(not(target_arch = "wasm32"))]
     commands.insert_resource(SaveLoad(
         bevy::tasks::IoTaskPool::get().spawn(async { LoadedYard::read() }),
@@ -411,6 +454,27 @@ fn utc_day() -> u64 {
     }
 }
 
+/// Covers the pitch while it is set out.
+fn warm_up(
+    mut commands: Commands,
+    mut curtain: ResMut<Curtain>,
+    pages: Query<Entity, With<Page>>,
+    mut time: ResMut<Time<Virtual>>,
+    real: Res<Time<Real>>,
+) {
+    time.unpause();
+    curtain.idle_frames = 0;
+    curtain.yard_started = real.elapsed_secs();
+    page(
+        &mut commands,
+        &curtain,
+        &pages,
+        "Rolling the pitch",
+        "",
+        &[],
+    );
+}
+
 fn show_recap(
     mut commands: Commands,
     mut curtain: ResMut<Curtain>,
@@ -437,7 +501,7 @@ fn show_recap(
             &pages,
             "Daily recap",
             &summary,
-            Some("Enter farm"),
+            &[("Enter farm", Choice::Continue)],
         );
     }
 }
@@ -451,27 +515,30 @@ fn advance(
     pages: Query<Entity, With<Page>>,
     farm: Option<ResMut<farm::Farm>>,
 ) {
-    let pressed = std::mem::take(&mut curtain.pressed)
+    let pressed = curtain.pressed.take();
+    let onward = pressed == Some(Choice::Continue)
         || keys.just_pressed(KeyCode::Enter)
         || keys.just_pressed(KeyCode::Space);
     if state.get() == &Session::Character && keys.just_pressed(KeyCode::Escape) {
         next.set(Session::SignIn);
-    } else if pressed {
+    } else if state.get() == &Session::SignIn && pressed == Some(Choice::Football) {
+        next.set(Session::Pitch);
+    } else if onward {
         match state.get() {
             Session::SignIn => next.set(Session::Character),
             Session::Character => next.set(Session::LoadingSave),
             Session::Yard => {
                 if let (Some(day), Some(mut farm)) = (curtain.recap.take(), farm) {
                     farm.acknowledge_recap(day);
-                    page(&mut commands, &curtain, &pages, "Loading farm", "", None);
+                    page(&mut commands, &curtain, &pages, "Loading farm", "", &[]);
                 }
             }
-            Session::LoadingSave => {}
+            Session::LoadingSave | Session::Pitch => {}
         }
     }
 }
 
-fn highlight(mut buttons: Query<(Ref<Hovered>, &mut BackgroundColor), With<Continue>>) {
+fn highlight(mut buttons: Query<(Ref<Hovered>, &mut BackgroundColor), With<Action>>) {
     for (hovered, mut color) in &mut buttons {
         if !hovered.is_changed() {
             continue;
@@ -501,6 +568,7 @@ fn reveal(
     roots: Query<&WorldAssetRoot>,
     assets: Res<AssetServer>,
     time: Res<Time<Real>>,
+    session: Res<State<Session>>,
 ) {
     if curtain.recap.is_some() {
         return;
@@ -524,13 +592,20 @@ fn reveal(
     }
     commands.entity(curtain.camera).despawn();
     commands.remove_resource::<Curtain>();
+    let controls = if session.get() == &Session::Pitch {
+        "football-ui"
+    } else {
+        "farm-ui"
+    };
     #[cfg(target_arch = "wasm32")]
     if let Some(root) = web_sys::window()
         .and_then(|window| window.document())
-        .and_then(|doc| doc.get_element_by_id("farm-ui"))
+        .and_then(|doc| doc.get_element_by_id(controls))
     {
         let _ = root.remove_attribute("hidden");
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = controls;
     #[cfg(target_arch = "wasm32")]
     mark("orchard:curtain-revealed");
 }

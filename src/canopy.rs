@@ -255,6 +255,15 @@ pub(crate) fn grow(
     });
 }
 
+/// What the season does to the colour of leaves.
+pub(crate) fn tint() -> Color {
+    if crate::weather::autumn() {
+        Color::srgb(1.0, 0.48, 0.12)
+    } else {
+        Color::WHITE
+    }
+}
+
 /// Tint only foliage, retaining the layered geometry and its wind response.
 #[allow(clippy::type_complexity)]
 pub(crate) fn season(
@@ -268,11 +277,7 @@ pub(crate) fn season(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut painted: ResMut<Assets<crate::grain::Painted>>,
 ) {
-    let tint = if crate::weather::autumn() {
-        Color::srgb(1.0, 0.48, 0.12)
-    } else {
-        Color::WHITE
-    };
+    let tint = tint();
     // Painting replaces the standard handle. Keep both stages in sync so a
     // season change also reaches trees that have already been painted.
     for (plain, grain) in &leaves {

@@ -14,14 +14,14 @@ use bevy::{
     world_serialization::WorldInstanceReady,
 };
 
-use super::{Player, villagers::Villager};
+use super::{Player, villagers::Costume};
 use crate::weld;
 
 /// One white twin of each finish, shared by everyone.
 #[derive(Resource, Default)]
 pub(crate) struct Finishes(HashMap<String, Handle<StandardMaterial>>);
 
-/// A villager still in pieces.
+/// Someone in a costume, still in pieces.
 #[derive(Component)]
 pub(crate) struct Loose;
 
@@ -170,18 +170,18 @@ fn hang(
     }
 }
 
-/// Marks a villager whose model is there. Bevy may spawn it a second time just after it loads.
+/// Marks someone whose model is there. Bevy may spawn it a second time just after it loads.
 pub(crate) fn arrive(
     ready: On<WorldInstanceReady>,
     mut commands: Commands,
-    villagers: Query<(), With<Villager>>,
+    people: Query<(), With<Costume>>,
 ) {
-    if villagers.contains(ready.entity) {
+    if people.contains(ready.entity) {
         commands.entity(ready.entity).insert(Loose);
     }
 }
 
-/// Joins the villagers once they are dressed. They never change, so the pieces go.
+/// Joins everyone in a costume once they are dressed. They never change, so the pieces go.
 // A Bevy system takes each thing it touches as an argument.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn villagers(

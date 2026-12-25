@@ -13,6 +13,7 @@ picks its own colours.
     ... -- --preview DIR [ID...]     also renders those characters, or all of them, to DIR
     ... -- --only-preview DIR [ID...]     renders without rebuilding the models
     ... -- --store     only rebuilds the clothes the store sells, after a change to its catalog.json
+    ... -- --football     only rebuilds the footballers' kit and moves
     ... -- --sheet DIR     only renders the design sheet, and its pieces, to DIR
 """
 import json
@@ -29,6 +30,9 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.interpolate import poly_3d_calc
 from mathutils.geometry import delaunay_2d_cdt
+
+sys.path.append(str(Path(__file__).parent))
+import football
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets/farm"
@@ -7564,6 +7568,131 @@ def plus_phoenix(m):
             diamond(m, big.at(x, z), (0.0160, 0.0110, 0.0135)[k % 3], big.moves, "flame")
 
 
+# --- football ---------------------------------------------------------------------------------
+
+# The strokes of a shirt number, in a box as high as one and standing on zero.
+STROKES = {"0": [[(0.27 * sin(t), 0.5 + 0.5 * cos(t)) for t in (2 * pi * k / 12 for k in range(13))]],
+           "1": [[(0.04, 0.0), (0.04, 0.5), (0.04, 1.0)], [(0.02, 0.98), (-0.10, 0.88), (-0.20, 0.80)]],
+           "7": [[(-0.29, 1.0), (0.0, 1.0), (0.29, 1.0)], [(0.27, 1.0), (0.08, 0.52), (-0.10, 0.0)]]}
+
+
+def numbered(m, cloth, number, place, tall, paint="trim"):
+    """A number printed on a shirt, its foot at `place(0, 0)`."""
+    # A one is narrow, and stands nearer to what follows it.
+    left = {"10": (-0.31, 0.22)}.get(number, (0.0,))
+    for x, digit in zip(left, number):
+        for line in STROKES[digit]:
+            crease(m, cloth, [place(tall * (x + u), tall * v) for u, v in line], tall * 0.088, paint, 1.0, 0.0030, 14, 1.0)
+
+
+def football_shirt(m, cloth, number, upto):
+    """What makes a top into a football shirt: a collar, a stripe down each shoulder and a number on both sides."""
+    rumple(m, cloth, "top", upto)
+    armhole_seam(m, cloth, "top")
+    for side, _ in SIDES:
+        crease(m, cloth, [on_arm(side, s, 92) for s in (0.75, 1.4, 2.1, upto - 1.05)], 0.0125, "trim", 1.0, 0.0024, 16, 1.0)
+    collar(m, "trim", 1.0, thread=None)
+    numbered(m, cloth, number, on_chest(180, 1.135), 0.205 if len(number) == 1 else 0.180)
+    numbered(m, cloth, number, on_chest(0, 1.150), 0.125)
+
+
+def outfield(m, number):
+    """Short sleeves, worn loose over the shorts."""
+    cloth = bodice(m, "top", 4, 0.019, grow=0.018, low=0.968, flare=0.020, over=True)
+    football_shirt(m, cloth, number, 4)
+    for a in (0, 90, 180, 270):
+        crease(m, cloth, [oval(TORSO, 0.985, radians(a + b), 0.08) for b in (0, 30, 60, 91)], 0.0018, "top", 0.70, 0.0014, 8, 1.0)
+    for side, _ in SIDES:
+        cuff(m, side, 4, 0.031, 0.013, "trim", 0.007)
+
+
+@part("top.kit10")
+def kit10(m):
+    outfield(m, "10")
+
+
+@part("top.kit7")
+def kit7(m):
+    outfield(m, "7")
+
+
+@part("top.keeper")
+def keeper_top(m):
+    """Tucked in, with long sleeves, padded at the elbows."""
+    cloth = bodice(m, "top", 4, 0.021, grow=0.014, low=1.012, puff=0.012, flare=0.010)
+    football_shirt(m, cloth, "1", 4)
+    for side, _ in SIDES:
+        # From here down each sleeve is a piece of its own: melted into the body it would drag the shirt about with it.
+        # Melted alone, though, so it bends at the elbow exactly as the arm in it does.
+        _, path, radii, weights = limb(side)
+        shape = Mesh()
+        shape.tube(path[2:9], [r + g for r, g in zip(radii[2:9], (0.014, 0.014, 0.018, 0.022, 0.020, 0.016, 0.014))], weights[2:9], "top", sides=16)
+        sleeve = m.fuse(shape, "top", rounds=4, faces=560)
+        cuff(m, side, 4, 0.024, 0.006, "top", 0.006, 0.90)
+        crease(m, sleeve, [on_arm(side, s, 92) for s in (3.2, 4.4, 5.6, 6.8, 7.8)], 0.0125, "trim", 1.0, 0.0024, 14, 1.0)
+        patch(m, sleeve, lambda u, v: on_arm(side, 5.0 + 0.62 * v, 180 + 34 * u * (1 - 0.25 * v * v)), "trim", 0.90, 0.0050, 5, 6, 0.0022)
+        ribs(m, side, 9, 0.014, 0.018, "trim", 0.009)
+
+
+@part("bottom.kit")
+def kit_shorts(m):
+    """Loose football shorts, cut above the knee, striped down the side."""
+    cloth = hips_and_legs(m, [(0.930, .096), (0.860, .102), (0.760, .107), (0.690, .111), (0.655, .112)], 1900)
+    leg_creases(m, cloth, 0.65)
+    bare_legs(m, 0.73)
+    # Elastic at the waist.
+    waist = both("Hips", "Spine", .3)
+    m.loft([([oval(HIPS, z, a, 0.010 + g) for a in around(30)], waist) for z, g in ((1.008, 0), (1.010, 0.008), (1.046, 0.008), (1.048, 0))], "bottom", tone=0.90, ink=FINE)
+    for side, _ in SIDES:
+        crease(m, cloth, [on_leg(side, z, 92, 0.16) for z in (0.955, 0.860, 0.760, 0.662)], 0.0150, "trim", 1.0, 0.0024, 14, 1.0)
+        turn_up(m, side, 0.659, 0.109, 0.009, 1.0, "trim", 0.0045)
+
+
+@part("shoes.cleats")
+def cleats(m):
+    """Low boots on studs, under long hooped socks."""
+    for side, _ in SIDES:
+        name, middle, across, out, weigh, skin = shoe(m, side, 0.032, 0.97, "shoes", heel_=0, rand="sole", thread=None, low=0.015)
+        for f, w in ((0.10, 0.034), (0.60, 0.050), (0.86, 0.042)):
+            for g in (-1, 1):
+                p = middle(f) + across * (g * w)
+                m.tube([p + Vector((0, 0, z)) for z in (0.018, 0.001)], [0.0125, 0.0085], weigh, "sole", sides=7, tone=0.72, ink=0.0020)
+        # A broad stripe down both sides, from the laces to the sole.
+        for g in (0, 180):
+            tilt = 1 if g == 0 else -1
+            crease(m, skin, [over_foot(middle, across, f, g + tilt * a) for f, a in ((0.50, 52), (0.43, 26), (0.38, 2))], 0.0130, "sole", 1.0, 0.0022, 8, 1.0)
+        laces(m, skin, middle, across, weigh, ((0.38, 20), (0.47, 21), (0.56, 21), (0.64, 20)), "white", bow=False)
+        # The sock, shaped to the calf, folded over under the knee.
+        shin = leg_weights(*leg(side))
+        first = len(m.faces)
+        calf = ((0.075, .049), (0.120, .050), (0.180, .052), (0.250, .057), (0.320, .063), (0.390, .066), (0.440, .066), (0.472, .064))
+        m.tube([down_leg(side, z) for z, _ in calf], [r for _, r in calf], [shin(Vector((0, 0, z))) for z, _ in calf], "top", sides=20)
+        knit = Cloth(m, first)
+        for z, a, b in ((0.150, -50, 40), (0.172, 40, -40), (0.215, 130, 215)):
+            crease(m, knit, [on_leg(side, z, a), on_leg(side, z - 0.012, (a + b) / 2), on_leg(side, z, b)], 0.0042, "top", 0.78)
+        ring(m, down_leg(side, 0.452), 0.0665, 0.0665, 0.0050, shin, "trim", n=24, tall=0.026)
+        ring(m, down_leg(side, 0.394), 0.0660, 0.0660, 0.0024, shin, "trim", n=24, tall=0.009, ink=0)
+
+
+@part("extra.keepers")
+def keeper_gloves(m):
+    """A keeper's gloves: big soft palms, a coloured back and a broad strap round the wrist."""
+    for side, _ in SIDES:
+        name, path, radii, weights = limb(side)
+        shape = Mesh()
+        hand(shape, side, 0.0125)
+        hide = m.fuse(shape, "accent", voxel=0.0062, rounds=3, faces=900)
+        wrist, knuckle = at(name + "Hand"), at(name + "HandMiddle1")
+        away = Vector((side, 0, 0))
+        spread = (at(name + "HandIndex1") - at(name + "HandPinky1")).normalized()
+        patch(m, hide, lambda u, v: wrist.lerp(knuckle, 0.56 + 0.44 * v) + spread * (u * 0.034) + away * 0.09, "band", 1.0, 0.0040, 5, 5, 0.0022)
+        for finger in ("Index", "Middle", "Ring", "Pinky"):
+            a, b = at(f"{name}Hand{finger}1"), at(f"{name}Hand{finger}3")
+            crease(m, hide, [a.lerp(b, f) + away * 0.07 for f in (0.0, 0.5, 1.0)], 0.0088, "band", 1.0, 0.0024, 6, 0.8)
+        way = facing(path[9] - path[8])
+        r = radii[8] + 0.013
+        m.loft([([path[8] + way @ Vector(((r + g) * cos(a), (r + g) * sin(a), z)) for a in around(20)], weights[9]) for z, g in ((0.068, -0.012), (0.068, 0.001), (0.044, 0.003), (0.014, 0.004), (0.006, 0.003), (0.006, -0.010))],
+               "band", tone=[0.6, 1.0, 1.0, 1.0, 0.9, 0.5], ink=FINE)
 
 
 # --- assembly ---------------------------------------------------------------------------------
@@ -8172,6 +8301,16 @@ def make_villagers():
     export(OUT / "villagers.glb", rig)
 
 
+def make_football():
+    """The kit bag of the football pitch, with every move of a match."""
+    rig = bare_rig(("idle", "walk", "run"))
+    football.moves(rig)
+    materials = {name: material(name, code) for name, code in palette({}).items()}
+    for name in carried([outfit(look) for look in CAST["footballers"]]):
+        build(name, rig, materials)
+    export(OUT / "football.glb", rig)
+
+
 def make_store():
     """What the store sells, in a file of its own: it is only fetched once someone wears a thing from there."""
     catalog = json.loads((ASSETS / "store/catalog.json").read_text(encoding="utf-8"))
@@ -8280,7 +8419,7 @@ def dressed(look, parts=None):
 
 
 def looks():
-    return {look["id"]: look for look in [{"id": "farmer", **CAST["player"]}, *CAST["villagers"]]}
+    return {look["id"]: look for look in [{"id": "farmer", **CAST["player"]}, *CAST["villagers"], *CAST["footballers"]]}
 
 
 VIEWS = (("front", 0), ("angle", 35), ("side", 90), ("rear", 145), ("back", 180))
@@ -8599,9 +8738,12 @@ def main():
         return make_store()
     if "--villagers" in args:
         return make_villagers()
+    if "--football" in args:
+        return make_football()
     if not {"--only-preview", "--sheet", "--wardrobe"} & set(args):
         make_player()
         make_villagers()
+        make_football()
         make_store()
     if "--sheet" in args:
         folder = Path(args[args.index("--sheet") + 1]).resolve()
