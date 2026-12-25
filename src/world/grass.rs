@@ -371,6 +371,18 @@ impl Tuft {
     fn new(at: Vec2, tall: f32, worn: f32, fullness: f32, random: impl Fn(f32) -> f32) -> Self {
         // The root takes the ground's own colour, so the field has no visible edge.
         let soil = super::earth(at.x, at.y, worn, 0.0);
+        Self::on(soil, height(at.x, at.y), at, tall, fullness, random)
+    }
+
+    /// One on ground of this colour and height.
+    fn on(
+        soil: [f32; 4],
+        base: f32,
+        at: Vec2,
+        tall: f32,
+        fullness: f32,
+        random: impl Fn(f32) -> f32,
+    ) -> Self {
         let dry = mottle(at.x * 0.9, at.y * 0.9);
         let shade = |light: f32, warm: f32| {
             [
@@ -390,7 +402,7 @@ impl Tuft {
         );
         Self {
             at,
-            base: height(at.x, at.y),
+            base,
             tall,
             fullness,
             root,
@@ -407,6 +419,8 @@ struct Blades {
     plain: bool,
     /// How much broader than usual the plain blades are.
     broad: f32,
+    /// Stands on flat ground of its own, not on the farm's hills.
+    level: bool,
     positions: Vec<[f32; 3]>,
     colors: Vec<[f32; 4]>,
     /// x: how freely this point moves. y: the blade's place in the breeze.
@@ -425,6 +439,11 @@ impl Blades {
 
     fn fine() -> Self {
         Self::default()
+    }
+
+    /// How high the ground lies at `at`.
+    fn ground(&self, at: Vec2) -> f32 {
+        if self.level { 0.0 } else { height(at.x, at.y) }
     }
 
     fn point(&mut self, at: Vec3, color: [f32; 4], give: f32, phase: f32) -> u32 {
@@ -500,7 +519,7 @@ impl Blades {
         for bloom in 0..3 {
             let n = bloom as f32;
             let middle = at + Vec2::from_angle(n * 2.2 + random(31.0) * 6.0) * 0.07 * n;
-            let y = height(middle.x, middle.y) + tall * (1.0 - n * 0.12);
+            let y = self.ground(middle) + tall * (1.0 - n * 0.12);
             let hub = self.point(
                 Vec3::new(middle.x, y + 0.006, middle.y),
                 heart,
@@ -536,7 +555,7 @@ impl Blades {
             let way = Vec2::from_angle(k * 2.3 + random(40.0) * 6.3);
             let foot = at + way * 0.025 * k;
             let top = foot + way * 0.05;
-            let y = height(foot.x, foot.y);
+            let y = self.ground(foot);
             let high = tall * (1.0 - k * 0.14);
             let phase = random(41.0 + k);
             let side = way.perp();
@@ -565,7 +584,7 @@ impl Blades {
         for n in 0..5 {
             let k = n as f32;
             let middle = at + Vec2::from_angle(k * 2.4 + random(50.0) * 6.3) * 0.045 * k.sqrt();
-            let y = height(middle.x, middle.y) + (0.07 + 0.04 * random(51.0 + k)) * growth;
+            let y = self.ground(middle) + (0.07 + 0.04 * random(51.0 + k)) * growth;
             let phase = random(56.0 + k);
             let hub = self.point(Vec3::new(middle.x, y, middle.y), leaf(0.8), 0.3, phase);
             for i in 0..3 {
@@ -641,6 +660,57 @@ impl Blades {
         let room = Vec3::splat(0.12 / REACH);
         Some((mesh, Aabb::from_min_max(low - room, high + room)))
     }
+}
+
+/// Grass for flat ground somewhere other than the farm, over the squares from `low` to `high`:
+/// each mesh, where it stands and the space it fills. `tall` says how high it grows at a spot,
+/// nought where it does not, and `soil` what colour the ground is there.
+pub(crate) fn verge(
+    low: Vec2,
+    high: Vec2,
+    tall: impl Fn(Vec2) -> f32,
+    soil: impl Fn(Vec2) -> Vec3,
+) -> Vec<(Mesh, Transform, Aabb)> {
+    let low_graphics = crate::quality::low();
+    let (rows, span) = if low_graphics {
+        (LOW_ROWS * LOW_SPAN, CHUNK * LOW_SPAN as f32)
+    } else {
+        (ROWS, CHUNK)
+    };
+    let step = span / rows as f32;
+    let count = ((high - low) / span).ceil().as_ivec2();
+    let mut squares = Vec::new();
+    for square in 0..count.x * count.y {
+        let corner = low + IVec2::new(square % count.x, square / count.x).as_vec2() * span;
+        let mut blades = Blades {
+            level: true,
+            ..Blades::plain()
+        };
+        for spot in 0..rows * rows {
+            let cell = (corner / step).round() + UVec2::new(spot % rows, spot / rows).as_vec2();
+            let random = |salt: f32| {
+                ((cell.x * 12.9898 + cell.y * 78.233 + salt).sin() * 43_758.547)
+                    .fract()
+                    .abs()
+            };
+            let at = (cell + Vec2::new(random(1.0), random(2.0))) * step;
+            let tall = tall(at) * (0.8 + 0.4 * random(3.0));
+            if tall < 0.02 {
+                continue;
+            }
+            let soil = soil(at).extend(1.0).to_array();
+            blades.tuft(&Tuft::on(soil, 0.0, at, tall, 1.0, random), random);
+            if tall > 0.16 && random(4.0) < 0.03 {
+                blades.flower(at, tall + 0.03, random);
+            }
+        }
+        let middle = (corner + span / 2.0).extend(0.0).xzy();
+        if let Some((mesh, bounds)) = blades.mesh(middle) {
+            let at = Transform::from_translation(middle).with_scale(Vec3::splat(REACH));
+            squares.push((mesh, at, bounds));
+        }
+    }
+    squares
 }
 
 /// How far a square's points may lie from its middle, in metres. They are kept as fractions of

@@ -126,6 +126,7 @@
   <link rel="stylesheet" href="assets/farm/ui/workshops.css?v=individual-2">
   <link rel="stylesheet" href="assets/farm/ui/controls.css?v=aligned-1">
   <link rel="stylesheet" href="assets/farm/ui/store.css?v=6">
+  <link rel="stylesheet" href="assets/farm/ui/football.css?v=1">
   <link rel="preload" as="image" href="assets/farm/ui/farm-icons.webp" fetchpriority="low">
 </head>
 <body>
@@ -720,6 +721,25 @@
         <span class="pair canvas"><small>Canvas</small><b id="stats-resolution">–</b></span>
         <kbd>F3</kbd>
       </aside>
+    </section>
+    <section id="football-ui" aria-label="Football" data-hands="arrows" data-doing="ball" hidden>
+      <div class="fb-score"><b id="fb-goals">0</b><span id="fb-shots">goals from 0 shots</span></div>
+      <button type="button" id="fb-leave">Leave <kbd>Esc</kbd></button>
+      <p id="fb-call" role="status" hidden></p>
+      <div id="fb-meter" aria-hidden="true" hidden>
+        <span id="fb-word"></span>
+        <span class="fb-bar"><i></i></span>
+      </div>
+      <p id="fb-tip" hidden><span class="fb-arrows"><kbd>↑</kbd> <kbd>↓</kbd></span><span class="fb-letters"><kbd>W</kbd> <kbd>S</kbd></span> move the star. Let go on gold!</p>
+      <ul class="fb-keys">
+        <li class="fb-running"><span class="fb-arrows"><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></span><span class="fb-letters"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span> Run</li>
+        <li class="fb-running"><kbd>Shift</kbd> Sprint</li>
+        <li class="fb-with-ball"><kbd class="fb-arrows">S</kbd><kbd class="fb-letters">J</kbd> Pass</li>
+        <li class="fb-with-ball"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Hold to shoot</li>
+        <li class="fb-without"><kbd class="fb-arrows">S</kbd><kbd class="fb-letters">J</kbd> Change player</li>
+        <li class="fb-aiming"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Let go to shoot</li>
+        <li class="fb-after"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Play on</li>
+      </ul>
     </section>
   </main>
   <form id="sign-rename" role="dialog" aria-labelledby="rename-label" hidden>
@@ -1714,6 +1734,16 @@
       if (settings.contains(button)) settings.hidden = true;
       controls.dataset.command = button.dataset.action;
       if (event.detail > 0 && !shop.contains(button) && !button.closest(".bag-panel")) canvas.focus({ preventScroll: true });
+    });
+
+    // Football takes the keys straight away, even when nothing was clicked to get there.
+    const football = document.querySelector("#football-ui");
+    new MutationObserver(() => {
+      if (!football.hidden) canvas.focus({ preventScroll: true });
+    }).observe(football, { attributes: true, attributeFilter: ["hidden"] });
+    document.querySelector("#fb-leave").addEventListener("click", () => {
+      football.dataset.command = "leave";
+      canvas.focus({ preventScroll: true });
     });
 
     // WebGL 2 is the default for Full, WebGPU for low graphics, where it halves the processor's
