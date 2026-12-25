@@ -306,7 +306,7 @@ impl Piece {
         self.item.entry().layer
     }
 
-    fn span(self) -> IVec2 {
+    pub(super) fn span(self) -> IVec2 {
         self.item.span(self.turn)
     }
 
@@ -321,7 +321,7 @@ impl Piece {
     }
 
     /// The tiles it covers.
-    fn cells(self) -> impl Iterator<Item = IVec2> {
+    pub(super) fn cells(self) -> impl Iterator<Item = IVec2> {
         let span = self.span();
         let (x, z) = (self.x, self.z);
         (0..span.y)
@@ -797,7 +797,9 @@ impl Farm {
             let door = room.entry();
             *farmer = Transform::from_xyz(door.x, farmer.translation.y, door.y)
                 .looking_to(Vec3::NEG_Z, Vec3::Y);
-            self.message = if room.glass {
+            self.message = if room.glass && !self.has_table() {
+                "Decorate to put in a nursery table."
+            } else if room.glass {
                 "F at a table to sow. L to decorate."
             } else {
                 "Stand at the work table to decorate."
@@ -1083,10 +1085,15 @@ impl Farm {
             self.toggle_workshop(at);
             return;
         }
+        if let Some(piece) = self.table_under(ray) {
+            self.go_to_table(piece, at);
+            return;
+        }
         if let Some(cell) = self.layout().floor_cell(ray)
             && let Some(path) = self.floor_route(at, cell)
         {
             self.path = path;
+            self.errand = None;
             self.message = "";
         }
     }
