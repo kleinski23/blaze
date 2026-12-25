@@ -26,6 +26,8 @@ pub(crate) const GIRTH: f32 = 0.28 * super::SIZE;
 struct Cast {
     colors: HashMap<String, String>,
     villagers: Vec<Look>,
+    /// Who plays football: the farmer in a shirt, their teammate and the keeper.
+    footballers: Vec<Look>,
 }
 
 #[derive(Deserialize)]
@@ -34,9 +36,12 @@ struct Look {
     parts: Vec<String>,
     colors: HashMap<String, String>,
     /// Where they stand, as x and z.
+    #[serde(default)]
     at: [f32; 2],
     /// Which way they look when alone, in degrees from south.
+    #[serde(default)]
     face: f32,
+    #[serde(default)]
     lines: Vec<String>,
 }
 
@@ -63,8 +68,19 @@ pub(crate) struct Villager {
     line: usize,
 }
 
+/// Someone who keeps only their own parts of the wardrobe they arrive with, in their own colours.
+#[derive(Component)]
+pub(crate) struct Costume(&'static Look);
+
+impl Costume {
+    /// The farmer in a shirt first, then their teammate, then the keeper.
+    pub(crate) fn footballer(who: usize) -> Self {
+        Self(&CAST.footballers[who])
+    }
+}
+
 /// The wardrobe's meshes stay off the GPU. Nobody is drawn from them, only from what `join.rs` makes.
-fn off_the_gpu(settings: &mut GltfLoaderSettings) {
+pub(crate) fn off_the_gpu(settings: &mut GltfLoaderSettings) {
     settings.load_meshes = RenderAssetUsages::MAIN_WORLD;
 }
 
@@ -85,6 +101,7 @@ pub(crate) fn spawn(
                 greeted: false,
                 line: 0,
             },
+            Costume(look),
             Transform::from_xyz(at.x, crate::world::relief::footing(at), at.y)
                 .with_rotation(Quat::from_rotation_y(look.face.to_radians()))
                 .with_scale(Vec3::splat(super::SIZE)),
@@ -103,7 +120,7 @@ pub(super) fn hex(code: &str) -> Color {
     Srgba::hex(code).map_or(Color::WHITE, Color::Srgba)
 }
 
-/// Leaves each villager their own parts and paints them their own colours.
+/// Leaves everyone in a costume their own parts and paints them their own colours.
 ///
 /// The rest of the wardrobe is taken away, not hidden: with everyone carrying all of it there
 /// would be thousands of idle meshes to keep track of.
@@ -111,7 +128,7 @@ pub(super) fn hex(code: &str) -> Color {
 #[allow(clippy::type_complexity)]
 pub(crate) fn dress(
     mut commands: Commands,
-    villagers: Query<&Villager>,
+    costumes: Query<&Costume>,
     parents: Query<&ChildOf>,
     // The pieces of a part, one for each paint, hang below it and are named after it.
     parts: Query<(Entity, &Name), (Added<Name>, Without<Mesh3d>)>,
@@ -126,8 +143,8 @@ pub(crate) fn dress(
     let owner = |entity| {
         parents
             .iter_ancestors(entity)
-            .find_map(|up| villagers.get(up).ok())
-            .map(|villager| &CAST.villagers[villager.who])
+            .find_map(|up| costumes.get(up).ok())
+            .map(|costume| costume.0)
     };
     // Part names are the only dotted ones in the file.
     for (entity, name) in &parts {
@@ -322,13 +339,32 @@ mod tests {
         assert!(names(&wardrobe, "animations").contains(&"idle".to_owned()));
         for look in &CAST.villagers {
             assert!(!look.lines.is_empty(), "{} has nothing to say", look.name);
-            for part in look.parts.iter().map(String::as_str).chain(BODY) {
-                assert!(nodes.iter().any(|n| n == part), "no part {part}");
-            }
-            for (paint, code) in &look.colors {
-                assert!(materials.contains(paint), "{}: no paint {paint}", look.name);
-                assert!(Srgba::hex(code).is_ok(), "{}: bad colour {code}", look.name);
-            }
+            holds(look, &nodes, &materials);
+        }
+    }
+
+    /// Whether a model has every part and paint this look asks for.
+    fn holds(look: &Look, nodes: &[String], materials: &[String]) {
+        for part in look.parts.iter().map(String::as_str).chain(BODY) {
+            assert!(nodes.iter().any(|n| n == part), "no part {part}");
+        }
+        for (paint, code) in &look.colors {
+            assert!(materials.contains(paint), "{}: no paint {paint}", look.name);
+            assert!(Srgba::hex(code).is_ok(), "{}: bad colour {code}", look.name);
+        }
+    }
+
+    #[test]
+    fn the_kit_bag_holds_every_part_and_clip_a_football_match_asks_for() {
+        let bag = glb("assets/farm/people/football.glb");
+        let (nodes, materials) = (names(&bag, "nodes"), names(&bag, "materials"));
+        assert_eq!(CAST.footballers.len(), 3);
+        for look in &CAST.footballers {
+            holds(look, &nodes, &materials);
+        }
+        let clips = names(&bag, "animations");
+        for clip in crate::football::CLIPS {
+            assert!(clips.iter().any(|c| c == clip), "no clip {clip}");
         }
     }
 
@@ -372,7 +408,7 @@ mod tests {
             line: 0,
         };
         let world = app.world_mut();
-        let body = world.spawn(who).id();
+        let body = world.spawn((who, Costume(&CAST.villagers[0]))).id();
         let mut hang = |part: &str| {
             let part_entity = world.spawn((Name::new(part.to_owned()), ChildOf(body))).id();
             let piece = world

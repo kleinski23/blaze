@@ -8,6 +8,23 @@
     "parts": ["head.soft", "hair.swept", "eyes.round", "nose.button", "brows.bold", "mouth.smile", "cheeks.blush", "top.shirt", "top.vest", "bottom.trousers", "shoes.boots", "extra.satchel"],
     "colors": { "hair": "#a6644c", "top": "#f3ead6", "accent": "#4f7a4a", "bottom": "#4569a8", "shoes": "#7d4a2d", "trim": "#7d4a2d" }
   },
+  "footballers": [
+    {
+      "id": "striker", "name": "Farmer",
+      "parts": ["head.soft", "hair.swept", "eyes.round", "nose.button", "brows.bold", "mouth.smile", "cheeks.blush", "top.kit10", "bottom.kit", "shoes.cleats"],
+      "colors": { "hair": "#a6644c", "top": "#df6b2d", "trim": "#f8efdb", "bottom": "#28555c", "shoes": "#f4ecda", "sole": "#df6b2d" }
+    },
+    {
+      "id": "winger", "name": "Kaia",
+      "parts": ["head.soft", "hair.hightail", "eyes.lash", "nose.button", "brows.bold", "mouth.grin", "cheeks.scar", "top.kit7", "bottom.kit", "shoes.cleats"],
+      "colors": { "skin": "#a9683f", "hair": "#2f2a35", "band": "#f8efdb", "top": "#df6b2d", "trim": "#f8efdb", "bottom": "#28555c", "shoes": "#e8b542", "sole": "#28555c" }
+    },
+    {
+      "id": "keeper", "name": "Theo",
+      "parts": ["head.round", "hair.cropped", "eyes.round", "nose.small", "brows.bold", "mouth.laugh", "cheeks.freckles", "top.keeper", "extra.keepers", "bottom.kit", "shoes.cleats"],
+      "colors": { "skin": "#f2c6a0", "hair": "#c9763a", "top": "#7656a8", "trim": "#f0dcf5", "bottom": "#40305f", "accent": "#f4ecda", "band": "#e8b542", "shoes": "#2f2a35", "sole": "#f0dcf5" }
+    }
+  ],
   "villagers": [
     {
       "id": "marisol", "name": "Marisol", "role": "Seed keeper",

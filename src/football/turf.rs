@@ -1,0 +1,95 @@
+//! What the ground is drawn with, and the grass that grows on it. They are most of the picture, so
+//! they have a shader of their own that does a good deal less than the one for everything else.
+
+use bevy::{
+    mesh::MeshVertexBufferLayoutRef,
+    pbr::{MaterialPipeline, MaterialPipelineKey},
+    prelude::*,
+    render::render_resource::{
+        AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError,
+    },
+    shader::ShaderRef,
+};
+
+#[derive(Asset, TypePath, AsBindGroup, Clone)]
+pub(crate) struct Turf {
+    /// x: how far the blades stand out. y: how much sky light reaches the ground. z: how much of
+    /// the painter's washes lies on it.
+    #[uniform(0)]
+    look: Vec4,
+}
+
+impl Default for Turf {
+    fn default() -> Self {
+        Self {
+            look: Vec4::new(0.30, 1.0, 1.0, 0.0),
+        }
+    }
+}
+
+impl Material for Turf {
+    fn fragment_shader() -> ShaderRef {
+        "shaders/turf.wesl".into()
+    }
+
+    // Nothing lies under level ground to be hidden or shaded by it.
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+}
+
+/// Long grass, lit like level ground and stirred as on the farm.
+#[derive(Asset, TypePath, AsBindGroup, Clone)]
+pub(crate) struct Blades {
+    #[uniform(0)]
+    look: Vec4,
+    /// As `meadow.wesl` has it. x and y: where the farmer stands, who is nowhere near. z: how
+    /// hard the wind blows.
+    #[uniform(100)]
+    stir: Vec4,
+    #[uniform(101)]
+    snow: Vec4,
+}
+
+impl Default for Blades {
+    fn default() -> Self {
+        Self {
+            look: Vec4::new(0.0, 0.47, 0.0, 0.0),
+            stir: Vec4::new(1e6, 1e6, 1.0, 0.0),
+            snow: Vec4::ZERO,
+        }
+    }
+}
+
+impl Material for Blades {
+    fn vertex_shader() -> ShaderRef {
+        "shaders/meadow.wesl".into()
+    }
+
+    fn fragment_shader() -> ShaderRef {
+        "shaders/turf.wesl".into()
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+
+    fn specialize(
+        _: &MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        _: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        // A leaf is seen from either side.
+        descriptor.primitive.cull_mode = None;
+        Ok(())
+    }
+}

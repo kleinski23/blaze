@@ -15,7 +15,7 @@ use crate::farm::{Movable, Painted, Site, Sites};
 pub(crate) use fire::Fire;
 pub(crate) use light::{Embers, halo};
 pub(crate) use grass::{
-    Meadow, SnowCover, Snowpack, Sown, kick_up, refine, snow, soak, stir, tend, wear_off,
+    Meadow, SnowCover, Snowpack, Sown, kick_up, refine, snow, soak, stir, tend, verge, wear_off,
 };
 pub(crate) use life::{Sway, flutter, flutter_tips, hop, rustle, wildlife};
 pub(crate) use light::{
@@ -100,18 +100,8 @@ fn lamp_clusters() -> ClusterConfig {
     }
 }
 
-pub(crate) fn spawn(
-    mut commands: Commands,
-    assets: Res<AssetServer>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut burning: ResMut<Assets<Fire>>,
-    mut painted: ResMut<Assets<crate::grain::Painted>>,
-    mut images: ResMut<Assets<Image>>,
-) {
-    #[cfg(target_arch = "wasm32")]
-    crate::startup::mark("orchard:terrain-start");
-    commands.insert_resource(ClearColor(SKY_COLOR));
+/// A camera that shows the world the way the farm looks, through a lens this wide.
+pub(crate) fn eye(commands: &mut Commands, fov: f32, view: Transform) -> Entity {
     let mut camera = commands.spawn((
         Camera3d::default(),
         YardCamera,
@@ -130,15 +120,30 @@ pub(crate) fn spawn(
             },
             ..default()
         },
-        Projection::Perspective(PerspectiveProjection {
-            fov: FOV,
-            ..default()
-        }),
-        Transform::from_translation(CAMERA_OFFSET).looking_at(CAMERA_TARGET, Vec3::Y),
+        Projection::Perspective(PerspectiveProjection { fov, ..default() }),
+        view,
     ));
     if crate::quality::low() {
         camera.insert(Msaa::Off).remove::<Bloom>();
     }
+    camera.id()
+}
+
+pub(crate) fn spawn(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut burning: ResMut<Assets<Fire>>,
+    mut painted: ResMut<Assets<crate::grain::Painted>>,
+    mut images: ResMut<Assets<Image>>,
+) {
+    #[cfg(target_arch = "wasm32")]
+    crate::startup::mark("orchard:terrain-start");
+    commands.insert_resource(ClearColor(SKY_COLOR));
+    let view = Transform::from_translation(CAMERA_OFFSET).looking_at(CAMERA_TARGET, Vec3::Y);
+    let camera = eye(&mut commands, FOV, view);
+    let mut camera = commands.entity(camera);
     // Distance fog is one more uniform buffer in every material's fragment stage, and WebGL 2
     // allows only 12. Light.rs sets its colour and reach each frame.
     if cfg!(any(not(target_arch = "wasm32"), feature = "webgpu")) {
@@ -383,7 +388,7 @@ fn aprons() -> [(Vec2, f32); 8] {
 }
 
 /// Smooth repeatable noise in [0, 1].
-fn mottle(x: f32, z: f32) -> f32 {
+pub(crate) fn mottle(x: f32, z: f32) -> f32 {
     let speck = |x: f32, z: f32| ((x * 127.1 + z * 311.7).sin() * 43_758.547).fract().abs();
     let (ix, iz) = (x.floor(), z.floor());
     let ease = |t: f32| t * t * (3.0 - 2.0 * t);

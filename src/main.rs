@@ -7,6 +7,7 @@ mod canopy;
 mod character;
 mod custom_world;
 mod farm;
+mod football;
 mod grade;
 mod grain;
 mod mipmaps;
@@ -58,6 +59,7 @@ fn main() {
     ))
     .add_plugins((
         startup::Opening,
+        football::Football,
         farm::Undersea,
         weather::Skies,
         grade::GradePlugin,
@@ -124,12 +126,12 @@ fn main() {
             .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
             .in_set(YardSystems),
     )
+    // On the farm and on the pitch alike.
     .add_systems(
         PostUpdate,
         (character::villagers::dress, character::join::villagers)
             .chain()
-            .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
-            .in_set(YardSystems),
+            .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
     )
     .add_systems(
         Update,
