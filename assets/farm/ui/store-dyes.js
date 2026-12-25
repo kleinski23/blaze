@@ -10,10 +10,18 @@ const linear = Float32Array.from({ length: 256 }, (_, i) => {
 const shown = c => 255 * (c <= .0031308 ? c * 12.92 : 1.055 * Math.min(c, 1) ** (1 / 2.4) - .055);
 const parse = code => [1, 3, 5].map(at => linear[Number.parseInt(code.slice(at, at + 2), 16)]);
 
-async function pixels(src) {
+/** Fetched, not only named, so that a refused file is asked for again. */
+async function picture(src) {
+  const answer = await fetch(src);
+  if (!answer.ok) throw new Error(`${src}: ${answer.status}`);
   const image = new Image();
-  image.src = src;
-  await image.decode();
+  image.src = URL.createObjectURL(await answer.blob());
+  await image.decode().finally(() => URL.revokeObjectURL(image.src));
+  return image;
+}
+
+async function pixels(src) {
+  const image = await picture(src);
   const canvas = Object.assign(document.createElement('canvas'), { width: image.naturalWidth, height: image.naturalHeight });
   const brush = canvas.getContext('2d', { willReadFrequently: true });
   brush.drawImage(image, 0, 0);
@@ -23,9 +31,7 @@ async function pixels(src) {
 /** One repeat of a print, small enough that a picture this size does not sparkle. */
 const REPEAT = 64;
 async function repeat(src) {
-  const image = new Image();
-  image.src = src;
-  await image.decode();
+  const image = await picture(src);
   const canvas = Object.assign(document.createElement('canvas'), { width: REPEAT, height: REPEAT });
   const brush = canvas.getContext('2d', { willReadFrequently: true });
   brush.imageSmoothingQuality = 'high';
