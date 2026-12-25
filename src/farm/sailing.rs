@@ -135,18 +135,46 @@ impl Helm {
             self.pilot = false;
         }
         if self.pilot {
-            let delta = horizontal(super::moored() - position);
-            let forward = horizontal(*rotation * Vec3::Z);
-            let error = delta.perp_dot(forward).atan2(delta.dot(forward));
-            if delta.length() < 0.65 {
-                self.order(Order::Stop, sail);
-            } else {
-                turn = (error * 1.6).clamp(-1.0, 1.0);
-                self.gear = i8::from(error.abs() < 0.65);
-            }
+            turn = self.steer_home(*rotation, position, sail);
         }
         self.wind = wind(time.elapsed_secs());
         self.advance(rotation, turn, time.delta_secs())
+    }
+
+    /// How hard the autopilot turns the wheel to get home, setting the oars as it goes.
+    fn steer_home(&mut self, rotation: Quat, position: Vec3, sail: bool) -> f32 {
+        let at = horizontal(position);
+        if at.distance(horizontal(super::moored())) < 0.65 {
+            self.order(Order::Stop, sail);
+            return 0.0;
+        }
+        let delta = super::course::homeward(at) - at;
+        let forward = horizontal(rotation * Vec3::Z);
+        let error = delta.perp_dot(forward).atan2(delta.dot(forward));
+        self.gear = i8::from(error.abs() < 0.65);
+        (error * 1.6).clamp(-1.0, 1.0)
+    }
+
+    #[cfg(test)]
+    pub(super) fn piloted() -> Self {
+        Self {
+            pilot: true,
+            ..default()
+        }
+    }
+
+    /// One frame of [`Self::navigate`] with nobody at the keys.
+    #[cfg(test)]
+    pub(super) fn pilot_step(
+        &mut self,
+        rotation: &mut Quat,
+        position: Vec3,
+        now: f32,
+        dt: f32,
+    ) -> Vec3 {
+        let turn = if self.pilot { self.steer_home(*rotation, position, true) } else { 0.0 };
+        self.wind = wind(now);
+        self.advance(rotation, turn, dt)
     }
 
     fn advance(&mut self, rotation: &mut Quat, turn: f32, dt: f32) -> Vec3 {

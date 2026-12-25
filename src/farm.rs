@@ -90,6 +90,7 @@ mod clearing;
 mod scenery;
 use clearing::{Obstacle, new_plots};
 mod boats;
+mod course;
 mod sailing;
 pub(crate) use high::come_down;
 use leisure::Leisure;
@@ -1869,8 +1870,12 @@ pub(crate) fn interact(
         if !farm.path.is_empty() {
             if steering {
                 farm.halt();
-            } else if matches!(farm.follow(location), Some(Command::Sit)) {
-                sit_down(&mut player, &mut transform, &seats);
+            } else {
+                match farm.follow(location) {
+                    Some(Command::Sit) => sit_down(&mut player, &mut transform, &seats),
+                    Some(Command::Forage) => farm.tend_table(location),
+                    _ => (),
+                }
             }
         }
         // Checked first so an idle room is not marked changed every frame.
@@ -2664,7 +2669,7 @@ pub(crate) fn interact(
                     | Place::Cape
                     | Place::Fire => Some(Command::Forage),
                     Place::Shop | Place::Greenhouse => Some(Command::Stand),
-                    Place::Boat => Some(Command::Sail),
+                    Place::Boat | Place::Slip(_) => Some(Command::Sail),
                     // Ending the day is left to its own button.
                     Place::House | Place::Coop => None,
                 };

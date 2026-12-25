@@ -99,6 +99,60 @@ impl Farm {
             .map(|(piece, _)| piece)
     }
 
+    /// Whether the room the farmer is in has a table to tend.
+    pub(super) fn has_table(&self) -> bool {
+        self.room_home().pieces().any(|piece| piece.item.is_nursery_table())
+    }
+
+    /// The table under the pointer, anywhere on it.
+    pub(super) fn table_under(&self, ray: Ray3d) -> Option<Piece> {
+        if !matches!(self.indoors.room, Room::Greenhouse(_)) {
+            return None;
+        }
+        let room = self.layout();
+        self.room_home()
+            .pieces()
+            .filter(|piece| piece.item.is_nursery_table())
+            .filter_map(|piece| {
+                let half = piece.span().as_vec2() / 2.0;
+                Some((super::pointer::entry(ray, piece.centre(room), half, 1.05)?, piece))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, piece)| piece)
+    }
+
+    /// A click on a table: tend it if it is at hand, or else walk over and then tend it.
+    pub(super) fn go_to_table(&mut self, piece: Piece, from: Vec2) {
+        if self.table_near(from) == Some(piece) {
+            self.halt();
+            self.tend_table(from);
+            return;
+        }
+        let room = self.layout();
+        let way = piece
+            .cells()
+            .flat_map(|cell| [IVec2::Y, IVec2::X, IVec2::NEG_X, IVec2::NEG_Y].map(|by| cell + by))
+            .filter_map(|cell| {
+                let to = room.middle(cell);
+                let mut path = self.floor_path(from, to)?;
+                // Already on that tile, it only takes stepping to the middle.
+                if path.is_empty() {
+                    path.push(to);
+                }
+                Some(path)
+            })
+            .min_by_key(Vec::len);
+        self.halt();
+        match way {
+            Some(path) => {
+                self.path = path;
+                self.errand = Some(super::Command::Forage);
+                self.message = "";
+            }
+            None => self.message = "Clear a way there first.",
+        }
+    }
+
     fn glasshouse_here(&self) -> Option<&Glasshouse> {
         match self.indoors.room {
             Room::Greenhouse(index) => self.houses.glasshouse(index),
@@ -350,6 +404,24 @@ mod tests {
         assert!(farm.room_home_mut().add(room, table(IVec2::new(4, 1))));
         assert!(!farm.room_home_mut().add(room, table(IVec2::new(1, 3))));
         assert!(!Home::default().fits(FARM, table(IVec2::new(1, 1))));
+    }
+
+    #[test]
+    fn a_click_on_a_table_walks_over_and_tends_it() {
+        let (mut farm, _) = inside();
+        let room = farm.layout();
+        let piece = farm.room_home().pieces().next().unwrap();
+        let far = room.middle(IVec2::new(7, 3));
+        assert!(farm.table_near(far).is_none());
+        farm.go_to_table(piece, far);
+        let end = farm.path[0];
+        assert_eq!(farm.table_near(end), Some(piece));
+        farm.path = vec![end];
+        assert!(matches!(farm.follow(end), Some(crate::farm::Command::Forage)));
+        let seed = farm.seed;
+        farm.market.seeds[seed as usize] = 5;
+        farm.go_to_table(piece, end);
+        assert_eq!(farm.market.seeds[seed as usize], 4);
     }
 
     #[test]

@@ -5,7 +5,7 @@ use bevy::{prelude::*, window::PrimaryWindow};
 use super::diving::FLOOR;
 use super::{
     Command, FIELD_BEDS, Farm, Obstacle, PLOT_ORIGIN, Site, bed_top, cape_at, coop, dock_at,
-    farmhouse_at, grid, horizontal, house_at, lighthouse_at, moored, plot_at, plot_center, plots,
+    farmhouse_at, grid, horizontal, house_at, lighthouse_at, marina, moored, plot_at, plot_center, plots,
     raised, shop, stand_at, tower_at, work,
 };
 use crate::{character::Player, visual::Seat, world::YardCamera};
@@ -23,11 +23,13 @@ pub(super) enum Place {
     Terrace,
     Cape,
     Boat,
+    /// A boat in the marina, by its slip.
+    Slip(usize),
     Fire,
 }
 
 impl Place {
-    const ALL: [Self; 13] = [
+    const ALL: [Self; 16] = [
         Self::Tree(0),
         Self::Tree(1),
         Self::Shop,
@@ -40,6 +42,9 @@ impl Place {
         Self::Terrace,
         Self::Cape,
         Self::Boat,
+        Self::Slip(0),
+        Self::Slip(1),
+        Self::Slip(2),
         Self::Fire,
     ];
 
@@ -58,6 +63,7 @@ impl Place {
             Self::Terrace => (sites.at(Site::Terrace), Vec2::splat(1.15), 1.5),
             Self::Cape => (lighthouse_at(), Vec2::splat(2.2), 16.0),
             Self::Boat => (horizontal(moored()), Vec2::new(1.25, 0.65), 0.7),
+            Self::Slip(slip) => (marina::berth(slip), Vec2::new(1.6, 0.75), 0.7),
             Self::Fire => (crate::world::campfire_at(), Vec2::new(1.35, 0.68), 0.6),
         })
     }
@@ -73,6 +79,7 @@ impl Place {
             Self::Nursery => return vec![sites.door(Site::Nursery)],
             Self::Cape => return vec![cape_at()],
             Self::Boat => return vec![dock_at()],
+            Self::Slip(slip) => return vec![marina::boarding(slip)],
             // A tree that has been taken down leads nowhere.
             Self::Tree(tree) => match farm.yard.fruit_tree(tree) {
                 Some(at) => (at, 1.0),
@@ -497,6 +504,17 @@ mod tests {
                     .any(|to| farm.route(from, to).is_some()),
                 "{place:?}"
             );
+        }
+    }
+
+    #[test]
+    fn a_click_on_a_marina_boat_leads_to_where_it_is_boarded() {
+        let farm = Farm::default();
+        let ashore = marina::boarding(1) - Vec2::X * 9.0;
+        for slip in 0..3 {
+            let to = Place::Slip(slip).approaches(&farm, ashore)[0];
+            assert!(farm.route(ashore, to).is_some());
+            assert_eq!(marina::slip_near(to, marina::boarding), Some(slip));
         }
     }
 

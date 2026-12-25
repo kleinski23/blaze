@@ -1129,6 +1129,7 @@ fn offers(farm: &Farm, position: Vec2) -> Offers {
     Offers {
         work,
         forage: farm.is_diving()
+            || farm.table_near(position).is_some()
             || ashore && farm.wild_near(position).is_some()
             // Fishing has no button: F casts.
             || ashore && (gather || tree && water_at(position, false).is_none()),
@@ -1430,7 +1431,7 @@ fn update_web(
     ] {
         // Three of the prompts are known by the action they send.
         let element = doc.get_element_by_id(id).or_else(|| {
-            doc.query_selector(&format!("#farm-ui [data-action={id}]"))
+            doc.query_selector(&format!("#farm-ui .prompts [data-action={id}]"))
                 .ok()
                 .flatten()
         });
