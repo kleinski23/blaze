@@ -125,7 +125,7 @@ pub(crate) fn select_boat(
 
 #[derive(Resource)]
 pub(crate) struct Soils {
-    patches: [(Handle<Mesh>, Handle<Mesh>); BASE_BEDS],
+    patches: [(Handle<Mesh>, Handle<Mesh>); PLANTERS as usize],
     colors: [Handle<StandardMaterial>; 3],
     strips: Handle<Mesh>,
     weed: Handle<StandardMaterial>,
@@ -148,7 +148,7 @@ pub(crate) fn sync_soil(
     }
     state.resize_with(BEDS, Surface::default);
     for (i, (plot, surface)) in farm.plots.iter().zip(state.iter_mut()).enumerate() {
-        let visible = plots::soiled(&farm, i);
+        let visible = (raised(i) || plot.mulched) && plots::soiled(&farm, i);
         let color = usize::from(plot.tilled) + usize::from(plot.watered());
         if let Some((entity, old, mulch)) = surface.active {
             if visible && old == color && mulch == plot.mulched {
@@ -162,21 +162,24 @@ pub(crate) fn sync_soil(
         }
         let at = plots::spot(i);
         let fit = if raised(i) { 0.82 } else { 1. };
-        let (rough, turned) = &soils.patches[i % BASE_BEDS];
-        let entity = commands
-            .spawn((
+        let mut root = commands.spawn((
+            Transform::from_xyz(at.x, bed_top(i) - 0.052, at.y).with_scale(Vec3::new(fit, 1., fit)),
+            Visibility::default(),
+        ));
+        if raised(i) {
+            let (rough, turned) = &soils.patches[i - FIELD_BEDS];
+            root.insert((
                 Mesh3d(if plot.tilled { turned } else { rough }.clone()),
                 MeshMaterial3d(soils.colors[color].clone()),
-                Transform::from_xyz(at.x, bed_top(i) - 0.052, at.y)
-                    .with_scale(Vec3::new(fit, 1., fit)),
-            ))
-            .id();
+            ));
+        }
+        let entity = root.id();
         if plot.mulched {
             commands.spawn((
                 ChildOf(entity),
                 Mesh3d(soils.strips.clone()),
                 MeshMaterial3d(soils.weed.clone()),
-                Transform::from_xyz(0., 0.102, 0.),
+                Transform::from_xyz(0., if raised(i) { 0.102 } else { 0.064 }, 0.),
             ));
         }
         surface.active = Some((entity, color, plot.mulched));
@@ -248,7 +251,7 @@ pub(crate) fn spawn(
             ..default()
         })
     });
-    let patches: [_; BASE_BEDS] = std::array::from_fn(|i| {
+    let patches: [_; PLANTERS as usize] = std::array::from_fn(|i| {
         let seed = i as u32 * 7 + 3;
         (
             meshes.add(soil::patch(seed, false)),

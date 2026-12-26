@@ -24,6 +24,119 @@ fn noise(x: f32, z: f32, seed: u32) -> f32 {
     near.lerp(far, v)
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Earth {
+    Grass,
+    Dry,
+    Dug,
+    Wet,
+}
+
+impl Earth {
+    fn surface(self) -> Vec4 {
+        // Linear earth colour and the amount of plough relief.
+        match self {
+            // Dry earth lying flat, so a bed crumbles out into the grass without a dark rim.
+            Self::Grass => Self::Dry.surface().with_w(0.0),
+            Self::Dry => Vec4::new(0.32, 0.165, 0.066, 0.35),
+            Self::Dug => Vec4::new(0.245, 0.100, 0.039, 1.0),
+            Self::Wet => Vec4::new(0.119, 0.049, 0.026, 1.0),
+        }
+    }
+}
+
+/// One continuous surface per plot. Narrow blends keep watering local without tile seams.
+pub(super) fn field(seed: u32, beds: &[Earth; 16], spacing: Vec2, tier: u8) -> Mesh {
+    const N: u32 = 48;
+    let mut points = Vec::new();
+    let mut colors = Vec::new();
+    let mut indices = Vec::new();
+    let blend = |v: f32| {
+        let t = ((v - 0.34) / 0.32).clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    };
+    let sample = |x: usize, z: usize| beds[z.min(3) * 4 + x.min(3)].surface();
+    for row in 0..=N {
+        for column in 0..=N {
+            let i = column as i32;
+            let j = row as i32;
+            let uv = Vec2::new(column as f32, row as f32) / N as f32;
+            let jitter = Vec2::new(speck(i, j, seed), speck(j, i, seed + 1)) - 0.5;
+            let p = (uv - 0.5) * 4. + jitter * 0.044;
+            let flat = p * spacing;
+            let (x, z) = (flat.x, flat.y);
+            let drift = noise(x * 1.65, z * 2.4, seed + 2) - 0.5;
+            let grain = speck(i, j, seed + 3) - 0.5;
+            let pos = (p + 1.5 + jitter * 0.09).clamp(Vec2::ZERO, Vec2::splat(3.));
+            let col = pos.x as usize;
+            let line = pos.y as usize;
+            let across = |r| sample(col, r).lerp(sample(col + 1, r), blend(pos.x.fract()));
+            let surface = across(line).lerp(across(line + 1), blend(pos.y.fract()));
+            // Carry the plough through the grass gap between unframed plots.
+            let phase = (p.y + 0.095 * drift) * std::f32::consts::TAU;
+            let crown = 0.5 - 0.5 * phase.cos();
+            let mut ground = flat;
+            let margin = if tier == 0 {
+                let end = (p.x * 0.5).powi(5);
+                ground.x += end * (0.236 + 0.085 * crown + 0.076 * drift);
+                ground.y += (p.y * 0.5).powi(5) * (0.07 + 0.14 * drift);
+                let edge = (2. - p.x.abs()).min(2. - p.y.abs() - 0.14 * end.abs());
+                (edge + 0.055 * grain).clamp(0., 0.095) / 0.095
+            } else {
+                1.
+            };
+            let ridge = 0.5 - 0.5 * (3. * phase).cos();
+            let lump = noise(x * 8., z * 9., seed + 4);
+            let relief = 0.064 * crown + 0.017 * ridge;
+            let height = -0.015
+                + margin
+                    * surface.w.min(0.25)
+                    * 4.
+                    * (0.019 + surface.w * relief + 0.024 * lump + 0.015 * grain);
+            points.push([ground.x, height, ground.y]);
+            let shade = 0.29 + 0.68 * crown + 0.19 * ridge + 0.27 * drift + 0.31 * grain;
+            let mut tint = surface.truncate() * shade * if tier == 3 { 0.8 } else { 1. };
+            if grain > 0.45 {
+                tint += Vec3::new(0.055, 0.039, 0.022);
+            }
+            colors.push(tint.extend(1.).to_array());
+            if column < N && row < N {
+                let a = row * (N + 1) + column;
+                let b = a + N + 1;
+                indices.extend([a, b, a + 1, a + 1, b, b + 1]);
+            }
+        }
+    }
+    // Broken clods share the field draw call and sit on the actual ridge heights.
+    for i in 0..points.len() {
+        let [x, y, z] = points[i];
+        let size = speck(i as i32, 83, seed);
+        if y < 0.025 || size < 0.965 {
+            continue;
+        }
+        let radius = 0.025 + (size - 0.965) * 0.85;
+        let top = points.len() as u32;
+        let earth = Vec4::from(colors[i]).truncate();
+        points.push([x, y + radius * 0.74, z]);
+        colors.push((earth * 1.34).extend(1.).to_array());
+        for side in 0..5 {
+            let dir = Vec2::from_angle(side as f32 * std::f32::consts::TAU / 5. + x * 13.);
+            points.push([x + radius * dir.x, y - 0.012, z + radius * dir.y * 0.75]);
+            colors.push((earth * 0.63).extend(1.).to_array());
+            indices.extend([top, top + 1 + (side + 1) % 5, top + 1 + side]);
+        }
+    }
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, points);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+    mesh.insert_indices(Indices::U32(indices));
+    mesh.compute_smooth_normals();
+    mesh
+}
+
 /// A low mound about a metre across, its surface near 0.065 at the middle. Dug soil has
 /// furrows; undug ground is flatter, with patches of weeds.
 pub(super) fn patch(seed: u32, dug: bool) -> Mesh {
@@ -93,6 +206,69 @@ pub(super) fn patch(seed: u32, dug: bool) -> Mesh {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ploughed_rows_cross_bed_boundaries_and_water_stays_local() {
+        let spacing = super::super::grid::SIZE * 0.9;
+        let mut beds = [Earth::Dug; 16];
+        let dry = field(7, &beds, spacing, 0);
+        beds[0] = Earth::Wet;
+        let wet = field(7, &beds, spacing, 0);
+        let points = dry
+            .attribute(Mesh::ATTRIBUTE_POSITION)
+            .unwrap()
+            .as_float3()
+            .unwrap();
+        assert_eq!(
+            points,
+            wet.attribute(Mesh::ATTRIBUTE_POSITION)
+                .unwrap()
+                .as_float3()
+                .unwrap()
+        );
+        let red = |mesh: &Mesh, i: usize| {
+            let Some(bevy::mesh::VertexAttributeValues::Float32x4(colors)) =
+                mesh.attribute(Mesh::ATTRIBUTE_COLOR)
+            else {
+                panic!("missing soil colours")
+            };
+            colors[i][0]
+        };
+        let mut crowns = 0;
+        for (i, &[x, y, z]) in points.iter().enumerate() {
+            let p = Vec2::new(x, z) / spacing;
+            if (p.y + 1.5).abs() < 0.05 && p.x.abs() < 1.7 {
+                assert!(y > 0.045);
+                crowns += 1;
+            }
+            if p.max_element() < -1.3 && p.min_element() > -1.7 {
+                assert!(red(&wet, i) < red(&dry, i));
+            } else if p.max_element() > -0.7 {
+                assert_eq!(red(&wet, i), red(&dry, i));
+            }
+        }
+        assert!(crowns > 32);
+    }
+
+    #[test]
+    fn soil_does_not_darken_toward_the_grass() {
+        let mut beds = [Earth::Grass; 16];
+        beds[5] = Earth::Dug;
+        let brightness = |mesh: &Mesh| -> Vec<f32> {
+            let Some(bevy::mesh::VertexAttributeValues::Float32x4(colors)) =
+                mesh.attribute(Mesh::ATTRIBUTE_COLOR)
+            else {
+                panic!("missing soil colours")
+            };
+            // The clods come after the grid and differ with the relief.
+            colors.iter().take(49 * 49).map(|c| c[0]).collect()
+        };
+        let lone = field(7, &beds, Vec2::ONE, 0);
+        let full = field(7, &[Earth::Dug; 16], Vec2::ONE, 0);
+        for (rim, dug) in brightness(&lone).iter().zip(brightness(&full)) {
+            assert!(*rim >= dug - 1e-6);
+        }
+    }
 
     #[test]
     fn soil_fades_only_at_the_rim() {

@@ -5,8 +5,8 @@ const path = require('node:path');
 const origin = 'http://127.0.0.1:8037';
 const game = origin + '/';
 
-app.setName('Orchard Farm');
-// The farm save lives here, apart from the workspace's.
+app.setName('Blaze Valley');
+// The farm save lives here, apart from the workspace's. The old name stays, or saves are lost.
 app.setPath('userData', path.join(app.getPath('appData'), 'Orchard Farm'));
 // Sound from the window's own process is listed under the game's name in the mixer.
 app.commandLine.appendSwitch('disable-features', 'AudioServiceOutOfProcess');
@@ -49,7 +49,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     return window.loadURL(game);
   }).catch(error => {
-    console.error('Could not open Orchard Farm:', error.message);
+    console.error('Could not open Blaze Valley:', error.message);
     app.quit();
   });
   app.on('window-all-closed', () => app.quit());

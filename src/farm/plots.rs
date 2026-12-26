@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     CORNER, Farm, LEGACY_BEDS, MEADOW_CORNER, MEADOW_ROWS, PLOT_ORIGIN, SIDE, bed_at, grid,
-    plot_cell, plot_center, raised,
+    plot_cell, plot_center, raised, soil,
 };
 
 /// Beds along each side of a plot.
@@ -152,10 +152,16 @@ pub(crate) struct Ground;
 #[derive(Default)]
 pub(crate) struct Kit {
     cube: Handle<Mesh>,
-    soil: [Handle<StandardMaterial>; 2],
+    soil: Handle<StandardMaterial>,
     wood: Handle<StandardMaterial>,
     stone: Handle<StandardMaterial>,
     water: Handle<StandardMaterial>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) struct Field {
+    tier: u8,
+    beds: [soil::Earth; BEDS_ACROSS * BEDS_ACROSS],
 }
 
 pub(crate) fn show(
@@ -164,7 +170,7 @@ pub(crate) fn show(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut kit: Local<Option<Kit>>,
-    mut shown: Local<Vec<Option<(Entity, u8)>>>,
+    mut shown: Local<Vec<Option<(Entity, Field)>>>,
 ) {
     if !farm.is_changed() {
         return;
@@ -179,7 +185,7 @@ pub(crate) fn show(
         };
         Kit {
             cube: meshes.add(Cuboid::from_length(1.0)),
-            soil: [matte(0.36, 0.24, 0.16), matte(0.27, 0.18, 0.13)],
+            soil: matte(1., 1., 1.),
             wood: matte(0.55, 0.37, 0.22),
             stone: matte(0.58, 0.55, 0.50),
             water: matte(0.22, 0.48, 0.52),
@@ -188,18 +194,42 @@ pub(crate) fn show(
     shown.resize(COUNT, None);
     for (plot, shown) in shown.iter_mut().enumerate() {
         let tier = farm.tiers.get(plot);
-        let wanted = (tier > 0 || beds(plot).any(|bed| soiled(&farm, bed))).then_some(tier);
+        let mut field = Field {
+            tier,
+            beds: [soil::Earth::Grass; 16],
+        };
+        for (slot, bed) in beds(plot).enumerate() {
+            if !raised(bed) && soiled(&farm, bed) {
+                let state = &farm.plots[bed];
+                field.beds[slot] = if state.watered() {
+                    soil::Earth::Wet
+                } else if state.tilled {
+                    soil::Earth::Dug
+                } else {
+                    soil::Earth::Dry
+                };
+            }
+        }
+        let wanted =
+            (tier > 0 || field.beds.iter().any(|&bed| bed != soil::Earth::Grass)).then_some(field);
         if shown.map(|(_, tier)| tier) == wanted {
             continue;
         }
         if let Some((entity, _)) = shown.take() {
             commands.entity(entity).despawn();
         }
-        let Some(tier) = wanted else { continue };
+        let Some(field) = wanted else { continue };
         let at = middle(plot);
         let root = commands
             .spawn((
                 Ground,
+                Mesh3d(meshes.add(soil::field(
+                    plot as u32,
+                    &field.beds,
+                    grid::SIZE * CLOSE,
+                    tier,
+                ))),
+                MeshMaterial3d(kit.soil.clone()),
                 Transform::from_xyz(at.x, 0.0, at.y),
                 Visibility::default(),
             ))
@@ -212,11 +242,7 @@ pub(crate) fn show(
                 Transform::from_translation(at).with_scale(size),
             ));
         };
-        part(
-            &kit.soil[usize::from(tier == 3)],
-            Vec3::ZERO,
-            Vec3::new(HALF.x * 2.0, 0.04, HALF.y * 2.0),
-        );
+        *shown = Some((root, field));
         if tier == 0 {
             continue;
         }
@@ -250,7 +276,6 @@ pub(crate) fn show(
                 }
             }
         }
-        *shown = Some((root, tier));
     }
 }
 
