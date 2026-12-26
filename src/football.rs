@@ -13,6 +13,7 @@ mod marks;
 mod paint;
 mod pitch;
 mod play;
+mod replay;
 mod sparks;
 mod squad;
 mod stage;
@@ -32,6 +33,7 @@ use crate::{
 };
 use controls::Controls;
 use play::{Act, BICYCLE_CONTACT, Body, Event, Input, Level, Phase, Play, STEP, Timing};
+use replay::{Reel, Replay};
 #[cfg(test)]
 pub(crate) use {play::ALL, squad::CLIPS};
 
@@ -44,7 +46,7 @@ const TRAIL: usize = 14;
 /// How slowly time goes while somebody hangs in the air for a bicycle kick.
 const SLOW: f32 = 0.42;
 /// How long the end of a match is looked at before the card comes up.
-const LINGER: f32 = 1.8;
+const LINGER: f32 = 1.2;
 
 /// The card in the middle, which stops play for as long as it is up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,6 +74,11 @@ pub(crate) struct Kickabout {
     steady: bool,
     /// Where a power was last picked up.
     collected: Vec2,
+    /// The last of what was played, and the goal on it while that is shown again.
+    reel: Reel,
+    replay: Option<Replay>,
+    /// Whether the page asked to get on with it.
+    skip: bool,
 }
 
 impl Kickabout {
@@ -88,6 +95,9 @@ impl Kickabout {
             jolt: 0.0,
             steady: false,
             collected: Vec2::ZERO,
+            reel: Reel::default(),
+            replay: None,
+            skip: false,
         }
     }
 
@@ -99,6 +109,15 @@ impl Kickabout {
         let still = self.freeze.min(dt);
         self.freeze -= still;
         self.jolt = (self.jolt - dt * 2.4).max(0.0);
+        let skips = std::mem::take(&mut self.skip);
+        if self.replay.is_some() {
+            self.roll(dt, skips, input);
+            return true;
+        }
+        // The one with the ball at kick-off starts when they like.
+        if self.now.awaits() && input == Input::default() {
+            return false;
+        }
         let hangs = |body: &Body| {
             body.act == Act::Bicycle && (0.10..BICYCLE_CONTACT + 0.06).contains(&body.since)
         };
@@ -114,6 +133,7 @@ impl Kickabout {
             self.before.clone_from(&self.now);
             self.now.step(input);
             stepped = true;
+            self.reel.keep(&self.now);
             self.happened.extend(&self.now.events);
             self.feel();
             if self.now.events.contains(&Event::Shot(Timing::Gold)) {
@@ -123,8 +143,63 @@ impl Kickabout {
                 self.trail.remove(0);
             }
             self.trail.push(self.now.ball.at);
+            let celebrated = |play: &Play| matches!(play.phase, Phase::Goal(..));
+            if celebrated(&self.before) && (skips || !celebrated(&self.now)) {
+                self.show_again(input);
+                break;
+            }
         }
         stepped
+    }
+
+    /// Winds back to the goal that has just been celebrated.
+    fn show_again(&mut self, input: Input) {
+        while matches!(self.now.phase, Phase::Goal(..)) {
+            self.now.resume();
+        }
+        self.now.release(input);
+        self.replay = Replay::of(&mut self.reel, &self.now);
+        self.trail.clear();
+        self.happened.clear();
+        self.owed = 0.0;
+    }
+
+    /// Shows a little more of the goal, or goes on with the match.
+    fn roll(&mut self, dt: f32, skips: bool, input: Input) {
+        let Some(replay) = &mut self.replay else {
+            return;
+        };
+        // Whatever was held when it began has to be let go first.
+        let skips = skips || replay.live.taps(input);
+        replay.live.release(input);
+        let Some(steps) = replay.run(dt).filter(|_| !skips) else {
+            self.now.clone_from(&replay.live);
+            if self.now.phase == Phase::Over {
+                self.happened.push(Event::Over);
+            }
+            self.before.clone_from(&self.now);
+            self.trail.clear();
+            self.replay = None;
+            self.owed = 0.0;
+            return;
+        };
+        for index in steps {
+            let step = replay.step(index);
+            self.happened.extend(&step.events);
+            if self.trail.len() == TRAIL {
+                self.trail.remove(0);
+            }
+            self.trail.push(step.ball.at);
+        }
+        let (before, now, share) = replay.between();
+        self.before.clone_from(before);
+        self.now.clone_from(now);
+        self.owed = share * STEP;
+    }
+
+    /// How fast time goes for what flies about.
+    fn pace(&self) -> f32 {
+        self.replay.as_ref().map_or(1.0, Replay::pace)
     }
 
     /// What the last step does to the picture.
@@ -135,6 +210,8 @@ impl Kickabout {
                 Event::Shot(Timing::Gold) => 0.4,
                 Event::Goal(_) => 0.8,
                 Event::Post => 0.5,
+                Event::Caught(_) => 0.45,
+                Event::Dash(who) if *who == self.now.lead => 0.18,
                 _ => 0.0,
             };
             if !self.steady {
@@ -189,6 +266,7 @@ impl Plugin for Football {
         app.add_plugins((
             MaterialPlugin::<turf::Turf>::default(),
             MaterialPlugin::<turf::Blades>::default(),
+            MaterialPlugin::<turf::Sky>::default(),
             MaterialPlugin::<paint::Paint>::default(),
         ));
         app.add_systems(
@@ -262,7 +340,7 @@ fn run(
         controls.taken();
         return;
     }
-    *over = if game.now.phase == Phase::Over {
+    *over = if game.now.phase == Phase::Over && game.replay.is_none() {
         *over + time.delta_secs()
     } else {
         0.0
@@ -282,6 +360,8 @@ pub(crate) enum Asked {
     Go,
     Pause,
     Leave,
+    /// Get on with it, after a goal.
+    Skip,
     Level(Level),
 }
 
@@ -294,12 +374,13 @@ impl Asked {
             "go" => Some(Self::Go),
             "pause" => Some(Self::Pause),
             "leave" => Some(Self::Leave),
+            "skip" => Some(Self::Skip),
             _ => Level::ALL.into_iter().find(level).map(Self::Level),
         }
     }
 
     fn pressed(keys: &ButtonInput<KeyCode>, card: Option<Card>, level: Level) -> Option<Self> {
-        use KeyCode::{ArrowLeft, ArrowRight, Enter, Escape, NumpadEnter, Space};
+        use KeyCode::{ArrowLeft, ArrowRight, Enter, Escape, NumpadEnter};
         if keys.just_pressed(Escape) {
             return Some(match card {
                 None => Self::Pause,
@@ -307,12 +388,15 @@ impl Asked {
                 Some(Card::Start | Card::Over) => Self::Leave,
             });
         }
-        card?;
-        if keys.any_just_pressed([Enter, NumpadEnter, Space]) {
+        let enter = keys.any_just_pressed([Enter, NumpadEnter]);
+        let Some(_) = card else {
+            return enter.then_some(Self::Skip);
+        };
+        if enter {
             return Some(Self::Go);
         }
         let now = level as usize;
-        // Not A and D, which are still being tapped to lob and shoot when the whistle goes.
+        // Neither A and D nor Space, which are still being tapped in play when the whistle goes.
         let next = if keys.just_pressed(ArrowRight) {
             (now + 1).min(Level::ALL.len() - 1)
         } else if keys.just_pressed(ArrowLeft) {
@@ -333,6 +417,7 @@ impl Kickabout {
                 self.card = Some(Card::Paused);
             }
             Asked::Pause => {}
+            Asked::Skip => self.skip = true,
             Asked::Go if self.card == Some(Card::Over) => {
                 *self = Self {
                     steady: self.steady,
@@ -466,8 +551,94 @@ mod tests {
             level(Level::Hard)
         );
         assert_eq!(pressed(KeyCode::ArrowLeft, Level::Easy), level(Level::Easy));
-        for key in [KeyCode::KeyA, KeyCode::KeyD] {
+        for key in [KeyCode::KeyA, KeyCode::KeyD, KeyCode::Space] {
             assert_eq!(pressed(key, Level::Normal), None);
         }
+    }
+
+    /// Played on until the ball is in the net.
+    fn scored(goals: [u32; 2]) -> Kickabout {
+        for seed in 1..60 {
+            let mut game = Kickabout::new(seed, Level::Easy);
+            game.now.goals = goals;
+            game.now.bodies[0].at = Vec2::new(9.0, 1.0);
+            game.now.ball = ball::Ball::resting(Vec2::new(9.3, 1.0));
+            let shoot = Input {
+                shoot: true,
+                ..default()
+            };
+            for step in 0..90 {
+                game.play(STEP, if step < 36 { shoot } else { default() });
+                if matches!(game.now.phase, Phase::Goal(..)) {
+                    return game;
+                }
+            }
+        }
+        panic!("never a goal");
+    }
+
+    /// Plays on until `done`, for no longer than `limit` seconds. How long that took.
+    fn until(game: &mut Kickabout, limit: f32, done: fn(&Kickabout) -> bool) -> f32 {
+        let mut time = 0.0;
+        while !done(game) {
+            game.play(STEP, Input::default());
+            time += STEP;
+            assert!(time < limit, "{:?}", game.now.phase);
+        }
+        time
+    }
+
+    #[test]
+    fn a_goal_is_celebrated_then_shown_again_then_play_goes_on() {
+        let mut game = scored([0, 0]);
+        until(&mut game, 6.0, |game| game.replay.is_some());
+        let (mut struck, mut netted, mut time) = (false, false, 0.0);
+        while game.replay.is_some() {
+            game.play(STEP, Input::default());
+            time += STEP;
+            struck |= game.happened.iter().any(|e| matches!(e, Event::Shot(_)));
+            netted |= game.happened.contains(&Event::Goal(play::HOME));
+            assert!(time < 12.0);
+        }
+        assert!(struck && netted, "the shot and the goal are on it");
+        assert!(time > 2.5, "{time}");
+        // The match is just where it was left, and the goal counts once.
+        assert_eq!((game.now.phase, game.now.goals), (Phase::Play, [1, 0]));
+        assert!(game.now.fresh);
+    }
+
+    #[test]
+    fn a_replay_can_be_skipped() {
+        let mut game = scored([0, 0]);
+        until(&mut game, 6.0, |game| game.replay.is_some());
+        game.answer(Asked::Skip, 1);
+        game.play(STEP, Input::default());
+        assert!(game.replay.is_none());
+        assert_eq!(game.now.phase, Phase::Play);
+    }
+
+    #[test]
+    fn the_last_goal_is_shown_again_before_the_result() {
+        let mut game = scored([2, 0]);
+        until(&mut game, 6.0, |game| game.replay.is_some());
+        until(&mut game, 12.0, |game| game.replay.is_none());
+        assert_eq!((game.now.phase, game.now.goals), (Phase::Over, [3, 0]));
+        assert!(game.happened.contains(&Event::Over));
+    }
+
+    #[test]
+    fn kick_off_waits_for_the_player() {
+        let mut game = Kickabout::new(4, Level::Hard);
+        let clock = game.now.clock;
+        for _ in 0..200 {
+            game.play(STEP, Input::default());
+        }
+        assert_eq!(game.now.clock, clock);
+        let run = Input {
+            way: Vec2::X,
+            ..default()
+        };
+        game.play(STEP * 3.0, run);
+        assert!(game.now.clock < clock);
     }
 }

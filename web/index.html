@@ -127,7 +127,7 @@
   <link rel="stylesheet" href="assets/farm/ui/workshops.css?v=individual-2">
   <link rel="stylesheet" href="assets/farm/ui/controls.css?v=aligned-1">
   <link rel="stylesheet" href="assets/farm/ui/store.css?v=6">
-  <link rel="stylesheet" href="assets/farm/ui/football.css?v=2">
+  <link rel="stylesheet" href="assets/farm/ui/football.css?v=6">
   <link rel="preload" as="image" href="assets/farm/ui/farm-icons.webp" fetchpriority="low">
 </head>
 <body>
@@ -725,43 +725,68 @@
     </section>
     <section id="football-ui" aria-label="Football" data-hands="arrows" data-doing="ball" hidden>
       <div class="fb-score">
-        <div class="fb-board"><span class="fb-side fb-ours">Blaze</span><b id="fb-ours">0</b><time id="fb-clock">3:00</time><b id="fb-theirs">0</b><span class="fb-side fb-theirs">Town</span></div>
+        <div class="fb-flip fb-ours"><span>Blaze</span><b id="fb-ours">0</b></div>
+        <div class="fb-flip fb-theirs"><span>Town</span><b id="fb-theirs">0</b></div>
+        <time id="fb-clock">1:30</time>
         <ul class="fb-powers fb-ours" aria-label="Blaze power-ups"><li id="fb-ours-fire" data-power="fire" hidden>Fire shot</li><li id="fb-ours-boots" data-power="boots" hidden>Quick boots</li><li id="fb-ours-frost" data-power="frost" hidden>Frost</li><li id="fb-ours-wall" data-power="wall" hidden>Giant keeper</li></ul>
         <ul class="fb-powers fb-theirs" aria-label="Town power-ups"><li id="fb-theirs-fire" data-power="fire" hidden>Fire shot</li><li id="fb-theirs-boots" data-power="boots" hidden>Quick boots</li><li id="fb-theirs-frost" data-power="frost" hidden>Frost</li><li id="fb-theirs-wall" data-power="wall" hidden>Giant keeper</li></ul>
       </div>
-      <button type="button" id="fb-pause" class="fb-corner" data-ask="pause">Pause <kbd>Esc</kbd></button>
+      <button type="button" id="fb-pause" class="fb-corner fb-paper" data-ask="pause">Pause <kbd>Esc</kbd></button>
       <p id="fb-call" role="status" hidden></p>
+      <p id="fb-pass" aria-hidden="true" hidden>Pass!</p>
       <div id="fb-meter" aria-hidden="true" hidden>
         <span id="fb-word"></span>
         <span class="fb-bar"><i></i></span>
       </div>
-      <p id="fb-tip" hidden><span class="fb-arrows"><kbd>↑</kbd> <kbd>↓</kbd></span><span class="fb-letters"><kbd>W</kbd> <kbd>S</kbd></span> move the star. Let go on gold!</p>
-      <ul class="fb-keys">
-        <li class="fb-running"><span class="fb-arrows"><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></span><span class="fb-letters"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span> Run</li>
-        <li class="fb-running"><kbd>Shift</kbd> Sprint</li>
-        <li class="fb-with-ball"><kbd class="fb-arrows">S</kbd><kbd class="fb-letters">J</kbd> Pass</li>
-        <li class="fb-with-ball"><kbd class="fb-arrows">A</kbd><kbd class="fb-letters">L</kbd> Lob</li>
-        <li class="fb-with-ball"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Hold to shoot</li>
-        <li class="fb-with-ball"><kbd class="fb-arrows">F</kbd><kbd class="fb-letters">I</kbd> Spin past</li>
-        <li class="fb-without"><kbd class="fb-arrows">S</kbd><kbd class="fb-letters">J</kbd> Change player</li>
-        <li class="fb-without"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Slide tackle</li>
-        <li class="fb-crossing"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Hold to volley</li>
-        <li class="fb-crossing"><kbd class="fb-arrows">F</kbd><kbd class="fb-letters">I</kbd> Bicycle kick</li>
-        <li class="fb-aiming"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Let go to shoot</li>
-        <li class="fb-aiming"><kbd class="fb-arrows">F</kbd><kbd class="fb-letters">I</kbd> Knuckleball</li>
-        <li class="fb-after"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Play on</li>
+      <p id="fb-ready" class="fb-note fb-paper" hidden>Run to kick off</p>
+      <p id="fb-tip" class="fb-note fb-paper" hidden><span class="fb-arrows"><kbd>↑</kbd> <kbd>↓</kbd></span><span class="fb-letters"><kbd>W</kbd> <kbd>S</kbd></span> aim, let go on <mark>gold</mark></p>
+      <ul class="fb-keys fb-paper">
+        <li class="fb-running"><span class="fb-arrows"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></span><span class="fb-letters"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> Run</li>
+        <li class="fb-with-ball" data-key="pass"><kbd class="fb-arrows">S</kbd><kbd class="fb-letters">J</kbd> Pass</li>
+        <li class="fb-with-ball" data-key="through"><kbd class="fb-arrows">W</kbd><kbd class="fb-letters">U</kbd> Through</li>
+        <li class="fb-with-ball" data-key="shoot"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Hold to shoot</li>
+        <li class="fb-with-ball" data-key="lob"><kbd class="fb-arrows">A</kbd><kbd class="fb-letters">L</kbd> Lob</li>
+        <li class="fb-with-ball" data-key="trick"><kbd class="fb-arrows">F</kbd><kbd class="fb-letters">I</kbd> Spin</li>
+        <li class="fb-without" data-key="pass"><kbd class="fb-arrows">S</kbd><kbd class="fb-letters">J</kbd> Hold to press</li>
+        <li class="fb-without" data-key="shoot"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Poke</li>
+        <li class="fb-without" data-key="through"><kbd class="fb-arrows">W</kbd><kbd class="fb-letters">U</kbd> Slide</li>
+        <li class="fb-without" data-key="lob"><kbd class="fb-arrows">A</kbd><kbd class="fb-letters">L</kbd> Switch</li>
+        <li class="fb-running fb-dash" data-key="dash"><kbd>Space</kbd> Dash</li>
+        <li class="fb-with-ball" data-key="taunt"><kbd>T</kbd> Taunt</li>
+        <li class="fb-crossing" data-key="shoot"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Hold to volley</li>
+        <li class="fb-crossing" data-key="trick"><kbd class="fb-arrows">F</kbd><kbd class="fb-letters">I</kbd> Bicycle kick</li>
+        <li class="fb-aiming" data-key="shoot"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Let go to shoot</li>
+        <li class="fb-aiming" data-key="trick"><kbd class="fb-arrows">F</kbd><kbd class="fb-letters">I</kbd> Knuckleball</li>
+        <li class="fb-scored" data-key="taunt"><kbd>T</kbd> Next celebration</li>
       </ul>
-      <div id="fb-card" role="dialog" aria-labelledby="fb-card-title" hidden>
-        <h2 id="fb-card-title">Five a side</h2>
-        <p id="fb-card-score" hidden></p>
-        <div class="fb-levels" role="radiogroup" aria-label="Difficulty">
-          <button type="button" role="radio" id="fb-easy" data-ask="easy" aria-checked="false">Easy</button>
-          <button type="button" role="radio" id="fb-normal" data-ask="normal" aria-checked="true">Normal</button>
-          <button type="button" role="radio" id="fb-hard" data-ask="hard" aria-checked="false">Hard</button>
-          <button type="button" role="radio" id="fb-legend" data-ask="legend" aria-checked="false">Legend</button>
+      <div id="fb-cam" aria-hidden="true" hidden>
+        <div class="fb-cam-body"><i></i><i></i><i></i></div>
+        <div class="fb-screen">
+          <b class="fb-tape-rewind">◀◀ REW</b>
+          <b class="fb-tape-play">▶ REPLAY</b>
+          <span id="fb-cam-pace"></span>
+          <span id="fb-cam-time"></span>
+          <span id="fb-cam-bar"></span>
         </div>
-        <button type="button" id="fb-go" data-ask="go"><span id="fb-go-words">Kick off</span> <kbd>Enter</kbd></button>
-        <button type="button" id="fb-leave" data-ask="leave">Leave the pitch</button>
+      </div>
+      <div id="fb-banner" role="status" hidden>
+        <strong id="fb-banner-words"></strong>
+        <span class="fb-strip"><span class="fb-ours">Blaze</span><b id="fb-banner-ours">0</b><b id="fb-banner-theirs">0</b><span class="fb-theirs">Town</span></span>
+      </div>
+      <button type="button" id="fb-skip" class="fb-paper" data-ask="skip" hidden>Skip <kbd>Enter</kbd></button>
+      <div id="fb-card" role="dialog" aria-labelledby="fb-card-title" data-card="start" hidden>
+        <h2 id="fb-card-title">Five a side</h2>
+        <p id="fb-card-score" hidden><span class="fb-strip"><span class="fb-ours">Blaze</span><b id="fb-card-ours">0</b><b id="fb-card-theirs">0</b><span class="fb-theirs">Town</span></span></p>
+        <div class="fb-sheet">
+          <div class="fb-levels" role="radiogroup" aria-label="Difficulty">
+            <button type="button" role="radio" id="fb-easy" data-ask="easy" aria-checked="false"><span>Easy</span><i aria-hidden="true">★</i></button>
+            <button type="button" role="radio" id="fb-normal" data-ask="normal" aria-checked="true"><span>Normal</span><i aria-hidden="true">★★</i></button>
+            <button type="button" role="radio" id="fb-hard" data-ask="hard" aria-checked="false"><span>Hard</span><i aria-hidden="true">★★★</i></button>
+            <button type="button" role="radio" id="fb-legend" data-ask="legend" aria-checked="false"><span>Legend</span><i aria-hidden="true">★★★★</i></button>
+          </div>
+          <button type="button" id="fb-go" data-ask="go"><span id="fb-go-words">Kick off</span> <kbd>Enter</kbd></button>
+          <button type="button" id="fb-leave" data-ask="leave">Leave the pitch</button>
+        </div>
       </div>
     </section>
   </main>

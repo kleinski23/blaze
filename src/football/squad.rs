@@ -5,7 +5,7 @@ use bevy::{gltf::Gltf, prelude::*};
 
 use super::{
     Kickabout,
-    play::{self, ALL, Act, Body, Phase, Power, keeps},
+    play::{self, ALL, Act, Body, Mime, Phase, Power, keeps},
 };
 use crate::{
     character::{
@@ -19,7 +19,7 @@ use crate::{
 const KIT_BAG: &str = "farm/people/football.glb";
 
 /// Looked up by name, so a better clip only has to take the place of an old one in the file.
-pub(crate) const CLIPS: [&str; 20] = [
+pub(crate) const CLIPS: [&str; 36] = [
     "idle",
     "walk",
     "run",
@@ -40,6 +40,22 @@ pub(crate) const CLIPS: [&str; 20] = [
     "bicycle",
     "slide",
     "tumble",
+    "knees",
+    "robot",
+    "chicken",
+    "row",
+    "flip",
+    "baby",
+    "floss",
+    "nap",
+    "bow",
+    "laugh",
+    "beckon",
+    "kiss",
+    "wiggle",
+    "despair",
+    "stomp",
+    "pound",
 ];
 
 const IDLE: usize = 0;
@@ -62,6 +78,8 @@ const HEADER: usize = 16;
 const BICYCLE: usize = 17;
 const SLIDE: usize = 18;
 const TUMBLE: usize = 19;
+/// The first of what is acted out, in the order of [`Mime`].
+const MIMES: usize = 20;
 
 /// When in its clip each kick and throw meets the ball. The swing before that is longer than the
 /// game waits, so the start of it is skipped.
@@ -110,9 +128,24 @@ pub(crate) fn enter(mut commands: Commands, assets: Res<AssetServer>, game: Res<
 
 fn standing(body: &Body, grown: f32) -> Transform {
     let turn = body.heading.x.atan2(body.heading.y) + spun(body);
+    let rush = rushed(body);
+    // Leaning into a dash, and drawn out by it.
     Transform::from_xyz(body.at.x, lift(body), body.at.y)
-        .with_rotation(Quat::from_rotation_y(turn))
-        .with_scale(Vec3::splat(SIZE * (1.0 + GIANT * grown)))
+        .with_rotation(Quat::from_rotation_y(turn) * Quat::from_rotation_x(0.42 * rush))
+        .with_scale(
+            Vec3::new(1.0 - 0.06 * rush, 1.0 - 0.10 * rush, 1.0 + 0.22 * rush)
+                * SIZE
+                * (1.0 + GIANT * grown),
+        )
+}
+
+/// How much of a dash shows: at once, and gone softly by the end of it.
+fn rushed(body: &Body) -> f32 {
+    if body.act != Act::Dash {
+        return 0.0;
+    }
+    let share = (body.since / play::DASH_TIME).clamp(0.0, 1.0);
+    (share * 6.0).min(1.0) * (1.0 - share * share)
 }
 
 /// How far round a turn on the ball has taken them.
@@ -183,8 +216,12 @@ fn clips(who: usize, body: &Body, game: &Kickabout) -> Vec<(usize, f32, Option<f
         Act::Volley => fading(VOLLEY, since, body.act.lasts()),
         Act::Header => fading(HEADER, since, body.act.lasts()),
         Act::Bicycle => fading(BICYCLE, since, body.act.lasts()),
+        // The foot is out from the start.
+        Act::Poke => fading(PASS, since + PASS_AT - 0.10, body.act.lasts()),
         Act::Slide => fading(SLIDE, since, body.act.lasts()),
         Act::Tumble => fading(TUMBLE, since, body.act.lasts()),
+        Act::Dash => vec![(RUN, 1.0, None)],
+        Act::Mime(mime) => vec![(MIMES + mime as usize, 1.0, None)],
         Act::Spin => gait(body.velocity.length())
             .map(|(clip, share)| (clip, share, None))
             .into(),
@@ -200,8 +237,13 @@ fn clips(who: usize, body: &Body, game: &Kickabout) -> Vec<(usize, f32, Option<f
             vec![(FLY, running, None), (CHEER, 1.0 - running, None)]
         }
         Act::Move if keeps(who) => {
-            if matches!(game.now.phase, Phase::Goal(..)) {
-                return vec![(IDLE, 1.0, None)];
+            let glad = match game.now.phase {
+                Phase::Goal(scorer, _) => Some(play::side(scorer) == play::side(who)),
+                _ => None,
+            };
+            if let Some(glad) = glad {
+                let despair = MIMES + Mime::Despair as usize;
+                return vec![(if glad { CHEER } else { despair }, 1.0, None)];
             }
             let moving = (body.velocity.length() / 1.1).clamp(0.0, 1.0);
             vec![(READY, 1.0 - moving, None), (SHUFFLE, moving, None)]
@@ -295,6 +337,8 @@ pub(crate) fn animate(
                 | Act::Bicycle
                 | Act::Slide
                 | Act::Tumble
+                | Act::Dash
+                | Act::Poke
                 | Act::Dive(_)
         );
         let ease = 1.0 - (-dt / if quick { 0.03 } else { 0.07 }).exp();
@@ -314,7 +358,11 @@ pub(crate) fn animate(
                 // The feet keep step with the ground, and the ball with the feet.
                 None if [WALK, RUN, FLY].contains(&clip) => body.strides.fract() * length,
                 None if clip == SHUFFLE => (body.strides * SIDESTEPS).fract() * length,
-                None if [IDLE, READY, CHEER].contains(&clip) => player.clock % length,
+                // Everybody who acts it out keeps the same time.
+                None if want.is_some() && matches!(body.act, Act::Mime(_)) => body.since % length,
+                None if [IDLE, READY, CHEER].contains(&clip) || want.is_some() => {
+                    player.clock % length
+                }
                 // On its way out: it stays as it was.
                 None => {
                     if let Some(playing) = rig.animation_mut(*node) {
@@ -339,17 +387,20 @@ mod tests {
     #[test]
     fn whatever_happens_somebody_is_always_drawn_doing_something() {
         let mut game = Kickabout::new(5, Level::Hard);
+        (game.now.first_to, game.now.clock) = (u32::MAX, 180.0);
         let mut seen = std::collections::HashSet::new();
         for step in 0..60 * 180 {
             // Dribble about, pass, and shoot every other second.
             let beat = step % 120;
             let input = Input {
                 way: Vec2::from_angle(step as f32 * 0.011) + Vec2::X * 0.7,
-                sprint: step % 400 > 200,
+                through: step % 90 == 11,
                 pass: beat == 20,
                 shoot: (60..104).contains(&beat),
                 lob: step % 360 == 50,
                 trick: step % 240 > 200,
+                dash: beat == 40,
+                taunt: step % 900 == 10,
             };
             game.play(STEP, input);
             for who in 0..ALL {
@@ -363,11 +414,28 @@ mod tests {
             }
         }
         assert!(game.now.shots > 5, "{} shots", game.now.shots);
-        for act in [Act::Slide, Act::Tumble, Act::Lob, Act::Spin, Act::Hold] {
+        for act in [
+            Act::Slide,
+            Act::Tumble,
+            Act::Lob,
+            Act::Spin,
+            Act::Hold,
+            Act::Dash,
+            Act::Mime(Mime::Bow),
+        ] {
             assert!(
                 seen.contains(&std::mem::discriminant(&act)),
                 "never {act:?}"
             );
+        }
+    }
+
+    #[test]
+    fn every_act_has_its_clip() {
+        for (index, mime) in Mime::ALL.into_iter().enumerate() {
+            assert_eq!(mime as usize, index);
+            let name = format!("{mime:?}").to_lowercase();
+            assert_eq!(CLIPS[MIMES + index], name);
         }
     }
 

@@ -1,4 +1,4 @@
-//! What a pitch is made of: mown turf with its chalk lines, the boards round it, the goal with
+//! What a pitch is made of: turf with its chalk lines, the long grass round it, the goal with
 //! its net, and the ball. All of it is built here, as few meshes as can be.
 
 use bevy::{
@@ -25,6 +25,7 @@ const INSET: f32 = 0.4;
 const PIECE: f32 = 0.25;
 /// How far the penalty area comes out from the goal line, and how far it reaches to each side.
 const BOX: Vec2 = Vec2::new(5.0, 5.0);
+const SMALL: Vec2 = Vec2::new(1.9, 3.3);
 /// The lane that runs past the far side, by its middle and half its width.
 const LANE: (f32, f32) = (-13.4, 1.05);
 
@@ -106,7 +107,7 @@ fn paint(red: f32, green: f32, blue: f32) -> Vec3 {
 pub(crate) fn meadow(at: Vec2) -> Vec3 {
     let drift = mottle(at.x * 0.23 + 19.0, at.y * 0.23) - 0.5;
     let patch = mottle(at.x * 0.9, at.y * 0.9) - 0.5;
-    let green = paint(0.35, 0.49, 0.23);
+    let green = paint(0.33, 0.55, 0.19);
     green * (1.0 + drift * 0.35 + patch * 0.14) * Vec3::new(1.0 + drift * 0.3, 1.0, 1.0)
 }
 
@@ -117,21 +118,54 @@ fn lane(at: Vec2) -> f32 {
     ((LANE.1 + frayed - (at.y - bend).abs()) * 2.2).clamp(0.0, 1.0)
 }
 
-/// How high the grass grows about the pitch. Nobody mows up against the boards.
+/// How high the grass grows: short on the pitch, and long all round it, which is what turns the
+/// ball back there.
 pub(crate) fn growth(at: Vec2) -> f32 {
     let out = -field::boards()
         .iter()
         .map(|(faces, reach)| at.dot(*faces) + reach)
         .fold(f32::MAX, f32::min);
     // Behind the goals it starts where the net ends.
-    let net = (HALF.x..HALF.x + DEPTH + 0.1).contains(&at.x.abs()) && at.y.abs() < MOUTH + 0.15;
-    if out < 0.1 || net {
+    let net =
+        at.x.abs() > HALF.x - 0.3 && at.x.abs() < HALF.x + DEPTH + 0.1 && at.y.abs() < MOUTH + 0.25;
+    if net {
         return 0.0;
     }
-    let edge = (1.0 - (out - 0.1) / 3.4).clamp(0.0, 1.0);
     let patch = mottle(at.x * 0.7 + 4.0, at.y * 0.7);
-    let tall = (0.13 + 0.12 * patch) * (edge + 0.35 * patch).min(1.0);
+    if out < -0.15 {
+        let trodden = bare(at) > 0.1 || lined(at);
+        return if trodden { 0.0 } else { 0.055 + 0.055 * patch };
+    }
+    if out < 0.75 {
+        // Less of it where the camera looks over.
+        let near = if at.y > 0.0 { 0.6 } else { 1.0 };
+        return (0.30 + 0.22 * patch) * near;
+    }
+    let edge = (1.0 - (out - 0.1) / 3.4).clamp(0.0, 1.0);
+    let tall = (0.16 + 0.14 * patch) * (edge + 0.35 * patch).min(1.0);
     tall * (1.0 - lane(at) * 1.6).max(0.0) * f32::from(edge > 0.0)
+}
+
+/// Whether a chalk line runs by here.
+fn lined(at: Vec2) -> bool {
+    const BY: f32 = 0.11;
+    let (x, y) = (HALF.x - at.x.abs(), at.y.abs());
+    let boxed = |reach: Vec2| {
+        (x - reach.x).abs() < BY && y < reach.y || (y - reach.y).abs() < BY && x < reach.x
+    };
+    let spot = Vec2::new(4.0 - x, at.y);
+    at.x.abs() < BY
+        || (at.length() - 2.3).abs() < BY
+        || (y - (HALF.y - INSET)).abs() < BY
+        || boxed(BOX)
+        || boxed(SMALL)
+        || x > BOX.x && (spot.length() - 2.0).abs() < BY
+}
+
+/// The colour of the ground wherever grass is sown.
+pub(crate) fn soil(at: Vec2) -> Vec3 {
+    let mown = (HALF - at.abs()).min_element() > 0.0;
+    if mown { lawn(at) } else { meadow(at) }
 }
 
 /// How far the grass is worn through, from none to one, where most feet go.
@@ -149,11 +183,17 @@ fn bare(at: Vec2) -> f32 {
     (worn * 1.3 + mottle(at.x * 2.3, at.y * 2.3) - 0.62).clamp(0.0, 0.72)
 }
 
-/// Mown one way the grass shines, mown the other it darkens.
+/// The green of the pitch, and the earth where it is worn through.
 fn turf(at: Vec2) -> Vec3 {
-    let strip = ((at.x + HALF.x) / SWATHE).floor() as i32;
     let fine = mottle(at.x * 3.7 + 11.0, at.y * 3.7) - 0.5;
-    mown(strip, at).lerp(paint(0.55, 0.46, 0.29) * (1.0 + fine * 0.2), bare(at))
+    lawn(at).lerp(paint(0.60, 0.47, 0.28) * (1.0 + fine * 0.2), bare(at))
+}
+
+/// Grass in the sun, yellower here and greener there.
+fn lawn(at: Vec2) -> Vec3 {
+    let drift = mottle(at.x * 0.31 + 3.0, at.y * 0.31);
+    let fine = mottle(at.x * 2.9 + 11.0, at.y * 2.9) - 0.5;
+    paint(0.32, 0.57, 0.18).lerp(paint(0.47, 0.66, 0.22), drift) * (1.0 + fine * 0.12)
 }
 
 /// The green of one strip, with what drifts over it at `at`.
@@ -215,7 +255,7 @@ pub(super) fn sheet(
 /// How far the turf runs on under the boards.
 const EDGE: f32 = 0.5;
 /// How far the open ground comes toward the camera, which draws far back in a narrow window.
-pub(crate) const NEAR: f32 = 26.0;
+pub(crate) const NEAR: f32 = 36.0;
 
 /// The open ground all round. It lies just under the turf, and stops soon after it.
 pub(crate) fn surroundings() -> Mesh {
@@ -271,7 +311,7 @@ pub(crate) fn grass() -> Mesh {
     chalk(arc(Vec2::ZERO, 2.3, -180.0, 180.0));
     for end in [1.0, -1.0] {
         let mut chalk = |path: Vec<Vec2>| chalk(path.into_iter().map(|at| at * end).collect());
-        for reach in [BOX, Vec2::new(1.9, 3.3)] {
+        for reach in [BOX, SMALL] {
             let (near, far) = (Vec2::new(out, reach.y), Vec2::new(out - reach.x, reach.y));
             let flip = |at: Vec2| Vec2::new(at.x, -at.y);
             chalk(straight(near, far));
@@ -329,29 +369,9 @@ pub(super) fn chalk(work: &mut Work, path: Vec<Vec2>, ground: impl Fn(Vec2) -> (
     }
 }
 
-/// The boards round the pitch and the frames of the goals.
-pub(crate) fn woodwork() -> Mesh {
+/// The frames of the goals. Long grass is all there is round the rest of the pitch.
+pub(crate) fn goals() -> Mesh {
     let mut work = Work::default();
-    let (out, side, cut) = (HALF.x, HALF.y, field::CORNER);
-    let mouth = MOUTH + POST * 2.0;
-    // From one goal round to the other.
-    let corners = [
-        Vec2::new(out, mouth),
-        Vec2::new(out, side - cut),
-        Vec2::new(out - cut, side),
-        Vec2::new(cut - out, side),
-        Vec2::new(-out, side - cut),
-        Vec2::new(-out, mouth),
-    ];
-    let back = corners.map(|at| -at);
-    for pair in corners.windows(2).chain(back.windows(2)) {
-        // Along the near side there are only rails, so the ball shows behind them.
-        if pair[0].y.max(pair[1].y) >= side {
-            rails(&mut work, pair[0], pair[1]);
-        } else {
-            boarding(&mut work, pair[0], pair[1]);
-        }
-    }
     frame(&mut work);
     let first = work.positions.len();
     frame(&mut work);
@@ -361,62 +381,6 @@ pub(crate) fn woodwork() -> Mesh {
         *at = [-at[0], at[1], -at[2]];
     }
     work.mesh()
-}
-
-/// Painted panels between posts, a rail along the top.
-fn boarding(work: &mut Work, from: Vec2, to: Vec2) {
-    let panels = [
-        paint(0.89, 0.82, 0.64),
-        paint(0.76, 0.42, 0.27),
-        paint(0.89, 0.82, 0.64),
-        paint(0.30, 0.50, 0.48),
-        paint(0.89, 0.82, 0.64),
-        paint(0.86, 0.65, 0.30),
-    ];
-    let wood = paint(0.45, 0.31, 0.20);
-    let pale = paint(0.70, 0.53, 0.35);
-    let run = to - from;
-    let count = (run.length() / 1.9).round().max(1.0);
-    let along = run / count;
-    let half = along.length() / 2.0;
-    // Going round this way the pitch is on the left, so out is to the right.
-    let away = Vec2::new(-along.y, along.x).normalize();
-    let away = if away.dot(from + to) < 0.0 {
-        -away
-    } else {
-        away
-    };
-    let turn = Quat::from_rotation_y(-along.y.atan2(along.x));
-    for index in 0..count as u32 {
-        let middle = from + along * (index as f32 + 0.5);
-        // Which paint comes next is taken from the ground, so neighbours differ.
-        let pick = (middle.x * 0.53 + middle.y * 0.53 + 40.0).floor() as usize;
-        let color = panels[pick % panels.len()];
-        let at = |out: f32, up: f32| {
-            let at = middle + away * out;
-            Transform::from_xyz(at.x, up, at.y).with_rotation(turn)
-        };
-        for plank in 0..3 {
-            let up = 0.04 + (plank as f32 + 0.5) * 0.155;
-            let shade = 0.93 + 0.12 * mottle(middle.x * 3.0 + up * 9.0, middle.y * 3.0);
-            work.slab(
-                at(0.03, up),
-                Vec3::new(half - 0.04, 0.072, 0.025),
-                color * shade,
-            );
-        }
-        work.slab(
-            at(0.035, BOARDS - 0.03),
-            Vec3::new(half + 0.03, 0.03, 0.055),
-            pale,
-        );
-        let post = from + along * index as f32 + away * 0.04;
-        work.slab(
-            Transform::from_xyz(post.x, 0.29, post.y).with_rotation(turn),
-            Vec3::new(0.05, 0.31, 0.05),
-            wood,
-        );
-    }
 }
 
 /// Two bars between posts.
@@ -996,7 +960,7 @@ mod tests {
     #[test]
     fn the_boards_leave_the_mouth_of_the_goal_open() {
         let low = |at: &Vec3| at.x > HALF.x - 0.01 && at.x < HALF.x + 0.1 && at.y < BAR - 0.1;
-        for at in positions(&woodwork()).iter().filter(|at| low(at)) {
+        for at in positions(&goals()).iter().filter(|at| low(at)) {
             assert!(at.z.abs() > MOUTH - 0.05, "{at}");
         }
     }

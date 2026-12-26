@@ -17,6 +17,7 @@ use super::{
     paint::{Finish, Paint},
     pitch,
     play::{self, ALL, Aim, Holder, Phase, Power, Style, Timing, WAITS},
+    sparks,
 };
 use crate::{quality, startup::Session, world::YardCamera};
 
@@ -182,7 +183,8 @@ pub(crate) fn show(
     mut marks: Query<(&Mark, &mut Transform, &mut Visibility)>,
 ) {
     let play = &game.now;
-    let playing = play.phase == Phase::Play;
+    // Nobody is being played while a goal is shown again.
+    let playing = play.phase == Phase::Play && game.replay.is_none();
     let beat = time.elapsed_secs();
     let (lead, mate) = (game.body(play.lead), game.body(play.mate()));
     // Grows as it lands, blinks before it goes.
@@ -362,6 +364,12 @@ pub(crate) fn streak(
             * RADIUS
             * (0.15 + 0.75 * share);
         let glow = share * share * strength;
+        // A bicycle kick leaves a rainbow.
+        let [red, green, blue] = if shot.style == Style::Bicycle && !shot.fire {
+            sparks::rainbow(share).truncate().to_array()
+        } else {
+            [red, green, blue]
+        };
         for at in [at - side, at + side] {
             positions.push(at.to_array());
             colors.push([red, green, blue, glow]);

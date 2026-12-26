@@ -9,12 +9,15 @@ use super::{
     Asked, Card, Kickabout,
     controls::{Controls, Hands},
     play::{self, AWAY, Event, HOME, Holder, Level, Phase, Power, Style, Timing},
+    replay,
 };
 use crate::world::YardCamera;
 
 /// How long a call stays up, and the word on how a shot was timed.
 const CALL: f32 = 1.25;
 const WORD: f32 = 0.75;
+/// How long after a goal its banner comes up, and goes.
+const BANNER: std::ops::Range<f32> = 0.9..2.7;
 /// Shots after which nobody needs telling how to aim.
 const LEARNT: u32 = 4;
 
@@ -34,6 +37,11 @@ enum Call {
     Held,
     Post,
     Out,
+    ShowOff,
+    Caught,
+    /// The town got away with it.
+    Cheek,
+    Revenge,
 }
 
 impl Call {
@@ -57,6 +65,10 @@ impl Call {
             Self::Held => "KEEPER'S BALL",
             Self::Post => "OFF THE POST!",
             Self::Out => "OUT!",
+            Self::ShowOff => "SHOW-OFF!",
+            Self::Caught => "SERVES YOU RIGHT!",
+            Self::Cheek => "THE CHEEK!",
+            Self::Revenge => "NOT SO FUNNY NOW!",
         }
     }
 
@@ -65,8 +77,9 @@ impl Call {
         match self {
             Self::Over => 4,
             Self::Goal | Self::Against => 3,
-            Self::Post => 2,
+            Self::Post | Self::Caught | Self::Revenge => 2,
             Self::Saved | Self::Held | Self::Blocked | Self::Got(_) | Self::Given(_) => 1,
+            Self::ShowOff | Self::Cheek => 1,
             Self::Out | Self::Won | Self::Trick(_) => 0,
         }
     }
@@ -84,6 +97,10 @@ impl Call {
             Event::Save(true) => Self::Held,
             Event::Post => Self::Post,
             Event::Out => Self::Out,
+            Event::ShowOff(HOME) => Self::ShowOff,
+            Event::ShowOff(_) => Self::Cheek,
+            Event::Caught(HOME) => Self::Caught,
+            Event::Caught(_) => Self::Revenge,
             _ => return None,
         })
     }
@@ -216,6 +233,8 @@ pub(crate) fn show(
     };
     board.tell("football-ui", "data-hands", hands.into());
     let doing = match (play.phase, play.holder) {
+        _ if game.replay.is_some() => "replay",
+        (Phase::Goal(who, _), _) if play::side(who) == HOME => "scored",
         (Phase::Goal(..), _) => "goal",
         _ if play.is_cross() => "cross",
         _ if play.aim.is_some() => "aim",
@@ -224,6 +243,12 @@ pub(crate) fn show(
         _ => "chase",
     };
     board.tell("football-ui", "data-doing", doing.into());
+    let ready = play.breath() >= 1.0;
+    board.tell(
+        "football-ui",
+        "data-dash",
+        if ready { "ready" } else { "" }.into(),
+    );
 
     // The bar hangs over whoever is shooting.
     let timing = match (play.aim, board.word) {
@@ -236,15 +261,30 @@ pub(crate) fn show(
     } else {
         board.shooter
     });
-    let head = Vec3::new(who.at.x, 1.95, who.at.y);
-    let place = cameras.single().ok().and_then(|(camera, eye)| {
+    let over = |who: &play::Body, up: f32| {
+        let (camera, eye) = cameras.single().ok()?;
+        let head = Vec3::new(who.at.x, up, who.at.y);
         let seen = camera.world_to_ndc(&GlobalTransform::from(*eye), head)?;
         let across = (seen.x * 50.0 + 50.0).clamp(8.0, 92.0);
         Some((across, (50.0 - seen.y * 50.0).clamp(10.0, 90.0)))
-    });
+    };
+    let place = over(&who, 1.95);
+    // Who a pass would reach.
+    let mate = (doing == "ball")
+        .then(|| over(&game.body(play.mate()), 1.55))
+        .flatten()
+        // Clamped, they are out of the picture.
+        .filter(|(across, _)| (8.5..91.5).contains(across));
+    board.hide_unless("fb-pass", mate.is_some());
+    if let Some((across, down)) = mate {
+        board.tell(
+            "fb-pass",
+            "style",
+            format!("left:{across:.2}%;top:{down:.2}%"),
+        );
+    }
     // A call takes the place of whatever would lie under it.
     let foot = match board.call {
-        Some((Call::Goal | Call::Against, _)) => 40.0,
         Some(_) => 30.0,
         None => 0.0,
     };
@@ -262,20 +302,65 @@ pub(crate) fn show(
         let words = if said { word(timing) } else { "" };
         board.tell("fb-word", TEXT, words.into());
     }
-    board.hide_unless("fb-tip", play.aim.is_some() && play.shots < LEARNT);
+    let live = game.replay.is_none();
+    board.hide_unless("fb-tip", live && play.aim.is_some() && play.shots < LEARNT);
+    board.hide_unless("fb-ready", live && play.awaits());
+    show_goal(&mut board, &game);
 
-    let call = board.call;
+    // Goals have a banner of their own, and nothing is called out while one is shown again.
+    let call = board
+        .call
+        .filter(|(call, _)| live && !matches!(call, Call::Goal | Call::Against));
     board.hide_unless("fb-call", call.is_some());
     if let Some((call, _)) = call {
         board.tell("fb-call", TEXT, call.words().into());
         let kind = match call {
-            Call::Goal => "goal",
-            Call::Against | Call::Given(_) => "against",
-            Call::Trick(_) | Call::Got(_) => "ours",
+            Call::Given(_) | Call::Caught | Call::Cheek => "against",
+            Call::Trick(_) | Call::Got(_) | Call::ShowOff | Call::Revenge => "ours",
             _ => "",
         };
         board.tell("fb-call", "data-call", kind.into());
     }
+}
+
+/// The banner a goal is given, and the camera it is seen on again.
+fn show_goal(board: &mut Board, game: &Kickabout) {
+    let score = game.now.goals.map(|goals| goals.to_string());
+    let scored = match game.now.phase {
+        Phase::Goal(who, since) if game.replay.is_none() && BANNER.contains(&since) => {
+            Some(play::side(who))
+        }
+        _ => None,
+    };
+    board.hide_unless("fb-banner", scored.is_some());
+    if let Some(side) = scored {
+        let (words, name) = if side == HOME {
+            ("GOAL!", "ours")
+        } else {
+            ("TOWN SCORE", "theirs")
+        };
+        board.tell("fb-banner", "data-side", name.into());
+        board.tell("fb-banner-words", TEXT, words.into());
+        let [ours, theirs] = score;
+        board.tell("fb-banner-ours", TEXT, ours);
+        board.tell("fb-banner-theirs", TEXT, theirs);
+    }
+    let after = matches!(game.now.phase, Phase::Goal(_, since) if since > BANNER.start);
+    board.hide_unless("fb-skip", after || game.replay.is_some());
+    board.hide_unless("fb-cam", game.replay.is_some());
+    let Some(replay) = &game.replay else { return };
+    let rewinds = replay.rewinds();
+    let says = if rewinds { "rewind" } else { "play" };
+    board.tell("fb-cam", "data-tape", says.into());
+    let pace = if replay.pace() == replay::PACE.0 {
+        "1/2x"
+    } else {
+        "1/4x"
+    };
+    board.tell("fb-cam-pace", TEXT, pace.into());
+    board.tell("fb-cam-time", TEXT, format!("SP 0:{:04.1}", replay.time()));
+    let shown = format!("--shown:{:.3}", replay.share());
+    board.tell("fb-cam-bar", "style", shown);
 }
 
 /// The card a match starts, waits and ends on, with how hard the other side plays.
@@ -286,14 +371,23 @@ fn show_card(board: &mut Board, game: &Kickabout) {
     let (title, go) = match card {
         Card::Start => ("Five a side", "Kick off"),
         Card::Paused => ("Paused", "Play on"),
-        Card::Over if ours > theirs => ("You win!", "Play again"),
-        Card::Over if ours < theirs => ("Town win", "Play again"),
-        Card::Over => ("A draw", "Play again"),
+        Card::Over if ours > theirs => ("BLAZE WIN!", "Rematch"),
+        Card::Over if ours < theirs => ("TOWN WIN!", "Rematch"),
+        Card::Over => ("A DRAW!", "Rematch"),
     };
     board.tell("fb-card-title", TEXT, title.into());
     board.tell("fb-go-words", TEXT, go.into());
     board.hide_unless("fb-card-score", card != Card::Start);
-    board.tell("fb-card-score", TEXT, format!("{ours} – {theirs}"));
+    board.tell("fb-card-ours", TEXT, ours.to_string());
+    board.tell("fb-card-theirs", TEXT, theirs.to_string());
+    let kind = match card {
+        Card::Start => "start",
+        Card::Paused => "paused",
+        Card::Over if ours > theirs => "won",
+        Card::Over if ours < theirs => "lost",
+        Card::Over => "drawn",
+    };
+    board.tell("fb-card", "data-card", kind.into());
     for (level, id) in Level::ALL
         .into_iter()
         .zip(["fb-easy", "fb-normal", "fb-hard", "fb-legend"])

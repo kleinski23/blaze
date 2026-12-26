@@ -10,11 +10,20 @@ import bevy_pbr::render::{
 
 struct Turf {
     /// x: how far the blades stand out. y: how much sky light reaches the ground. z: how much of
-    /// the painter's washes lies on it.
+    /// the painter's washes lies on it. w: how deep the shade of the trees about it is.
     look: vec4<f32>,
 }
 
 @group(3) @binding(0) var<uniform> turf: Turf;
+
+/// How much of the sun the trees along the touchline keep off, in patches with ragged edges and
+/// flecks of light in them.
+fn leaves(p: vec2<f32>) -> f32 {
+    let crowns = flat_noise(p * vec2<f32>(0.17, 0.26) + 7.0) * 0.62 + flat_noise(p * 0.47) * 0.38;
+    let twigs = flat_noise(p * 2.3 + 3.0) - 0.5;
+    let shade = smoothstep(0.50, 0.58, crowns + twigs * 0.26);
+    return shade * (1.0 - 0.85 * smoothstep(0.66, 0.78, flat_noise(p * 1.5 + 21.0)));
+}
 
 @fragment
 fn fragment(in: VertexOutput) -> FragmentOutput {
@@ -39,6 +48,7 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     if ((*sun).flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
         lit *= fetch_directional_shadow(0u, in.world_position, vec3<f32>(0.0, 1.0, 0.0), depth, in.position.xy);
     }
+    lit *= 1.0 - leaves(p) * turf.look.w;
     let light = (*sun).color.rgb * lit * 0.31831 + lights.ambient_color.rgb * turf.look.y;
     var out: FragmentOutput;
     out.color = vec4<f32>(paint * light * view.exposure, 1.0);

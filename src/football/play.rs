@@ -6,6 +6,7 @@
 
 mod mind;
 mod power;
+mod show;
 
 use bevy::math::{Vec2, Vec3, Vec3Swizzles};
 
@@ -16,6 +17,7 @@ use super::{
 
 pub(crate) use mind::Level;
 pub(crate) use power::{Pad, Power, WAITS};
+pub(crate) use show::{DASH_TIME, Mime, TAUNT_TIME};
 
 pub(crate) const STEP: f32 = 1.0 / 60.0;
 
@@ -43,10 +45,14 @@ pub(crate) fn outfield(side: usize) -> std::ops::Range<usize> {
 }
 
 /// How long a match lasts, in seconds of play.
-pub(crate) const MATCH: f32 = 180.0;
+pub(crate) const MATCH: f32 = 90.0;
+/// The first side to score this many has won it before that.
+const FIRST_TO: u32 = 3;
 
 const JOG: f32 = 4.0;
 const SPRINT: f32 = 5.7;
+/// How fast the one being played runs.
+const RUN: f32 = 5.4;
 /// How much of their speed a player keeps with the ball at their feet, and lining up a shot.
 const DRIBBLING: f32 = 0.92;
 const AIMING: f32 = 0.45;
@@ -68,6 +74,12 @@ pub(crate) const BICYCLE_CONTACT: f32 = 0.44;
 /// How far a slide reaches in front, how fast it sets off, and how long it can win the ball.
 const SLIDE: f32 = 7.4;
 const SLIDES: f32 = 0.46;
+/// A stab at the ball on their feet: how fast it sets off, when it can win it, and all of it.
+const POKE: f32 = 6.6;
+const POKES: (f32, f32) = (0.03, 0.24);
+const POKE_TIME: f32 = 0.38;
+/// How far in front of a runner a through ball is meant to be met.
+const THROUGH: f32 = 4.4;
 /// How long a turn on the ball lasts, and until the next.
 pub(crate) const SPIN_TIME: f32 = 0.48;
 const SPIN_AGAIN: f32 = 1.1;
@@ -124,20 +136,27 @@ pub(crate) const THROW_CONTACT: f32 = 0.45;
 pub(crate) const THROW_TIME: f32 = 0.85;
 
 /// How long a goal is enjoyed, and how long a ball gone out of play is mourned.
-const CHEERS: f32 = 2.6;
-const OUT: f32 = 0.9;
+const CHEERS: f32 = 4.8;
+const OUT: f32 = 1.2;
 
 /// What is held down. Ways are over the ground: +X toward the goal, +Y toward the camera.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Input {
     pub(crate) way: Vec2,
-    pub(crate) sprint: bool,
+    /// Without the ball, goes after it for as long as this is held.
     pub(crate) pass: bool,
+    /// Into the space in front of a teammate. Without the ball, slides for it.
+    pub(crate) through: bool,
+    /// Without the ball, stabs at it.
     pub(crate) shoot: bool,
-    /// A high ball to a teammate.
+    /// A high ball to a teammate. Without the ball, plays somebody else.
     pub(crate) lob: bool,
     /// Turns past somebody; with a shot, makes it a knuckleball or a bicycle kick.
     pub(crate) trick: bool,
+    /// Off like a shot for a few steps.
+    pub(crate) dash: bool,
+    /// Shows off. After a goal, another celebration.
+    pub(crate) taunt: bool,
 }
 
 /// How a shot is struck.
@@ -213,6 +232,7 @@ pub(crate) enum Event {
     /// Taken off somebody by this side.
     Steal(usize),
     Slide,
+    Poke,
     Spin,
     /// A shot met somebody on its way.
     Block,
@@ -227,6 +247,11 @@ pub(crate) enum Event {
     Throw,
     /// This side ran over one.
     Power(usize, Power),
+    Dash(usize),
+    Taunt(usize),
+    /// This side got away with a taunt, or lost the ball over one.
+    ShowOff(usize),
+    Caught(usize),
     /// The match is over.
     Over,
 }
@@ -256,10 +281,15 @@ pub(crate) enum Act {
     Bicycle,
     /// Down on one side after the ball.
     Slide,
+    /// One foot out for it.
+    Poke,
     /// Right round with the ball at their feet.
     Spin,
     /// Brought down.
     Tumble,
+    Dash,
+    /// Showing off, or showing how they feel.
+    Mime(Mime),
 }
 
 impl Act {
@@ -272,8 +302,11 @@ impl Act {
             Self::Header => 0.64,
             Self::Bicycle => 1.25,
             Self::Slide => 0.95,
+            Self::Poke => POKE_TIME,
             Self::Spin => SPIN_TIME,
             Self::Tumble => 0.95,
+            Self::Dash => DASH_TIME,
+            Self::Mime(_) => TAUNT_TIME,
             _ => 0.0,
         }
     }
@@ -381,6 +414,8 @@ pub(crate) struct Body {
     pub(crate) since: f32,
     /// How long until they may touch the ball again.
     rest: f32,
+    /// How long until they have the breath for another dash.
+    wind: f32,
 }
 
 impl Body {
@@ -393,6 +428,7 @@ impl Body {
             act: Act::Move,
             since: 0.0,
             rest: 0.0,
+            wind: 0.0,
         }
     }
 
@@ -516,6 +552,7 @@ pub(crate) fn star(across: f32) -> Vec3 {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum What {
     Pass(usize),
+    Through(usize),
     Lob(usize),
     Shot(Timing, f32, Style),
 }
@@ -569,6 +606,10 @@ pub(crate) struct Play {
     pub(crate) shots: u32,
     /// How much of the match is left.
     pub(crate) clock: f32,
+    /// How many goals win it outright.
+    pub(crate) first_to: u32,
+    /// Whether nobody has moved yet since the last kick-off.
+    pub(crate) fresh: bool,
     pub(crate) shot: Shot,
     pub(crate) pads: Vec<Pad>,
     /// What happened in the last step.
@@ -583,6 +624,8 @@ pub(crate) struct Play {
     waiting: Option<Waiting>,
     /// Who a pass or a throw is on its way to.
     pub(crate) bound: Option<usize>,
+    /// Where a through ball is meant to be met.
+    onto: Option<Vec2>,
     /// Where a loose ball is going to be, every other step from now.
     path: Vec<Vec3>,
     /// How long each side's keeper has been watching a ball come at their goal.
@@ -594,6 +637,8 @@ pub(crate) struct Play {
     /// How long until the ball may be taken off whoever has it, and until they may turn again.
     safe: f32,
     flair: f32,
+    /// What was last acted out.
+    party: Mime,
     /// How long somebody has been making up their mind.
     mull: f32,
     /// Who goes to the ball on each side.
@@ -621,6 +666,8 @@ impl Play {
             goals: [0; 2],
             shots: 0,
             clock: MATCH,
+            first_to: FIRST_TO,
+            fresh: true,
             shot: Shot {
                 who: 0,
                 style: Style::Curl,
@@ -635,6 +682,7 @@ impl Play {
             kick: None,
             waiting: None,
             bound: None,
+            onto: None,
             path: Vec::new(),
             seen: [None; 2],
             read: Read::PLAIN,
@@ -642,6 +690,7 @@ impl Play {
             led: 0.0,
             safe: 0.0,
             flair: 0.0,
+            party: Mime::Bow,
             mull: 0.0,
             presser: [0, FIVE],
             thrown_to: 0,
@@ -678,6 +727,7 @@ impl Play {
         self.settle();
         self.safe = 1.0;
         self.mull = -0.5;
+        self.fresh = true;
     }
 
     /// Forgets whatever was being tried.
@@ -686,6 +736,7 @@ impl Play {
         self.kick = None;
         self.waiting = None;
         self.bound = None;
+        self.onto = None;
         self.seen = [None; 2];
         self.read = Read::PLAIN;
         self.loose = 0.0;
@@ -725,6 +776,7 @@ impl Play {
         for spot in &mut self.path {
             *spot = ball::about(*spot);
         }
+        self.onto = self.onto.map(|spot| -spot);
         for pad in &mut self.pads {
             pad.at = -pad.at;
         }
@@ -795,20 +847,16 @@ impl Play {
             body.since += STEP;
             body.rest = (body.rest - STEP).max(0.0);
         }
+        self.breathe();
         match self.phase {
             Phase::Play => self.play(input),
             Phase::Goal(scorer, since) => {
                 self.phase = Phase::Goal(scorer, since + STEP);
-                self.cheer(scorer, since);
+                self.cheer(scorer, since, input);
                 self.keep_both();
                 // A tap after the first moment skips the rest.
-                let tapped = (input.pass && !self.was.pass) || (input.shoot && !self.was.shoot);
-                if since > CHEERS || (since > 0.9 && tapped) {
-                    if self.clock > 0.0 {
-                        self.kick_off(1 - self.touched);
-                    } else {
-                        self.finish();
-                    }
+                if since > CHEERS || (since > 0.9 && self.taps(input)) {
+                    self.resume();
                 }
             }
             Phase::Out(since) => {
@@ -824,7 +872,7 @@ impl Play {
             }
             Phase::Over => {
                 for body in &mut self.bodies {
-                    if body.since >= body.act.lasts() && body.act != Act::Cheer {
+                    if body.since >= body.act.lasts() && !matches!(body.act, Act::Mime(_)) {
                         body.act = Act::Move;
                     }
                     body.go(Vec2::ZERO, 12.0, 0.0);
@@ -836,7 +884,35 @@ impl Play {
         self.was = input;
     }
 
+    /// What follows a goal: another kick-off, or the end.
+    pub(crate) fn resume(&mut self) {
+        let Phase::Goal(scorer, _) = self.phase else {
+            return;
+        };
+        if self.clock > 0.0 && self.goals[side(scorer)] < self.first_to {
+            self.kick_off(1 - self.touched);
+        } else {
+            self.finish();
+        }
+    }
+
+    /// Whether pass or shoot has just been pressed.
+    pub(crate) fn taps(&self, input: Input) -> bool {
+        (input.pass && !self.was.pass) || (input.shoot && !self.was.shoot)
+    }
+
+    /// Takes what is held now as nothing new.
+    pub(crate) fn release(&mut self, input: Input) {
+        self.was = input;
+    }
+
+    /// Whether the player has yet to kick off.
+    pub(crate) fn awaits(&self) -> bool {
+        self.fresh && self.phase == Phase::Play && self.holder == Holder::Feet(self.lead)
+    }
+
     fn play(&mut self, input: Input) {
+        self.fresh = false;
         self.clock = (self.clock - STEP).max(0.0);
         self.safe = (self.safe - STEP).max(0.0);
         self.flair = (self.flair - STEP).max(0.0);
@@ -864,18 +940,7 @@ impl Play {
     fn finish(&mut self) {
         self.settle();
         self.phase = Phase::Over;
-        let [ours, theirs] = self.goals;
-        for who in 0..ALL {
-            let won = if side(who) == HOME {
-                ours > theirs
-            } else {
-                theirs > ours
-            };
-            if won && !keeps(who) {
-                self.bodies[who].start(Act::Cheer);
-                self.bodies[who].heading = Vec2::Y;
-            }
-        }
+        self.farewell();
         self.events.push(Event::Over);
     }
 
@@ -933,7 +998,7 @@ impl Play {
             return;
         }
         let body = self.bodies[self.lead];
-        if mine && body.act != Act::Move {
+        if mine && !matches!(body.act, Act::Move | Act::Dash) {
             return;
         }
         if let Some(shot) = &mut self.waiting {
@@ -942,6 +1007,7 @@ impl Play {
         let Some(aim) = &mut self.aim else {
             if input.shoot && !self.was.shoot && self.waiting.is_none() {
                 let way = body.velocity.try_normalize().unwrap_or(body.heading);
+                self.bodies[self.lead].act = Act::Move;
                 self.aim = Some(Aim {
                     held: 0.0,
                     star: self.open_corner() * 0.8,
@@ -1023,16 +1089,30 @@ impl Play {
         let pressed = |now: bool, before: bool| now && !before;
         let pass = pressed(input.pass, self.was.pass);
         let lob = pressed(input.lob, self.was.lob);
-        let ready = self.kick.is_none() && self.bodies[who].act == Act::Move;
+        let through = pressed(input.through, self.was.through);
+        let ready = self.kick.is_none() && matches!(self.bodies[who].act, Act::Move | Act::Dash);
+        let free = self.aim.is_none() && self.bound != Some(who);
+        if free && self.kick.is_none() && self.bodies[who].act == Act::Move {
+            if pressed(input.dash, self.was.dash) && self.may_dash(who) {
+                self.dash(who, input.way);
+                return;
+            }
+            if pressed(input.taunt, self.was.taunt) {
+                self.taunt(who);
+                return;
+            }
+        }
         if self.holder == Holder::Feet(who) {
             if !ready {
                 return;
             }
-            if pass || lob {
+            if pass || lob || through {
                 self.aim = None;
                 let mate = self.target(who, input.way);
                 let what = if lob {
                     What::Lob(mate)
+                } else if through {
+                    What::Through(mate)
                 } else {
                     What::Pass(mate)
                 };
@@ -1048,18 +1128,25 @@ impl Play {
         if self.bound == Some(who) {
             return;
         }
-        if pass {
-            // Whoever else is nearest to it.
+        if pass || lob {
+            // Whoever else is nearest to it, but to go after it only if that is nearer.
             let ball = self.ball.spot();
             let far = |who: usize| self.bodies[who].at.distance(ball);
             let next = outfield(HOME)
                 .filter(|&other| other != who)
                 .min_by(|&a, &b| far(a).total_cmp(&far(b)));
-            self.play_as(next.unwrap_or(who));
+            if let Some(next) = next.filter(|&next| lob || far(next) < far(who) - 1.0) {
+                self.play_as(next);
+            }
+            return;
         }
-        let theirs = !self.is_ours() && !matches!(self.holder, Holder::Hands(_));
-        if pressed(input.shoot, self.was.shoot) && theirs && ready {
+        if !self.may_press() || !ready {
+            return;
+        }
+        if through {
             self.slide(who);
+        } else if pressed(input.shoot, self.was.shoot) {
+            self.poke(who);
         }
     }
 
@@ -1080,15 +1167,30 @@ impl Play {
         self.events.push(Event::Spin);
     }
 
-    fn slide(&mut self, who: usize) {
+    /// Whether the ball is there to be won from the other side.
+    fn may_press(&self) -> bool {
+        !self.is_ours() && !matches!(self.holder, Holder::Hands(_))
+    }
+
+    /// Turned to the ball if it is anywhere near, and off at it.
+    fn go_in(&mut self, who: usize, pace: f32) {
         let body = &mut self.bodies[who];
         let ball = self.ball.spot();
-        // Near enough, it goes at the ball whichever way they were running.
         if body.at.distance(ball) < 3.0 {
             body.heading = (ball - body.at).normalize_or(body.heading);
         }
-        body.velocity = body.heading * SLIDE;
-        body.start(Act::Slide);
+        body.velocity = body.heading * pace;
+    }
+
+    fn poke(&mut self, who: usize) {
+        self.go_in(who, POKE);
+        self.bodies[who].start(Act::Poke);
+        self.events.push(Event::Poke);
+    }
+
+    fn slide(&mut self, who: usize) {
+        self.go_in(who, SLIDE);
+        self.bodies[who].start(Act::Slide);
         self.events.push(Event::Slide);
     }
 
@@ -1098,7 +1200,7 @@ impl Play {
             return;
         };
         let contact = match what {
-            What::Pass(_) => PASS_CONTACT,
+            What::Pass(_) | What::Through(_) => PASS_CONTACT,
             What::Lob(_) => SHOT_CONTACT,
             What::Shot(_, _, style) => style.contact(),
         };
@@ -1117,6 +1219,16 @@ impl Play {
                 play.send(mate);
                 play.events.push(Event::Pass);
             }
+            What::Through(mate) => {
+                let runner = &play.bodies[mate];
+                let to = runner.at + runner.velocity * 0.35 + Vec2::X * THROUGH;
+                let to = Vec2::new(to.x.min(HALF.x - 3.0), to.y * 0.92);
+                let to = field::keep_in(to + play.off_by(who, to), 1.2);
+                play.roll_to(to);
+                play.send(mate);
+                play.onto = Some(to);
+                play.events.push(Event::Pass);
+            }
             What::Lob(mate) => play.lob(who, mate),
             What::Shot(timing, star, style) => play.launch(who, timing, star, style),
         });
@@ -1133,6 +1245,7 @@ impl Play {
     /// The ball is on its way to `mate`, who is played from now on if they can be.
     fn send(&mut self, mate: usize) {
         self.bound = Some(mate);
+        self.onto = None;
         self.foresee();
         if side(mate) == HOME {
             self.play_as(mate);
@@ -1345,6 +1458,10 @@ impl Play {
         let mut body = self.bodies[who];
         let haste = self.haste(side(who));
         if body.act != Act::Move && body.since >= body.act.lasts() {
+            if matches!(body.act, Act::Mime(_)) {
+                self.taunted(who);
+                body = self.bodies[who];
+            }
             body.start(Act::Move);
         }
         let kick = self.kick.filter(|kick| kick.who == who);
@@ -1361,6 +1478,10 @@ impl Play {
                 let left = (1.0 - body.since / 0.62).max(0.0);
                 body.go(body.heading * SLIDE * left, 40.0, 0.0);
             }
+            Act::Poke => {
+                let left = (1.0 - body.since / POKE_TIME).max(0.0);
+                body.go(body.heading * POKE * left, 40.0, 0.0);
+            }
             Act::Spin => {
                 let way = if who == self.lead && input.way != Vec2::ZERO {
                     input.way
@@ -1369,6 +1490,8 @@ impl Play {
                 };
                 body.go(way * SPRINT * 1.08 * haste, 26.0, 9.0);
             }
+            Act::Dash => Self::dashing(&mut body, haste),
+            Act::Mime(_) => body.go(Vec2::ZERO, 30.0, 0.0),
             Act::Volley | Act::Header | Act::Bicycle => {
                 self.leap(who, &mut body, kick);
             }
@@ -1379,7 +1502,7 @@ impl Play {
                     Some(What::Shot(_, star, _)) => {
                         body.face(Vec2::new(HALF.x, star) - body.at, 22.0);
                     }
-                    Some(What::Pass(mate) | What::Lob(mate)) => {
+                    Some(What::Pass(mate) | What::Through(mate) | What::Lob(mate)) => {
                         body.face(self.bodies[mate].at - body.at, 22.0);
                     }
                     None => {}
@@ -1409,7 +1532,7 @@ impl Play {
     /// Moves the one being played.
     fn steer(&self, body: &mut Body, input: Input, haste: f32) {
         let way = input.way.clamp_length_max(1.0);
-        let pace = if input.sprint { SPRINT } else { JOG } * haste;
+        let pace = RUN * haste;
         if let Some(aim) = self.aim
             && self.holder == Holder::Feet(self.lead)
         {
@@ -1417,12 +1540,15 @@ impl Play {
             body.go(aim.way * JOG * AIMING * haste, 14.0, 0.0);
             body.face(Vec2::new(HALF.x, aim.star) - body.at, 5.0);
         } else if self.holder == Holder::Feet(self.lead) {
-            let turn = if input.sprint { 8.5 } else { 12.0 };
-            body.go(way * pace * DRIBBLING, 20.0, turn);
+            body.go(way * pace * DRIBBLING, 22.0, 11.0);
         } else if self.bound == Some(self.lead) {
             // A pass is met without being asked; the keys only lean them.
             let lean = if self.aim.is_some() { Vec2::ZERO } else { way };
             self.receive(self.lead, body, haste, lean);
+        } else if input.pass && self.may_press() {
+            let going = self.ball.velocity.xz() * 0.15;
+            let gap = self.ball.spot() + going - body.at;
+            body.go(gap.normalize_or_zero() * SPRINT * haste, 26.0, 14.0);
         } else if way == Vec2::ZERO {
             // Left alone, they do what any of the others would.
             self.wander(self.lead, body, haste);
@@ -1438,7 +1564,13 @@ impl Play {
             let (spot, time) = self.crossing_at(style.meets().0)?;
             Some((self.stand_for(who, style, spot), time))
         });
-        let (spot, time) = high.unwrap_or_else(|| self.meet(body, SPRINT * pace));
+        // On to a through ball, not back for it.
+        let onto = self.onto.and_then(|to| {
+            let left = self.path.iter().position(|at| at.xz().distance(to) < 1.0)?;
+            Some((to, left as f32 * STEP * 2.0))
+        });
+        let meet = || self.meet(body, SPRINT * pace);
+        let (spot, time) = high.or(onto).unwrap_or_else(meet);
         let gap = spot - body.at;
         let hurry = (gap.length() / time.max(0.08)).min(SPRINT * pace * 1.05);
         body.go(gap.normalize_or_zero() * hurry + lean * 1.2, 24.0, 12.0);
@@ -1499,6 +1631,9 @@ impl Play {
                     continue;
                 }
                 // Knocked on, for the first to it, and the one who had it goes down.
+                if matches!(self.bodies[holder].act, Act::Mime(_)) {
+                    self.events.push(Event::Caught(1 - others));
+                }
                 self.lose(holder, 0.9);
                 self.bodies[holder].start(Act::Tumble);
                 self.bodies[who].rest = 0.3;
@@ -1508,13 +1643,24 @@ impl Play {
                 self.events.push(Event::Steal(others));
                 return;
             }
+            if body.act == Act::Poke {
+                let foot = body.at + body.heading * 0.42;
+                let time = (POKES.0..POKES.1).contains(&body.since);
+                if time && foot.distance(ball) < 0.62 {
+                    self.win(who, holder);
+                    return;
+                }
+                continue;
+            }
             // Mid-kick it has all but gone.
-            let near = body.at.distance(ball) < 0.66 && self.kick.is_none();
-            if !near || body.act != Act::Move || body.rest > 0.0 {
+            let dashes = body.act == Act::Dash;
+            let reach = if dashes { 0.85 } else { 0.66 };
+            let near = body.at.distance(ball) < reach && self.kick.is_none();
+            if !near || !(dashes || body.act == Act::Move) || body.rest > 0.0 {
                 continue;
             }
             let rate = if who == self.lead {
-                3.6
+                2.6
             } else {
                 self.skill(others).steal
             };
@@ -1523,13 +1669,25 @@ impl Play {
             } else {
                 rate
             };
+            // Barged off it.
+            let rate = if dashes { rate * 4.0 } else { rate };
             if self.roll() < rate * STEP {
-                self.lose(holder, 0.7);
-                self.take(who);
-                self.events.push(Event::Steal(others));
+                self.win(who, holder);
                 return;
             }
         }
+    }
+
+    /// `who` takes it cleanly off `holder`.
+    fn win(&mut self, who: usize, holder: usize) {
+        let showing = matches!(self.bodies[holder].act, Act::Mime(_));
+        self.lose(holder, 0.7);
+        if showing {
+            self.bodies[holder].start(Act::Tumble);
+            self.events.push(Event::Caught(side(holder)));
+        }
+        self.take(who);
+        self.events.push(Event::Steal(side(who)));
     }
 
     /// `who` no longer has the ball, and is out of it for a moment.
@@ -1670,11 +1828,13 @@ impl Play {
                 self.warm(1);
             }
             self.settle();
+            self.pick_party(by);
             self.touched = by;
             self.phase = Phase::Goal(scorer, 0.0);
             self.events.push(Event::Goal(by));
         } else if self.ball.out {
             self.settle();
+            self.mock();
             self.phase = Phase::Out(0.0);
             self.events.push(Event::Out);
         }
@@ -1706,54 +1866,6 @@ impl Play {
                 push_apart(one, other, share, 1.0 - share);
             }
         }
-    }
-
-    /// The scorer runs off with their arms out and the others come after them. The other side
-    /// walks back.
-    fn cheer(&mut self, scorer: usize, since: f32) {
-        if since < 0.25 {
-            self.move_all(Input::default());
-            return;
-        }
-        let by = side(scorer);
-        self.facing(by, |play| {
-            let turn = if by == HOME { 1.0 } else { -1.0 };
-            let corner = Vec2::new(8.6, 6.2 * turn);
-            let target = play.bodies[scorer].at;
-            for who in outfield(by) {
-                let body = &mut play.bodies[who];
-                if body.act != Act::Cheer {
-                    if body.since < body.act.lasts() {
-                        // Down from a bicycle kick first.
-                        body.go(body.velocity * 0.86, 14.0, 0.0);
-                        continue;
-                    }
-                    body.start(Act::Cheer);
-                }
-                let (spot, near) = if who == scorer {
-                    (corner, 0.4)
-                } else {
-                    (target, 1.1)
-                };
-                let gap = spot - body.at;
-                let pace = if gap.length() > near { 4.6 } else { 0.0 };
-                body.go(gap.normalize_or_zero() * pace, 14.0, 9.0);
-                if pace == 0.0 {
-                    // To the camera.
-                    body.face(Vec2::Y * turn, 9.0);
-                }
-            }
-        });
-        self.facing(1 - by, |play| {
-            for who in outfield(1 - by) {
-                let body = &mut play.bodies[who];
-                if body.since >= body.act.lasts() {
-                    body.act = Act::Move;
-                }
-                let home = Vec2::new(-4.0 - (who % FIVE) as f32, body.at.y);
-                body.run_to(home, 1.6, 9.0);
-            }
-        });
     }
 }
 
@@ -2453,6 +2565,7 @@ mod tests {
         for seed in 1..=12 {
             let mut play = Play::new(seed, Level::Normal);
             let mut dice = Play::new(seed * 77, Level::Normal);
+            (play.first_to, play.clock) = (u32::MAX, 180.0);
             let (mut input, mut lying) = (Input::default(), 0.0);
             for _ in 0..(90.0 / STEP) as usize {
                 if dice.roll() < 0.08 {
@@ -2461,7 +2574,7 @@ mod tests {
                 }
                 input.pass ^= dice.roll() < 0.05;
                 input.shoot ^= dice.roll() < 0.05;
-                input.sprint ^= dice.roll() < 0.02;
+                input.through ^= dice.roll() < 0.05;
                 let before = play.ball.at;
                 play.step(input);
                 let idle = play.holder == Holder::Nobody && play.ball.at == before;
@@ -2575,7 +2688,6 @@ mod tests {
             play.bodies[5] = Body::standing(Vec2::new(0.9, 0.0), Vec2::NEG_X);
             let run = Input {
                 way: Vec2::X,
-                sprint: true,
                 trick: spin,
                 ..Input::default()
             };
@@ -2594,7 +2706,7 @@ mod tests {
             play.holder = Holder::Feet(5);
             play.ball = Ball::resting(Vec2::new(-4.0, 0.0));
             let slide = Input {
-                shoot: true,
+                through: true,
                 ..Input::default()
             };
             if hold(&mut play, slide, 0.5, happened(Event::Steal(HOME))) {
@@ -2650,7 +2762,6 @@ mod tests {
         } else if play.holder == Holder::Feet(play.lead) {
             let gap = field::goal() - at;
             input.way = play.dribble(play.lead);
-            input.sprint = true;
             input.shoot = gap.length() < 8.5 && dice.roll() < 0.08;
             let near = |who: usize| play.bodies[who].at.distance(at) < 1.8;
             input.pass = outfield(AWAY).any(near) && dice.roll() < 0.04;
@@ -2663,6 +2774,7 @@ mod tests {
         let mut goals = [0; 2];
         for seed in 1..=8 {
             let mut play = Play::new(seed * 101, level);
+            play.first_to = u32::MAX;
             let mut dice = Play::new(seed * 7, level);
             let mut steps = 0;
             while play.phase != Phase::Over {
@@ -2705,13 +2817,13 @@ mod tests {
         let (mut lobs, mut kicks, mut goals) = (0, 0, 0);
         for seed in 1..=6 {
             let mut play = Play::new(seed * 13, Level::Normal);
+            play.first_to = u32::MAX;
             let mut held = 0.0;
             while play.phase != Phase::Over {
                 let mut input = Input::default();
                 if play.holder == Holder::Feet(play.lead) {
                     held += STEP;
                     input.way = play.dribble(play.lead);
-                    input.sprint = true;
                     input.lob = held > 0.6;
                 } else {
                     held = 0.0;
@@ -2733,5 +2845,203 @@ mod tests {
         println!("over 8: {lobs} lobs, {kicks} bicycle kicks, {goals} goals");
         assert!(kicks * 2 > lobs, "{kicks} of {lobs}");
         assert!(goals > 0);
+    }
+
+    #[test]
+    fn a_dash_covers_ground_keeps_the_ball_and_needs_a_breather() {
+        let dash = Input {
+            way: Vec2::X,
+            dash: true,
+            ..Input::default()
+        };
+        let run = Input {
+            dash: false,
+            ..dash
+        };
+        let far = |first: Input| {
+            let mut play = facing_goal(4, Vec2::new(-6.0, 0.0));
+            play.bodies[5].at = Vec2::new(-4.6, 0.3);
+            play.step(first);
+            assert!(!hold(&mut play, run, 0.5, happened(Event::Steal(AWAY))));
+            assert_eq!(play.holder, Holder::Feet(0));
+            play.bodies[0].at.x
+        };
+        assert!(far(dash) > far(run) + 0.9);
+
+        let mut play = facing_goal(4, Vec2::new(-6.0, 0.0));
+        let mut dashes = 0;
+        for step in 0..60 {
+            // Hammered on, it still goes only once in that time.
+            play.step(if step % 4 == 0 { dash } else { run });
+            dashes += u32::from(play.events.contains(&Event::Dash(0)));
+        }
+        assert_eq!(dashes, 1);
+        assert!(play.breath() < 1.0);
+    }
+
+    #[test]
+    fn a_shot_can_come_straight_out_of_a_dash() {
+        let mut play = facing_goal(4, Vec2::new(0.0, 0.0));
+        play.step(Input {
+            way: Vec2::X,
+            dash: true,
+            ..Input::default()
+        });
+        assert_eq!(play.bodies[0].act, Act::Dash);
+        play.step(Input {
+            shoot: true,
+            ..Input::default()
+        });
+        assert!(play.aim.is_some());
+    }
+
+    #[test]
+    fn a_taunt_pays_only_with_somebody_near_and_the_ball_still_there() {
+        let taunt = Input {
+            taunt: true,
+            ..Input::default()
+        };
+        let try_it = |rival: Vec2| {
+            let mut play = facing_goal(8, Vec2::new(-4.0, 0.0));
+            for who in outfield(AWAY) {
+                play.bodies[who].at = rival + Vec2::Y * (who as f32 - 5.0) * 0.7;
+            }
+            hold(&mut play, taunt, 1.5, |play| {
+                let done = |event: &Event| matches!(event, Event::ShowOff(_) | Event::Caught(_));
+                play.events.iter().any(done)
+            });
+            play
+        };
+        let alone = try_it(Vec2::new(11.0, -6.0));
+        assert!(alone.events.is_empty() && !alone.has(HOME, Power::Boots));
+        let caught = try_it(Vec2::new(-2.6, 0.0));
+        assert!(caught.events.contains(&Event::Caught(HOME)));
+        assert_eq!(caught.bodies[0].act, Act::Tumble);
+        let cheeky = try_it(Vec2::new(1.6, 0.0));
+        assert!(cheeky.events.contains(&Event::ShowOff(HOME)));
+        assert!(cheeky.has(HOME, Power::Boots));
+    }
+
+    /// A goal by this side, `time` seconds ago.
+    fn celebrated(seed: u32, by: usize, time: f32) -> Play {
+        let mut play = Play::new(seed, Level::Normal);
+        play.shot.who = by * FIVE;
+        let end = if by == HOME { 1.0 } else { -1.0 };
+        play.bodies[by * FIVE].at = Vec2::new(5.0 * end, 0.0);
+        play.holder = Holder::Nobody;
+        play.ball.at = Vec3::new((HALF.x + 0.5) * end, 0.5, 0.0);
+        hold(&mut play, Input::default(), time, |_| false);
+        play
+    }
+
+    #[test]
+    fn a_goal_is_danced_together_in_many_ways_and_the_others_sulk() {
+        let mut seen = std::collections::HashSet::new();
+        for seed in 1..=60 {
+            let by = seed as usize % 2;
+            let play = celebrated(seed * 77, by, 3.0);
+            assert!(matches!(play.phase, Phase::Goal(..)), "{:?}", play.phase);
+            let star = play.bodies[by * FIVE];
+            for who in outfield(by) {
+                assert_eq!(play.bodies[who].act, star.act, "{seed}: {who}");
+                assert!((play.bodies[who].since - star.since).abs() < 0.001);
+            }
+            seen.insert((by, format!("{:?}", star.act)));
+            let sulks = [Mime::Despair, Mime::Stomp, Mime::Pound].map(Act::Mime);
+            assert!(outfield(1 - by).all(|who| sulks.contains(&play.bodies[who].act)));
+        }
+        assert!(seen.len() >= 12, "{seen:?}");
+    }
+
+    #[test]
+    fn another_celebration_can_be_asked_for_and_play_goes_on() {
+        let mut play = celebrated(5, HOME, 2.0);
+        let first = play.bodies[0].act;
+        let taunt = Input {
+            taunt: true,
+            ..Input::default()
+        };
+        play.step(taunt);
+        assert_ne!(play.bodies[0].act, first);
+        assert!(hold(&mut play, Input::default(), CHEERS + 1.0, |play| {
+            play.phase == Phase::Play
+        }));
+        assert!(play.bodies.iter().all(|body| body.act == Act::Move));
+    }
+
+    #[test]
+    fn a_shot_over_the_bar_is_laughed_at() {
+        let mut play = facing_goal(5, Vec2::new(4.0, 0.0));
+        play.shot.who = 0;
+        play.holder = Holder::Nobody;
+        play.touched = HOME;
+        play.ball.at = Vec3::new(HALF.x - 0.3, 3.4, 0.0);
+        play.ball.velocity = Vec3::new(14.0, 1.0, 0.0);
+        assert!(hold(&mut play, Input::default(), 1.0, happened(Event::Out)));
+        let laughs = |body: &Body| body.act == Act::Mime(Mime::Laugh);
+        assert!(play.bodies[5..9].iter().any(laughs));
+    }
+
+    #[test]
+    fn a_through_ball_is_run_on_to() {
+        let mut play = facing_goal(5, Vec2::new(-6.0, 0.0));
+        play.bodies[1].at = Vec2::new(-3.0, -4.0);
+        let input = Input {
+            way: Vec2::new(0.6, -0.8),
+            through: true,
+            ..Input::default()
+        };
+        assert!(hold(&mut play, input, 0.2, happened(Event::Pass)));
+        assert_eq!(play.lead, 1);
+        let from = play.bodies[1].at.x;
+        let mine = |play: &Play| play.holder == Holder::Feet(1);
+        assert!(hold(&mut play, Input::default(), 2.0, mine));
+        assert!(play.bodies[1].at.x > from + 2.0, "{}", play.bodies[1].at);
+    }
+
+    #[test]
+    fn the_ball_is_chased_down_and_poked_away() {
+        let mut won = 0;
+        for seed in 1..=20 {
+            let mut play = facing_goal(seed, Vec2::new(-7.0, 0.0));
+            play.bodies[5] = Body::standing(Vec2::new(-3.0, 0.0), Vec2::NEG_X);
+            play.holder = Holder::Feet(5);
+            play.ball = Ball::resting(Vec2::new(-3.4, 0.0));
+            let press = Input {
+                pass: true,
+                ..Input::default()
+            };
+            let near = |play: &Play| play.bodies[play.lead].at.distance(play.ball.spot()) < 1.1;
+            let poke = Input {
+                shoot: true,
+                ..press
+            };
+            let ours = happened(Event::Steal(HOME));
+            assert!(hold(&mut play, press, 1.5, |play| near(play) || ours(play)));
+            won += u32::from(ours(&play) || hold(&mut play, poke, 0.3, &ours));
+            let down = play.bodies[5].act == Act::Tumble;
+            assert!(!down, "a poke brings nobody down");
+        }
+        assert!(won >= 13, "{won} of 20");
+    }
+
+    #[test]
+    fn the_third_goal_ends_it() {
+        let mut play = facing_goal(5, Vec2::new(5.5, 1.0));
+        play.goals = [2, 1];
+        shoot(&mut play, 0.75, 1.0);
+        assert!(hold(
+            &mut play,
+            Input::default(),
+            1.5,
+            happened(Event::Goal(HOME))
+        ));
+        assert!(hold(
+            &mut play,
+            Input::default(),
+            CHEERS + 1.0,
+            happened(Event::Over)
+        ));
+        assert!(play.clock > 0.0 && play.goals == [3, 1]);
     }
 }

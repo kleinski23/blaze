@@ -38,6 +38,7 @@ impl Level {
                 pace: 0.86,
                 think: 0.70,
                 steal: 0.9,
+                eager: 0.35,
                 slide: 0.0,
                 gold: 0.05,
                 good: 0.42,
@@ -50,6 +51,7 @@ impl Level {
                 pace: 0.93,
                 think: 0.45,
                 steal: 1.5,
+                eager: 0.55,
                 slide: 0.12,
                 gold: 0.12,
                 good: 0.60,
@@ -62,6 +64,7 @@ impl Level {
                 pace: 0.98,
                 think: 0.32,
                 steal: 2.0,
+                eager: 0.75,
                 slide: 0.25,
                 gold: 0.20,
                 good: 0.75,
@@ -74,6 +77,7 @@ impl Level {
                 pace: 1.04,
                 think: 0.22,
                 steal: 2.6,
+                eager: 0.95,
                 slide: 0.45,
                 gold: 0.32,
                 good: 0.88,
@@ -95,6 +99,8 @@ pub(super) struct Skill {
     think: f32,
     /// How often in a second beside the ball they win it, and how eagerly they slide for it.
     pub(super) steal: f32,
+    /// How much of the time they step in for it, and do not hang off.
+    eager: f32,
     slide: f32,
     /// How many of their shots are perfect, and how many at least good.
     gold: f32,
@@ -114,6 +120,7 @@ const MATES: Skill = Skill {
     pace: 1.0,
     think: 0.3,
     steal: 1.5,
+    eager: 0.8,
     slide: 0.0,
     gold: 0.3,
     good: 0.8,
@@ -125,6 +132,8 @@ const MATES: Skill = Skill {
 
 /// How near an opponent is felt.
 const PRESSED: f32 = 1.9;
+/// How near the ball those who are not after it come.
+const ROOM: f32 = 2.9;
 
 impl Play {
     pub(super) fn skill(&self, side: usize) -> Skill {
@@ -222,6 +231,16 @@ impl Play {
         let hurried = pressed < PRESSED;
         if hurried && self.flair == 0.0 && self.roll() < skill.flair * 0.35 {
             self.spin(who);
+            return;
+        }
+        if hurried && self.may_dash(who) && self.roll() < skill.flair * 0.3 {
+            self.dash(who, self.dribble(who));
+            return;
+        }
+        // In front and with nobody near, they let it be known.
+        let ahead = self.goals[mine] > self.goals[other];
+        if ahead && pressed > 4.5 && self.roll() < skill.flair * 0.12 {
+            self.taunt(who);
             return;
         }
         let wanted = (hurried && value > 1.6) || (value > 3.9 && self.roll() < 0.4);
@@ -326,9 +345,9 @@ impl Play {
         let near = ((ball.x - 2.0) / 7.0).clamp(0.0, 1.0);
         let lean = if ball.y > 0.0 { -1.0 } else { 1.0 };
         let mut spot = match who % 5 {
-            0 => Vec2::new(ball.x + 4.2, lean * 1.4),
-            1 => Vec2::new(ball.x + 2.0, -5.6 + 2.2 * near),
-            2 => Vec2::new(ball.x + 2.0, 5.6 - 2.2 * near),
+            0 => Vec2::new(ball.x + 5.2, lean * 1.6),
+            1 => Vec2::new(ball.x + 2.6, -6.4 + 2.8 * near),
+            2 => Vec2::new(ball.x + 2.6, 6.4 - 2.8 * near),
             _ => Vec2::new(ball.x - 5.0, ball.y * 0.35),
         };
         if matches!(self.holder, Holder::Hands(_)) {
@@ -361,7 +380,15 @@ impl Play {
         if who == presser && !held {
             // Behind it they cut the way off first; in front of it they go in.
             let ahead = (ball - body.at).dot(own - ball) < 0.0;
-            let off = if ahead { 0.25 } else { 1.6 };
+            // Face to face they hang off, then step in.
+            let beat = self.clock * 0.55 + (who % 5) as f32 * 0.37;
+            let waits = matches!(self.holder, Holder::Feet(_))
+                && beat.fract() > self.skill(side(who)).eager;
+            let off = match (ahead, waits) {
+                (false, _) => 1.6,
+                (true, true) => 1.3,
+                (true, false) => 0.25,
+            };
             let going = self.ball.velocity.xz() * 0.18;
             return (goalside(ball + going, off), SPRINT);
         }
@@ -374,7 +401,7 @@ impl Play {
         if self.holder == Holder::Feet(marked) {
             marked = opposite(presser);
         }
-        let off = if held { 3.4 } else { 1.5 };
+        let off = if held { 3.4 } else { 1.9 };
         let spot = goalside(self.bodies[marked].at, off);
         // The last of them stays home.
         let spot = if who % 5 == 3 {
@@ -383,6 +410,9 @@ impl Play {
         } else {
             spot + (ball - spot) * 0.12
         };
+        // One at the ball is enough. The rest leave room about it.
+        let gap = spot - ball;
+        let spot = ball + gap.normalize_or(own - ball) * gap.length().max(ROOM);
         let pace = if spot.distance(body.at) > 2.5 {
             SPRINT
         } else {

@@ -13,7 +13,7 @@ use super::{
     paint::{Finish, Paint},
     pitch,
     play::{self, Phase},
-    turf::{Blades, Turf},
+    turf::{Blades, Sky, Turf},
 };
 use crate::{
     grade::Vignette,
@@ -23,41 +23,43 @@ use crate::{
     visual, weld, world,
 };
 
-/// How wide the view opens from top to bottom, how far back it is taken from, and how steeply
-/// it looks down.
+/// How wide the view opens from top to bottom, how far back it is taken from, and how high
+/// up. From there the roofs and the sky are in it.
 const FOV: f32 = 34.0 * std::f32::consts::PI / 180.0;
-const AWAY: f32 = 18.5;
-const FURTHEST: f32 = 26.0;
-const DOWN: f32 = 17.5 * std::f32::consts::PI / 180.0;
+const AWAY: f32 = 15.0;
+const FURTHEST: f32 = 24.0;
+const HIGH: f32 = 3.5;
 /// How far along the pitch the middle of the view goes, either way.
-const END: f32 = 8.4;
+const END: f32 = 9.4;
+/// How far off the sky is.
+const FAR: f32 = 240.0;
 const AIR: Color = Color::srgb(0.70, 0.78, 0.80);
 
 /// What the village sets out round the pitch: the model, where it stands, which way it is turned
 /// in degrees from the camera, and its size.
 #[rustfmt::skip]
 const HOUSES: [(&str, f32, f32, f32, f32); 9] = [
-    ("town/cabin", -27.5, -18.6, 14.0, 1.15),
-    ("town/cottage", -20.6, -17.4, 8.0, 1.15),
-    ("town/townhouse", -13.9, -17.8, 4.0, 1.15),
-    ("town/bakery", -7.4, -17.4, 0.0, 1.15),
-    ("town/pub", -0.2, -17.8, 0.0, 1.15),
-    ("town/florist", 6.9, -17.4, -3.0, 1.15),
-    ("town/general-store", 14.0, -17.6, -6.0, 1.15),
-    ("town/cottage", 21.6, -17.8, -12.0, 1.15),
-    ("town/church", 30.6, -22.0, -20.0, 1.3),
+    ("town/cabin", -33.5, -25.6, 14.0, 1.15),
+    ("town/cottage", -25.1, -24.4, 8.0, 1.15),
+    ("town/townhouse", -17.0, -24.8, 4.0, 1.15),
+    ("town/bakery", -9.0, -24.4, 0.0, 1.15),
+    ("town/pub", -0.2, -24.8, 0.0, 1.15),
+    ("town/florist", 8.4, -24.4, -3.0, 1.15),
+    ("town/general-store", 17.1, -24.6, -6.0, 1.15),
+    ("town/cottage", 26.4, -24.8, -12.0, 1.15),
+    ("town/church", 37.3, -29.0, -20.0, 1.3),
 ];
 
 #[rustfmt::skip]
 const TREES: [(&str, f32, f32, f32, f32); 13] = [
     ("oak-tree", -31.5, -15.0, 20.0, 1.5),
-    ("oak-tree", -23.6, -22.6, 80.0, 1.6),
-    ("pear-tree", -17.1, -15.6, 0.0, 1.05),
-    ("oak-tree", -9.6, -23.4, 140.0, 1.75),
-    ("apple-tree", -3.7, -16.0, 60.0, 1.0),
-    ("oak-tree", 4.4, -23.6, 200.0, 1.7),
-    ("pear-tree", 10.5, -15.8, 90.0, 1.05),
-    ("oak-tree", 17.4, -23.0, 30.0, 1.7),
+    ("oak-tree", -28.8, -29.6, 80.0, 1.6),
+    ("pear-tree", -20.9, -22.6, 0.0, 1.05),
+    ("oak-tree", -11.7, -30.4, 140.0, 1.75),
+    ("apple-tree", -4.5, -23.0, 60.0, 1.0),
+    ("oak-tree", 5.4, -30.6, 200.0, 1.7),
+    ("pear-tree", 12.8, -22.8, 90.0, 1.05),
+    ("oak-tree", 21.2, -30.0, 30.0, 1.7),
     ("oak-tree", 25.4, -14.4, 250.0, 1.35),
     ("apple-tree", 21.0, -8.2, 120.0, 1.15),
     ("oak-tree", 24.6, -3.0, 300.0, 1.45),
@@ -140,6 +142,8 @@ fn placed(x: f32, z: f32, turn: f32, size: f32) -> Transform {
         .with_scale(Vec3::splat(size))
 }
 
+// A Bevy system takes each thing it touches as an argument.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn set(
     mut commands: Commands,
     assets: Res<AssetServer>,
@@ -147,6 +151,7 @@ pub(crate) fn set(
     mut paints: ResMut<Assets<Paint>>,
     mut turfs: ResMut<Assets<Turf>>,
     mut grass: ResMut<Assets<Blades>>,
+    mut skies: ResMut<Assets<Sky>>,
     mut vignette: ResMut<Vignette>,
 ) {
     let root = commands
@@ -159,6 +164,13 @@ pub(crate) fn set(
         .id();
     light(&mut commands, &mut vignette);
 
+    commands.spawn((
+        ChildOf(root),
+        Mesh3d(meshes.add(Sphere::new(FAR).mesh().uv(48, 24))),
+        MeshMaterial3d(skies.add(Sky::default())),
+        NotShadowCaster,
+        NoFrustumCulling,
+    ));
     let turf = turfs.add(Turf::default());
     for mesh in [pitch::surroundings(), pitch::grass()] {
         commands.spawn((
@@ -169,7 +181,7 @@ pub(crate) fn set(
         ));
     }
     let daubed = paints.add(Paint::like(&StandardMaterial::default(), Finish::Daubed));
-    for mesh in [pitch::woodwork(), pitch::bunting()] {
+    for mesh in [pitch::goals(), pitch::bunting()] {
         commands.spawn((
             ChildOf(root),
             Mesh3d(meshes.add(mesh)),
@@ -177,24 +189,28 @@ pub(crate) fn set(
         ));
     }
     let blades = grass.add(Blades::default());
-    for (low, high) in [
+    let beds = [
         (Vec2::new(-20.0, -13.4), Vec2::new(20.0, -9.4)),
         (Vec2::new(-20.0, 9.2), Vec2::new(20.0, 13.2)),
         (Vec2::new(-18.4, -9.4), Vec2::new(-14.4, 9.2)),
         (Vec2::new(14.0, -9.4), Vec2::new(18.0, 9.2)),
-    ] {
+        // The pitch itself, which low graphics leaves bare.
+        (Vec2::new(-14.4, -9.4), Vec2::new(14.0, 9.2)),
+    ];
+    for (low, high) in beds.into_iter().take(if quality::low() { 4 } else { 5 }) {
         // Only this strip: the last square of one would reach into the next. Half as thick as on
         // the farm, where people wade through it.
         let growth = |at: Vec2| {
             let inside = at.cmpge(low).all() && at.cmplt(high).all();
-            let sown = quality::low() || world::mottle(at.x * 61.3, at.y * 47.9) < 0.5;
-            if inside && sown {
-                pitch::growth(at)
+            let tall = pitch::growth(at);
+            let thick = quality::low() || tall > 0.2;
+            if inside && (thick || world::mottle(at.x * 61.3, at.y * 47.9) < 0.5) {
+                tall
             } else {
                 0.0
             }
         };
-        for (mesh, at, bounds) in world::verge(low, high, growth, pitch::meadow) {
+        for (mesh, at, bounds) in world::verge(low, high, growth, pitch::soil) {
             commands.spawn((
                 ChildOf(root),
                 Mesh3d(meshes.add(mesh)),
@@ -244,7 +260,7 @@ pub(crate) fn set(
 fn light(commands: &mut Commands, vignette: &mut Vignette) {
     commands.insert_resource(ClearColor(AIR));
     commands.insert_resource(GlobalAmbientLight {
-        color: Color::srgb(0.66, 0.74, 1.0),
+        color: Color::srgb(0.70, 0.80, 1.0),
         brightness: 620.0,
         ..default()
     });
@@ -259,8 +275,8 @@ fn light(commands: &mut Commands, vignette: &mut Vignette) {
     commands.spawn((
         DespawnOnExit(Session::Pitch),
         DirectionalLight {
-            illuminance: 9_500.0,
-            color: Color::srgb(1.0, 0.90, 0.73),
+            illuminance: 12_500.0,
+            color: Color::srgb(1.0, 0.94, 0.82),
             shadow_maps_enabled: !quality::low(),
             ..default()
         },
@@ -277,66 +293,111 @@ fn light(commands: &mut Commands, vignette: &mut Vignette) {
     ));
 }
 
-/// Where the camera looks: a spot on the ground, and how far back it stands.
+/// Where the picture is taken from. It jumps from one of these to the next.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Cut {
+    /// From the touchline, low, turning after the ball.
+    #[default]
+    Side,
+    /// By the net the ball has just gone into.
+    Net,
+    /// In front of whoever celebrates.
+    Close,
+    /// Behind the goal, for the goal once more.
+    Behind,
+}
+
+impl Cut {
+    fn of(game: &Kickabout) -> Self {
+        match game.now.phase {
+            _ if game.replay.is_some() => Self::Behind,
+            Phase::Goal(_, since) if since < 0.22 => Self::Side,
+            Phase::Goal(_, since) if since < 1.1 => Self::Net,
+            Phase::Goal(..) => Self::Close,
+            _ => Self::Side,
+        }
+    }
+}
+
+/// Where the camera stands and what it looks at.
 #[derive(Component, Clone, Copy)]
 pub(crate) struct Look {
-    spot: Vec2,
-    away: f32,
+    cut: Cut,
+    eye: Vec3,
+    spot: Vec3,
 }
 
 impl Default for Look {
     fn default() -> Self {
         Self {
-            spot: Vec2::new(-3.0, 0.4),
-            away: AWAY,
+            cut: Cut::Side,
+            eye: Vec3::new(-0.6, HIGH, AWAY),
+            spot: Vec3::new(0.4, 1.1, -1.0),
         }
     }
 }
 
 impl Look {
     fn view(&self) -> Transform {
-        let spot = Vec3::new(self.spot.x, 0.55, self.spot.y);
-        // Nearer a goal it hangs back and turns to look into it.
-        let share = ((self.spot.x.abs() - 1.0) / (END - 1.0)).clamp(0.0, 1.0);
-        let lag = share * share * (3.0 - 2.0 * share) * 3.4 * self.spot.x.signum();
-        let (up, back) = (DOWN.sin() * self.away, DOWN.cos() * self.away);
-        Transform::from_translation(spot + Vec3::new(-lag, up, back)).looking_at(spot, Vec3::Y)
+        Transform::from_translation(self.eye).looking_at(self.spot, Vec3::Y)
     }
 
     /// The view that shows what matters in `game`, on a screen `wide` times as wide as high.
     fn wish(game: &Kickabout, wide: f32) -> Self {
+        let cut = Cut::of(game);
+        let half = (FOV / 2.0).tan() * wide.max(0.45);
+        let ball = game.ball_at();
+        let end = if ball.x < 0.0 { -1.0 } else { 1.0 };
+        let (eye, spot) = match (cut, game.now.phase) {
+            (Cut::Net, _) => {
+                let back = (0.85 / half).max(2.5);
+                (
+                    ball + Vec3::new(end * 1.5, 0.75, back),
+                    ball + Vec3::Y * 0.12,
+                )
+            }
+            (Cut::Close, Phase::Goal(scorer, _)) => {
+                let at = game.now.bodies[scorer].at;
+                let spot = Vec3::new(at.x, 0.80, at.y - 0.5);
+                let back = (2.5 / half).max(5.4);
+                (spot + Vec3::new(-0.7 * end, 0.35, back), spot)
+            }
+            (Cut::Behind, _) => {
+                let eye = Vec3::new(end * 16.7, 1.05, 3.1);
+                // The screen it is shown on lies left of the middle.
+                let to = (ball.with_y(ball.y * 0.6 + 0.5) - eye).normalize_or(Vec3::NEG_X);
+                let turn = Quat::from_rotation_y(-(0.21 * half).atan());
+                (eye, eye + turn * to * 6.0)
+            }
+            _ => Self::side(game, half),
+        };
+        Self { cut, eye, spot }
+    }
+
+    fn side(game: &Kickabout, half: f32) -> (Vec3, Vec3) {
         let play = &game.now;
         let ball = game.ball();
-        let half = (FOV / 2.0).tan() * wide.max(0.5);
         let lead = play.bodies[play.lead].at;
         // Ahead of whoever is attacking.
-        let on = if play.is_ours() { 1.7 } else { -1.2 };
+        let on = if play.is_ours() { 2.0 } else { -1.4 };
         let near = lead.distance(ball) < 7.0;
         let mut spot = ball.lerp(lead, if near { 0.3 } else { 0.12 }) + Vec2::new(on, 0.0);
-        let mut away = AWAY.max(6.4 / half);
+        let mut away = AWAY.max(5.6 / half);
         if play.aim.is_some() || (play.is_shot() && play::side(play.shot.who) == play::HOME) {
             // The shooter and the whole goal, however far apart.
-            let (left, right) = (lead.x.min(ball.x) - 1.6, HALF.x + 1.9);
-            let need = (right - left) / 2.0 / half * 1.06;
-            away = need.clamp(away, FURTHEST);
+            let (left, right) = (lead.x.min(ball.x) - 1.6, HALF.x + 1.6);
+            away = ((right - left) / 2.0 / half * 1.12).clamp(away, FURTHEST.max(away));
             spot.x = spot.x.max((left + right) / 2.0);
         }
-        if let Phase::Goal(scorer, since) = play.phase
-            && since > 0.5
-        {
-            // In on the one who scored.
-            spot = play.bodies[scorer].at;
-            away = AWAY * 0.72;
-        }
-        let room = (away * half - AWAY * half).max(0.0);
-        Self {
-            spot: Vec2::new(
-                spot.x
-                    .clamp(-END, END.max(HALF.x + 4.4 - away * half) - room),
-                (spot.y * 0.5).clamp(-3.4, 3.6) + 0.3,
-            ),
-            away,
-        }
+        spot.x = spot.x.clamp(-END, END);
+        // It stands nearer the middle than what it looks at, and so turns with it.
+        let lag = if play.aim.is_some() { 0.86 } else { 0.62 };
+        let eye = Vec3::new(
+            spot.x * lag,
+            HIGH * away / AWAY,
+            away + spot.y.max(0.0) * 0.42,
+        );
+        (eye, Vec3::new(spot.x, 1.1, (spot.y * 0.4).min(2.0) - 1.0))
     }
 }
 
@@ -349,15 +410,20 @@ pub(crate) fn follow(
         return;
     };
     let wish = Look::wish(&game, lens.aspect_ratio);
-    let ease = 1.0 - (-time.delta_secs().min(0.1) / 0.28).exp();
-    look.spot = look.spot.lerp(wish.spot, ease);
-    look.away += (wish.away - look.away) * ease;
+    if look.cut == wish.cut {
+        let slow = if wish.cut == Cut::Side { 0.30 } else { 0.16 };
+        let ease = 1.0 - (-time.delta_secs().min(0.1) / slow).exp();
+        look.eye = look.eye.lerp(wish.eye, ease);
+        look.spot = look.spot.lerp(wish.spot, ease);
+    } else {
+        *look = wish;
+    }
     *at = look.view();
     // Knocked about by whatever was hit hard, less and less.
     let (jolt, beat) = (game.jolt, time.elapsed_secs() * 60.0);
-    if jolt > 0.0 {
+    if jolt > 0.0 && look.cut == Cut::Side {
         let (right, up) = (at.right(), at.up());
-        at.translation += (right * beat.sin() + up * (beat * 1.3).cos()) * jolt * 0.16;
+        at.translation += (right * beat.sin() + up * (beat * 1.3).cos()) * jolt * 0.12;
     }
 }
 

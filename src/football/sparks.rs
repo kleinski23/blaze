@@ -1,5 +1,6 @@
-//! Everything that flies about for a moment: flames behind a burning ball, turf under a slide,
-//! frost, and paper when somebody scores. All of it is one mesh, made again every frame.
+//! Everything that flies about for a moment: what gathers round a ball about to be struck and
+//! trails behind it, turf under a slide, frost, fireworks for a goal, and the hearts, notes and
+//! snores of whoever is showing off. All of it is one mesh, made again every frame.
 
 use bevy::{
     asset::RenderAssetUsages,
@@ -12,15 +13,33 @@ use bevy::{
 };
 
 use super::{
-    Kickabout,
+    Card, Kickabout,
     ball::RADIUS,
     paint::{Finish, Paint},
-    play::{self, AWAY, Act, Event, HOME, Holder, Power, Style, Timing},
+    play::{self, AWAY, Act, Body, Event, HOME, Holder, Mime, Phase, Power, Style, Timing},
 };
 use crate::{quality, startup::Session, world::YardCamera};
 
 /// The most there are at once.
-const MOST: usize = 420;
+const MOST: usize = 760;
+
+/// What one looks like. The first six are the pictures in [`pictures`], in that order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Look {
+    Dot,
+    /// Grows as it goes, and lies across `facing` if that is any way at all.
+    Ring,
+    Star,
+    Heart,
+    Snore,
+    Note,
+    /// Drawn out along the way it flies.
+    Streak,
+    /// A scrap of paper, which turns over as it falls.
+    Paper,
+}
+
+const PICTURES: u32 = 6;
 
 #[derive(Clone, Copy)]
 struct Spark {
@@ -32,8 +51,8 @@ struct Spark {
     color: Vec4,
     /// How fast it falls, or rises if less than none.
     weight: f32,
-    /// A scrap of paper, which turns over as it falls, and not a soft dot.
-    paper: bool,
+    look: Look,
+    facing: Vec3,
 }
 
 #[derive(Component)]
@@ -79,27 +98,88 @@ impl Sparks {
         }
     }
 
+    /// A ring that opens up at `at`, across `facing`.
+    fn ring(&mut self, at: Vec3, facing: Vec3, color: Vec4, size: f32, lasts: f32) {
+        self.add(Spark {
+            at,
+            facing,
+            look: Look::Ring,
+            weight: 0.0,
+            ..soft(color, size, lasts)
+        });
+    }
+
+    /// Lines thrown out from one place, `count` of them.
+    fn flash(&mut self, count: usize, at: Vec3, color: Vec4, speed: f32) {
+        let like = Spark {
+            look: Look::Streak,
+            weight: 0.0,
+            ..soft(color, 0.05, 0.26)
+        };
+        self.burst(count, at, like, speed);
+    }
+
+    /// The foot meets the ball.
+    fn struck(&mut self, ball: Vec3, shot: play::Shot, timing: Timing) {
+        let color = tint(shot);
+        let clean = timing == Timing::Gold || shot.fire;
+        let air = matches!(shot.style, Style::Volley | Style::Bicycle);
+        let big = if clean || air { 1.0 } else { 0.55 };
+        let still = Spark {
+            at: ball,
+            weight: 0.0,
+            ..soft(PALE, 0.95 * big, 0.13)
+        };
+        self.add(still);
+        let ground = ball.with_y(0.05);
+        self.ring(ground, Vec3::Y, color, 1.7 * big, 0.42);
+        self.flash(if clean || air { 22 } else { 8 }, ball, color, 9.0 * big);
+        if clean || air {
+            self.ring(ball, Vec3::ZERO, PALE, 1.1, 0.24);
+            let star = Spark {
+                look: Look::Star,
+                ..soft(GOLD, 0.15, 0.6)
+            };
+            self.burst(9, ball, star, 4.6);
+        }
+        if ball.y < 0.4 {
+            self.burst(10, ball, clod(), 1.8);
+        }
+    }
+
     fn hear(&mut self, game: &Kickabout) {
         let ball = game.now.ball.at;
         let play = &game.now;
         for &event in &game.happened {
             match event {
-                Event::Shot(timing) => {
-                    let shot = play.shot;
-                    let color = if shot.fire {
-                        FLAME
-                    } else if shot.style == Style::Knuckle {
-                        ICE
-                    } else {
-                        GOLD
+                Event::Shot(timing) => self.struck(ball, play.shot, timing),
+                Event::Dash(who) => {
+                    let body = &play.bodies[who];
+                    let back = Vec3::new(-body.heading.x, 0.25, -body.heading.y);
+                    let at = Vec3::new(body.at.x, 0.15, body.at.y);
+                    let puff = Spark {
+                        velocity: back * 2.2,
+                        weight: -0.4,
+                        ..soft(PALE, 0.34, 0.5)
                     };
-                    let hard = timing == Timing::Gold || shot.fire;
-                    let air = matches!(shot.style, Style::Volley | Style::Bicycle);
-                    let count = if air || hard { 26 } else { 6 };
-                    self.burst(count, ball, soft(color, 0.24, 0.5), 4.4);
-                    if ball.y < 0.4 {
-                        self.burst(8, ball, clod(), 1.6);
-                    }
+                    self.burst(16, at, puff, 1.3);
+                    let ring = at + Vec3::Y * 0.5;
+                    self.ring(ring, back.with_y(0.0), PALE, 0.9, 0.3);
+                }
+                Event::ShowOff(_) => {
+                    let star = Spark {
+                        look: Look::Star,
+                        velocity: Vec3::Y * 2.0,
+                        ..soft(GOLD, 0.16, 0.9)
+                    };
+                    self.burst(16, ball + Vec3::Y, star, 3.0);
+                }
+                Event::Caught(_) => {
+                    let star = Spark {
+                        look: Look::Star,
+                        ..soft(PALE, 0.15, 0.7)
+                    };
+                    self.burst(12, ball + Vec3::Y * 0.6, star, 3.2);
                 }
                 Event::Goal(by) => {
                     let at = Vec3::new(ball.x, 1.2, 0.0);
@@ -111,7 +191,7 @@ impl Sparks {
                             lasts: 2.4,
                             size: 0.085,
                             weight: 4.2,
-                            paper: true,
+                            look: Look::Paper,
                             ..soft(color, 0.085, 2.4)
                         };
                         self.burst(count, at, paper, 3.4);
@@ -174,6 +254,18 @@ impl Sparks {
                 });
             }
         }
+        self.charge(game, ball);
+        self.trail(game, ball);
+        if let Phase::Goal(scorer, since) = play.phase
+            && play::side(scorer) == HOME
+            && (0.5..3.6).contains(&since)
+            && self.roll() < 0.06
+        {
+            self.firework(ball.x.signum());
+        }
+        for body in &play.bodies {
+            self.act(body);
+        }
         for (who, body) in play.bodies.iter().enumerate() {
             let side = play::side(who);
             let foot = Vec3::new(body.at.x, 0.06, body.at.y);
@@ -192,7 +284,7 @@ impl Sparks {
                 self.add(Spark {
                     at: foot + way + Vec3::Y * 0.1,
                     weight: -0.6,
-                    ..soft(color, 0.21, 0.55)
+                    ..soft(color, 0.13, 0.5)
                 });
             }
             let cold = play.has(if side == HOME { AWAY } else { HOME }, Power::Frost);
@@ -202,9 +294,160 @@ impl Sparks {
                     at: foot + Vec3::new(way.x * 0.4, 0.8 + way.y * 0.7, way.z * 0.4),
                     velocity: Vec3::new(way.z * 0.2, -0.3, way.x * 0.2),
                     weight: 0.3,
-                    ..soft(ICE, 0.19, 0.8)
+                    look: Look::Star,
+                    ..soft(ICE, 0.09, 0.8)
                 });
             }
+        }
+    }
+
+    /// Gathers round the ball while a shot is lined up, thicker as the bar fills and gold with it.
+    fn charge(&mut self, game: &Kickabout, ball: Vec3) {
+        let Some(aim) = game.now.aim else { return };
+        let gold = Timing::of(aim.fill()) == Timing::Gold;
+        let color = if gold { GOLD } else { PALE };
+        if self.roll() < 0.25 + 0.6 * aim.fill() {
+            let way = self.any().normalize_or(Vec3::Y);
+            let way = way.with_y(way.y.abs());
+            self.add(Spark {
+                at: ball + way * 0.75,
+                velocity: way * -3.0,
+                look: if gold { Look::Star } else { Look::Dot },
+                weight: 0.0,
+                ..soft(color, if gold { 0.10 } else { 0.07 }, 0.26)
+            });
+        }
+        if gold && self.roll() < 0.16 {
+            self.ring(ball.with_y(0.05), Vec3::Y, GOLD, 0.8, 0.3);
+        }
+    }
+
+    /// Left behind by a shot, each kind its own.
+    fn trail(&mut self, game: &Kickabout, ball: Vec3) {
+        let play = &game.now;
+        let shot = play.shot;
+        let speed = play.ball.velocity.length();
+        if !play.is_shot() || speed < 8.0 {
+            return;
+        }
+        let color = tint(shot);
+        let clean = shot.timing == Timing::Gold || shot.fire;
+        let way = self.any();
+        match shot.style {
+            // It pushes the air aside, now here and now there.
+            Style::Knuckle => {
+                if self.roll() < 0.35 {
+                    self.ring(ball + way * 0.12, play.ball.velocity, ICE, 0.55, 0.35);
+                }
+            }
+            Style::Bicycle => {
+                let hue = self.roll();
+                self.add(Spark {
+                    at: ball + way * RADIUS,
+                    velocity: way * 0.8,
+                    look: Look::Star,
+                    weight: 0.6,
+                    ..soft(rainbow(hue), 0.13, 0.7)
+                });
+            }
+            _ => {}
+        }
+        if clean {
+            if self.roll() < 0.2 {
+                self.ring(ball, play.ball.velocity, color, 0.6, 0.3);
+            }
+            self.add(Spark {
+                at: ball + way * RADIUS * 1.4,
+                velocity: play.ball.velocity * 0.12 + way * 0.5,
+                look: Look::Streak,
+                weight: 0.0,
+                ..soft(color, 0.04, 0.32)
+            });
+        }
+    }
+
+    /// One goes off over the goal at this end.
+    fn firework(&mut self, end: f32) {
+        let hue = self.roll();
+        let at = Vec3::new(
+            end * (8.0 + 5.0 * self.roll()),
+            2.6 + 1.4 * self.roll(),
+            -4.0 + 6.0 * self.roll(),
+        );
+        let color = rainbow(hue);
+        let spark = Spark {
+            look: Look::Star,
+            weight: 2.0,
+            ..soft(color, 0.13, 0.9)
+        };
+        self.burst(18, at, spark, 5.2);
+        self.flash(12, at, color.lerp(PALE, 0.5), 8.0);
+        self.ring(at, Vec3::ZERO, color, 1.3, 0.35);
+    }
+
+    /// What goes with something acted out, or with a dash.
+    fn act(&mut self, body: &Body) {
+        let foot = Vec3::new(body.at.x, 0.06, body.at.y);
+        let ahead = Vec3::new(body.heading.x, 0.0, body.heading.y);
+        let over = foot + Vec3::Y * 1.65;
+        if body.act == Act::Dash {
+            for _ in 0..3 {
+                let way = self.any();
+                self.add(Spark {
+                    at: foot + Vec3::Y * (0.75 + 0.65 * way.y) + way.with_y(0.0) * 0.26,
+                    velocity: ahead * 7.0,
+                    look: Look::Streak,
+                    weight: 0.0,
+                    ..soft(PALE, 0.045, 0.3)
+                });
+            }
+            return;
+        }
+        let Act::Mime(mime) = body.act else { return };
+        let (often, like) = match mime {
+            Mime::Robot | Mime::Floss | Mime::Bow => {
+                let hue = self.roll();
+                (0.05, rising(Look::Note, rainbow(hue), 0.15))
+            }
+            Mime::Nap => (0.03, rising(Look::Snore, PALE, 0.17)),
+            Mime::Baby | Mime::Kiss => (0.07, rising(Look::Heart, ROSE, 0.14)),
+            Mime::Chicken => (
+                0.10,
+                Spark {
+                    at: Vec3::Y * -0.8,
+                    velocity: Vec3::Y * 0.8,
+                    look: Look::Paper,
+                    weight: 1.4,
+                    ..soft(PALE.with_w(1.0), 0.07, 1.1)
+                },
+            ),
+            Mime::Row => (0.22, drop_at(-1.4)),
+            Mime::Knees if body.velocity.length() > 1.2 => (0.8, clod()),
+            // Steam out of both ears.
+            Mime::Stomp => (
+                0.22,
+                Spark {
+                    velocity: Vec3::Y * 1.3,
+                    weight: -0.6,
+                    ..soft(STEAM, 0.16, 0.6)
+                },
+            ),
+            Mime::Pound | Mime::Despair => (0.10, drop_at(-0.4)),
+            _ => return,
+        };
+        if self.roll() < often {
+            let way = self.any();
+            let at = if mime == Mime::Nap {
+                over - Vec3::Y
+            } else {
+                over
+            };
+            let at = if mime == Mime::Knees { foot } else { at };
+            self.add(Spark {
+                at: at + like.at + way.with_y(0.0) * 0.32,
+                velocity: like.velocity + way * 0.5,
+                ..like
+            });
         }
     }
 
@@ -213,7 +456,7 @@ impl Sparks {
             spark.age += dt;
             spark.velocity.y -= spark.weight * dt;
             // Paper hardly carries on through the air.
-            spark.velocity *= (-dt * if spark.paper { 1.6 } else { 2.6 }).exp();
+            spark.velocity *= (-dt * if spark.look == Look::Paper { 1.6 } else { 2.6 }).exp();
             spark.at += spark.velocity * dt;
             if spark.at.y < 0.03 {
                 spark.at.y = 0.03;
@@ -241,6 +484,46 @@ const THEIRS: [Vec4; 3] = [
     Vec4::new(0.20, 0.40, 0.62, 1.0),
 ];
 
+const ROSE: Vec4 = Vec4::new(0.92, 0.16, 0.24, 1.0);
+const WATER: Vec4 = Vec4::new(0.24, 0.55, 0.92, 0.95);
+const STEAM: Vec4 = Vec4::new(0.92, 0.92, 0.94, 0.7);
+
+/// The colour a shot leaves in the air.
+fn tint(shot: play::Shot) -> Vec4 {
+    match shot.style {
+        _ if shot.fire => FLAME,
+        Style::Knuckle => ICE,
+        _ => GOLD,
+    }
+}
+
+/// Once round, from red through to violet, a little dusty.
+pub(super) fn rainbow(share: f32) -> Vec4 {
+    LinearRgba::from(Hsla::hsl(share * 300.0, 0.82, 0.58))
+        .to_vec4()
+        .with_w(0.95)
+}
+
+/// Floats up from over somebody's head.
+fn rising(look: Look, color: Vec4, size: f32) -> Spark {
+    Spark {
+        velocity: Vec3::Y * 1.3,
+        look,
+        weight: -0.2,
+        ..soft(color, size, 1.3)
+    }
+}
+
+/// Water thrown up `below` the top of somebody's head.
+fn drop_at(below: f32) -> Spark {
+    Spark {
+        at: Vec3::Y * below,
+        velocity: Vec3::Y * 1.6,
+        weight: 7.0,
+        ..soft(WATER, 0.09, 0.6)
+    }
+}
+
 fn soft(color: Vec4, size: f32, lasts: f32) -> Spark {
     Spark {
         at: Vec3::ZERO,
@@ -250,7 +533,8 @@ fn soft(color: Vec4, size: f32, lasts: f32) -> Spark {
         size,
         color,
         weight: 1.5,
-        paper: false,
+        look: Look::Dot,
+        facing: Vec3::ZERO,
     }
 }
 
@@ -259,7 +543,7 @@ fn clod() -> Spark {
     Spark {
         velocity: Vec3::Y * 1.8,
         weight: 9.0,
-        paper: true,
+        look: Look::Paper,
         ..soft(TURF, 0.045, 0.5)
     }
 }
@@ -287,7 +571,7 @@ pub(crate) fn lay(
     .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, vec![[0.0; 4]; points])
     .with_inserted_indices(Indices::U32(indices));
     let dot = StandardMaterial {
-        base_color_texture: Some(images.add(dot())),
+        base_color_texture: Some(images.add(pictures())),
         alpha_mode: AlphaMode::Blend,
         cull_mode: None,
         ..default()
@@ -306,20 +590,22 @@ pub(crate) fn lay(
     ));
 }
 
-/// A white dot, solid in the middle and gone at the edge.
-fn dot() -> Image {
-    const ACROSS: u32 = 32;
-    let data = (0..ACROSS * ACROSS)
+/// The six pictures side by side, white, for each to be given its colour.
+fn pictures() -> Image {
+    const ACROSS: u32 = 48;
+    let wide = ACROSS * PICTURES;
+    let data = (0..wide * ACROSS)
         .flat_map(|index| {
-            let at = Vec2::new((index % ACROSS) as f32, (index / ACROSS) as f32);
-            let far = (at + 0.5).distance(Vec2::splat(ACROSS as f32 / 2.0)) / (ACROSS as f32 / 2.0);
-            let there = (1.0 - far).clamp(0.0, 1.0) * 2.6;
-            [255, 255, 255, (there.min(1.0) * 255.0) as u8]
+            let (x, y) = (index % wide, index / wide);
+            let at = Vec2::new((x % ACROSS) as f32, y as f32) + 0.5;
+            let at = (at / ACROSS as f32 * 2.0 - 1.0) * Vec2::new(1.0, -1.0) * 1.06;
+            let there = drawn(x / ACROSS, at).clamp(0.0, 1.0);
+            [255, 255, 255, (there * 255.0) as u8]
         })
         .collect();
     Image::new(
         Extent3d {
-            width: ACROSS,
+            width: wide,
             height: ACROSS,
             depth_or_array_layers: 1,
         },
@@ -328,6 +614,46 @@ fn dot() -> Image {
         TextureFormat::Rgba8UnormSrgb,
         RenderAssetUsages::RENDER_WORLD,
     )
+}
+
+/// How much of picture `which` there is at `at`, from -1 to 1 each way with Y up.
+fn drawn(which: u32, at: Vec2) -> f32 {
+    /// From nothing to all of it over about a pixel.
+    const EDGE: f32 = 16.0;
+    let line = |from: Vec2, to: Vec2, thick: f32| {
+        let along = to - from;
+        let share = ((at - from).dot(along) / along.length_squared()).clamp(0.0, 1.0);
+        (thick - at.distance(from + along * share)) * EDGE
+    };
+    let far = at.length();
+    match which {
+        0 => (1.0 - far) * 2.6,
+        1 => 1.0 - (far - 0.82).abs() * 7.0,
+        2 => {
+            // From the tips in to the notches between them.
+            let fifth = std::f32::consts::TAU / 5.0;
+            let turn = (at.x.atan2(at.y) / fifth).rem_euclid(1.0);
+            let notch = 1.0 - (turn * 2.0 - 1.0).abs();
+            (0.98 / (1.0 + 1.35 * notch) - far) * EDGE
+        }
+        3 => {
+            let (x, y) = (at.x * 1.25, at.y * 1.25 + 0.12);
+            let round = x * x + y * y - 1.0;
+            -(round * round * round - x * x * y * y * y) * EDGE
+        }
+        4 => {
+            let corner = |x: f32, y: f32| Vec2::new(x * 0.58, y * 0.66);
+            line(corner(-1.0, 1.0), corner(1.0, 1.0), 0.17)
+                .max(line(corner(1.0, 1.0), corner(-1.0, -1.0), 0.17))
+                .max(line(corner(-1.0, -1.0), corner(1.0, -1.0), 0.17))
+        }
+        _ => {
+            let head = (at - Vec2::new(-0.24, -0.56)) * Vec2::new(0.8, 1.05);
+            ((0.30 - head.length()) * EDGE)
+                .max(line(Vec2::new(0.08, -0.5), Vec2::new(0.08, 0.80), 0.09))
+                .max(line(Vec2::new(0.08, 0.80), Vec2::new(0.60, 0.36), 0.14))
+        }
+    }
 }
 
 pub(crate) fn show(
@@ -341,9 +667,15 @@ pub(crate) fn show(
     let (Ok(camera), Ok((mut sparks, mesh))) = (cameras.single(), sparks.single_mut()) else {
         return;
     };
-    let dt = time.delta_secs().min(0.05);
+    // They hang in the air while the game is paused.
+    let paused = game.card == Some(Card::Paused);
+    let dt = if paused {
+        0.0
+    } else {
+        time.delta_secs().min(0.05) * game.pace()
+    };
     sparks.hear(&game);
-    if game.card.is_none() {
+    if game.card.is_none() && game.pace() > 0.0 {
         sparks.drift(&game, dt);
     }
     sparks.fly(dt);
@@ -364,22 +696,61 @@ pub(crate) fn show(
         let left = 1.0 - spark.age / spark.lasts;
         let (mut wide, mut high) = (right * spark.size, up * spark.size);
         let mut color = spark.color;
-        if spark.paper {
-            // Over and over, each at its own pace.
-            let turn = spark.age * (5.0 + (index % 7) as f32);
-            wide *= turn.cos();
-            high = high * 0.7 + right * spark.size * 0.3 * turn.sin();
-            color.w *= (left * 4.0).min(1.0);
-        } else {
-            (wide, high) = (wide * (0.4 + 0.6 * left), high * (0.4 + 0.6 * left));
-            color.w *= left;
+        let mut picture = spark.look as u32;
+        match spark.look {
+            Look::Paper => {
+                // Over and over, each at its own pace.
+                let turn = spark.age * (5.0 + (index % 7) as f32);
+                wide *= turn.cos();
+                high = high * 0.7 + right * spark.size * 0.3 * turn.sin();
+                color.w *= (left * 4.0).min(1.0);
+            }
+            Look::Ring => {
+                if let Some(facing) = spark.facing.try_normalize() {
+                    let (one, other) = facing.any_orthonormal_pair();
+                    (wide, high) = (one * spark.size, other * spark.size);
+                }
+                // Fast to open, then slower.
+                let open = 1.0 - left * left * 0.85;
+                (wide, high) = (wide * open, high * open);
+                color.w *= left;
+            }
+            Look::Streak => {
+                let along = spark.velocity.normalize_or(up);
+                let aside = along.cross(camera.back().as_vec3()).normalize_or(right);
+                let long = 0.08 + spark.velocity.length() * 0.05;
+                (wide, high) = (aside * spark.size * left, along * long);
+                color.w *= left;
+                picture = Look::Dot as u32;
+            }
+            Look::Star => {
+                let turn = spark.age * 4.0 + index as f32;
+                let (sin, cos) = turn.sin_cos();
+                let size = left.sqrt();
+                (wide, high) = (
+                    (wide * cos + high * sin) * size,
+                    (high * cos - wide * sin) * size,
+                );
+            }
+            Look::Heart | Look::Snore | Look::Note => {
+                // Out of nothing, then swaying off.
+                let size = (spark.age * 7.0).min(1.0);
+                let sway = (spark.age * 5.0 + index as f32).sin() * 0.25;
+                (wide, high) = ((wide + high * sway) * size, (high - wide * sway) * size);
+                color.w *= (left * 3.0).min(1.0);
+            }
+            Look::Dot => {
+                (wide, high) = (wide * (0.4 + 0.6 * left), high * (0.4 + 0.6 * left));
+                color.w *= left;
+            }
         }
         for (across, along) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
             positions.push((spark.at + wide * across + high * along).to_array());
-            uvs.push(if spark.paper {
-                [0.5, 0.5]
+            uvs.push(if spark.look == Look::Paper {
+                [0.5 / PICTURES as f32, 0.5]
             } else {
-                [0.5 + 0.5 * across, 0.5 + 0.5 * along]
+                let x = 0.5 + 0.49 * across;
+                [(picture as f32 + x) / PICTURES as f32, 0.5 - 0.49 * along]
             });
             colors.push(color.to_array());
         }
@@ -407,7 +778,11 @@ mod tests {
         };
         let mut most = 0;
         for _ in 0..60 * 90 {
-            game.play(STEP, Input::default());
+            let input = Input {
+                taunt: (game.now.clock as u32).is_multiple_of(9),
+                ..default()
+            };
+            game.play(STEP, input);
             sparks.hear(&game);
             sparks.drift(&game, STEP);
             sparks.fly(STEP);
@@ -418,5 +793,24 @@ mod tests {
             sparks.fly(STEP);
         }
         assert!(sparks.live.is_empty());
+    }
+
+    #[test]
+    fn every_picture_is_there_and_keeps_off_its_neighbours() {
+        for which in 0..PICTURES {
+            let spots = (0..400).map(|index| {
+                let at = Vec2::new((index % 20) as f32, (index / 20) as f32);
+                at / 9.5 - 1.0
+            });
+            let filled = spots.filter(|&at| drawn(which, at) > 0.5).count();
+            assert!((40..340).contains(&filled), "{which}: {filled}");
+            for along in -10..=10 {
+                let at = Vec2::new(1.06, along as f32 * 0.106);
+                assert!(
+                    drawn(which, at) <= 0.0 && drawn(which, -at) <= 0.0,
+                    "{which}"
+                );
+            }
+        }
     }
 }

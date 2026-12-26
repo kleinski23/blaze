@@ -11,10 +11,42 @@ use bevy::{
     shader::ShaderRef,
 };
 
+/// How much of the sun is gone in the shade of a tree.
+const SHADE: f32 = 0.86;
+
+/// The sky over the pitch, painted by its shader alone.
+#[derive(Asset, TypePath, AsBindGroup, Clone, Default)]
+pub(crate) struct Sky {}
+
+impl Material for Sky {
+    fn fragment_shader() -> ShaderRef {
+        "shaders/sky.wesl".into()
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+
+    fn specialize(
+        _: &MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        _: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        // It is looked at from within.
+        descriptor.primitive.cull_mode = None;
+        Ok(())
+    }
+}
+
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
 pub(crate) struct Turf {
     /// x: how far the blades stand out. y: how much sky light reaches the ground. z: how much of
-    /// the painter's washes lies on it.
+    /// the painter's washes lies on it. w: how deep the shade of the trees about it is.
     #[uniform(0)]
     look: Vec4,
 }
@@ -22,7 +54,7 @@ pub(crate) struct Turf {
 impl Default for Turf {
     fn default() -> Self {
         Self {
-            look: Vec4::new(0.30, 1.0, 1.0, 0.0),
+            look: Vec4::new(0.30, 1.0, 1.0, SHADE),
         }
     }
 }
@@ -58,7 +90,7 @@ pub(crate) struct Blades {
 impl Default for Blades {
     fn default() -> Self {
         Self {
-            look: Vec4::new(0.0, 0.47, 0.0, 0.0),
+            look: Vec4::new(0.0, 0.62, 0.0, SHADE),
             stir: Vec4::new(1e6, 1e6, 1.0, 0.0),
             snow: Vec4::ZERO,
         }

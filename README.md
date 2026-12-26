@@ -149,21 +149,24 @@ The flame button in the web game opens a store of outfits, hats and other clothe
 
 ### Kickabout
 
-Rafi, the football captain, stands by the small court on the shore road, at the east end of town. Press **F** beside them, or click them, to play five a side on the village pitch against a town team. The farm waits while you play, though its clock runs on, and leaving brings you back to the court. A match lasts three minutes. Choose Easy, Normal, Hard or Legend before kick-off, or change it from the pause card (**Esc**), which is also where you leave.
+Rafi, the football captain, stands by the small court on the shore road, at the east end of town. Press **F** beside them, or click them, to play five a side on the village pitch against a town team. The farm waits while you play, though its clock runs on, and leaving brings you back to the court. The first to three goals wins, or whoever leads after a minute and a half. After each goal comes a slow replay, which **Enter** skips. Choose Easy, Normal, Hard or Legend before kick-off, or change it from the pause card (**Esc**), which is also where you leave.
 
 | | Arrow keys | WASD |
 | --- | --- | --- |
-| Pass; without the ball, change player | **S** | **J** |
-| Hold to shoot, let go on gold; without the ball, slide tackle | **D** | **K** |
-| Lob | **A** | **L** |
+| Pass; without the ball, hold to press | **S** | **J** |
+| Through ball; without the ball, slide tackle | **W** | **U** |
+| Hold to shoot, let go on gold; without the ball, poke it away | **D** | **K** |
+| Lob; without the ball, change player | **A** | **L** |
 | Spin past somebody | **F** | **I** |
 | Knuckleball: tap while holding shoot | **F** | **I** |
 | Volley or header: hold shoot under a lob | **D** | **K** |
 | Bicycle kick: the same, and tap | **F** | **I** |
+| Dash | **Space** | **Space** |
+| Taunt; after a goal, another celebration | **T** | **T** |
 
-Up and down move the star while aiming, and **Shift** sprints. Run over what lies on the pitch: a burning next shot, quicker boots, frost for the other side, or a giant keeper. The town team can take them too. Add `?play=football` to the game's web address to go straight there without the farm.
+Up and down move the star while aiming. The clock waits at kick-off until you move. A dash can barge the ball off somebody. A taunt held to its end with a rival close by earns quick boots, but lose the ball during it and you are sent flying. Run over what lies on the pitch: a burning next shot, quicker boots, frost for the other side, or a giant keeper. The town team can take them too. Add `?play=football` to the game's web address to go straight there without the farm.
 
-The court is `src/football/court.rs`, and `src/aside.rs` hides the farm meanwhile. The rules are in `src/football/play.rs`, apart from all drawing, with the AI and its levels in `play/mind.rs` and the power-ups in `play/power.rs`. The moves, except the farm's own idle and walk, are posed in `scripts/football.py`; rebuild them and the kit with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py -- --football`.
+The court is `src/football/court.rs`, and `src/aside.rs` hides the farm meanwhile. The rules are in `src/football/play.rs`, apart from all drawing, with the AI and its levels in `play/mind.rs` the power-ups in `play/power.rs`, and the dash, taunts and celebrations in `play/show.rs`. `replay.rs` keeps the last few seconds and shows the goal again. The moves, except the farm's own idle and walk, are posed in `scripts/football.py`; rebuild them and the kit with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py -- --football`.
 
 ### Developer mode
 

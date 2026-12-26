@@ -16,6 +16,7 @@ The game counts on these moments (see squad.rs):
     dive_*     full stretch at 0.42 s, on the ground at 0.62 s, up again at 1.17 s
     run, walk, fly   one stride each, the right foot reaching for the ball as they begin
     shuffle    the feet open and close once
+    knees to pound   played over and over for as long as it lasts, ending as they begin
 """
 from math import acos, cos, degrees, pi, radians, sin
 
@@ -703,6 +704,193 @@ def cheering():
     return [(0.0, up(-0.5, -0.6)), (0.2, up(1.0, 1.0, 3)), (0.4, up(-0.5, -0.6)), (0.6, up(1.0, 1.0, -3)), (0.8, up(-0.5, -0.6))]
 
 
+# --- showing off ------------------------------------------------------------------------------
+
+def both(name, x, y, z=None):
+    """The same for the left and the right."""
+    if z is None:
+        return {"left_" + name: x, "right_" + name: y}
+    return {"left_" + name: (x, y, z), "right_" + name: (-x, y, z)}
+
+
+def hands(x, y, z, where="chest"):
+    return {"left_hand": (where, (x, y, z)), "right_hand": (where, (-x, y, z))}
+
+
+def feet(x, y, z, where="world"):
+    return {"left_foot": (where, (x, y, z)), "right_foot": (where, (-x, y, z))}
+
+
+def kneeling(**more):
+    """Down on both knees, the feet behind."""
+    return plain(**{**dict(hips=(0, 0.02, -0.46), **feet(0.17, 0.42, 0.12), **both("toes", (84, 0, 0), (84, 0, 0)), **both("knee", 0.25, -1, -0.5)), **more})
+
+
+def knee_slide():
+    """Leaning back with the arms thrown wide, roaring at the sky."""
+    def roar(up):
+        return kneeling(turn=(-14 - 4 * up, 0, 0), back=(-20 - 6 * up, 0, 0), head=(-34 - 8 * up, 0, 0), **hands(0.60, -0.04, 1.34 + 0.14 * up),
+                        **both("elbow", 0.4, 0.5, -0.8), **both("palm", -0.2, -1, 0.3), **both("curl", 70, 70))
+    return [(0.0, roar(0)), (0.35, roar(1)), (0.7, roar(0))]
+
+
+def robot():
+    """One arm up and one down, both square at the elbow, stopping dead between moves."""
+    def strike(yaw, up, dip):
+        arm = lambda sign, raised: ("chest", (sign * 0.44, -0.10, 1.66 if raised else 1.12))
+        return plain(hips=(0.03 * dip, 0, -0.05 - 0.05 * abs(dip)), turn=(0, 0, yaw * 0.4), back=(0, 0, yaw * 0.6), head=(0, 0, -yaw * 0.8),
+                     **feet(0.17, 0.05, 0.145), left_hand=arm(1, up), right_hand=arm(-1, not up), left_elbow=(1, 0.1, -1.2 if up else 1.2), right_elbow=(-1, 0.1, 1.2 if up else -1.2),
+                     left_palm=(-1, 0, 0), right_palm=(1, 0, 0), **both("curl", 2, 2))
+    poses = [strike(-26, True, 1), strike(26, False, -1), strike(0, True, 0), strike(26, True, -1)]
+    keys = []
+    for n, pose in enumerate(poses):
+        keys += [(n * 0.4, pose), (n * 0.4 + 0.28, pose)]
+    return keys + [(1.6, poses[0])]
+
+
+def chicken():
+    """Fists in the armpits, wings going, pecking."""
+    def flap(up, peck, lean):
+        return plain(hips=(0.05 * lean, 0.06, -0.20 + 0.03 * up), turn=(18, 0, 0), back=(12 + 10 * peck, 0, 10 * lean), head=(-4 + 22 * peck, 0, 8 * lean),
+                     left_foot=("world", (0.18, 0.02, 0.145 + 0.10 * max(lean, 0))), right_foot=("world", (-0.18, 0.02, 0.145 + 0.10 * max(-lean, 0))),
+                     **both("toes", (0, 0, 24), (0, 0, -24)), **both("knee", 0.6, -1, 0), **hands(0.27, -0.13, 1.30),
+                     **both("elbow", 1, 0.25, -0.9 + 1.7 * up), **both("palm", -0.6, 0.8, 0), **both("curl", 60, 60))
+    return [(0.0, flap(0, 0, 1)), (0.15, flap(1, 1, 0.4)), (0.3, flap(0, 0, -1)), (0.45, flap(1, 1, -0.4)), (0.6, flap(0, 0, 1))]
+
+
+def rowing():
+    """Sat down in a boat that is not there."""
+    def pull(share):
+        return plain(hips=(0, 0.10, -0.82), turn=(14 - 40 * share, 0, 0), back=(30 - 40 * share, 0, 0), head=(6 - 10 * share, 0, 0),
+                     **feet(0.13, -0.66 - 0.02 * share, 0.12), **both("toes", (-62, 0, 8), (-62, 0, -8)), **both("knee", 0.2, -0.3, 1),
+                     **hands(0.12, -0.66 + 0.62 * share, 0.56 + 0.12 * share, "world"), **both("elbow", 0.8, 0.8, -0.2 + 0.4 * share),
+                     **both("palm", 0, -0.2, -1), **both("curl", 78, 78))
+    return [(0.0, pull(0)), (0.35, pull(1)), (0.55, pull(0.9)), (1.0, pull(0))]
+
+
+def flipping():
+    """A backflip on the spot, and the arms up for it. It ends where it began, a whole turn on."""
+    def tucked(pitch, high, tuck, arms):
+        return plain(hips=(0, 0.04, high), turn=(pitch, 0, 0), back=(18 * tuck, 0, 0), head=(pitch + 10 * tuck, 0, 0),
+                     **feet(0.13, 0.05 - 0.30 * tuck, 0.145 + 0.44 * tuck, "hips"), **both("toes", (pitch + 20, 0, 0), (pitch + 20, 0, 0)),
+                     left_knee=tuple(turned(pitch) @ Vector((0.2, -1, 0.4))), right_knee=tuple(turned(pitch) @ Vector((-0.2, -1, 0.4))),
+                     **hands(0.30 + 0.06 * arms, -0.30 + 0.24 * arms, 1.05 + 0.75 * arms), **both("elbow", 0.8, 0.6, -0.3), **both("curl", 40, 40))
+    low = dict(**feet(0.16, 0.04, 0.145))
+
+    def grounded(pitch, sink, lean, hand):
+        return plain(hips=(0, 0.02, -sink), turn=(pitch + lean, 0, 0), back=(lean, 0, 0), head=(pitch - 6, 0, 0), **low,
+                     **both("toes", (pitch, 0, 0), (pitch, 0, 0)), **hand)
+    ready = hands(0.34, 0.24, 1.00)
+    proud = dict(**hands(0.46, -0.04, 1.80), **both("elbow", 1, 0.3, -0.3), **both("curl", 6, 6))
+    return [(0.00, grounded(0, 0.05, 2, proud)), (0.18, grounded(0, 0.30, 18, ready)), (0.32, tucked(-24, 0.22, 0.1, 1.0)), (0.44, tucked(-115, 0.62, 0.9, 0.2)),
+            (0.56, tucked(-225, 0.66, 1.0, 0.0)), (0.68, tucked(-318, 0.34, 0.4, 0.2)), (0.80, grounded(-360, 0.30, 16, ready)),
+            (1.00, grounded(-360, 0.05, 2, proud)), (1.40, grounded(-360, 0.05, 2, proud))]
+
+
+def cradling():
+    """Rocking a baby from side to side."""
+    def rock(side):
+        return plain(hips=(0.05 * side, 0, -0.05 - 0.02 * abs(side)), turn=(0, 5 * side, 0), back=(2, 9 * side, 8 * side), head=(20, 8 * side, 14 * side),
+                     **feet(0.17, 0.04, 0.145), left_hand=("chest", (-0.13, -0.29, 1.18 + 0.03 * side)), right_hand=("chest", (0.13, -0.34, 1.12 + 0.03 * side)),
+                     **both("elbow", 1, 0.1, -0.7), left_palm=(0, 0.2, 1), right_palm=(0, 0.2, 1), **both("curl", 14, 14))
+    return [(0.0, rock(-1)), (0.6, rock(1)), (1.2, rock(-1))]
+
+
+def flossing():
+    """Straight arms swung past the hips, which go the other way."""
+    def swing(side, behind):
+        y = 0.20 if behind else -0.26
+        return plain(hips=(-0.10 * side, 0, -0.07), turn=(0, -7 * side, 0), back=(4, 7 * side, 0), head=(0, 0, 0), **feet(0.18, 0.04, 0.145),
+                     left_hand=("chest", (0.10 + 0.42 * side, y, 0.92)), right_hand=("chest", (-0.10 + 0.42 * side, -y * 0.9, 0.92)),
+                     **both("elbow", 0.6, 0.6, 0.2), **both("curl", 76, 76))
+    return [(0.0, swing(1, False)), (0.2, swing(-1, False)), (0.4, swing(1, True)), (0.6, swing(-1, True)), (0.8, swing(1, False))]
+
+
+def napping():
+    """On their side with their hands for a pillow, breathing."""
+    def breath(share):
+        return plain(hips=(0, -0.02, -0.805 + 0.012 * share), turn=(0, 88, 0), back=(10 + 4 * share, -2, 0), head=(6, 76, 0),
+                     left_foot=("hips", (0.13, 0.12, 0.38)), right_foot=("hips", (-0.06, 0.06, 0.32)), **both("toes", (20, 88, 0), (20, 88, 0)),
+                     left_knee=(0, -1, 0.1), right_knee=(0, -1, 0.3), left_hand=("chest", (0.24, -0.10, 1.50)), right_hand=("chest", (0.20, -0.14, 1.45)),
+                     left_elbow=(0, -1, -0.4), right_elbow=(0, -1, 0.3), left_palm=(0, 0, 1), right_palm=(0, 0, -1), **both("curl", 6, 6))
+    return [(0.0, breath(0)), (0.9, breath(1)), (1.8, breath(0))]
+
+
+def bowing():
+    """Deep, one arm across and the other out behind."""
+    def bow(down):
+        return plain(hips=(0, 0.16 * down, -0.04 - 0.05 * down), turn=(34 * down, 0, 0), back=(38 * down - 4 * (1 - down), 0, 0), head=(50 * down - 6 * (1 - down), 0, 0),
+                     left_foot=("world", (0.12, 0.02 + 0.16 * down, 0.145)), right_foot=("world", (-0.12, 0.04 - 0.14 * down, 0.145)),
+                     right_hand=("chest", (-0.40 + 0.46 * down, -0.10 - 0.18 * down, 1.62 - 0.46 * down)), right_elbow=(-1, 0.1, -0.4), right_palm=(0.2, 1, 0),
+                     left_hand=("chest", (0.52, -0.02 + 0.26 * down, 1.50 - 0.10 * down)), left_elbow=(0.6, 0.6, -0.6), left_palm=(0, -0.6, 1), **both("curl", 8, 8))
+    return [(0.0, bow(0)), (0.5, bow(1)), (0.85, bow(1)), (1.3, bow(0)), (1.6, bow(0))]
+
+
+def laughing():
+    """Pointing, and holding their belly."""
+    def ha(up):
+        return plain(hips=(0, 0.03, -0.09 + 0.05 * up), turn=(-4 + 4 * up, 0, 0), back=(-12 + 16 * (1 - up), 0, 6), head=(-20 + 22 * (1 - up), 0, 0), **feet(0.18, 0.04, 0.145),
+                     right_hand=("chest", (-0.22, -0.56, 1.36 + 0.04 * up)), right_elbow=(-0.7, 0.3, -0.8), right_palm=(0.6, 0, -0.8), right_curl=30,
+                     left_hand=("chest", (0.06, -0.24, 1.04)), left_elbow=(1, 0.2, -0.3), left_palm=(0, 1, 0), left_curl=14)
+    return [(0.0, ha(0)), (0.12, ha(1)), (0.24, ha(0)), (0.36, ha(1)), (0.48, ha(0))]
+
+
+def beckoning():
+    """Come and get it."""
+    def come(near):
+        return plain(hips=(0, 0.04, -0.12), turn=(-6, 0, 0), back=(-6 + 8 * near, 0, 0), head=(-10 + 8 * near, 0, 0), **feet(0.22, 0.03, 0.145), **both("toes", (0, 0, 14), (0, 0, -14)),
+                     **hands(0.36 - 0.10 * near, -0.44 + 0.20 * near, 1.22 + 0.20 * near), **both("elbow", 0.8, 0.5, -0.8), **both("palm", -0.1, 0.5, 1), **both("curl", 6 + 60 * near, 6 + 60 * near))
+    return [(0.0, come(0)), (0.2, come(1)), (0.42, come(0)), (0.62, come(1)), (0.84, come(0))]
+
+
+def blowing_kiss():
+    """From both hands, with everything behind it."""
+    kiss = dict(**hands(0.05, -0.24, 1.60), **both("elbow", 1, 0, -0.6), left_palm=(-0.2, 1, 0), right_palm=(0.2, 1, 0), **both("curl", 14, 14))
+    thrown = dict(**hands(0.44, -0.44, 1.46), **both("elbow", 0.7, 0.4, -0.8), **both("palm", 0, -0.3, 1), **both("curl", 4, 4))
+    stood = dict(left_foot=("world", (0.13, 0.04, 0.145)), right_foot=("world", (-0.13, 0.04, 0.145)))
+    return [(0.00, plain(hips=(0, 0, -0.05), **stood)),
+            (0.25, plain(hips=(0, 0.05, -0.07), back=(-4, 0, 0), head=(8, 8, 0), **stood, **kiss)),
+            (0.48, plain(hips=(0, 0.05, -0.07), back=(-8, 0, 0), head=(-6, 8, 0), **stood, **kiss)),
+            (0.66, plain(hips=(0, -0.06, -0.05), turn=(8, 0, 0), back=(12, 0, 0), head=(-8, -6, 0), left_foot=("world", (0.13, -0.10, 0.145)), right_foot=("world", (-0.13, 0.24, 0.20)), right_toes=(40, 0, 0), **thrown)),
+            (0.95, plain(hips=(0, -0.05, -0.05), turn=(6, 0, 0), back=(8, 0, 0), head=(-8, -8, 0), left_foot=("world", (0.13, -0.10, 0.145)), right_foot=("world", (-0.13, 0.24, 0.20)), right_toes=(40, 0, 0), **thrown)),
+            (1.15, plain(hips=(0, 0, -0.05), **stood))]
+
+
+def wiggling():
+    """Bent forward, hands on the knees, the behind going from side to side."""
+    def shake(side):
+        return plain(hips=(0.13 * side, 0.20, -0.22), turn=(44, -12 * side, 14 * side), back=(6, 8 * side, -10 * side), head=(-6, 0, 34), **feet(0.21, 0.0, 0.145),
+                     **both("toes", (0, 0, 12), (0, 0, -12)), **both("knee", 0.4, -1, 0), **hands(0.23, -0.24, 0.60, "world"), **both("elbow", 1, 0.3, 0),
+                     **both("palm", -0.3, 0.6, -1), **both("curl", 20, 20))
+    return [(0.0, shake(1)), (0.16, shake(-1)), (0.32, shake(1))]
+
+
+def despairing():
+    """Hands on their head."""
+    def rock(side):
+        return plain(hips=(0.03 * side, 0.02, -0.08), turn=(2, 2 * side, 0), back=(14, 5 * side, 4 * side), head=(20, 6 * side, 10 * side), **feet(0.15, 0.04, 0.145),
+                     **hands(0.17, -0.10, 1.90), **both("elbow", 1, -0.1, 0.3), **both("palm", -0.8, 0.4, -0.6), **both("curl", 24, 24))
+    return [(0.0, rock(-1)), (0.7, rock(1)), (1.4, rock(-1))]
+
+
+def stomping():
+    """A tantrum: one foot after the other, both fists down."""
+    def stamp(side, up):
+        left, right = max(side, 0) * up, max(-side, 0) * up
+        return plain(hips=(-0.03 * side, 0, -0.08 + 0.02 * up), turn=(10, -3 * side, 6 * side), back=(14 - 10 * up, 0, 6 * side), head=(10 - 16 * up, 0, 0),
+                     left_foot=("world", (0.16, 0.04 - 0.14 * left, 0.145 + 0.32 * left)), right_foot=("world", (-0.16, 0.04 - 0.14 * right, 0.145 + 0.32 * right)),
+                     **hands(0.36, -0.12 - 0.12 * up, 0.96 + 0.34 * up), **both("elbow", 1, 0.5, 0), **both("curl", 80, 80))
+    return [(0.0, stamp(1, 0)), (0.14, stamp(1, 1)), (0.3, stamp(-1, 0)), (0.44, stamp(-1, 1)), (0.6, stamp(1, 0))]
+
+
+def pounding():
+    """On their knees, beating the ground."""
+    def beat(up):
+        return kneeling(hips=(0, 0.20, -0.52), turn=(48 - 8 * up, 0, 0), back=(26 - 12 * up, 0, 0), head=(56 - 26 * up, 0, 0),
+                        **hands(0.22, -0.52 + 0.04 * up, 0.13 + 0.42 * up, "world"), **both("elbow", 1, 0.4, 0.4), **both("palm", -1, 0, 0), **both("curl", 82, 82))
+    return [(0.0, beat(0)), (0.22, beat(1)), (0.36, beat(0)), (0.58, beat(1)), (0.72, beat(0)), (1.1, beat(0))]
+
+
 # --- the lot ----------------------------------------------------------------------------------
 
 def sampled(rig, clip):
@@ -769,5 +957,9 @@ def moves(rig):
             ("volley", volleying(), False), ("header", heading(), False), ("bicycle", overhead(), False), ("slide", sliding(), False), ("tumble", tumbling(), False), ("ready", ready(), True), ("shuffle", shuffling(), True),
             ("dive_left", dive, False), ("dive_right", [(t, mirrored(pose)) for t, pose in dive], False),
             ("catch", catching(), False), ("scoop", scooping(), False), ("hold", holding(), True), ("throw", throwing(), False),
-            ("cheer", cheering(), True)):
+            ("cheer", cheering(), True),
+            ("knees", knee_slide(), True), ("robot", robot(), True), ("chicken", chicken(), True), ("row", rowing(), True), ("flip", flipping(), False),
+            ("baby", cradling(), True), ("floss", flossing(), True), ("nap", napping(), True), ("bow", bowing(), True), ("laugh", laughing(), True),
+            ("beckon", beckoning(), True), ("kiss", blowing_kiss(), False), ("wiggle", wiggling(), True),
+            ("despair", despairing(), True), ("stomp", stomping(), True), ("pound", pounding(), True)):
         bake(figure, name, keys[-1][0], posed(figure, keys, loop), loop)

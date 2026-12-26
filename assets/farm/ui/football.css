@@ -1,68 +1,134 @@
-/* Football. The score sits in one corner, the keys along the foot, and whatever is called out across
-   the middle. src/football/hud.rs fills it in. */
+/* Football. Torn paper, a flip calendar for the score and comic lettering for whatever is called
+   out. After a goal the pitch is seen on the screen of a camcorder. src/football/hud.rs fills it. */
 #football-ui {
-  --ink: #2c2a24;
-  --paper: #fbf3df;
-  --wood: #2f2019e0;
-  --edge: #c99a52;
-  --gold: #f3b93f;
+  --ink: #26241f;
+  --paper: #f6efdd;
+  --rule: #d8cdb2;
+  --ours: #e2622b;
+  --ours-deep: #9c3511;
+  --theirs: #2f74b5;
+  --theirs-deep: #173f6b;
+  --gold: #ffd23f;
+  --red: #c8372d;
   --gap: clamp(10px, 1.6vw, 24px);
+  --hand: "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", cursive;
+  --shout: Impact, "Haettenschweiler", "Arial Narrow Bold", "Arial Black", sans-serif;
+  /* The edges of torn paper, long sides ragged. */
+  --torn: polygon(0 9%, 4% 3%, 11% 7%, 19% 1%, 28% 6%, 37% 2%, 46% 7%, 55% 1%, 64% 5%, 73% 0, 82% 6%, 91% 2%, 100% 7%, 99.4% 38%, 100% 66%, 99% 94%, 90% 98%, 81% 93%, 71% 100%, 61% 95%, 52% 99%, 42% 94%, 33% 100%, 23% 95%, 14% 99%, 6% 94%, 1% 98%, .5% 64%, 1% 35%);
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
   user-select: none;
-  color: var(--paper);
-  font: 600 15px/1.3 "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  color: var(--ink);
+  font: 700 15px/1.3 var(--hand);
   font-variant-numeric: tabular-nums;
 }
-#football-ui[hidden], #football-ui [hidden] { display: none; }
+#football-ui[hidden], #football-ui [hidden] { display: none !important; }
 #football-ui :is(p, ul) { margin: 0; }
-.fb-keys { padding: 0; list-style: none; }
+#football-ui :is(.fb-keys, .fb-powers) { padding: 0; list-style: none; }
 
-.fb-board, .fb-powers li, .fb-keys li, #fb-tip, #fb-card, #football-ui button {
-  box-sizing: border-box;
-  border: 1px solid var(--edge);
-  border-radius: 12px;
-  background: var(--wood);
-  box-shadow: 0 3px 12px #0004;
+#football-ui button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
 }
+#football-ui button:active { translate: 0 1px; }
+#football-ui button:focus-visible { outline: 3px solid var(--theirs); outline-offset: -5px; }
+#football-ui kbd {
+  --chip: #6b6455;
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 25px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: var(--chip);
+  color: #fff;
+  font: 700 13px/1.15 system-ui, sans-serif;
+  text-align: center;
+}
+#football-ui .fb-paper { background: var(--paper); clip-path: var(--torn); }
+#football-ui button.fb-paper:hover { background: #fffaf0; }
 
+/* The score, two leaves of a flip calendar, and a stopwatch. */
 .fb-score {
   position: absolute;
   top: var(--gap);
-  left: 50%;
+  left: var(--gap);
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  translate: -50% 0;
-}
-.fb-board {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: 1fr auto auto auto 1fr;
+  grid-template-columns: auto auto 1fr;
   align-items: center;
-  gap: 12px;
-  padding: 6px 16px;
+  gap: 8px;
 }
-.fb-board b { min-width: 1ch; font-size: clamp(28px, 2.6vw, 40px); line-height: 1; color: var(--gold); }
-.fb-board time { min-width: 4ch; font-size: 17px; text-align: center; }
-/* Each side goes by the colour of its shirts. */
-.fb-side { padding: 2px 10px; border-radius: 6px; text-align: center; }
-.fb-side.fb-ours { background: #b4501c; }
-.fb-side.fb-theirs { background: #35629c; }
-.fb-powers { display: flex; flex-direction: column; gap: 6px; padding: 0; list-style: none; }
-.fb-powers.fb-ours { align-items: flex-start; }
-.fb-powers.fb-theirs { align-items: flex-end; }
+.fb-flip {
+  position: relative;
+  width: clamp(62px, 5.6vw, 84px);
+  border-radius: 7px;
+  background: linear-gradient(#0000 calc(50% - 1px), #0003 0 calc(50% + 1px), #0000 0) 0 1.4em / 100% calc(100% - 1.4em) no-repeat, var(--paper);
+  box-shadow: 0 4px 0 #cfc3a6, 0 7px 14px #0005;
+  text-align: center;
+}
+.fb-flip::before {
+  content: "";
+  position: absolute;
+  inset: -6px 18% auto;
+  height: 11px;
+  background: radial-gradient(circle at 50% 50%, #0000 2px, #555 2.5px 4.5px, #0000 5px) 0 0 / 50% 100%;
+}
+.fb-flip span {
+  display: block;
+  padding: 5px 0 2px;
+  border-radius: 7px 7px 0 0;
+  background: var(--ours);
+  color: #fff;
+  font: 700 13px/1.2 var(--shout);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.fb-flip.fb-ours span { background: #b8461a; }
+.fb-flip.fb-theirs span { background: var(--theirs); }
+.fb-flip b { display: block; font: 400 clamp(38px, 3.6vw, 54px)/1.16 var(--shout); }
+#fb-clock {
+  position: relative;
+  justify-self: start;
+  margin-left: 6px;
+  padding: 6px 14px;
+  border: 3px solid var(--ink);
+  border-radius: 99px;
+  background: var(--paper);
+  font: 700 19px/1.1 system-ui, sans-serif;
+}
+#fb-clock::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  width: 13px;
+  height: 7px;
+  translate: -50% 0;
+  border-radius: 3px 3px 0 0;
+  background: var(--ink);
+}
+.fb-powers { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 /* What is left of it runs out along the foot. */
 .fb-powers li {
   position: relative;
-  padding: 4px 12px 7px;
+  padding: 3px 10px 7px;
   overflow: hidden;
-  border-color: var(--power);
+  border-left: 6px solid var(--team);
+  border-radius: 3px;
+  background: var(--paper);
   font-size: 13px;
   white-space: nowrap;
 }
+.fb-powers.fb-ours { --team: var(--ours); }
+.fb-powers.fb-theirs { --team: var(--theirs); }
 .fb-powers li::after {
   content: "";
   position: absolute;
@@ -73,154 +139,335 @@
   transform-origin: left;
 }
 [data-power="fire"] { --power: #f26b21; }
-[data-power="boots"] { --power: #f5bd2e; }
-[data-power="frost"] { --power: #7cc4ee; }
-[data-power="wall"] { --power: #92b765; }
+[data-power="boots"] { --power: #e0a400; }
+[data-power="frost"] { --power: #4fa9dd; }
+[data-power="wall"] { --power: #6d9a3f; }
 
-#football-ui button {
-  min-height: 44px;
-  padding: 0 16px;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  pointer-events: auto;
-  touch-action: manipulation;
-}
-#football-ui .fb-corner { position: absolute; top: var(--gap); right: var(--gap); padding-right: 12px; }
+#football-ui .fb-corner { position: absolute; top: var(--gap); right: var(--gap); padding: 4px 18px 4px 22px; }
+#football-ui #fb-skip { position: absolute; right: var(--gap); bottom: var(--gap); z-index: 3; min-height: 54px; padding: 4px 24px; font-size: 19px; }
 
-#fb-card {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  display: grid;
-  gap: 14px;
-  width: min(440px, 100% - 2 * var(--gap));
-  padding: 24px;
-  translate: -50% -50%;
-  background: #2f2019f2;
-  text-align: center;
-}
-#fb-card h2 { margin: 0; font-size: 32px; line-height: 1.1; }
-#fb-card-score { color: var(--gold); font-size: 46px; font-weight: 700; line-height: 1; }
-.fb-levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-#football-ui .fb-levels button { padding: 0 4px; border-color: #7a5b38; }
-#football-ui .fb-levels [aria-checked="true"] { border-color: var(--gold); background: var(--gold); color: var(--ink); }
-#football-ui #fb-go { min-height: 54px; border-color: #e2793f; background: #b4501c; font-size: 20px; }
-#football-ui #fb-go:hover { background: #c65b24; }
-#football-ui #fb-leave { border-color: transparent; background: none; box-shadow: none; }
-#football-ui #fb-leave:hover { background: #4a3327; }
-#football-ui button:hover { background: #4a3327; }
-#football-ui button:active { translate: 0 1px; }
-#football-ui button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-
-#football-ui kbd {
-  display: inline-block;
-  box-sizing: border-box;
-  min-width: 24px;
-  padding: 5px 7px;
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 2px 0 #b9a47c;
-  color: var(--ink);
-  font: 700 12px/1.1 system-ui, sans-serif;
-  text-align: center;
-}
-
-/* The keys there is a use for now, in the hand that plays. */
+/* The keys there is a use for now, in the hand that plays, on one strip. */
 .fb-keys {
   position: absolute;
-  right: var(--gap);
   bottom: var(--gap);
-  left: var(--gap);
+  left: 50%;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: 4px 18px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--gap));
+  translate: -50% 0;
 }
-.fb-keys li { display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 10px; }
+#football-ui .fb-keys { padding: 11px 28px; }
+.fb-keys li { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.fb-keys span { display: flex; gap: 2px; }
+#football-ui [data-key="pass"] kbd { --chip: #2f7d43; }
+#football-ui [data-key="through"] kbd { --chip: #2768a6; }
+#football-ui [data-key="shoot"] kbd { --chip: var(--red); }
+#football-ui [data-key="lob"] kbd { --chip: #74489b; }
+#football-ui [data-key="trick"] kbd { --chip: #a3551a; }
+#football-ui [data-key="dash"] kbd { --chip: #8a6a00; }
+#football-ui:not([data-dash="ready"]) .fb-dash { opacity: .5; }
 #football-ui[data-hands="arrows"] .fb-letters, #football-ui[data-hands="letters"] .fb-arrows { display: none; }
 #football-ui:not([data-doing="ball"]) .fb-with-ball,
 #football-ui:not([data-doing="chase"]) .fb-without,
 #football-ui:not([data-doing="aim"]) .fb-aiming,
 #football-ui:not([data-doing="cross"]) .fb-crossing,
-#football-ui:not([data-doing="goal"]) .fb-after,
-#football-ui:has(#fb-card:not([hidden])) :is(.fb-keys, .fb-corner, #fb-meter, #fb-tip, #fb-call),
-#football-ui[data-doing="cross"] .fb-running, #football-ui[data-doing="goal"] .fb-running, #football-ui[data-doing="aim"] .fb-running { display: none; }
+#football-ui:not([data-doing="scored"]) .fb-scored,
+#football-ui:is([data-doing="goal"], [data-doing="replay"]) .fb-keys,
+#football-ui[data-doing="replay"] :is(.fb-score, .fb-corner),
+#football-ui:has(#fb-banner:not([hidden])) :is(.fb-score, .fb-corner),
+#football-ui:has(#fb-card:not([hidden])) :is(.fb-keys, .fb-corner, .fb-note, .fb-score, #fb-meter, #fb-call, #fb-pass, #fb-skip, #fb-banner),
+#football-ui:is([data-doing="cross"], [data-doing="goal"], [data-doing="scored"], [data-doing="aim"]) .fb-running { display: none; }
 
-#fb-tip {
+#football-ui .fb-note {
   position: absolute;
-  bottom: calc(var(--gap) + 66px);
+  top: var(--gap);
   left: 50%;
+  padding: 13px 28px;
   translate: -50% 0;
-  padding: 8px 18px;
-  border-color: var(--gold);
-  font-size: 18px;
+  font-size: 19px;
   white-space: nowrap;
+}
+#football-ui mark { padding: 0 4px; background: linear-gradient(#0000 45%, var(--gold) 0); color: inherit; }
+
+/* A speech bubble over whoever a pass would reach. */
+#fb-pass {
+  position: absolute;
+  padding: 3px 11px 4px;
+  translate: -50% calc(-100% - 9px);
+  border: 2.5px solid var(--ink);
+  border-radius: 14px;
+  background: #fff;
+  font: italic 400 17px/1.1 var(--shout);
+  letter-spacing: .03em;
+  text-transform: uppercase;
+}
+#fb-pass::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 1.5px);
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  translate: -50% -50%;
+  rotate: 45deg;
+  border: solid var(--ink);
+  border-width: 0 2.5px 2.5px 0;
+  background: #fff;
 }
 
 /* The bar over the shooter: good from the middle on, best in the gold. */
-#fb-meter {
-  position: absolute;
-  width: clamp(104px, 9vw, 150px);
-  translate: -50% -100%;
-}
+#fb-meter { position: absolute; width: clamp(104px, 9vw, 150px); translate: -50% -100%; }
 .fb-bar {
   position: relative;
   display: block;
-  height: 14px;
+  height: 15px;
   overflow: hidden;
-  border: 2px solid var(--ink);
+  border: 3px solid var(--ink);
   border-radius: 9px;
-  background: linear-gradient(90deg, #6d5b4a 44%, #8fb35a 44% 66%, var(--gold) 66% 84%, #8fb35a 84%);
-  box-shadow: 0 0 0 2px var(--paper), 0 3px 10px #0006;
+  background: linear-gradient(90deg, #b9ad95 44%, #7fae4a 44% 66%, var(--gold) 66% 84%, #7fae4a 84%);
+  transform: skewX(-12deg);
 }
 /* What is still to fill lies in the dark. */
 .fb-bar i {
   position: absolute;
   inset: 0 0 0 calc(var(--fill, 0) * (100% - 4px));
   border-left: 4px solid #fff;
-  background: #1d140ea8;
+  background: #1d140eb8;
 }
-#fb-meter[data-zone="gold"] .fb-bar { box-shadow: 0 0 0 2px var(--gold), 0 0 18px 4px #f3b93fcc; }
-#fb-word {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  translate: -50% 0;
-  font-size: clamp(18px, 1.7vw, 26px);
-  font-weight: 700;
-  white-space: nowrap;
-  -webkit-text-stroke: 5px var(--ink);
-  paint-order: stroke fill;
-}
-#fb-meter[data-zone="gold"] #fb-word { color: var(--gold); }
-#fb-meter:is([data-zone="early"], [data-zone="late"]) #fb-word { color: #f0a48c; }
+#fb-meter[data-zone="gold"] .fb-bar { box-shadow: 0 0 0 3px var(--gold); }
 
-#fb-call {
-  position: absolute;
-  top: 15%;
-  left: 50%;
-  translate: -50% 0;
-  font-size: clamp(28px, 4vw, 60px);
-  font-weight: 700;
+#fb-word, #fb-call, #fb-banner strong, #fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) h2 {
+  color: #fff;
+  font-family: var(--shout);
+  font-style: italic;
+  font-weight: 400;
   line-height: 1;
-  letter-spacing: .03em;
   white-space: nowrap;
   -webkit-text-stroke: .16em var(--ink);
   paint-order: stroke fill;
-  animation: fb-call .28s cubic-bezier(.2, 1.7, .4, 1);
 }
-#fb-call[data-call="goal"] { color: var(--gold); font-size: clamp(54px, 10vw, 150px); }
+#fb-word { position: absolute; bottom: calc(100% + 6px); left: 50%; translate: -50% 0; font-size: clamp(20px, 2vw, 30px); }
+#fb-meter[data-zone="gold"] #fb-word { color: var(--gold); }
+#fb-meter:is([data-zone="early"], [data-zone="late"]) #fb-word { color: #ffb29c; }
+#fb-call {
+  position: absolute;
+  top: 17%;
+  left: 50%;
+  rotate: -4deg;
+  translate: -50% 0;
+  font-size: clamp(30px, 4.6vw, 68px);
+  letter-spacing: .02em;
+  animation: fb-pop .24s cubic-bezier(.2, 1.6, .4, 1);
+}
 #fb-call[data-call="ours"] { color: var(--gold); }
-#fb-call[data-call="against"] { color: #a9cdf5; }
-@keyframes fb-call { from { opacity: 0; scale: .4; } }
+#fb-call[data-call="against"] { color: #a9d4ff; }
+@keyframes fb-pop { from { opacity: 0; scale: .5; } }
+
+/* A stroke of a broad brush across the picture, with the word on it and the score below. */
+#fb-banner {
+  position: absolute;
+  top: 9%;
+  left: 0;
+  right: 0;
+  display: grid;
+  justify-items: center;
+  rotate: -4deg;
+  animation: fb-sweep .26s cubic-bezier(.2, .9, .3, 1);
+}
+#fb-banner, #fb-card { --side: var(--ours); --deep: var(--ours-deep); }
+#fb-banner[data-side="theirs"], #fb-card[data-card="lost"] { --side: var(--theirs); --deep: var(--theirs-deep); }
+#fb-card[data-card="drawn"] { --side: #7a8a4b; --deep: #3d4726; }
+#fb-banner::before, #fb-card::before, #fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) h2::before {
+  --stroke: polygon(0 24%, 9% 18%, 6% 12%, 30% 9%, 62% 3%, 100% 0, 97% 11%, 100% 20%, 96% 34%, 100% 46%, 95% 60%, 99% 74%, 93% 82%, 70% 87%, 41% 92%, 12% 100%, 15% 91%, 3% 93%, 7% 78%, 1% 66%, 5% 50%, 0 40%);
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -12% -3% 14%;
+  background: linear-gradient(176deg, var(--side) 62%, var(--deep) 62.5%);
+  clip-path: var(--stroke);
+}
+#fb-banner strong { padding: 0 .3em; font-size: clamp(64px, 13vw, 200px); }
+#fb-banner[data-side="theirs"] strong { font-size: clamp(48px, 9.4vw, 150px); }
+@keyframes fb-sweep { from { opacity: 0; translate: -30% 0; } }
+.fb-strip {
+  display: flex;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  transform: skewX(-14deg);
+  background: var(--paper);
+  font: 400 clamp(20px, 2.4vw, 36px)/1.35 var(--shout);
+}
+.fb-strip > * { padding: 0 .6em; font-weight: 400; }
+.fb-strip span { color: #fff; text-transform: uppercase; }
+.fb-strip span.fb-ours { background: #b8461a; }
+.fb-strip span.fb-theirs { background: var(--theirs); }
+.fb-strip b + b { border-left: 3px solid var(--ink); }
+
+/* The camcorder: its screen is a hole the pitch shows through. */
+#fb-cam {
+  --left: 5%;
+  --right: 26%;
+  --top: 8%;
+  --foot: 11%;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  color: #fff;
+  font: 700 clamp(15px, 1.7vw, 26px)/1 ui-monospace, Consolas, "Cascadia Mono", monospace;
+  text-shadow: 0 0 6px #000a, 2px 2px 0 #0008;
+}
+#fb-cam::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #1b2416b0;
+  backdrop-filter: blur(16px);
+  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--left) var(--top), calc(100% - var(--right)) var(--top), calc(100% - var(--right)) calc(100% - var(--foot)), var(--left) calc(100% - var(--foot)), var(--left) var(--top));
+}
+.fb-screen {
+  position: absolute;
+  inset: var(--top) var(--right) var(--foot) var(--left);
+  border-radius: 10px;
+  /* The rim of the screen, then the edge of its lid. */
+  box-shadow: 0 0 0 14px #17181b, 0 0 0 30px #3a3c41, 0 0 0 33px #5d6067, 0 22px 50px 30px #0009;
+  animation: fb-rise .32s cubic-bezier(.2, .9, .3, 1);
+}
+.fb-screen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: repeating-linear-gradient(#0000 0 2px, #0000001c 2px 4px), radial-gradient(#0000 62%, #0007);
+  box-shadow: inset 0 0 0 2px #000;
+}
+.fb-screen > :is(b, span) { position: absolute; }
+.fb-screen > b { top: 5%; left: 4%; }
+#fb-cam-pace { top: 5%; right: 4%; }
+#fb-cam-time { bottom: 6%; left: 4%; }
+#fb-cam-bar { right: 4%; bottom: 7%; width: 48%; height: 6px; background: #fff5; }
+#fb-cam-bar::after { content: ""; position: absolute; inset: 0; background: #fff; scale: var(--shown, 0) 1; transform-origin: left; }
+#fb-cam[data-tape="rewind"] :is(.fb-tape-play, #fb-cam-pace), #fb-cam[data-tape="play"] .fb-tape-rewind { display: none; }
+/* The tape tears while it runs back. */
+#fb-cam[data-tape="rewind"] .fb-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#0000 10%, #fff9 10.6%, #fff2 13%, #0000 13.4% 52%, #fffa 52.4%, #fff3 57%, #0000 57.4%) 0 0 / 100% 60%,
+    repeating-linear-gradient(91deg, #ffffff30 0 3px, #0000 3px 11px, #0003 11px 13px, #0000 13px 29px);
+  animation: fb-tape .34s linear infinite;
+}
+@keyframes fb-tape { to { background-position: 0 -60vh, 37px 0; } }
+/* The rest of the camera, beside its screen. */
+.fb-cam-body {
+  position: absolute;
+  top: 20%;
+  right: -5%;
+  bottom: -6%;
+  width: calc(var(--right) + 1%);
+  border-radius: 26px 90px 0 18px;
+  background: linear-gradient(100deg, #24262a, #4a4d53 22%, #34363b 55%, #1d1e21);
+  box-shadow: inset 0 3px 0 #757982, 0 0 50px #000a;
+  animation: fb-rise .32s cubic-bezier(.2, .9, .3, 1);
+}
+.fb-cam-body i { position: absolute; left: 22%; width: 34%; height: 5%; border-radius: 99px; background: #17181b; box-shadow: 0 2px 0 #666a72; }
+.fb-cam-body i:nth-child(1) { top: 12%; width: 11%; height: auto; aspect-ratio: 1; background: var(--red); }
+.fb-cam-body i:nth-child(2) { top: 27%; }
+.fb-cam-body i:nth-child(3) { top: 37%; }
+@keyframes fb-rise { from { translate: 0 110%; } }
+
+/* Before kick-off and while paused: a page out of a notebook. */
+#fb-card {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  width: min(430px, 100% - 2 * var(--gap));
+  max-height: calc(100% - 2 * var(--gap));
+  padding: 34px 30px 20px 66px;
+  translate: -50% -50%;
+  overflow: auto;
+  background:
+    radial-gradient(circle, #3c4a2c 7px, #cbbf9f 7.5px 9px, #0000 9.5px) 14px 14px / 34px 44px repeat-y,
+    linear-gradient(90deg, #0000 53px, #e08a7d 53px 55px, #0000 55px),
+    repeating-linear-gradient(#0000 0 31px, var(--rule) 31px 32px),
+    var(--paper);
+  box-shadow: 0 16px 40px #0007;
+  pointer-events: auto;
+}
+#football-ui:has(#fb-card:not([hidden]))::before { content: ""; position: absolute; inset: 0; background: #1722107a; }
+#fb-card:is([data-card="start"], [data-card="paused"])::before {
+  z-index: auto;
+  inset: 0 auto auto 50%;
+  width: 116px;
+  height: 24px;
+  translate: -50% 0;
+  background: #9fd3bdd9;
+  clip-path: polygon(0 0, 100% 4%, 98% 30%, 100% 60%, 98% 100%, 1% 96%, 3% 62%, 0 35%);
+}
+#fb-card h2 { width: fit-content; margin: 0 0 12px; border-bottom: 5px solid var(--red); border-radius: 0 0 50% 8px; font: 700 34px/1.25 var(--hand); }
+.fb-sheet { display: grid; gap: 10px; }
+.fb-levels { display: grid; }
+#football-ui .fb-levels button { display: flex; align-items: center; justify-content: space-between; padding: 0 8px; font-size: 19px; }
+.fb-levels i { color: #8d8167; font: 400 19px/1 system-ui, sans-serif; letter-spacing: 1px; }
+#football-ui .fb-levels button:hover { background: #0000000f; }
+#football-ui .fb-levels [aria-checked="true"] { background: linear-gradient(177deg, #0000 16%, var(--gold) 17% 84%, #0000 85%); }
+.fb-levels [aria-checked="true"] i { color: var(--ink); }
+#football-ui #fb-go {
+  min-height: 58px;
+  background: #b8461a;
+  clip-path: var(--torn);
+  color: #fff;
+  font-size: 23px;
+}
+#football-ui #fb-go:hover { background: #9f3a13; }
+#football-ui #fb-go kbd { --chip: #fff3; }
+#football-ui #fb-leave:hover { text-decoration: underline; }
+
+/* The result: the banner again, and what to do about it on a strip of paper. */
+#fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  isolation: isolate;
+  inset: 0;
+  width: auto;
+  max-height: none;
+  padding: var(--gap);
+  translate: none;
+  overflow: hidden;
+  background: none;
+  box-shadow: none;
+}
+#fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"])::before { content: none; }
+#fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) h2::before { inset: -.42em auto -.5em 50%; width: 112vw; margin-left: -56vw; }
+#fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) h2 { position: relative; margin: 0; border: 0; rotate: -4deg; font-size: clamp(52px, 11vw, 168px); }
+#fb-card-score { rotate: -4deg; }
+#fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) .fb-sheet {
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  margin-top: clamp(28px, 7vh, 80px);
+  padding: 24px 30px 16px;
+  background: var(--paper);
+  clip-path: var(--torn);
+}
+#fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) .fb-sheet #fb-go { order: -1; }
+#fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) .fb-levels { grid-template-columns: repeat(4, 1fr); }
+#football-ui #fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) .fb-levels button { justify-content: center; padding: 0 2px; font-size: 16px; }
+#fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) .fb-levels i { display: none; }
 
 @media (max-width: 720px) {
   #football-ui { font-size: 13px; }
-  .fb-keys li { padding: 5px 9px 5px 6px; }
-  .fb-board { gap: 8px; padding: 5px 8px; }
-  .fb-side { padding: 2px 6px; }
-  .fb-score { left: var(--gap); translate: none; }
-  .fb-corner kbd { display: none; }
+  #football-ui .fb-keys { gap: 4px 10px; padding: 12px 16px; }
+  #football-ui .fb-note { top: calc(var(--gap) + 104px); font-size: 16px; }
+  .fb-corner kbd, #fb-skip kbd { display: none; }
+  #fb-cam { --right: 12%; }
 }
-@media (prefers-reduced-motion: reduce) { #fb-call { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  #football-ui *, #football-ui *::before, #football-ui *::after { animation: none !important; }
+}
