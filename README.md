@@ -149,9 +149,9 @@ The flame button in the web game opens a store of outfits, hats and other clothe
 
 ### Kickabout
 
-**Play football** on the first page opens a small village pitch for you, a teammate and a keeper. The farm is not loaded for it. Run with the arrow keys and pass with **S**. Hold **D** to shoot, move the star with up or down, and let go when the bar is gold. With WASD, pass with **J** and shoot with **K**. **Shift** sprints and **Esc** leaves. Add `?play=football` to the game's web address to go straight there.
+Rafi, the football captain, stands by the small court on the shore road, at the east end of town. Press **F** beside them, or click them, to play on the village pitch with a teammate against a keeper. The farm waits while you play, though its clock runs on, and leaving brings you back to the court. Run with the arrow keys and pass with **S**. Hold **D** to shoot, move the star with up or down, and let go when the bar is gold. With WASD, pass with **J** and shoot with **K**. **Shift** sprints and **Esc** leaves. Add `?play=football` to the game's web address to go straight there without the farm.
 
-The rules are in `src/football/play.rs`, apart from all drawing. The moves, except the farm's own idle and walk, are posed in `scripts/football.py`; rebuild them and the kit with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py -- --football`.
+The court is `src/football/court.rs`, and `src/aside.rs` hides the farm meanwhile. The rules are in `src/football/play.rs`, apart from all drawing. The moves, except the farm's own idle and walk, are posed in `scripts/football.py`; rebuild them and the kit with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py -- --football`.
 
 ### Developer mode
 

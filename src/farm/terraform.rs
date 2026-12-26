@@ -5,6 +5,7 @@ use bevy::prelude::*;
 use super::{
     Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, bed_at, coast, grid, pond, raised, relocate, shop,
 };
+use crate::football::court;
 use crate::world::{sculpt, town};
 
 /// The farthest east an island reaches, where the drawn seabed ends.
@@ -133,6 +134,7 @@ impl Farm {
         land && clear
             && middle.distance(farmer) > 1.3
             && middle.distance(relocate::START) > 1.5
+            && court::gap(middle) > 0.6
             && town::places().iter().all(|place| {
                 (middle - place.at)
                     .abs()

@@ -18,7 +18,7 @@ use bevy::{
 use super::stage::Stage;
 use crate::{
     canopy::{self, Tips},
-    character::join::Joined,
+    character::{Player, join::Joined, villagers::Villager},
 };
 
 /// How light falls on something.
@@ -123,8 +123,8 @@ impl Paint {
 
 /// Paints whatever arrives on the stage, and whoever comes on to play, before either would get
 /// the farm's paint.
-// A Bevy system spells out its query filters in its signature.
-#[allow(clippy::type_complexity)]
+// A Bevy system takes each thing it touches as an argument, and spells out its filters.
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub(crate) fn repaint(
     mut commands: Commands,
     fresh: Query<
@@ -138,6 +138,7 @@ pub(crate) fn repaint(
     >,
     parents: Query<&ChildOf>,
     stages: Query<(), With<Stage>>,
+    bystanders: Query<(), Or<(With<Player>, With<Villager>)>>,
     plain: Res<Assets<StandardMaterial>>,
     mut paints: ResMut<Assets<Paint>>,
     mut mixed: Local<HashMap<(AssetId<StandardMaterial>, bool), Handle<Paint>>>,
@@ -148,7 +149,13 @@ pub(crate) fn repaint(
                 .iter_ancestors(piece)
                 .any(|above| stages.contains(above))
         };
-        if !person && !staged() {
+        // The farm's own people wait out of sight, and keep the paint they have.
+        let waiting = || {
+            parents
+                .iter_ancestors(piece)
+                .any(|above| bystanders.contains(above))
+        };
+        if !staged() && (!person || waiting()) {
             continue;
         }
         let Some(look) = plain.get(&material.0) else {

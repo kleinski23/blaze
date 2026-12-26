@@ -1,11 +1,12 @@
 //! Football on the village green: a kickabout for two against a keeper. It has its own state,
-//! opened from the first page, and builds nothing of the farm.
+//! opened by asking at the town's court (`court.rs`), and the farm waits out of sight meanwhile.
 //!
 //! The rules (`play.rs`, `ball.rs`, `field.rs`) know nothing of Bevy and step sixty times a
 //! second. The rest only shows where they have got to.
 
 mod ball;
 mod controls;
+pub(crate) mod court;
 mod field;
 mod hud;
 mod marks;
@@ -22,6 +23,7 @@ use bevy::{
 };
 
 use crate::{
+    aside::Aside,
     character::join,
     grain,
     startup::{self, Session},
@@ -187,9 +189,18 @@ fn run(time: Res<Time>, mut controls: ResMut<Controls>, mut game: ResMut<Kickabo
     }
 }
 
-fn leave(keys: Res<ButtonInput<KeyCode>>, mut next: ResMut<NextState<Session>>) {
+fn leave(
+    keys: Res<ButtonInput<KeyCode>>,
+    farm: Option<Res<Aside>>,
+    mut next: ResMut<NextState<Session>>,
+) {
     if keys.just_pressed(KeyCode::Escape) || hud::asked_to_leave() {
-        next.set(Session::SignIn);
+        // Back to the court, unless the address led straight here.
+        next.set(if farm.is_some() {
+            Session::Yard
+        } else {
+            Session::SignIn
+        });
     }
 }
 

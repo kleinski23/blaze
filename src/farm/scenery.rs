@@ -1134,6 +1134,7 @@ fn offers(farm: &Farm, position: Vec2) -> Offers {
         forage: farm.is_diving()
             || farm.table_near(position).is_some()
             || ashore && farm.wild_near(position).is_some()
+            || farm.by_captain(position)
             // Fishing has no button: F casts.
             || ashore && (gather || tree && water_at(position, false).is_none()),
         // The stand, greenhouse and tower prompts already say where the farmer is.
@@ -1216,6 +1217,8 @@ fn update_web(
             "farm-forage",
             if farm.table_near(position).is_some() {
                 farm.table_label(position)
+            } else if farm.by_captain(position) {
+                "Play football"
             } else if farm.wild_near(position).is_some() {
                 "Harvest wild plant"
             } else if let Some(stop) = seed_stop(&farm.sites, position) {

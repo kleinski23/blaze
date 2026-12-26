@@ -29,7 +29,7 @@ const LANE: (f32, f32) = (-13.4, 1.05);
 
 /// Points, colours and faces on their way to becoming a mesh.
 #[derive(Default)]
-struct Work {
+pub(super) struct Work {
     positions: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
     colors: Vec<[f32; 4]>,
@@ -83,7 +83,7 @@ impl Work {
         }
     }
 
-    fn mesh(self) -> Mesh {
+    pub(super) fn mesh(self) -> Mesh {
         let mut mesh = Mesh::new(
             PrimitiveTopology::TriangleList,
             RenderAssetUsages::default(),
@@ -149,6 +149,12 @@ fn bare(at: Vec2) -> f32 {
 /// Mown one way the grass shines, mown the other it darkens.
 fn turf(at: Vec2) -> Vec3 {
     let strip = ((at.x + HALF.x) / SWATHE).floor() as i32;
+    let fine = mottle(at.x * 3.7 + 11.0, at.y * 3.7) - 0.5;
+    mown(strip, at).lerp(paint(0.55, 0.46, 0.29) * (1.0 + fine * 0.2), bare(at))
+}
+
+/// The green of one strip, with what drifts over it at `at`.
+pub(super) fn mown(strip: i32, at: Vec2) -> Vec3 {
     let green = if strip.rem_euclid(2) == 0 {
         paint(0.45, 0.60, 0.27)
     } else {
@@ -156,12 +162,11 @@ fn turf(at: Vec2) -> Vec3 {
     };
     let drift = mottle(at.x * 0.6 + 3.0, at.y * 0.6) - 0.5;
     let fine = mottle(at.x * 3.7 + 11.0, at.y * 3.7) - 0.5;
-    let green = green * (1.0 + drift * 0.12 + fine * 0.10);
-    green.lerp(paint(0.55, 0.46, 0.29) * (1.0 + fine * 0.2), bare(at))
+    green * (1.0 + drift * 0.12 + fine * 0.10)
 }
 
 /// Where to put the corners of a sheet: each stretch from where it starts, in steps of its own.
-fn marks(stretches: &[(f32, f32)], end: f32) -> Vec<f32> {
+pub(super) fn marks(stretches: &[(f32, f32)], end: f32) -> Vec<f32> {
     let mut marks = Vec::new();
     for (index, &(from, step)) in stretches.iter().enumerate() {
         let to = stretches.get(index + 1).map_or(end, |next| next.0);
@@ -174,7 +179,12 @@ fn marks(stretches: &[(f32, f32)], end: f32) -> Vec<f32> {
 
 /// Level ground in one sheet with its corners where `xs` and `zs` cross, coloured by where it is.
 /// Whatever lies wholly inside `hole` is left out.
-fn sheet([xs, zs]: [&[f32]; 2], y: f32, hole: Option<Rect>, color: impl Fn(Vec2) -> Vec3) -> Work {
+pub(super) fn sheet(
+    [xs, zs]: [&[f32]; 2],
+    y: f32,
+    hole: Option<Rect>,
+    color: impl Fn(Vec2) -> Vec3,
+) -> Work {
     let mut work = Work::default();
     for &z in zs {
         for &x in xs {
@@ -237,6 +247,7 @@ pub(crate) fn grass() -> Mesh {
         .collect();
     let zs = marks(&[(-HALF.y - EDGE, 0.4)], HALF.y + EDGE);
     let mut work = sheet([&xs, &zs], 0.0, None, turf);
+    let mut chalk = |path| self::chalk(&mut work, path, |at| (turf(at), bare(at)));
     let (out, side) = (HALF.x, HALF.y - INSET);
     let cut = field::CORNER;
     // Round the whole pitch, following the boards. The goal line runs under the bar.
@@ -251,42 +262,33 @@ pub(crate) fn grass() -> Mesh {
         Vec2::new(out - cut, -side),
     ];
     for index in 0..outline.len() {
-        chalk(
-            &mut work,
-            straight(outline[index], outline[(index + 1) % 8]),
-        );
+        chalk(straight(outline[index], outline[(index + 1) % 8]));
     }
-    chalk(
-        &mut work,
-        straight(Vec2::new(0.0, -side), Vec2::new(0.0, side)),
-    );
-    chalk(&mut work, arc(Vec2::ZERO, 2.3, -180.0, 180.0));
+    chalk(straight(Vec2::new(0.0, -side), Vec2::new(0.0, side)));
+    chalk(arc(Vec2::ZERO, 2.3, -180.0, 180.0));
     for reach in [BOX, Vec2::new(1.9, 3.3)] {
         let (near, far) = (Vec2::new(out, reach.y), Vec2::new(out - reach.x, reach.y));
         let flip = |at: Vec2| Vec2::new(at.x, -at.y);
-        chalk(&mut work, straight(near, far));
-        chalk(&mut work, straight(far, flip(far)));
-        chalk(&mut work, straight(flip(far), flip(near)));
+        chalk(straight(near, far));
+        chalk(straight(far, flip(far)));
+        chalk(straight(flip(far), flip(near)));
     }
     // The spot, and the arc of the D outside the box.
     let spot = field::goal() - Vec2::X * 4.0;
-    chalk(
-        &mut work,
-        straight(spot - Vec2::X * 0.06, spot + Vec2::X * 0.06),
-    );
+    chalk(straight(spot - Vec2::X * 0.06, spot + Vec2::X * 0.06));
     let open = (1.0_f32 / 2.0).acos().to_degrees();
-    chalk(&mut work, arc(spot, 2.0, 180.0 - open, 180.0 + open));
+    chalk(arc(spot, 2.0, 180.0 - open, 180.0 + open));
     work.mesh()
 }
 
-fn straight(from: Vec2, to: Vec2) -> Vec<Vec2> {
+pub(super) fn straight(from: Vec2, to: Vec2) -> Vec<Vec2> {
     let steps = (from.distance(to) / PIECE).ceil().max(1.0) as u32;
     (0..=steps)
         .map(|step| from.lerp(to, step as f32 / steps as f32))
         .collect()
 }
 
-fn arc(middle: Vec2, radius: f32, from: f32, to: f32) -> Vec<Vec2> {
+pub(super) fn arc(middle: Vec2, radius: f32, from: f32, to: f32) -> Vec<Vec2> {
     let steps = ((to - from).to_radians() * radius / 0.16).ceil() as u32;
     (0..=steps)
         .map(|step| {
@@ -296,8 +298,9 @@ fn arc(middle: Vec2, radius: f32, from: f32, to: f32) -> Vec<Vec2> {
         .collect()
 }
 
-/// Lays a line along `path`, thin in places where the grass shows through.
-fn chalk(work: &mut Work, path: Vec<Vec2>) {
+/// Lays a line along `path`, thin in places where the grass shows through. `ground` is the colour
+/// under it, and how far that is worn.
+pub(super) fn chalk(work: &mut Work, path: Vec<Vec2>, ground: impl Fn(Vec2) -> (Vec3, f32)) {
     let white = paint(0.95, 0.94, 0.86);
     let mut last: Option<[u32; 2]> = None;
     for (index, &at) in path.iter().enumerate() {
@@ -308,7 +311,8 @@ fn chalk(work: &mut Work, path: Vec<Vec2>) {
         let wide = CHALK * (0.9 + 0.3 * mottle(at.x * 7.0, at.y * 7.0));
         let side = (after - before).normalize_or(Vec2::X).perp() * wide;
         let thick = 0.62 + 0.36 * mottle(at.x * 4.1 + 2.0, at.y * 4.1);
-        let color = turf(at).lerp(white, thick * (1.0 - bare(at) * 0.6));
+        let (under, worn) = ground(at);
+        let color = under.lerp(white, thick * (1.0 - worn * 0.6));
         let pair = [at - side, at + side]
             .map(|at| work.point(Vec3::new(at.x, 0.007, at.y), Vec3::Y, color));
         if let Some([a, b]) = last {
@@ -405,7 +409,7 @@ fn boarding(work: &mut Work, from: Vec2, to: Vec2) {
 }
 
 /// Two bars between posts.
-fn rails(work: &mut Work, from: Vec2, to: Vec2) {
+pub(super) fn rails(work: &mut Work, from: Vec2, to: Vec2) {
     let (pale, wood) = (paint(0.74, 0.58, 0.40), paint(0.47, 0.33, 0.21));
     let run = to - from;
     let count = (run.length() / 2.1).round().max(1.0);
@@ -433,44 +437,53 @@ fn rails(work: &mut Work, from: Vec2, to: Vec2) {
 
 /// Flags on a line that sags from pole to pole along the far side.
 pub(crate) fn bunting() -> Mesh {
-    const POLES: i32 = 6;
-    const FLAGS: u32 = 13;
+    const POLES: usize = 6;
+    let mut work = Work::default();
+    let (gap, high, back) = (5.4, 2.75, -HALF.y - 0.75);
+    let first = -gap * (POLES - 1) as f32 / 2.0;
+    let foot = |index: usize| Vec3::new(first + gap * index as f32, 0.0, back);
+    for index in 0..POLES {
+        pole(&mut work, foot(index), high);
+        if index + 1 < POLES {
+            flags(&mut work, [foot(index), foot(index + 1)], high, 13, index);
+        }
+    }
+    work.mesh()
+}
+
+/// A pole for flags, with its foot at `foot`.
+pub(super) fn pole(work: &mut Work, foot: Vec3, high: f32) {
+    let wood = paint(0.52, 0.37, 0.24);
+    work.pole(foot, foot + Vec3::Y * high, 0.04, wood);
+}
+
+/// One line of flags between the feet of two poles. `first` is the colour it starts with.
+pub(super) fn flags(work: &mut Work, feet: [Vec3; 2], high: f32, count: usize, first: usize) {
     let colors = [
         paint(0.89, 0.47, 0.22),
         paint(0.95, 0.90, 0.76),
         paint(0.27, 0.52, 0.50),
         paint(0.92, 0.71, 0.29),
     ];
-    let (wood, cord) = (paint(0.52, 0.37, 0.24), paint(0.80, 0.74, 0.62));
-    let mut work = Work::default();
-    let (gap, high, back) = (5.4, 2.75, -HALF.y - 0.75);
-    let first = -gap * (POLES - 1) as f32 / 2.0;
-    let foot = |pole: i32| Vec3::new(first + gap * pole as f32, 0.0, back);
-    for pole in 0..POLES {
-        work.pole(foot(pole), foot(pole) + Vec3::Y * high, 0.04, wood);
-        if pole == POLES - 1 {
-            break;
-        }
-        let line = |share: f32| {
-            let sag = 0.55 * (1.0 - (share * 2.0 - 1.0).powi(2));
-            foot(pole).lerp(foot(pole + 1), share) + Vec3::Y * (high - 0.04 - sag)
-        };
-        for flag in 0..FLAGS {
-            let [a, b] = [0.06, 0.94].map(|t| line((flag as f32 + t) / FLAGS as f32));
-            let [from, to] = [0.0, 1.0].map(|t| line((flag as f32 + t) / FLAGS as f32));
-            work.pole(from, to, 0.008, cord);
-            let tip = a.midpoint(b) - Vec3::Y * 0.30 + Vec3::Z * 0.05;
-            let color = colors[(flag as usize + pole as usize) % colors.len()];
-            // Seen from both sides.
-            work.face([a, tip, b, b], color);
-            work.face([b, tip, a, a], color);
-        }
+    let cord = paint(0.80, 0.74, 0.62);
+    let line = |share: f32| {
+        let sag = 0.55 * (1.0 - (share * 2.0 - 1.0).powi(2));
+        feet[0].lerp(feet[1], share) + Vec3::Y * (high - 0.04 - sag)
+    };
+    for flag in 0..count {
+        let [a, b] = [0.06, 0.94].map(|t| line((flag as f32 + t) / count as f32));
+        let [from, to] = [0.0, 1.0].map(|t| line((flag as f32 + t) / count as f32));
+        work.pole(from, to, 0.008, cord);
+        let tip = a.midpoint(b) - Vec3::Y * 0.30 + Vec3::Z * 0.05;
+        let color = colors[(flag + first) % colors.len()];
+        // Seen from both sides.
+        work.face([a, tip, b, b], color);
+        work.face([b, tip, a, a], color);
     }
-    work.mesh()
 }
 
 /// The posts and bar, and the thin stays that hold the net up behind.
-fn frame(work: &mut Work) {
+pub(super) fn frame(work: &mut Work) {
     let white = paint(0.96, 0.95, 0.91);
     let stay = paint(0.62, 0.64, 0.64);
     let (side, top) = (MOUTH + POST, BAR + POST);
@@ -594,11 +607,24 @@ pub(crate) fn net() -> (Mesh, Vec<Vec3>) {
     (mesh, outs)
 }
 
+/// What the net is made of.
+pub(super) fn string(images: &mut Assets<Image>) -> StandardMaterial {
+    StandardMaterial {
+        base_color: Color::srgba(0.97, 0.96, 0.92, 0.85),
+        base_color_texture: Some(images.add(netting())),
+        alpha_mode: AlphaMode::Blend,
+        cull_mode: None,
+        perceptual_roughness: 0.9,
+        reflectance: 0.1,
+        ..default()
+    }
+}
+
 /// How many holes of the net its picture shows, each way.
 const HOLES: u32 = 4;
 
 /// String on clear air. Far off it fades to a haze instead of flickering.
-pub(crate) fn netting() -> Image {
+fn netting() -> Image {
     const SIZE: u32 = 128;
     const HOLE: u32 = SIZE / HOLES;
     let mut pixels = Vec::with_capacity((SIZE * SIZE * 4) as usize);

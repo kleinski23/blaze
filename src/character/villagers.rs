@@ -18,7 +18,7 @@ const WARDROBE: &str = "farm/people/villagers.glb";
 const BODY: [&str; 2] = ["body.head", "body.arms"];
 /// How near the farmer is when a villager turns to them, and when they speak.
 const NOTICE: f32 = 3.0;
-const GREET: f32 = 1.6;
+pub(crate) const GREET: f32 = 1.6;
 /// Room a villager takes up.
 pub(crate) const GIRTH: f32 = 0.28 * super::SIZE;
 
@@ -43,6 +43,9 @@ struct Look {
     face: f32,
     #[serde(default)]
     lines: Vec<String>,
+    /// Whether to ask them for a game of football.
+    #[serde(default)]
+    captain: bool,
 }
 
 impl Look {
@@ -59,6 +62,15 @@ static CAST: LazyLock<Cast> = LazyLock::new(|| {
 /// Where each villager stands, so walkers go round them.
 pub(crate) fn spots() -> impl Iterator<Item = Vec2> {
     CAST.villagers.iter().map(|look| Vec2::from(look.at))
+}
+
+/// Where the one who gets a football match going stands.
+pub(crate) fn captain() -> Vec2 {
+    CAST.villagers
+        .iter()
+        .find(|look| look.captain)
+        .map(|look| Vec2::from(look.at))
+        .expect("a captain in assets/farm/people/cast.json")
 }
 
 #[derive(Component)]

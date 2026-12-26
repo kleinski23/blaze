@@ -377,15 +377,7 @@ pub(crate) fn hang(
         .iter()
         .map(|&at| Vec3::from(at))
         .collect();
-    let string = StandardMaterial {
-        base_color: Color::srgba(0.97, 0.96, 0.92, 0.85),
-        base_color_texture: Some(images.add(pitch::netting())),
-        alpha_mode: AlphaMode::Blend,
-        cull_mode: None,
-        perceptual_roughness: 0.9,
-        reflectance: 0.1,
-        ..default()
-    };
+    let string = pitch::string(&mut images);
     commands.spawn((
         DespawnOnExit(Session::Pitch),
         Netting {

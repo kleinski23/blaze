@@ -8,7 +8,7 @@ use super::{
     farmhouse_at, grid, horizontal, house_at, lighthouse_at, marina, moored, plot_at, plot_center, plots,
     raised, shop, stand_at, tower_at, work,
 };
-use crate::{character::Player, visual::Seat, world::YardCamera};
+use crate::{character::{Player, villagers}, visual::Seat, world::YardCamera};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Place {
@@ -26,10 +26,12 @@ pub(super) enum Place {
     /// A boat in the marina, by its slip.
     Slip(usize),
     Fire,
+    /// Whoever gets a football match going.
+    Captain,
 }
 
 impl Place {
-    const ALL: [Self; 16] = [
+    const ALL: [Self; 17] = [
         Self::Tree(0),
         Self::Tree(1),
         Self::Shop,
@@ -46,6 +48,7 @@ impl Place {
         Self::Slip(1),
         Self::Slip(2),
         Self::Fire,
+        Self::Captain,
     ];
 
     /// Middle of its footprint, half its width and depth, and its height.
@@ -65,6 +68,7 @@ impl Place {
             Self::Boat => (horizontal(moored()), Vec2::new(1.25, 0.65), 0.7),
             Self::Slip(slip) => (marina::berth(slip), Vec2::new(1.6, 0.75), 0.7),
             Self::Fire => (crate::world::campfire_at(), Vec2::new(1.35, 0.68), 0.6),
+            Self::Captain => (villagers::captain(), Vec2::splat(0.4), 1.7),
         })
     }
 
@@ -89,6 +93,7 @@ impl Place {
             Self::Tower => (tower_at(), 2.0),
             Self::Terrace => (sites.at(Site::Terrace), 1.6),
             Self::Fire => (crate::world::campfire_at(), 1.9),
+            Self::Captain => (villagers::captain(), 1.0),
         };
         let toward = (from - center).normalize_or(Vec2::Y).to_angle();
         [0.0_f32, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.1]

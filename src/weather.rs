@@ -349,7 +349,10 @@ impl Plugin for Skies {
     fn build(&self, app: &mut App) {
         app.add_plugins(FullscreenMaterialPlugin::<Sky>::default())
             .add_systems(PreUpdate, season)
-            .add_systems(OnEnter(crate::startup::Session::Yard), spawn_rain)
+            .add_systems(
+                OnEnter(crate::startup::Session::Yard),
+                spawn_rain.run_if(crate::aside::first_visit),
+            )
             .add_systems(
                 Update,
                 farm::Farm::rain_water

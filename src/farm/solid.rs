@@ -193,6 +193,7 @@ fn buildings() -> Vec<Shape> {
         Shape::Round(town::fountain(), 1.25),
     ];
     walls.extend(super::lounge::TABLES.map(|(at, radius)| Shape::Round(at, radius)));
+    walls.extend(crate::football::court::slabs().map(|(at, half)| Shape::Slab(at, half)));
     walls.extend(town::blockers().map(|(at, radius)| Shape::Round(at, radius)));
     walls
 }

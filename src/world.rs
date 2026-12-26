@@ -43,6 +43,7 @@ use bevy::{
 
 use crate::{
     character::Player,
+    football::court,
     visual::{self, Piece, Shape::Bevel, Visuals},
 };
 
@@ -367,6 +368,11 @@ pub(crate) fn solids() -> Vec<(Vec2, f32)> {
 
 /// How far a spot is from the nearest worn path, for keeping decorations off them.
 pub(crate) fn path_distance(at: Vec2) -> f32 {
+    lane_distance(at).min(court::gap(at).max(0.0))
+}
+
+/// How far `at` is from the middle of the nearest path alone.
+pub(crate) fn lane_distance(at: Vec2) -> f32 {
     paths::distance(at)
 }
 

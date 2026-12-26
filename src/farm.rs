@@ -2,7 +2,8 @@ use bevy::{prelude::*, window::PrimaryWindow};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    character::Player,
+    character::{Player, villagers},
+    startup::Session,
     visual::{self, Seat},
     world::YardCamera,
 };
@@ -249,6 +250,25 @@ fn near_shed(sites: &Sites, position: Vec2) -> bool {
 
 fn near_pond(position: Vec2) -> bool {
     pond::within(position) >= -1.0
+}
+
+/// Leaves for the football pitch once a match is agreed on.
+pub(crate) fn kick_off(mut farm: ResMut<Farm>, mut next: ResMut<NextState<Session>>) {
+    // Checked first so an idle farm is not marked changed every frame.
+    if farm.kickoff {
+        farm.kickoff = false;
+        next.set(Session::Pitch);
+    }
+}
+
+impl Farm {
+    /// Whether the villager who gets a football match going is within a word's reach.
+    fn by_captain(&self, position: Vec2) -> bool {
+        !self.sailing
+            && !self.is_diving()
+            && !self.is_indoors()
+            && position.distance(villagers::captain()) < villagers::GREET
+    }
 }
 
 fn near_tower(position: Vec2) -> bool {
@@ -712,6 +732,8 @@ pub(crate) struct Farm {
     eating: Option<dining::Eating>,
     fanning: bool,
     lost: Option<Loss>,
+    /// Whether a football match was just agreed on.
+    kickoff: bool,
     seed: Crop,
     picked_crop: Crop,
     picked_plants: u8,
@@ -815,6 +837,7 @@ impl Default for Farm {
             eating: None,
             fanning: false,
             lost: None,
+            kickoff: false,
             seed: Crop::Radish,
             picked_crop: Crop::Radish,
             picked_plants: 0,
@@ -2578,6 +2601,10 @@ pub(crate) fn interact(
                 transform.rotation = Quat::IDENTITY;
             }
         }
+        Command::Forage if farm.by_captain(location) => {
+            player.stop();
+            farm.kickoff = true;
+        }
         Command::Forage if farm.table_near(location).is_some() => farm.tend_table(location),
         Command::Forage if farm.at_door(location) => {
             if farm.pass_door(&mut transform) {
@@ -2667,7 +2694,8 @@ pub(crate) fn interact(
                     | Place::Nursery
                     | Place::Terrace
                     | Place::Cape
-                    | Place::Fire => Some(Command::Forage),
+                    | Place::Fire
+                    | Place::Captain => Some(Command::Forage),
                     Place::Shop | Place::Greenhouse => Some(Command::Stand),
                     Place::Boat | Place::Slip(_) => Some(Command::Sail),
                     // Ending the day is left to its own button.
@@ -2836,6 +2864,29 @@ pub(crate) fn interact(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_match_is_agreed_on_only_beside_the_captain_and_opens_the_pitch_once() {
+        let mut farm = Farm::default();
+        let beside = villagers::captain() - Vec2::X;
+        assert!(farm.by_captain(beside));
+        assert!(!farm.by_captain(beside - Vec2::X * 2.0));
+        farm.sailing = true;
+        assert!(!farm.by_captain(beside));
+
+        let mut app = App::new();
+        app.add_plugins(bevy::state::app::StatesPlugin)
+            .init_state::<Session>()
+            .insert_resource(Farm {
+                kickoff: true,
+                ..default()
+            })
+            .add_systems(Update, kick_off);
+        app.update();
+        app.update();
+        assert_eq!(app.world().resource::<State<Session>>().get(), &Session::Pitch);
+        assert!(!app.world().resource::<Farm>().kickoff);
+    }
 
     #[test]
     fn rain_soaks_worked_beds_without_spending_can_water() {

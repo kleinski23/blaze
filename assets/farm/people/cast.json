@@ -139,11 +139,11 @@
       "lines": ["Rain's coming. Good. Everything smells better after.", "Found this one growing by the old rail line. She travels with me now."]
     },
     {
-      "id": "rafi", "name": "Rafi", "role": "Runner",
+      "id": "rafi", "name": "Rafi", "role": "Football captain", "captain": true,
       "parts": ["head.soft", "hair.tucked", "eyes.wide", "nose.pointed", "brows.bold", "mouth.grin", "hat.leafcap", "top.leaftee", "bottom.joggers", "shoes.sneakers"],
       "colors": { "skin": "#b87a50", "hair": "#33272a", "top": "#e9dfc8", "accent": "#4f8a3f", "trim": "#3f7a44", "bottom": "#45505a", "hat": "#33443c", "band": "#e9dfc8", "shoes": "#d9763c" },
-      "at": [4.4, 28.6], "face": -90,
-      "lines": ["Out to the marina and back before breakfast. Want in?", "My cousin grew the fibre for this shirt. Softest thing I own."]
+      "at": [4.4, 32.2], "face": -90,
+      "lines": ["We're a player short. Fancy a game?", "Out to the marina and back before breakfast. Keeps the legs quick.", "My cousin grew the fibre for this shirt. Softest thing I own."]
     },
     {
       "id": "luna", "name": "Luna", "role": "Stargazer",

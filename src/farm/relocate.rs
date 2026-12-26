@@ -4,6 +4,7 @@
 use bevy::prelude::*;
 
 use super::{Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, coast, grid, in_field, pond, shop};
+use crate::football::court;
 use crate::world::{CAMP_OAK, relief, town};
 
 /// Where a farmer starts after loading, which nothing may stand on.
@@ -85,6 +86,7 @@ impl Farm {
                     && !self.sites.covers_ground(point, 0.0)
                     && point.distance(farmer) > 0.6
                     && point.distance(START) > 1.0
+                    && court::gap(point) > 0.3
             })
     }
 }

@@ -555,6 +555,7 @@ pub(super) fn spawn(commands: &mut Commands, assets: &AssetServer) {
 /// Whether `at` is street, square or under a building.
 pub(crate) fn footprint(at: Vec2) -> bool {
     wear(at) > 0.0
+        || crate::football::court::gap(at) < 0.05
         || buildings().iter().any(|b| {
             let delta = (at - b.at).abs();
             delta.x < b.half_width + 0.32 && delta.y < 2.0

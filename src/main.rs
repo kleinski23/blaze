@@ -2,6 +2,7 @@ use bevy::prelude::*;
 
 use startup::{Session, YardSystems};
 
+mod aside;
 mod audio;
 mod canopy;
 mod character;
@@ -230,7 +231,9 @@ fn main() {
             farm::prepare_smoke,
             farm::build_lounge,
             farm::stock_pond,
-        ),
+            football::court::spawn,
+        )
+            .run_if(aside::first_visit),
     )
     .add_systems(
         Update,
@@ -271,7 +274,9 @@ fn main() {
     )
     .add_systems(
         Update,
-        farm::serve.after(farm::interact).in_set(YardSystems),
+        (farm::serve, farm::kick_off)
+            .after(farm::interact)
+            .in_set(YardSystems),
     )
     // Once the hand has moved, so the rod never trails it by a frame.
     .add_systems(
@@ -340,7 +345,7 @@ fn main() {
         OnEnter(Session::Yard),
         custom_world::spawn
             .after(farm::spawn)
-            .run_if(resource_exists::<custom_world::Custom>),
+            .run_if(resource_exists::<custom_world::Custom>.and_then(aside::first_visit)),
     )
     .add_systems(
         Update,
