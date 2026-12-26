@@ -12,7 +12,7 @@ use super::{
     field::HALF,
     paint::{Finish, Paint},
     pitch,
-    play::Phase,
+    play::{self, Phase},
     turf::{Blades, Turf},
 };
 use crate::{
@@ -26,11 +26,11 @@ use crate::{
 /// How wide the view opens from top to bottom, how far back it is taken from, and how steeply
 /// it looks down.
 const FOV: f32 = 34.0 * std::f32::consts::PI / 180.0;
-const AWAY: f32 = 16.0;
-const FURTHEST: f32 = 25.0;
+const AWAY: f32 = 18.5;
+const FURTHEST: f32 = 26.0;
 const DOWN: f32 = 17.5 * std::f32::consts::PI / 180.0;
-/// How far along the pitch the middle of the view goes, each way.
-const ENDS: (f32, f32) = (-6.8, 8.4);
+/// How far along the pitch the middle of the view goes, either way.
+const END: f32 = 8.4;
 const AIR: Color = Color::srgb(0.70, 0.78, 0.80);
 
 /// What the village sets out round the pitch: the model, where it stands, which way it is turned
@@ -296,9 +296,9 @@ impl Default for Look {
 impl Look {
     fn view(&self) -> Transform {
         let spot = Vec3::new(self.spot.x, 0.55, self.spot.y);
-        // Nearer the goal it hangs back and turns to look into it.
-        let share = ((self.spot.x - 1.0) / (ENDS.1 - 1.0)).clamp(0.0, 1.0);
-        let lag = share * share * (3.0 - 2.0 * share) * 3.4;
+        // Nearer a goal it hangs back and turns to look into it.
+        let share = ((self.spot.x.abs() - 1.0) / (END - 1.0)).clamp(0.0, 1.0);
+        let lag = share * share * (3.0 - 2.0 * share) * 3.4 * self.spot.x.signum();
         let (up, back) = (DOWN.sin() * self.away, DOWN.cos() * self.away);
         Transform::from_translation(spot + Vec3::new(-lag, up, back)).looking_at(spot, Vec3::Y)
     }
@@ -308,10 +308,13 @@ impl Look {
         let play = &game.now;
         let ball = game.ball();
         let half = (FOV / 2.0).tan() * wide.max(0.5);
-        let lead = play.team[play.lead].at;
-        let mut spot = ball.lerp(lead, 0.35) + Vec2::new(1.7, 0.0);
+        let lead = play.bodies[play.lead].at;
+        // Ahead of whoever is attacking.
+        let on = if play.is_ours() { 1.7 } else { -1.2 };
+        let near = lead.distance(ball) < 7.0;
+        let mut spot = ball.lerp(lead, if near { 0.3 } else { 0.12 }) + Vec2::new(on, 0.0);
         let mut away = AWAY.max(6.4 / half);
-        if play.aim.is_some() || play.is_shot() {
+        if play.aim.is_some() || (play.is_shot() && play::side(play.shot.who) == play::HOME) {
             // The shooter and the whole goal, however far apart.
             let (left, right) = (lead.x.min(ball.x) - 1.6, HALF.x + 1.9);
             let need = (right - left) / 2.0 / half * 1.06;
@@ -322,14 +325,14 @@ impl Look {
             && since > 0.5
         {
             // In on the one who scored.
-            spot = play.team[scorer].at;
+            spot = play.bodies[scorer].at;
             away = AWAY * 0.72;
         }
         let room = (away * half - AWAY * half).max(0.0);
         Self {
             spot: Vec2::new(
                 spot.x
-                    .clamp(ENDS.0, ENDS.1.max(HALF.x + 4.4 - away * half) - room),
+                    .clamp(-END, END.max(HALF.x + 4.4 - away * half) - room),
                 (spot.y * 0.5).clamp(-3.4, 3.6) + 0.3,
             ),
             away,
@@ -350,11 +353,19 @@ pub(crate) fn follow(
     look.spot = look.spot.lerp(wish.spot, ease);
     look.away += (wish.away - look.away) * ease;
     *at = look.view();
+    // Knocked about by whatever was hit hard, less and less.
+    let (jolt, beat) = (game.jolt, time.elapsed_secs() * 60.0);
+    if jolt > 0.0 {
+        let (right, up) = (at.right(), at.up());
+        at.translation += (right * beat.sin() + up * (beat * 1.3).cos()) * jolt * 0.16;
+    }
 }
 
-/// The net, and where every point of it hangs when nothing pulls at it.
+/// A net, and where every point of it hangs when nothing pulls at it.
 #[derive(Component)]
 pub(crate) struct Netting {
+    /// Whether it hangs at -X, turned half round.
+    far: bool,
     rest: Vec<Vec3>,
     outs: Vec<Vec3>,
     /// How far the ball has pushed it, where, and how fast that springs back.
@@ -370,7 +381,7 @@ pub(crate) fn hang(
     mut images: ResMut<Assets<Image>>,
 ) {
     let (mesh, outs) = pitch::net();
-    let rest = mesh
+    let rest: Vec<Vec3> = mesh
         .attribute(Mesh::ATTRIBUTE_POSITION)
         .and_then(|points| points.as_float3())
         .unwrap_or_default()
@@ -378,41 +389,62 @@ pub(crate) fn hang(
         .map(|&at| Vec3::from(at))
         .collect();
     let string = pitch::string(&mut images);
-    commands.spawn((
-        DespawnOnExit(Session::Pitch),
-        Netting {
-            rest,
-            outs,
-            push: 0.0,
-            speed: 0.0,
-            at: Vec3::ZERO,
-        },
-        Mesh3d(meshes.add(mesh)),
-        MeshMaterial3d(paints.add(Paint::like(&string, Finish::Smooth))),
-        NotShadowCaster,
-        // It is out of sight at first, and would stop the game for a moment when it came into view.
-        NoFrustumCulling,
-    ));
+    let string = paints.add(Paint::like(&string, Finish::Smooth));
+    for far in [false, true] {
+        let turn = if far { std::f32::consts::PI } else { 0.0 };
+        commands.spawn((
+            DespawnOnExit(Session::Pitch),
+            Netting {
+                far,
+                rest: rest.clone(),
+                outs: outs.clone(),
+                push: 0.0,
+                speed: 0.0,
+                at: Vec3::ZERO,
+            },
+            // Each swings by itself.
+            Mesh3d(meshes.add(mesh.clone())),
+            MeshMaterial3d(string.clone()),
+            Transform::from_rotation(Quat::from_rotation_y(turn)),
+            NotShadowCaster,
+            // It is out of sight at first, and would stop the game for a moment when it came into
+            // view.
+            NoFrustumCulling,
+        ));
+    }
 }
 
-/// The net bulges where the ball is in it, then swings back.
+/// A net bulges where the ball is in it, then swings back.
 pub(crate) fn billow(
     game: Res<Kickabout>,
     time: Res<Time>,
     mut nets: Query<(&mut Netting, &Mesh3d)>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
-    let Ok((mut net, mesh)) = nets.single_mut() else {
-        return;
-    };
+    for (mut net, mesh) in &mut nets {
+        swing(
+            &game,
+            time.delta_secs().min(0.05),
+            &mut net,
+            mesh,
+            &mut meshes,
+        );
+    }
+}
+
+fn swing(game: &Kickabout, dt: f32, net: &mut Netting, mesh: &Mesh3d, meshes: &mut Assets<Mesh>) {
     let ball = game.now.ball.at;
+    let ball = if net.far {
+        super::ball::about(ball)
+    } else {
+        ball
+    };
     let deepest = super::ball::net()
         .iter()
         .map(|(faces, point)| super::ball::RADIUS - (ball - *point).dot(*faces))
         .fold(0.0, f32::max);
-    let dt = time.delta_secs().min(0.05);
     let was = net.push;
-    if game.now.ball.is_in_goal() && deepest > net.push {
+    if game.now.ball.is_in_goal() && ball.x > 0.0 && deepest > net.push {
         net.at = ball;
         net.speed = (deepest - net.push) / dt.max(0.004);
         net.push = deepest;
@@ -446,7 +478,11 @@ pub(crate) fn billow(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::football::{ball::Ball, field, play::Input};
+    use crate::football::{
+        ball::Ball,
+        field,
+        play::{Input, Level},
+    };
 
     #[test]
     fn nothing_stands_on_the_pitch_or_in_the_net() {
@@ -457,16 +493,16 @@ mod tests {
                 .map(|(faces, reach)| at.dot(*faces) + reach)
                 .fold(f32::MAX, f32::min);
             assert!(out > 1.2, "{model} at {at}");
-            let near_net = x < HALF.x + field::DEPTH + 1.0 && z.abs() < field::MOUTH + 1.0;
-            assert!(!near_net || x < HALF.x, "{model} at {at}");
+            let near_net = x.abs() < HALF.x + field::DEPTH + 1.0 && z.abs() < field::MOUTH + 1.0;
+            assert!(!near_net, "{model} at {at}");
         }
     }
 
     #[test]
     fn the_view_shows_the_shooter_and_the_goal_together() {
         for (x, wide) in [(-6.0, 1.78), (2.0, 1.78), (9.0, 1.78), (4.0, 1.2)] {
-            let mut game = Kickabout::new(3);
-            game.now.team[0].at = Vec2::new(x, 1.0);
+            let mut game = Kickabout::new(3, Level::Normal);
+            game.now.bodies[0].at = Vec2::new(x, 1.0);
             let hold = Input {
                 shoot: true,
                 ..default()
@@ -491,8 +527,8 @@ mod tests {
     fn there_is_ground_to_the_bottom_of_a_window_of_any_shape() {
         for wide in [0.3, 0.5, 0.75, 1.33, 1.78, 2.4] {
             for at in [Vec2::new(-12.0, -8.0), Vec2::ZERO, Vec2::new(12.0, 8.0)] {
-                let mut game = Kickabout::new(3);
-                game.now.team[0].at = at;
+                let mut game = Kickabout::new(3, Level::Normal);
+                game.now.bodies[0].at = at;
                 game.now.ball = Ball::resting(at);
                 game.before = game.now.clone();
                 let view = Look::wish(&game, wide).view();

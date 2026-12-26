@@ -15,14 +15,49 @@
       "colors": { "hair": "#a6644c", "top": "#df6b2d", "trim": "#f8efdb", "bottom": "#28555c", "shoes": "#f4ecda", "sole": "#df6b2d" }
     },
     {
-      "id": "winger", "name": "Kaia",
+      "id": "left-wing", "name": "Kaia",
       "parts": ["head.soft", "hair.hightail", "eyes.lash", "nose.button", "brows.bold", "mouth.grin", "cheeks.scar", "top.kit7", "bottom.kit", "shoes.cleats"],
       "colors": { "skin": "#a9683f", "hair": "#2f2a35", "band": "#f8efdb", "top": "#df6b2d", "trim": "#f8efdb", "bottom": "#28555c", "shoes": "#e8b542", "sole": "#28555c" }
+    },
+    {
+      "id": "right-wing", "name": "Juna",
+      "parts": ["head.soft", "hair.braids", "eyes.round", "nose.broad", "brows.bold", "mouth.grin", "cheeks.blush", "top.kit5", "bottom.kit", "shoes.cleats"],
+      "colors": { "skin": "#c98a62", "hair": "#54393a", "band": "#f8efdb", "top": "#df6b2d", "trim": "#f8efdb", "bottom": "#28555c", "shoes": "#f4ecda", "sole": "#28555c" }
+    },
+    {
+      "id": "back", "name": "Otis",
+      "parts": ["head.round", "hair.cropped", "eyes.happy", "nose.round", "brows.flat", "mouth.laugh", "top.kit4", "bottom.kit", "shoes.cleats"],
+      "colors": { "skin": "#7d4e36", "hair": "#2f2628", "top": "#df6b2d", "trim": "#f8efdb", "bottom": "#28555c", "shoes": "#2f2a35", "sole": "#df6b2d" }
     },
     {
       "id": "keeper", "name": "Theo",
       "parts": ["head.round", "hair.cropped", "eyes.round", "nose.small", "brows.bold", "mouth.laugh", "cheeks.freckles", "top.keeper", "extra.keepers", "bottom.kit", "shoes.cleats"],
       "colors": { "skin": "#f2c6a0", "hair": "#c9763a", "top": "#7656a8", "trim": "#f0dcf5", "bottom": "#40305f", "accent": "#f4ecda", "band": "#e8b542", "shoes": "#2f2a35", "sole": "#f0dcf5" }
+    },
+    {
+      "id": "rival-striker", "name": "Rafi",
+      "parts": ["head.soft", "hair.tucked", "eyes.round", "nose.pointed", "brows.bold", "mouth.grin", "top.kit10", "bottom.kit", "shoes.cleats"],
+      "colors": { "skin": "#b87a50", "hair": "#33272a", "top": "#35629c", "trim": "#f6ecd2", "bottom": "#efe4c8", "shoes": "#f4ecda", "sole": "#35629c" }
+    },
+    {
+      "id": "rival-left-wing", "name": "Maeve",
+      "parts": ["head.round", "hair.braids", "eyes.round", "nose.small", "brows.bold", "mouth.smile", "cheeks.freckles", "top.kit7", "bottom.kit", "shoes.cleats"],
+      "colors": { "skin": "#f4cfae", "hair": "#c4612f", "band": "#f6ecd2", "top": "#35629c", "trim": "#f6ecd2", "bottom": "#efe4c8", "shoes": "#e8b542", "sole": "#35629c" }
+    },
+    {
+      "id": "rival-right-wing", "name": "Kenji",
+      "parts": ["head.soft", "hair.tucked", "eyes.lash", "nose.pointed", "brows.flat", "mouth.smile", "top.kit5", "bottom.kit", "shoes.cleats"],
+      "colors": { "skin": "#ecbf96", "hair": "#d8d3cc", "top": "#35629c", "trim": "#f6ecd2", "bottom": "#efe4c8", "shoes": "#2f2a35", "sole": "#f6ecd2" }
+    },
+    {
+      "id": "rival-back", "name": "Bram",
+      "parts": ["head.round", "hair.cropped", "eyes.round", "nose.round", "brows.bold", "mouth.grin", "face.beard", "top.kit4", "bottom.kit", "shoes.cleats"],
+      "colors": { "skin": "#e2a47e", "hair": "#f4efe6", "top": "#35629c", "trim": "#f6ecd2", "bottom": "#efe4c8", "shoes": "#2f2a35", "sole": "#35629c" }
+    },
+    {
+      "id": "rival-keeper", "name": "Clover",
+      "parts": ["head.soft", "hair.hightail", "eyes.lash", "nose.small", "brows.flat", "mouth.smile", "cheeks.freckles", "top.keeper", "extra.keepers", "bottom.kit", "shoes.cleats"],
+      "colors": { "skin": "#eebd96", "hair": "#6b8f5a", "top": "#e0a92f", "trim": "#4b3a22", "bottom": "#4b3a22", "accent": "#f4ecda", "band": "#35629c", "shoes": "#2f2a35", "sole": "#e0a92f" }
     }
   ],
   "villagers": [

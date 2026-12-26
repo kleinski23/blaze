@@ -149,9 +149,21 @@ The flame button in the web game opens a store of outfits, hats and other clothe
 
 ### Kickabout
 
-Rafi, the football captain, stands by the small court on the shore road, at the east end of town. Press **F** beside them, or click them, to play on the village pitch with a teammate against a keeper. The farm waits while you play, though its clock runs on, and leaving brings you back to the court. Run with the arrow keys and pass with **S**. Hold **D** to shoot, move the star with up or down, and let go when the bar is gold. With WASD, pass with **J** and shoot with **K**. **Shift** sprints and **Esc** leaves. Add `?play=football` to the game's web address to go straight there without the farm.
+Rafi, the football captain, stands by the small court on the shore road, at the east end of town. Press **F** beside them, or click them, to play five a side on the village pitch against a town team. The farm waits while you play, though its clock runs on, and leaving brings you back to the court. A match lasts three minutes. Choose Easy, Normal, Hard or Legend before kick-off, or change it from the pause card (**Esc**), which is also where you leave.
 
-The court is `src/football/court.rs`, and `src/aside.rs` hides the farm meanwhile. The rules are in `src/football/play.rs`, apart from all drawing. The moves, except the farm's own idle and walk, are posed in `scripts/football.py`; rebuild them and the kit with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py -- --football`.
+| | Arrow keys | WASD |
+| --- | --- | --- |
+| Pass; without the ball, change player | **S** | **J** |
+| Hold to shoot, let go on gold; without the ball, slide tackle | **D** | **K** |
+| Lob | **A** | **L** |
+| Spin past somebody | **F** | **I** |
+| Knuckleball: tap while holding shoot | **F** | **I** |
+| Volley or header: hold shoot under a lob | **D** | **K** |
+| Bicycle kick: the same, and tap | **F** | **I** |
+
+Up and down move the star while aiming, and **Shift** sprints. Run over what lies on the pitch: a burning next shot, quicker boots, frost for the other side, or a giant keeper. The town team can take them too. Add `?play=football` to the game's web address to go straight there without the farm.
+
+The court is `src/football/court.rs`, and `src/aside.rs` hides the farm meanwhile. The rules are in `src/football/play.rs`, apart from all drawing, with the AI and its levels in `play/mind.rs` and the power-ups in `play/power.rs`. The moves, except the farm's own idle and walk, are posed in `scripts/football.py`; rebuild them and the kit with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py -- --football`.
 
 ### Developer mode
 

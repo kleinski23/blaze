@@ -20,7 +20,7 @@
 #football-ui :is(p, ul) { margin: 0; }
 .fb-keys { padding: 0; list-style: none; }
 
-.fb-score, .fb-keys li, #fb-tip, #football-ui button {
+.fb-board, .fb-powers li, .fb-keys li, #fb-tip, #fb-card, #football-ui button {
   box-sizing: border-box;
   border: 1px solid var(--edge);
   border-radius: 12px;
@@ -31,26 +31,84 @@
 .fb-score {
   position: absolute;
   top: var(--gap);
-  left: var(--gap);
-  display: flex;
+  left: 50%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  translate: -50% 0;
+}
+.fb-board {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr auto auto auto 1fr;
   align-items: center;
   gap: 12px;
-  padding: 6px 16px 6px 14px;
+  padding: 6px 16px;
 }
-.fb-score b { min-width: 1ch; font-size: clamp(30px, 3vw, 44px); line-height: 1; text-align: right; color: var(--gold); }
+.fb-board b { min-width: 1ch; font-size: clamp(28px, 2.6vw, 40px); line-height: 1; color: var(--gold); }
+.fb-board time { min-width: 4ch; font-size: 17px; text-align: center; }
+/* Each side goes by the colour of its shirts. */
+.fb-side { padding: 2px 10px; border-radius: 6px; text-align: center; }
+.fb-side.fb-ours { background: #b4501c; }
+.fb-side.fb-theirs { background: #35629c; }
+.fb-powers { display: flex; flex-direction: column; gap: 6px; padding: 0; list-style: none; }
+.fb-powers.fb-ours { align-items: flex-start; }
+.fb-powers.fb-theirs { align-items: flex-end; }
+/* What is left of it runs out along the foot. */
+.fb-powers li {
+  position: relative;
+  padding: 4px 12px 7px;
+  overflow: hidden;
+  border-color: var(--power);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.fb-powers li::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--power);
+  scale: var(--left, 1) 1;
+  transform-origin: left;
+}
+[data-power="fire"] { --power: #f26b21; }
+[data-power="boots"] { --power: #f5bd2e; }
+[data-power="frost"] { --power: #7cc4ee; }
+[data-power="wall"] { --power: #92b765; }
 
 #football-ui button {
-  position: absolute;
-  top: var(--gap);
-  right: var(--gap);
   min-height: 44px;
-  padding: 0 12px 0 16px;
+  padding: 0 16px;
   color: inherit;
   font: inherit;
   cursor: pointer;
   pointer-events: auto;
   touch-action: manipulation;
 }
+#football-ui .fb-corner { position: absolute; top: var(--gap); right: var(--gap); padding-right: 12px; }
+
+#fb-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  gap: 14px;
+  width: min(440px, 100% - 2 * var(--gap));
+  padding: 24px;
+  translate: -50% -50%;
+  background: #2f2019f2;
+  text-align: center;
+}
+#fb-card h2 { margin: 0; font-size: 32px; line-height: 1.1; }
+#fb-card-score { color: var(--gold); font-size: 46px; font-weight: 700; line-height: 1; }
+.fb-levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#football-ui .fb-levels button { padding: 0 4px; border-color: #7a5b38; }
+#football-ui .fb-levels [aria-checked="true"] { border-color: var(--gold); background: var(--gold); color: var(--ink); }
+#football-ui #fb-go { min-height: 54px; border-color: #e2793f; background: #b4501c; font-size: 20px; }
+#football-ui #fb-go:hover { background: #c65b24; }
+#football-ui #fb-leave { border-color: transparent; background: none; box-shadow: none; }
+#football-ui #fb-leave:hover { background: #4a3327; }
 #football-ui button:hover { background: #4a3327; }
 #football-ui button:active { translate: 0 1px; }
 #football-ui button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
@@ -84,8 +142,10 @@
 #football-ui:not([data-doing="ball"]) .fb-with-ball,
 #football-ui:not([data-doing="chase"]) .fb-without,
 #football-ui:not([data-doing="aim"]) .fb-aiming,
+#football-ui:not([data-doing="cross"]) .fb-crossing,
 #football-ui:not([data-doing="goal"]) .fb-after,
-#football-ui[data-doing="goal"] .fb-running, #football-ui[data-doing="aim"] .fb-running { display: none; }
+#football-ui:has(#fb-card:not([hidden])) :is(.fb-keys, .fb-corner, #fb-meter, #fb-tip, #fb-call),
+#football-ui[data-doing="cross"] .fb-running, #football-ui[data-doing="goal"] .fb-running, #football-ui[data-doing="aim"] .fb-running { display: none; }
 
 #fb-tip {
   position: absolute;
@@ -151,11 +211,16 @@
   animation: fb-call .28s cubic-bezier(.2, 1.7, .4, 1);
 }
 #fb-call[data-call="goal"] { color: var(--gold); font-size: clamp(54px, 10vw, 150px); }
+#fb-call[data-call="ours"] { color: var(--gold); }
+#fb-call[data-call="against"] { color: #a9cdf5; }
 @keyframes fb-call { from { opacity: 0; scale: .4; } }
 
 @media (max-width: 720px) {
   #football-ui { font-size: 13px; }
   .fb-keys li { padding: 5px 9px 5px 6px; }
-  #fb-shots { display: none; }
+  .fb-board { gap: 8px; padding: 5px 8px; }
+  .fb-side { padding: 2px 6px; }
+  .fb-score { left: var(--gap); translate: none; }
+  .fb-corner kbd { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #fb-call { animation: none; } }

@@ -25,6 +25,8 @@ const SETTLE: f32 = 0.7;
 /// What mown grass takes from a rolling ball: a steady part, and a part that grows with speed.
 const ROLL: f32 = 1.25;
 const ROLL_DRAG: f32 = 0.16;
+/// How fast a ball struck without spin swims from side to side, in radians a second.
+const SWIM: f32 = 13.0;
 /// The ball crosses its own width in less than one step at full speed, so each is cut up.
 const SLICES: u32 = 4;
 
@@ -38,6 +40,10 @@ pub(crate) struct Ball {
     pub(crate) turn: Quat,
     /// Over the boards or the crossbar, and not coming back.
     pub(crate) out: bool,
+    /// How hard the air shoves it about when it was struck without any spin, until it touches
+    /// something, and how long that has gone on.
+    pub(crate) wobble: f32,
+    aired: f32,
 }
 
 /// How hard it struck each kind of thing during a step, in metres a second.
@@ -61,6 +67,18 @@ impl Ball {
             spin,
             turn: Quat::IDENTITY,
             out: false,
+            wobble: 0.0,
+            aired: 0.0,
+        }
+    }
+
+    /// The same seen from the other end of the pitch, but for how it lies.
+    pub(crate) fn turned(&self) -> Self {
+        Self {
+            at: about(self.at),
+            velocity: about(self.velocity),
+            spin: about(self.spin),
+            ..*self
         }
     }
 
@@ -69,9 +87,9 @@ impl Ball {
         self.at.xz()
     }
 
-    /// The whole of the ball is over the goal line, between the posts and under the bar.
+    /// The whole of the ball is over a goal line, between the posts and under the bar.
     pub(crate) fn is_in_goal(&self) -> bool {
-        !self.out && self.at.x > HALF.x + RADIUS
+        !self.out && self.at.x.abs() > HALF.x + RADIUS
     }
 
     pub(crate) fn step(&mut self, dt: f32) -> Knocks {
@@ -81,9 +99,17 @@ impl Ball {
             let before = self.at;
             self.fly(slice);
             self.land(slice, &mut knocks);
-            self.strike_frame(&mut knocks);
             self.strike_boards(before, &mut knocks);
+            // Both goals are worked out as the one at +X.
+            let far = self.at.x < 0.0;
+            if far {
+                *self = self.turned();
+            }
+            self.strike_frame(&mut knocks);
             self.strike_net(slice, &mut knocks);
+            if far {
+                *self = self.turned();
+            }
         }
         self.turn = (Quat::from_scaled_axis(self.spin * dt) * self.turn).normalize();
         knocks
@@ -93,7 +119,14 @@ impl Ball {
     fn fly(&mut self, dt: f32) {
         let air = -self.velocity * self.velocity.length() * DRAG;
         let bend = self.spin.clamp_length_max(CURLED).cross(self.velocity) * CURL;
-        self.velocity += (Vec3::NEG_Y * GRAVITY + air + bend) * dt;
+        let mut push = Vec3::NEG_Y * GRAVITY + air + bend;
+        if self.wobble > 0.0 {
+            let aside = Vec3::Y.cross(self.velocity).normalize_or_zero();
+            let beat = self.aired * SWIM;
+            push += (aside * beat.sin() + Vec3::Y * 0.45 * (beat * 1.6).sin()) * self.wobble;
+            self.aired += dt;
+        }
+        self.velocity += push * dt;
         self.at += self.velocity * dt;
     }
 
@@ -102,6 +135,7 @@ impl Ball {
             return;
         }
         self.at.y = RADIUS;
+        self.wobble = 0.0;
         let fall = -self.velocity.y;
         if fall > SETTLE {
             knocks.ground = knocks.ground.max(fall);
@@ -123,6 +157,7 @@ impl Ball {
         if into <= 0.0 {
             return;
         }
+        self.wobble = 0.0;
         self.velocity += faces * into * (1.0 + bounce);
         // A hollow ball stops slipping after two fifths of the slip has gone into its spin.
         let arm = -faces * RADIUS;
@@ -154,8 +189,8 @@ impl Ball {
     }
 
     fn strike_boards(&mut self, before: Vec3, knocks: &mut Knocks) {
-        // Behind the goal line there is only the net.
-        if self.out || before.x > HALF.x {
+        // Behind a goal line there is only the net.
+        if self.out || before.x.abs() > HALF.x {
             return;
         }
         for (index, (faces, reach)) in boards().into_iter().enumerate() {
@@ -163,7 +198,7 @@ impl Ball {
             if gap >= RADIUS {
                 continue;
             }
-            let mouth = index == 0 && self.at.z.abs() < MOUTH && self.at.y < BAR;
+            let mouth = index < 2 && self.at.z.abs() < MOUTH && self.at.y < BAR;
             if mouth {
                 continue;
             }
@@ -225,7 +260,12 @@ impl Ball {
     }
 }
 
-/// The inside of the net: the way each side faces, and a point on it.
+/// Turned half round about the middle of the pitch.
+pub(crate) fn about(at: Vec3) -> Vec3 {
+    Vec3::new(-at.x, at.y, -at.z)
+}
+
+/// The inside of the net at +X: the way each side faces, and a point on it.
 pub(crate) fn net() -> [(Vec3, Vec3); 4] {
     // The back slopes from the ground up to the roof.
     let back = Vec3::new(-BAR, ROOF - DEPTH, 0.0).normalize();
@@ -246,7 +286,7 @@ pub(crate) fn nearest(from: Vec3, to: Vec3, at: Vec3) -> Vec3 {
 
 /// How to strike a ball lying at `from` so that it passes through `target` at about `speed`,
 /// allowing for its weight, the air and its spin.
-pub(crate) fn toward(from: Vec3, target: Vec3, speed: f32, spin: Vec3) -> Vec3 {
+pub(crate) fn toward(from: Vec3, target: Vec3, speed: f32, spin: Vec3, wobble: f32) -> Vec3 {
     let flat = (target - from).with_y(0.0);
     let distance = flat.length().max(0.05);
     let way = flat / distance;
@@ -255,6 +295,7 @@ pub(crate) fn toward(from: Vec3, target: Vec3, speed: f32, spin: Vec3) -> Vec3 {
     for _ in 0..8 {
         velocity = (aim - from).normalize_or(way) * speed;
         let mut ball = Ball::struck(from, velocity, spin);
+        ball.wobble = wobble;
         let (mut before, mut gone) = (from, 0.0);
         // Two seconds is far longer than any shot takes.
         for _ in 0..480 {
@@ -267,6 +308,20 @@ pub(crate) fn toward(from: Vec3, target: Vec3, speed: f32, spin: Vec3) -> Vec3 {
         let step = (ball.at - from).dot(way) - gone;
         let share = ((distance - gone) / step.max(1.0e-5)).clamp(0.0, 1.0);
         aim += target - before.lerp(ball.at, share);
+    }
+    velocity
+}
+
+/// How to lift a ball so that it comes down through `target` after `time` seconds.
+pub(crate) fn lofted(from: Vec3, target: Vec3, time: f32) -> Vec3 {
+    let mut velocity = (target - from) / time + Vec3::Y * GRAVITY * time * 0.5;
+    let slices = (time * 120.0).ceil();
+    for _ in 0..5 {
+        let mut ball = Ball::struck(from, velocity, Vec3::ZERO);
+        for _ in 0..slices as usize {
+            ball.fly(time / slices);
+        }
+        velocity += (target - ball.at) / time;
     }
     velocity
 }
@@ -357,7 +412,7 @@ mod tests {
                 Vec3::new(HALF.x, 1.0, 0.0),
             ] {
                 let start = Vec3::new(from.x, RADIUS, from.y);
-                let velocity = toward(start, target, speed, spin);
+                let velocity = toward(start, target, speed, spin, 0.0);
                 assert!((velocity.length() - speed).abs() < 0.01);
                 let mut ball = Ball::struck(start, velocity, spin);
                 let mut closest = f32::MAX;
@@ -375,6 +430,51 @@ mod tests {
     }
 
     #[test]
+    fn a_ball_without_spin_swims_but_still_arrives() {
+        let (from, target) = (Vec3::new(3.0, RADIUS, 1.0), Vec3::new(HALF.x, 1.3, -1.4));
+        let mut ball = Ball::struck(
+            from,
+            toward(from, target, 23.0, Vec3::ZERO, 24.0),
+            Vec3::ZERO,
+        );
+        ball.wobble = 24.0;
+        let flat = (target - from).with_y(0.0).normalize();
+        let (mut closest, mut astray) = (f32::MAX, 0.0_f32);
+        while ball.at.x < HALF.x && closest > 0.0 {
+            let before = ball.at;
+            ball.step(STEP);
+            closest = closest.min(nearest(before, ball.at, target).distance(target));
+            let gone = (ball.at - from).with_y(0.0);
+            astray = astray.max((gone - flat * gone.dot(flat)).length());
+        }
+        assert!(closest < 0.1, "{closest}");
+        assert!(astray > 0.15, "{astray}");
+    }
+
+    #[test]
+    fn a_lofted_ball_comes_down_where_it_was_sent() {
+        let (from, to) = (Vec3::new(-4.0, RADIUS, 5.0), Vec3::new(8.0, 1.0, -2.0));
+        let mut ball = Ball::struck(from, lofted(from, to, 1.2), Vec3::ZERO);
+        for _ in 0..72 {
+            ball.step(STEP);
+        }
+        assert!(ball.at.distance(to) < 0.15, "{ball:?}");
+        assert!(ball.velocity.y < 0.0);
+    }
+
+    #[test]
+    fn both_goals_are_alike() {
+        let from = Vec3::new(5.0, RADIUS, 0.5);
+        let to = Vec3::new(HALF.x, 1.0, -1.1);
+        let mut ball = Ball::struck(from, toward(from, to, 20.0, Vec3::ZERO, 0.0), Vec3::ZERO);
+        let mut other = ball.turned();
+        run(&mut ball, 2.0);
+        run(&mut other, 2.0);
+        assert!(ball.is_in_goal() && other.is_in_goal());
+        assert!(other.at.distance(about(ball.at)) < 0.01);
+    }
+
+    #[test]
     fn a_shot_between_the_posts_is_a_goal_and_the_net_holds_it() {
         let targets = [-1.7, -0.6, 0.0, 1.1, 1.75].map(|z| [0.3, 1.0, 1.7].map(|y| (y, z)));
         // From near by, and the hardest there is from far out.
@@ -382,7 +482,8 @@ mod tests {
             for (y, z) in targets.into_iter().flatten() {
                 let from = Vec3::new(start, RADIUS, 0.5);
                 let to = Vec3::new(HALF.x, y, z);
-                let mut ball = Ball::struck(from, toward(from, to, speed, Vec3::ZERO), Vec3::ZERO);
+                let mut ball =
+                    Ball::struck(from, toward(from, to, speed, Vec3::ZERO, 0.0), Vec3::ZERO);
                 let knocks = run(&mut ball, 3.0);
                 assert!(ball.is_in_goal(), "{ball:?}");
                 assert!(knocks.net > 5.0);
@@ -412,7 +513,7 @@ mod tests {
     fn the_woodwork_and_the_boards_send_it_back() {
         let post = Vec3::new(HALF.x, 0.8, MOUTH + POST);
         let from = Vec3::new(6.0, RADIUS, 1.0);
-        let mut ball = Ball::struck(from, toward(from, post, 20.0, Vec3::ZERO), Vec3::ZERO);
+        let mut ball = Ball::struck(from, toward(from, post, 20.0, Vec3::ZERO, 0.0), Vec3::ZERO);
         let knocks = run(&mut ball, 0.6);
         assert!(knocks.frame > 5.0, "{knocks:?}");
         assert!(ball.velocity.x < 0.0 && !ball.is_in_goal());
@@ -435,7 +536,11 @@ mod tests {
             Vec3::new(5.0, 1.5, HALF.y),
         ] {
             let from = Vec3::new(3.0, RADIUS, 0.0);
-            let mut ball = Ball::struck(from, toward(from, target, 18.0, Vec3::ZERO), Vec3::ZERO);
+            let mut ball = Ball::struck(
+                from,
+                toward(from, target, 18.0, Vec3::ZERO, 0.0),
+                Vec3::ZERO,
+            );
             run(&mut ball, 1.0);
             assert!(ball.out && !ball.is_in_goal(), "{target} {ball:?}");
         }

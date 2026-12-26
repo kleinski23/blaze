@@ -12,6 +12,7 @@ use bevy::{
 use super::{
     ball::RADIUS,
     field::{self, BAR, BOARDS, DEPTH, HALF, MOUTH, POST, ROOF},
+    play::Power,
 };
 use crate::world::mottle;
 
@@ -122,8 +123,8 @@ pub(crate) fn growth(at: Vec2) -> f32 {
         .iter()
         .map(|(faces, reach)| at.dot(*faces) + reach)
         .fold(f32::MAX, f32::min);
-    // Behind the goal it starts where the net ends.
-    let net = at.x > HALF.x && at.x < HALF.x + DEPTH + 0.1 && at.y.abs() < MOUTH + 0.15;
+    // Behind the goals it starts where the net ends.
+    let net = (HALF.x..HALF.x + DEPTH + 0.1).contains(&at.x.abs()) && at.y.abs() < MOUTH + 0.15;
     if out < 0.1 || net {
         return 0.0;
     }
@@ -135,6 +136,8 @@ pub(crate) fn growth(at: Vec2) -> f32 {
 
 /// How far the grass is worn through, from none to one, where most feet go.
 fn bare(at: Vec2) -> f32 {
+    // Both ends alike.
+    let at = Vec2::new(at.x.abs(), at.y);
     let goal = field::goal();
     let mouth = 1.0 - ((at - goal + Vec2::X * 0.5) / Vec2::new(1.5, 2.3)).length();
     let spot = 1.0 - at.distance(goal - Vec2::X * 5.6) / 0.45;
@@ -250,15 +253,15 @@ pub(crate) fn grass() -> Mesh {
     let mut chalk = |path| self::chalk(&mut work, path, |at| (turf(at), bare(at)));
     let (out, side) = (HALF.x, HALF.y - INSET);
     let cut = field::CORNER;
-    // Round the whole pitch, following the boards. The goal line runs under the bar.
+    // Round the whole pitch, following the boards. The goal lines run under the bars.
     let outline = [
         Vec2::new(out, cut - side),
         Vec2::new(out, side - cut),
         Vec2::new(out - cut, side),
-        Vec2::new(cut - out + INSET, side),
-        Vec2::new(INSET - out, side - cut),
-        Vec2::new(INSET - out, cut - side),
-        Vec2::new(cut - out + INSET, -side),
+        Vec2::new(cut - out, side),
+        Vec2::new(-out, side - cut),
+        Vec2::new(-out, cut - side),
+        Vec2::new(cut - out, -side),
         Vec2::new(out - cut, -side),
     ];
     for index in 0..outline.len() {
@@ -266,18 +269,21 @@ pub(crate) fn grass() -> Mesh {
     }
     chalk(straight(Vec2::new(0.0, -side), Vec2::new(0.0, side)));
     chalk(arc(Vec2::ZERO, 2.3, -180.0, 180.0));
-    for reach in [BOX, Vec2::new(1.9, 3.3)] {
-        let (near, far) = (Vec2::new(out, reach.y), Vec2::new(out - reach.x, reach.y));
-        let flip = |at: Vec2| Vec2::new(at.x, -at.y);
-        chalk(straight(near, far));
-        chalk(straight(far, flip(far)));
-        chalk(straight(flip(far), flip(near)));
+    for end in [1.0, -1.0] {
+        let mut chalk = |path: Vec<Vec2>| chalk(path.into_iter().map(|at| at * end).collect());
+        for reach in [BOX, Vec2::new(1.9, 3.3)] {
+            let (near, far) = (Vec2::new(out, reach.y), Vec2::new(out - reach.x, reach.y));
+            let flip = |at: Vec2| Vec2::new(at.x, -at.y);
+            chalk(straight(near, far));
+            chalk(straight(far, flip(far)));
+            chalk(straight(flip(far), flip(near)));
+        }
+        // The spot, and the arc of the D outside the box.
+        let spot = field::goal() - Vec2::X * 4.0;
+        chalk(straight(spot - Vec2::X * 0.06, spot + Vec2::X * 0.06));
+        let open = (1.0_f32 / 2.0).acos().to_degrees();
+        chalk(arc(spot, 2.0, 180.0 - open, 180.0 + open));
     }
-    // The spot, and the arc of the D outside the box.
-    let spot = field::goal() - Vec2::X * 4.0;
-    chalk(straight(spot - Vec2::X * 0.06, spot + Vec2::X * 0.06));
-    let open = (1.0_f32 / 2.0).acos().to_degrees();
-    chalk(arc(spot, 2.0, 180.0 - open, 180.0 + open));
     work.mesh()
 }
 
@@ -323,24 +329,22 @@ pub(super) fn chalk(work: &mut Work, path: Vec<Vec2>, ground: impl Fn(Vec2) -> (
     }
 }
 
-/// The boards round the pitch and the frame of the goal.
+/// The boards round the pitch and the frames of the goals.
 pub(crate) fn woodwork() -> Mesh {
     let mut work = Work::default();
     let (out, side, cut) = (HALF.x, HALF.y, field::CORNER);
     let mouth = MOUTH + POST * 2.0;
+    // From one goal round to the other.
     let corners = [
         Vec2::new(out, mouth),
         Vec2::new(out, side - cut),
         Vec2::new(out - cut, side),
         Vec2::new(cut - out, side),
         Vec2::new(-out, side - cut),
-        Vec2::new(-out, cut - side),
-        Vec2::new(cut - out, -side),
-        Vec2::new(out - cut, -side),
-        Vec2::new(out, cut - side),
-        Vec2::new(out, -mouth),
+        Vec2::new(-out, mouth),
     ];
-    for pair in corners.windows(2) {
+    let back = corners.map(|at| -at);
+    for pair in corners.windows(2).chain(back.windows(2)) {
         // Along the near side there are only rails, so the ball shows behind them.
         if pair[0].y.max(pair[1].y) >= side {
             rails(&mut work, pair[0], pair[1]);
@@ -349,6 +353,13 @@ pub(crate) fn woodwork() -> Mesh {
         }
     }
     frame(&mut work);
+    let first = work.positions.len();
+    frame(&mut work);
+    // The other goal is the same one, turned half round.
+    let far = work.positions[first..].iter_mut();
+    for at in far.chain(&mut work.normals[first..]) {
+        *at = [-at[0], at[1], -at[2]];
+    }
     work.mesh()
 }
 
@@ -808,6 +819,82 @@ pub(crate) fn star(tips: u32, inner: f32, color: Color) -> Mesh {
         for index in 0..points.len() {
             work.indices
                 .extend([hub, points[index], points[(index + 1) % points.len()]]);
+        }
+    }
+    work.mesh()
+}
+
+/// What hangs over a power lying on the pitch, facing +Z and about one high.
+pub(crate) fn emblem(power: Power) -> Mesh {
+    let color = power.color().to_linear().to_vec3();
+    let outline: Vec<Vec2> = match power {
+        // A flame, its tip blown to one side.
+        Power::Fire => [
+            (0.10, 0.56),
+            (0.02, 0.30),
+            (0.16, 0.16),
+            (0.24, 0.26),
+            (0.33, 0.02),
+            (0.30, -0.22),
+            (0.14, -0.40),
+            (-0.12, -0.41),
+            (-0.30, -0.24),
+            (-0.32, 0.00),
+            (-0.20, 0.20),
+            (-0.08, 0.34),
+        ]
+        .map(Vec2::from)
+        .into(),
+        // A bolt.
+        Power::Boots => [
+            (0.12, 0.54),
+            (-0.30, -0.08),
+            (-0.05, -0.08),
+            (-0.14, -0.54),
+            (0.30, 0.12),
+            (0.05, 0.12),
+        ]
+        .map(Vec2::from)
+        .into(),
+        // Six points of ice.
+        Power::Frost => (0..12)
+            .map(|index| {
+                let reach = if index % 2 == 0 { 0.52 } else { 0.17 };
+                Vec2::from_angle((index as f32 * 30.0 + 90.0).to_radians()) * reach
+            })
+            .collect(),
+        // A shield.
+        Power::Wall => [
+            (0.0, 0.46),
+            (-0.36, 0.34),
+            (-0.35, -0.04),
+            (-0.21, -0.32),
+            (0.0, -0.50),
+            (0.21, -0.32),
+            (0.35, -0.04),
+            (0.36, 0.34),
+        ]
+        .map(Vec2::from)
+        .into(),
+    };
+    let mut work = Work::default();
+    // A pale edge, then the colour, then a lighter heart, from in front and from behind.
+    for face in [1.0, -1.0] {
+        for (size, up, color) in [
+            (1.28, 0.02, Vec3::new(1.0, 0.96, 0.84)),
+            (1.0, 0.03, color),
+            (0.5, 0.04, color.lerp(Vec3::ONE, 0.45)),
+        ] {
+            let up = up * face;
+            let hub = work.point(Vec3::Z * up, Vec3::Z * face, color);
+            let points: Vec<u32> = outline
+                .iter()
+                .map(|&at| work.point((at * size).extend(up), Vec3::Z * face, color))
+                .collect();
+            for index in 0..points.len() {
+                work.indices
+                    .extend([hub, points[index], points[(index + 1) % points.len()]]);
+            }
         }
     }
     work.mesh()

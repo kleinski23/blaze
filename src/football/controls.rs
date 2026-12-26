@@ -1,7 +1,7 @@
-//! What is pressed, as the game wants it. Both hands work either way round: the arrows with S
-//! and D, or WASD with J and K. Whichever was touched last is the one the page explains.
+//! What is pressed, as the game wants it. Both hands work either way round: the arrows with A, S,
+//! D and F, or WASD with J, K, L and I. Whichever was touched last is the one the page explains.
 //!
-//! S and D mean something to both. Nobody shoots before they run, so pressed first of all they
+//! A, S and D mean something to both. Nobody shoots before they run, so pressed first of all they
 //! are taken for WASD.
 
 use bevy::prelude::*;
@@ -11,10 +11,10 @@ use super::play::Input;
 /// Which keys are being used.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Hands {
-    /// Arrows to run, S to pass and D to shoot.
+    /// Arrows to run, S to pass, D to shoot, A to lob and F for tricks.
     #[default]
     Arrows,
-    /// WASD to run, J to pass and K to shoot.
+    /// WASD to run, J to pass, K to shoot, L to lob and I for tricks.
     Letters,
 }
 
@@ -25,39 +25,44 @@ pub(crate) struct Controls {
     told: bool,
     held: Input,
     /// A key pressed and let go between two steps still counts for one.
-    tapped: (bool, bool),
+    tapped: Input,
 }
 
 impl Controls {
     /// What to play the next step with.
     pub(crate) fn input(&self) -> Input {
         Input {
-            pass: self.held.pass || self.tapped.0,
-            shoot: self.held.shoot || self.tapped.1,
+            pass: self.held.pass || self.tapped.pass,
+            shoot: self.held.shoot || self.tapped.shoot,
+            lob: self.held.lob || self.tapped.lob,
+            trick: self.held.trick || self.tapped.trick,
             ..self.held
         }
     }
 
     /// The step has been played.
     pub(crate) fn taken(&mut self) {
-        self.tapped = (false, false);
+        self.tapped = Input::default();
     }
 
     fn read(&mut self, keys: &ButtonInput<KeyCode>) {
         use KeyCode::{
-            ArrowDown, ArrowLeft, ArrowRight, ArrowUp, KeyA, KeyD, KeyJ, KeyK, KeyS, KeyW,
-            ShiftLeft, ShiftRight, Space,
+            ArrowDown, ArrowLeft, ArrowRight, ArrowUp, KeyA, KeyD, KeyF, KeyI, KeyJ, KeyK, KeyL,
+            KeyS, KeyW, ShiftLeft, ShiftRight, Space,
         };
         if keys.any_just_pressed([ArrowUp, ArrowDown, ArrowLeft, ArrowRight]) {
             (self.hands, self.told) = (Hands::Arrows, true);
-        } else if keys.any_just_pressed([KeyW, KeyA, KeyJ, KeyK])
-            || !self.told && keys.any_just_pressed([KeyS, KeyD])
+        } else if keys.any_just_pressed([KeyW, KeyJ, KeyK, KeyL, KeyI])
+            || !self.told && keys.any_just_pressed([KeyA, KeyS, KeyD])
         {
             (self.hands, self.told) = (Hands::Letters, true);
         }
-        let ([up, down, left, right], pass, shoot) = match self.hands {
-            Hands::Arrows => ([ArrowUp, ArrowDown, ArrowLeft, ArrowRight], KeyS, KeyD),
-            Hands::Letters => ([KeyW, KeyS, KeyA, KeyD], KeyJ, KeyK),
+        let ([up, down, left, right], [pass, shoot, lob, trick]) = match self.hands {
+            Hands::Arrows => (
+                [ArrowUp, ArrowDown, ArrowLeft, ArrowRight],
+                [KeyS, KeyD, KeyA, KeyF],
+            ),
+            Hands::Letters => ([KeyW, KeyS, KeyA, KeyD], [KeyJ, KeyK, KeyL, KeyI]),
         };
         let axis = |more, less| f32::from(keys.pressed(more)) - f32::from(keys.pressed(less));
         self.held = Input {
@@ -65,9 +70,13 @@ impl Controls {
             sprint: keys.any_pressed([ShiftLeft, ShiftRight, Space]),
             pass: keys.pressed(pass),
             shoot: keys.pressed(shoot),
+            lob: keys.pressed(lob),
+            trick: keys.pressed(trick),
         };
-        self.tapped.0 |= keys.just_pressed(pass);
-        self.tapped.1 |= keys.just_pressed(shoot);
+        self.tapped.pass |= keys.just_pressed(pass);
+        self.tapped.shoot |= keys.just_pressed(shoot);
+        self.tapped.lob |= keys.just_pressed(lob);
+        self.tapped.trick |= keys.just_pressed(trick);
     }
 }
 
@@ -121,6 +130,20 @@ mod tests {
         arrows.read(&d);
         assert_eq!(arrows.hands, Hands::Arrows);
         assert!(arrows.input().shoot);
+    }
+
+    #[test]
+    fn a_lobs_with_the_arrows_and_runs_without() {
+        let mut keys = ButtonInput::default();
+        keys.press(KeyCode::KeyA);
+        let mut arrows = press(&[KeyCode::ArrowRight]);
+        arrows.read(&keys);
+        assert_eq!(arrows.hands, Hands::Arrows);
+        assert!(arrows.input().lob);
+        let mut fresh = Controls::default();
+        fresh.read(&keys);
+        assert_eq!(fresh.input().way, Vec2::NEG_X);
+        assert!(!fresh.input().lob);
     }
 
     #[test]

@@ -127,7 +127,7 @@
   <link rel="stylesheet" href="assets/farm/ui/workshops.css?v=individual-2">
   <link rel="stylesheet" href="assets/farm/ui/controls.css?v=aligned-1">
   <link rel="stylesheet" href="assets/farm/ui/store.css?v=6">
-  <link rel="stylesheet" href="assets/farm/ui/football.css?v=1">
+  <link rel="stylesheet" href="assets/farm/ui/football.css?v=2">
   <link rel="preload" as="image" href="assets/farm/ui/farm-icons.webp" fetchpriority="low">
 </head>
 <body>
@@ -724,8 +724,12 @@
       </aside>
     </section>
     <section id="football-ui" aria-label="Football" data-hands="arrows" data-doing="ball" hidden>
-      <div class="fb-score"><b id="fb-goals">0</b><span id="fb-shots">goals from 0 shots</span></div>
-      <button type="button" id="fb-leave">Leave <kbd>Esc</kbd></button>
+      <div class="fb-score">
+        <div class="fb-board"><span class="fb-side fb-ours">Blaze</span><b id="fb-ours">0</b><time id="fb-clock">3:00</time><b id="fb-theirs">0</b><span class="fb-side fb-theirs">Town</span></div>
+        <ul class="fb-powers fb-ours" aria-label="Blaze power-ups"><li id="fb-ours-fire" data-power="fire" hidden>Fire shot</li><li id="fb-ours-boots" data-power="boots" hidden>Quick boots</li><li id="fb-ours-frost" data-power="frost" hidden>Frost</li><li id="fb-ours-wall" data-power="wall" hidden>Giant keeper</li></ul>
+        <ul class="fb-powers fb-theirs" aria-label="Town power-ups"><li id="fb-theirs-fire" data-power="fire" hidden>Fire shot</li><li id="fb-theirs-boots" data-power="boots" hidden>Quick boots</li><li id="fb-theirs-frost" data-power="frost" hidden>Frost</li><li id="fb-theirs-wall" data-power="wall" hidden>Giant keeper</li></ul>
+      </div>
+      <button type="button" id="fb-pause" class="fb-corner" data-ask="pause">Pause <kbd>Esc</kbd></button>
       <p id="fb-call" role="status" hidden></p>
       <div id="fb-meter" aria-hidden="true" hidden>
         <span id="fb-word"></span>
@@ -736,11 +740,29 @@
         <li class="fb-running"><span class="fb-arrows"><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></span><span class="fb-letters"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span> Run</li>
         <li class="fb-running"><kbd>Shift</kbd> Sprint</li>
         <li class="fb-with-ball"><kbd class="fb-arrows">S</kbd><kbd class="fb-letters">J</kbd> Pass</li>
+        <li class="fb-with-ball"><kbd class="fb-arrows">A</kbd><kbd class="fb-letters">L</kbd> Lob</li>
         <li class="fb-with-ball"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Hold to shoot</li>
+        <li class="fb-with-ball"><kbd class="fb-arrows">F</kbd><kbd class="fb-letters">I</kbd> Spin past</li>
         <li class="fb-without"><kbd class="fb-arrows">S</kbd><kbd class="fb-letters">J</kbd> Change player</li>
+        <li class="fb-without"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Slide tackle</li>
+        <li class="fb-crossing"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Hold to volley</li>
+        <li class="fb-crossing"><kbd class="fb-arrows">F</kbd><kbd class="fb-letters">I</kbd> Bicycle kick</li>
         <li class="fb-aiming"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Let go to shoot</li>
+        <li class="fb-aiming"><kbd class="fb-arrows">F</kbd><kbd class="fb-letters">I</kbd> Knuckleball</li>
         <li class="fb-after"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Play on</li>
       </ul>
+      <div id="fb-card" role="dialog" aria-labelledby="fb-card-title" hidden>
+        <h2 id="fb-card-title">Five a side</h2>
+        <p id="fb-card-score" hidden></p>
+        <div class="fb-levels" role="radiogroup" aria-label="Difficulty">
+          <button type="button" role="radio" id="fb-easy" data-ask="easy" aria-checked="false">Easy</button>
+          <button type="button" role="radio" id="fb-normal" data-ask="normal" aria-checked="true">Normal</button>
+          <button type="button" role="radio" id="fb-hard" data-ask="hard" aria-checked="false">Hard</button>
+          <button type="button" role="radio" id="fb-legend" data-ask="legend" aria-checked="false">Legend</button>
+        </div>
+        <button type="button" id="fb-go" data-ask="go"><span id="fb-go-words">Kick off</span> <kbd>Enter</kbd></button>
+        <button type="button" id="fb-leave" data-ask="leave">Leave the pitch</button>
+      </div>
     </section>
   </main>
   <form id="sign-rename" role="dialog" aria-labelledby="rename-label" hidden>
@@ -1739,8 +1761,10 @@
     new MutationObserver(() => {
       if (!football.hidden) canvas.focus({ preventScroll: true });
     }).observe(football, { attributes: true, attributeFilter: ["hidden"] });
-    document.querySelector("#fb-leave").addEventListener("click", () => {
-      football.dataset.command = "leave";
+    football.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-ask]");
+      if (!button) return;
+      football.dataset.command = button.dataset.ask;
       canvas.focus({ preventScroll: true });
     });
 

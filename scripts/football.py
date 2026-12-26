@@ -9,6 +9,9 @@ their left. The game draws them at 0.78 of that. Used by model-people.py.
 The game counts on these moments (see squad.rs):
     pass       the foot meets the ball at 0.20 s
     shoot      ... at 0.30 s
+    volley     the foot meets the ball at 0.24 s, 0.72 m up
+    header     the forehead at 0.30 s, 1.55 m up
+    bicycle    the foot at 0.44 s, 1.62 m up, with the goal behind them
     throw      the ball leaves the hand at 0.45 s
     dive_*     full stretch at 0.42 s, on the ground at 0.62 s, up again at 1.17 s
     run, walk, fly   one stride each, the right foot reaching for the ball as they begin
@@ -297,6 +300,7 @@ def bake(figure, name, length, pose, loop=False):
         tracks.setdefault("shift", []).append(shift)
     slot = action.slots.new(id_type="OBJECT", name=rig.name) if not action.slots else action.slots[0]
     data.action_slot = slot
+    curves = action.layers.new(name).strips.new(type="KEYFRAME").channelbag(slot, ensure=True).fcurves
     fps = bpy.context.scene.render.fps
     at = [frame / FPS * fps for frame in range(frames + 1)]
     for bone in figure.order:
@@ -305,7 +309,7 @@ def bake(figure, name, length, pose, loop=False):
         if bone == "Hips":
             lines += [("location", i, [shift[i] for shift in tracks["shift"]]) for i in range(3)]
         for what, i, values in lines:
-            curve = action.fcurves.new(path + what, index=i, action_group=bone)
+            curve = curves.new(path + what, index=i, group_name=bone)
             curve.keyframe_points.add(len(at))
             curve.keyframe_points.foreach_set("co", [n for pair in zip(at, values) for n in pair])
             for point in curve.keyframe_points:
@@ -436,6 +440,110 @@ def shooting():
                      left_hand=("chest", (0.30, -0.10, 1.05)), right_hand=("chest", (-0.32, 0.06, 1.05)))),
         (0.80, plain(hips=(0, -0.03, -0.06), turn=(8, 0, 0), back=(8, 0, 0), right_foot=("world", (-0.10, -0.05, 0.145)),
                      left_foot=("world", (0.10, 0.44, 0.42)), left_toes=(70, 0, 4), head=(4, 0, 0))),
+    ]
+
+
+def arms_out(up=1.40, wide=0.58, ahead=0.0):
+    """Both arms thrown wide, for balance."""
+    return dict(left_hand=("chest", (wide, ahead, up)), right_hand=("chest", (-wide, ahead, up)), left_elbow=(0.4, 0.8, -0.6), right_elbow=(-0.4, 0.8, -0.6),
+                left_palm=(0, -0.3, -1), right_palm=(0, -0.3, -1), left_curl=8, right_curl=8)
+
+
+def standing_again():
+    return plain(hips=(0, -0.02, -0.06), turn=(8, 0, 0), back=(8, 0, 0), head=(4, 0, 0), left_foot=("world", (0.12, 0.02, 0.145)), right_foot=("world", (-0.12, 0.06, 0.145)))
+
+
+def volleying():
+    """Struck out of the air at the height of the hip, leaning away from it."""
+    planted = dict(left_foot=("world", (0.12, -0.06, 0.145)), left_toes=(0, 0, 10))
+    return [
+        (0.00, plain(hips=(0, 0, -0.08), turn=(4, 2, -10), back=(4, 0, 10), right_foot=("world", (-0.14, 0.22, 0.24)), right_toes=(36, 0, -10), **planted, **arms_out(1.20, 0.44))),
+        (0.12, plain(hips=(0.05, 0.02, -0.07), turn=(-8, 16, -34), back=(-6, 6, 30), head=(14, 6, 0), right_foot=("world", (-0.46, 0.46, 0.72)), right_toes=(80, -20, -30),
+                     right_knee=(-1, -0.6, 0.3), **planted, **arms_out(1.42))),
+        (0.24, plain(hips=(0.09, -0.02, -0.05), turn=(-16, 22, 8), back=(12, -4, -4), head=(20, 8, 0), right_foot=("world", (-0.10, -0.74, 0.86)), right_toes=(36, -20, -4),
+                     right_knee=(-0.5, -1, 0.5), **planted, **arms_out(1.40, 0.60, -0.04))),
+        (0.34, plain(hips=(0.08, -0.05, -0.03), turn=(-20, 16, 36), back=(16, -6, -34), head=(8, 4, 6), right_foot=("world", (0.18, -0.80, 1.06)), right_toes=(-10, 0, 24),
+                     right_knee=(0, -1, 0.8), left_foot=("world", (0.12, -0.06, 0.175)), left_toes=(16, 0, 14), **arms_out(1.32, 0.52, -0.10))),
+        (0.46, plain(hips=(0.03, -0.06, -0.06), turn=(2, 5, 18), back=(10, 0, -18), head=(4, 0, 0), right_foot=("world", (-0.04, -0.46, 0.38)), right_toes=(-8, 0, 6),
+                     **planted, **arms_out(1.16, 0.42))),
+        (0.58, standing_again()),
+    ]
+
+
+def heading():
+    """Up off both feet, the back arched and then thrown at the ball."""
+    return [
+        (0.00, plain(hips=(0, 0.04, -0.24), turn=(24, 0, 0), back=(14, 0, 0), head=(-6, 0, 0), left_foot=("world", (0.13, 0.02, 0.150)), right_foot=("world", (-0.13, 0.08, 0.160)),
+                     right_toes=(10, 0, 0), left_hand=("chest", (0.36, 0.30, 1.02)), right_hand=("chest", (-0.36, 0.30, 1.02)))),
+        (0.12, plain(hips=(0, 0.04, 0.02), turn=(0, 0, 0), back=(-8, 0, 0), head=(-14, 0, 0), left_foot=("world", (0.12, 0.10, 0.24)), right_foot=("world", (-0.12, 0.14, 0.24)),
+                     left_toes=(58, 0, 0), right_toes=(58, 0, 0), **arms_out(1.52, 0.50, -0.16))),
+        (0.22, plain(hips=(0, 0.02, 0.24), turn=(-10, 0, 0), back=(-26, 0, 0), head=(-26, 0, 0), left_foot=("world", (0.13, 0.42, 0.60)), right_foot=("world", (-0.13, 0.48, 0.66)),
+                     left_toes=(84, 0, 0), right_toes=(88, 0, 0), **arms_out(1.52, 0.54, -0.20))),
+        (0.30, plain(hips=(0, 0.06, 0.25), turn=(10, 0, 0), back=(26, 0, 0), head=(26, 0, 0), left_foot=("world", (0.13, 0.12, 0.40)), right_foot=("world", (-0.13, 0.18, 0.44)),
+                     left_toes=(50, 0, 0), right_toes=(54, 0, 0), **arms_out(1.20, 0.46, 0.20))),
+        (0.42, plain(hips=(0, 0.02, 0.10), turn=(14, 0, 0), back=(20, 0, 0), head=(14, 0, 0), left_foot=("world", (0.14, -0.08, 0.26)), right_foot=("world", (-0.14, 0.06, 0.28)),
+                     left_toes=(24, 0, 0), right_toes=(30, 0, 0), **arms_out(1.16, 0.46, 0.10))),
+        (0.52, plain(hips=(0, 0.04, -0.20), turn=(22, 0, 0), back=(14, 0, 0), head=(4, 0, 0), left_foot=("world", (0.15, -0.04, 0.145)), right_foot=("world", (-0.15, 0.08, 0.145)), **arms_out(1.10, 0.42))),
+        (0.66, standing_again()),
+    ]
+
+
+def overhead():
+    """A bicycle kick: up backward off the left foot, the legs cross in the air, and down on the back."""
+    return [
+        (0.00, plain(hips=(0, 0.04, -0.22), turn=(12, 0, 0), back=(10, 0, 0), head=(-20, 0, 0), left_foot=("world", (0.12, 0.0, 0.145)), right_foot=("world", (-0.13, 0.10, 0.160)),
+                     right_toes=(12, 0, 0), left_hand=("chest", (0.38, 0.22, 1.04)), right_hand=("chest", (-0.38, 0.22, 1.04)))),
+        (0.14, plain(hips=(0, 0.10, 0.02), turn=(-24, 0, 0), back=(-6, 0, 0), head=(-34, 0, 0), left_foot=("world", (0.12, -0.46, 0.72)), left_toes=(20, 0, 0),
+                     right_foot=("world", (-0.12, 0.0, 0.210)), right_toes=(46, 0, 0), **arms_out(1.48, 0.52, -0.10))),
+        (0.28, plain(hips=(0, 0.20, 0.20), turn=(-62, 0, 0), back=(4, 0, 0), head=(-66, 0, 0), left_foot=("world", (0.13, -0.46, 1.62)), left_toes=(-50, 0, 0),
+                     right_foot=("world", (-0.13, -0.50, 0.86)), right_toes=(20, 0, 0), right_knee=(-0.2, -0.6, 1), **arms_out(1.40, 0.62, 0.08))),
+        (0.38, plain(hips=(0, 0.26, 0.24), turn=(-88, 0, 0), back=(10, 0, 0), head=(-84, 0, 0), left_foot=("world", (0.14, -0.44, 1.64)), left_toes=(-50, 0, 0), left_knee=(0.2, -0.6, 1),
+                     right_foot=("world", (-0.10, -0.42, 1.72)), right_toes=(-58, 0, 0), right_knee=(-0.1, -1, 0.6), **arms_out(1.36, 0.64, 0.12))),
+        (0.44, plain(hips=(0, 0.27, 0.22), turn=(-96, 0, 0), back=(14, 0, 0), head=(-88, 0, 0), left_foot=("world", (0.15, -0.52, 1.26)), left_toes=(-30, 0, 0), left_knee=(0.2, -0.4, 1),
+                     right_foot=("world", (-0.08, -0.02, 1.98)), right_toes=(-104, 0, 0), right_knee=(-0.1, -1, 0.6), **arms_out(1.36, 0.64, 0.14))),
+        (0.54, plain(hips=(0, 0.29, 0.04), turn=(-106, 0, 0), back=(18, 0, 0), head=(-84, 0, 0), left_foot=("world", (0.15, -0.56, 0.94)), left_toes=(-20, 0, 0), left_knee=(0.2, -0.2, 1),
+                     right_foot=("world", (-0.08, 0.24, 1.84)), right_toes=(-136, 0, 0), right_knee=(-0.1, -0.8, 1), **arms_out(1.30, 0.62, 0.24))),
+        (0.72, plain(hips=(0, 0.30, -0.84), turn=(-88, 0, 0), back=(10, 0, 0), head=(-62, 0, 0), left_foot=("world", (0.16, -0.48, 0.34)), left_toes=(-20, 0, 6), left_knee=(0.2, -0.2, 1),
+                     right_foot=("world", (-0.14, -0.34, 0.62)), right_toes=(-40, 0, -6), right_knee=(-0.2, -0.4, 1), **arms_out(1.20, 0.60, 0.10))),
+        (0.92, plain(hips=(0, 0.20, -0.80), turn=(-34, 0, 0), back=(26, 0, 0), head=(6, 0, 0), left_foot=("world", (0.17, -0.46, 0.145)), right_foot=("world", (-0.17, -0.34, 0.145)),
+                     left_knee=(0.3, -0.6, 1), right_knee=(-0.3, -0.6, 1), left_hand=("world", (0.40, 0.44, 0.12)), right_hand=("world", (-0.40, 0.44, 0.12)), left_palm=(0, 0, -1), right_palm=(0, 0, -1), left_curl=4, right_curl=4)),
+        (1.09, plain(hips=(0, -0.02, -0.46), turn=(34, 0, 0), back=(26, 0, 0), head=(6, 0, 0), left_foot=("world", (0.16, -0.20, 0.145)), right_foot=("world", (-0.16, 0.06, 0.170)),
+                     right_toes=(20, 0, 0), left_hand=("chest", (0.36, -0.20, 1.02)), right_hand=("chest", (-0.36, -0.20, 1.02)))),
+        (1.27, standing_again()),
+    ]
+
+
+def sliding():
+    """Down on the left hip, the right leg out after the ball, and up again."""
+    down = dict(left_foot=("world", (0.16, 0.06, 0.135)), left_toes=(50, 40, 10), left_knee=(0.9, -1, 0.1),
+                left_hand=("world", (0.46, 0.36, 0.12)), left_palm=(0, 0, -1), left_elbow=(0.6, 0.9, 0.3), left_curl=6,
+                right_hand=("chest", (-0.46, -0.16, 1.36)), right_elbow=(-0.8, 0.5, -0.4), right_palm=(0, -0.3, -1), right_curl=12)
+    return [
+        (0.00, plain(hips=(0, 0, -0.16), turn=(-6, 6, 0), back=(10, 0, 0), head=(8, 0, 0), right_foot=("world", (-0.10, -0.42, 0.22)), right_toes=(-16, 0, 0),
+                     left_foot=("world", (0.13, 0.22, 0.20)), left_toes=(34, 0, 6), **arms_out(1.24, 0.46))),
+        (0.12, plain(hips=(0.03, 0.10, -0.70), turn=(-30, 16, -10), back=(18, -6, 6), head=(8, 0, 0), right_foot=("world", (-0.08, -0.72, 0.17)), right_toes=(-34, 0, 0), **down)),
+        (0.28, plain(hips=(0.03, 0.12, -0.80), turn=(-38, 20, -14), back=(24, -8, 10), head=(6, 0, 0), right_foot=("world", (-0.06, -0.80, 0.16)), right_toes=(-30, 0, 0), **down)),
+        (0.52, plain(hips=(0.03, 0.12, -0.80), turn=(-32, 18, -12), back=(26, -8, 10), head=(4, 0, 0), right_foot=("world", (-0.07, -0.76, 0.15)), right_toes=(-20, 0, 0), **down)),
+        (0.72, plain(hips=(0.02, -0.06, -0.52), turn=(16, 8, -4), back=(28, -4, 4), head=(6, 0, 0), right_foot=("world", (-0.12, -0.38, 0.145)), left_foot=("world", (0.14, 0.26, 0.19)), left_toes=(48, 0, 6),
+                     left_hand=("chest", (0.40, -0.16, 1.02)), right_hand=("chest", (-0.36, -0.24, 1.06)))),
+        (0.95, standing_again()),
+    ]
+
+
+def tumbling():
+    """Tripped: down over the front foot onto the hands, and up again."""
+    return [
+        (0.00, plain(hips=(0, -0.06, -0.10), turn=(22, 0, 0), back=(14, 0, 0), head=(10, 0, 0), right_foot=("world", (-0.11, 0.40, 0.30)), right_toes=(60, 0, 0),
+                     left_foot=("world", (0.11, 0.10, 0.19)), left_toes=(30, 0, 0), **arms_out(1.40, 0.46, -0.24))),
+        (0.16, plain(hips=(0, -0.20, -0.40), turn=(58, 4, 0), back=(10, 0, 0), head=(20, 0, 0), right_foot=("world", (-0.12, 0.60, 0.36)), right_toes=(84, 0, 0),
+                     left_foot=("world", (0.12, 0.54, 0.24)), left_toes=(70, 0, 0), left_hand=("world", (0.30, -0.86, 0.30)), right_hand=("world", (-0.30, -0.86, 0.30)), left_palm=(0, -0.6, -1), right_palm=(0, -0.6, -1), left_curl=4, right_curl=4)),
+        (0.32, plain(hips=(0, -0.24, -0.82), turn=(84, 6, 0), back=(-10, 0, 0), head=(44, 0, 0), right_foot=("world", (-0.14, 0.52, 0.46)), right_toes=(110, 0, 0),
+                     left_foot=("world", (0.13, 0.60, 0.22)), left_toes=(90, 0, 0), left_hand=("world", (0.36, -0.72, 0.10)), right_hand=("world", (-0.36, -0.72, 0.10)), left_palm=(0, 0, -1), right_palm=(0, 0, -1), left_curl=4, right_curl=4)),
+        (0.54, plain(hips=(0, -0.18, -0.78), turn=(76, 0, 0), back=(-4, 0, 0), head=(30, 0, 0), right_foot=("world", (-0.14, 0.62, 0.20)), right_toes=(84, 0, 0),
+                     left_foot=("world", (0.13, 0.60, 0.20)), left_toes=(84, 0, 0), left_hand=("world", (0.32, -0.62, 0.10)), right_hand=("world", (-0.32, -0.62, 0.10)), left_palm=(0, 0, -1), right_palm=(0, 0, -1), left_curl=4, right_curl=4)),
+        (0.74, plain(hips=(0, -0.10, -0.46), turn=(46, 0, 0), back=(22, 0, 0), head=(12, 0, 0), right_foot=("world", (-0.14, 0.24, 0.21)), right_toes=(48, 0, 0),
+                     left_foot=("world", (0.14, -0.20, 0.145)), left_hand=("chest", (0.34, -0.20, 0.98)), right_hand=("chest", (-0.34, -0.20, 0.98)))),
+        (0.95, standing_again()),
     ]
 
 
@@ -657,7 +765,8 @@ def moves(rig):
     bake(figure, "fly", 1.0, running(flying), loop=True)
     dive = diving()
     for name, keys, loop in (
-            ("pass", passing(), False), ("shoot", shooting(), False), ("ready", ready(), True), ("shuffle", shuffling(), True),
+            ("pass", passing(), False), ("shoot", shooting(), False),
+            ("volley", volleying(), False), ("header", heading(), False), ("bicycle", overhead(), False), ("slide", sliding(), False), ("tumble", tumbling(), False), ("ready", ready(), True), ("shuffle", shuffling(), True),
             ("dive_left", dive, False), ("dive_right", [(t, mirrored(pose)) for t, pose in dive], False),
             ("catch", catching(), False), ("scoop", scooping(), False), ("hold", holding(), True), ("throw", throwing(), False),
             ("cheer", cheering(), True)):

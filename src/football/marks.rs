@@ -16,7 +16,7 @@ use super::{
     ball::RADIUS,
     paint::{Finish, Paint},
     pitch,
-    play::{self, Aim, Holder, Phase, Timing},
+    play::{self, ALL, Aim, Holder, Phase, Power, Style, Timing, WAITS},
 };
 use crate::{quality, startup::Session, world::YardCamera};
 
@@ -32,9 +32,14 @@ pub(crate) enum Mark {
     Star,
     /// Closes on the star, and meets it when the bar turns gold.
     Closing,
-    /// The dark patch under the ball, then under each of the three.
+    /// The dark patch under the ball, then under everybody.
     BallShade,
     Shade(usize),
+    /// Where a high ball comes down.
+    Landing,
+    /// A power that waits to be run over, and the ring on the ground under it.
+    Emblem(usize, Power),
+    Under(usize),
 }
 
 /// A mark that turns to the camera.
@@ -64,6 +69,21 @@ pub(crate) fn lay(
             pitch::ring(0.36, 0.05, 6),
             Color::srgba(1.0, 0.98, 0.90, 0.75),
         ),
+        (
+            Mark::Landing,
+            pitch::ring(0.34, 0.07, 4),
+            Color::srgba(1.0, 0.82, 0.24, 0.9),
+        ),
+        (
+            Mark::Under(0),
+            pitch::ring(0.62, 0.07, 0),
+            Color::srgba(1.0, 0.97, 0.86, 0.8),
+        ),
+        (
+            Mark::Under(1),
+            pitch::ring(0.62, 0.07, 0),
+            Color::srgba(1.0, 0.97, 0.86, 0.8),
+        ),
         (Mark::Star, pitch::star(5, 0.52, GOLD), Color::WHITE),
         (
             Mark::Closing,
@@ -86,8 +106,28 @@ pub(crate) fn lay(
             laid.insert(Facing);
         }
     }
+    let bright = paints.add(Paint::flat(Color::WHITE));
+    for power in Power::ALL {
+        let mesh = meshes.add(pitch::emblem(power));
+        for slot in 0..2 {
+            commands.spawn((
+                Mark::Emblem(slot, power),
+                DespawnOnExit(Session::Pitch),
+                NotShadowCaster,
+                NoFrustumCulling,
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(bright.clone()),
+                Transform::default(),
+                Visibility::Hidden,
+            ));
+        }
+    }
     // Low graphics has no sun shadows, so everyone gets a patch there, and a darker one.
-    let (bodies, dark) = if quality::low() { (3, 0.75) } else { (0, 0.28) };
+    let (bodies, dark) = if quality::low() {
+        (ALL, 0.75)
+    } else {
+        (0, 0.28)
+    };
     let shade = paints.add(Paint::flat(Color::WHITE.with_alpha(dark)));
     commands.spawn((
         Streak,
@@ -145,6 +185,13 @@ pub(crate) fn show(
     let playing = play.phase == Phase::Play;
     let beat = time.elapsed_secs();
     let (lead, mate) = (game.body(play.lead), game.body(play.mate()));
+    // Grows as it lands, blinks before it goes.
+    let waiting = |slot: usize| {
+        let pad = play.pads.get(slot).filter(|_| playing)?;
+        let left = WAITS - pad.age;
+        let shown = left > 3.0 || (left * 5.0).sin() > -0.4;
+        shown.then_some((pad, (pad.age / 0.3).min(1.0)))
+    };
     for (mark, mut at, mut shown) in &mut marks {
         let place = match *mark {
             Mark::Ball => {
@@ -158,6 +205,25 @@ pub(crate) fn show(
                 Some(flat(ball.xz(), 0.022, 0.64 + up * 0.16))
             }
             Mark::Shade(who) => Some(flat(game.body(who).at, 0.016, 1.2)),
+            Mark::Landing => play
+                .landing()
+                .filter(|_| playing)
+                .map(|at| flat(at, 0.027, 1.0 + 0.10 * (beat * 9.0).sin())),
+            Mark::Emblem(slot, power) => {
+                waiting(slot)
+                    .filter(|(pad, _)| pad.power == power)
+                    .map(|(pad, size)| {
+                        let bob = 0.07 * (beat * 2.6 + slot as f32).sin();
+                        Transform::from_xyz(pad.at.x, 0.78 + bob, pad.at.y)
+                            .with_rotation(
+                                Quat::from_rotation_y(0.5 * (beat * 1.7 + slot as f32).sin())
+                                    * Quat::from_rotation_x(-0.22),
+                            )
+                            .with_scale(Vec3::splat(0.78 * size))
+                    })
+            }
+            Mark::Under(slot) => waiting(slot)
+                .map(|(pad, size)| flat(pad.at, 0.025, size * (1.0 + 0.05 * (beat * 4.0).sin()))),
             Mark::Ring => playing.then(|| {
                 let pulse = 1.0 + 0.04 * (beat * 5.0).sin();
                 flat(lead.at, 0.028, pulse)
@@ -274,6 +340,13 @@ pub(crate) fn streak(
     let Some(mut mesh) = meshes.get_mut(&mesh.0) else {
         return;
     };
+    let shot = &game.now.shot;
+    let ([red, green, blue], strength) = match shot.style {
+        _ if shot.fire => ([1.0, 0.30, 0.05], 0.85),
+        Style::Knuckle => ([0.72, 0.90, 1.0], 0.70),
+        Style::Bicycle => ([1.0, 0.72, 0.18], 0.80),
+        _ => ([1.0, 0.86, 0.52], 0.55),
+    };
     let first = places.len().saturating_sub(flown + 2);
     let (mut positions, mut colors) = (Vec::new(), Vec::new());
     for index in 0..TRAIL {
@@ -288,10 +361,10 @@ pub(crate) fn streak(
             .normalize_or_zero()
             * RADIUS
             * (0.15 + 0.75 * share);
-        let glow = share * share * 0.55;
+        let glow = share * share * strength;
         for at in [at - side, at + side] {
             positions.push(at.to_array());
-            colors.push([1.0, 0.86, 0.52, glow]);
+            colors.push([red, green, blue, glow]);
         }
     }
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
@@ -304,7 +377,7 @@ mod tests {
 
     #[test]
     fn the_ring_meets_the_star_when_the_bar_turns_gold() {
-        let mut game = super::super::play::Play::new(1);
+        let mut game = super::super::play::Play::new(1, play::Level::Normal);
         let hold = play::Input {
             shoot: true,
             ..Default::default()

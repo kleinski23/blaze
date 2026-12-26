@@ -1,11 +1,11 @@
-//! The two on the team and the keeper: their looks, where they stand, and the clip that suits
+//! Both sides and their keepers: their looks, where they stand, and the clip that suits
 //! what each of them is doing.
 
 use bevy::{gltf::Gltf, prelude::*};
 
 use super::{
     Kickabout,
-    play::{self, Act, Body, Phase},
+    play::{self, ALL, Act, Body, Phase, Power, keeps},
 };
 use crate::{
     character::{
@@ -19,7 +19,7 @@ use crate::{
 const KIT_BAG: &str = "farm/people/football.glb";
 
 /// Looked up by name, so a better clip only has to take the place of an old one in the file.
-pub(crate) const CLIPS: [&str; 15] = [
+pub(crate) const CLIPS: [&str; 20] = [
     "idle",
     "walk",
     "run",
@@ -35,6 +35,11 @@ pub(crate) const CLIPS: [&str; 15] = [
     "throw",
     "cheer",
     "fly",
+    "volley",
+    "header",
+    "bicycle",
+    "slide",
+    "tumble",
 ];
 
 const IDLE: usize = 0;
@@ -52,6 +57,11 @@ const HOLD: usize = 11;
 const THROW: usize = 12;
 const CHEER: usize = 13;
 const FLY: usize = 14;
+const VOLLEY: usize = 15;
+const HEADER: usize = 16;
+const BICYCLE: usize = 17;
+const SLIDE: usize = 18;
+const TUMBLE: usize = 19;
 
 /// When in its clip each kick and throw meets the ball. The swing before that is longer than the
 /// game waits, so the start of it is skipped.
@@ -61,26 +71,32 @@ const THROW_AT: f32 = 0.45;
 /// How many times a keeper's feet open and close in the time of one running stride.
 const SIDESTEPS: f32 = 3.0;
 
-/// Which of the three this is: the two on the team, then the keeper.
+/// Which of the ten this is, by the number the rules know them by.
 #[derive(Component)]
 pub(crate) struct Footballer {
     who: usize,
     /// How much of each clip shows.
     shares: [f32; CLIPS.len()],
     clock: f32,
+    /// How much of a giant they are, from none to one.
+    grown: f32,
 }
 
+/// How much taller a keeper with the wall stands.
+const GIANT: f32 = 0.3;
+
 pub(crate) fn enter(mut commands: Commands, assets: Res<AssetServer>, game: Res<Kickabout>) {
-    for who in 0..3 {
+    for who in 0..ALL {
         commands.spawn((
             Footballer {
                 who,
                 shares: std::array::from_fn(|clip| f32::from(clip == IDLE)),
                 clock: who as f32 * 0.9,
+                grown: 0.0,
             },
             Costume::footballer(who),
             DespawnOnExit(Session::Pitch),
-            standing(&game.body(who)),
+            standing(&game.body(who), 0.0),
             Visibility::Inherited,
             WorldAssetRoot(
                 assets
@@ -92,10 +108,20 @@ pub(crate) fn enter(mut commands: Commands, assets: Res<AssetServer>, game: Res<
     }
 }
 
-fn standing(body: &Body) -> Transform {
+fn standing(body: &Body, grown: f32) -> Transform {
+    let turn = body.heading.x.atan2(body.heading.y) + spun(body);
     Transform::from_xyz(body.at.x, lift(body), body.at.y)
-        .with_rotation(Quat::from_rotation_y(body.heading.x.atan2(body.heading.y)))
-        .with_scale(Vec3::splat(SIZE))
+        .with_rotation(Quat::from_rotation_y(turn))
+        .with_scale(Vec3::splat(SIZE * (1.0 + GIANT * grown)))
+}
+
+/// How far round a turn on the ball has taken them.
+fn spun(body: &Body) -> f32 {
+    if body.act != Act::Spin {
+        return 0.0;
+    }
+    let share = (body.since / play::SPIN_TIME).clamp(0.0, 1.0);
+    share * share * (3.0 - 2.0 * share) * std::f32::consts::TAU
 }
 
 /// How far a dive is off the height it was posed at: up to a ball under the bar, down to one
@@ -107,9 +133,16 @@ fn lift(body: &Body) -> f32 {
     }
 }
 
-pub(crate) fn place(game: Res<Kickabout>, mut players: Query<(&Footballer, &mut Transform)>) {
-    for (player, mut at) in &mut players {
-        *at = standing(&game.body(player.who));
+pub(crate) fn place(
+    game: Res<Kickabout>,
+    time: Res<Time>,
+    mut players: Query<(&mut Footballer, &mut Transform)>,
+) {
+    let ease = 1.0 - (-time.delta_secs() / 0.12).exp();
+    for (mut player, mut at) in &mut players {
+        let giant = keeps(player.who) && game.now.has(play::side(player.who), Power::Wall);
+        player.grown += (f32::from(giant) - player.grown) * ease;
+        *at = standing(&game.body(player.who), player.grown);
     }
 }
 
@@ -141,6 +174,20 @@ fn clips(who: usize, body: &Body, game: &Kickabout) -> Vec<(usize, f32, Option<f
     match body.act {
         Act::Pass => fading(PASS, since - play::PASS_CONTACT + PASS_AT, play::PASS_TIME),
         Act::Shoot => fading(SHOOT, since - play::SHOT_CONTACT + SHOT_AT, play::SHOT_TIME),
+        // Dug out from under with the same foot, but without the follow through.
+        Act::Lob => fading(
+            PASS,
+            since - play::SHOT_CONTACT + PASS_AT,
+            play::PASS_TIME + 0.04,
+        ),
+        Act::Volley => fading(VOLLEY, since, body.act.lasts()),
+        Act::Header => fading(HEADER, since, body.act.lasts()),
+        Act::Bicycle => fading(BICYCLE, since, body.act.lasts()),
+        Act::Slide => fading(SLIDE, since, body.act.lasts()),
+        Act::Tumble => fading(TUMBLE, since, body.act.lasts()),
+        Act::Spin => gait(body.velocity.length())
+            .map(|(clip, share)| (clip, share, None))
+            .into(),
         Act::Dive(dive) => whole(side(body, dive.gap), dive.pose(since)),
         // Up again out of whichever side they lie on.
         Act::Rise(dive) => whole(side(body, dive.gap), play::DOWN + since),
@@ -152,7 +199,7 @@ fn clips(who: usize, body: &Body, game: &Kickabout) -> Vec<(usize, f32, Option<f
             let running = (body.velocity.length() / 2.0).clamp(0.0, 1.0);
             vec![(FLY, running, None), (CHEER, 1.0 - running, None)]
         }
-        Act::Move if who == 2 => {
+        Act::Move if keeps(who) => {
             if matches!(game.now.phase, Phase::Goal(..)) {
                 return vec![(IDLE, 1.0, None)];
             }
@@ -174,7 +221,7 @@ fn side(body: &Body, gap: f32) -> usize {
     }
 }
 
-/// Every clip as a node of one graph, shared by all three.
+/// Every clip as a node of one graph, shared by them all.
 type Graph = (
     Handle<AnimationGraph>,
     Vec<(AnimationNodeIndex, Handle<AnimationClip>)>,
@@ -238,7 +285,18 @@ pub(crate) fn animate(
         let wanted = clips(player.who, &body, &game);
         player.clock += dt;
         // Quick into a kick or a dive, softer back into the run.
-        let quick = matches!(body.act, Act::Pass | Act::Shoot | Act::Dive(_));
+        let quick = matches!(
+            body.act,
+            Act::Pass
+                | Act::Shoot
+                | Act::Lob
+                | Act::Volley
+                | Act::Header
+                | Act::Bicycle
+                | Act::Slide
+                | Act::Tumble
+                | Act::Dive(_)
+        );
         let ease = 1.0 - (-dt / if quick { 0.03 } else { 0.07 }).exp();
         for (clip, (node, source)) in nodes.iter().enumerate() {
             let want = wanted.iter().find(|(wanted, ..)| *wanted == clip);
@@ -276,11 +334,12 @@ pub(crate) fn animate(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::football::play::{Input, STEP};
+    use crate::football::play::{Input, Level, STEP};
 
     #[test]
     fn whatever_happens_somebody_is_always_drawn_doing_something() {
-        let mut game = Kickabout::new(5);
+        let mut game = Kickabout::new(5, Level::Hard);
+        let mut seen = std::collections::HashSet::new();
         for step in 0..60 * 180 {
             // Dribble about, pass, and shoot every other second.
             let beat = step % 120;
@@ -289,10 +348,13 @@ mod tests {
                 sprint: step % 400 > 200,
                 pass: beat == 20,
                 shoot: (60..104).contains(&beat),
+                lob: step % 360 == 50,
+                trick: step % 240 > 200,
             };
             game.play(STEP, input);
-            for who in 0..3 {
+            for who in 0..ALL {
                 let body = game.body(who);
+                seen.insert(std::mem::discriminant(&body.act));
                 let mix = clips(who, &body, &game);
                 let total: f32 = mix.iter().map(|(_, share, _)| share).sum();
                 assert!((total - 1.0).abs() < 0.01, "{:?} {total}", body.act);
@@ -300,13 +362,19 @@ mod tests {
                 assert!((-0.35..0.8).contains(&up), "{up}");
             }
         }
-        assert!(game.now.shots > 10, "{} shots", game.now.shots);
+        assert!(game.now.shots > 5, "{} shots", game.now.shots);
+        for act in [Act::Slide, Act::Tumble, Act::Lob, Act::Spin, Act::Hold] {
+            assert!(
+                seen.contains(&std::mem::discriminant(&act)),
+                "never {act:?}"
+            );
+        }
     }
 
     #[test]
     fn a_keeper_dives_to_the_side_the_ball_goes() {
         // Facing out of the goal, the camera's side (+Y) is on their left.
-        let mut keeper = Kickabout::new(1).body(2);
+        let mut keeper = Kickabout::new(1, Level::Normal).body(9);
         keeper.heading = Vec2::NEG_X;
         assert_eq!(side(&keeper, 1.0), DIVE_LEFT);
         assert_eq!(side(&keeper, -1.0), DIVE_RIGHT);

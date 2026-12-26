@@ -85,7 +85,7 @@ pub(crate) struct Villager {
 pub(crate) struct Costume(&'static Look);
 
 impl Costume {
-    /// The farmer in a shirt first, then their teammate, then the keeper.
+    /// The farmer in a shirt first, by the numbers the match knows everyone by.
     pub(crate) fn footballer(who: usize) -> Self {
         Self(&CAST.footballers[who])
     }
@@ -370,7 +370,7 @@ mod tests {
     fn the_kit_bag_holds_every_part_and_clip_a_football_match_asks_for() {
         let bag = glb("assets/farm/people/football.glb");
         let (nodes, materials) = (names(&bag, "nodes"), names(&bag, "materials"));
-        assert_eq!(CAST.footballers.len(), 3);
+        assert_eq!(CAST.footballers.len(), crate::football::ALL);
         for look in &CAST.footballers {
             holds(look, &nodes, &materials);
         }
