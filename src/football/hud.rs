@@ -18,8 +18,6 @@ const CALL: f32 = 1.25;
 const WORD: f32 = 0.75;
 /// How long after a goal its banner comes up, and goes.
 const BANNER: std::ops::Range<f32> = 0.9..2.7;
-/// Shots after which nobody needs telling how to aim.
-const LEARNT: u32 = 4;
 
 /// Something called out over the pitch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,7 +117,7 @@ fn word(timing: Timing) -> &'static str {
     match timing {
         Timing::Early => "Too early",
         Timing::Good => "Good",
-        Timing::Gold => "Perfect!",
+        Timing::Gold => "Perfect",
         Timing::Late => "Too late",
     }
 }
@@ -207,6 +205,7 @@ pub(crate) fn show(
     board.tell("fb-ours", TEXT, ours.to_string());
     board.tell("fb-theirs", TEXT, theirs.to_string());
     let left = play.clock.ceil() as u32;
+    board.tell("fb-clock", "data-urgent", (left <= 10).to_string());
     board.tell("fb-clock", TEXT, format!("{}:{:02}", left / 60, left % 60));
     for (side, power, id) in [
         (HOME, Power::Fire, "fb-ours-fire"),
@@ -268,7 +267,7 @@ pub(crate) fn show(
         let across = (seen.x * 50.0 + 50.0).clamp(8.0, 92.0);
         Some((across, (50.0 - seen.y * 50.0).clamp(10.0, 90.0)))
     };
-    let place = over(&who, 1.95);
+    let place = over(&who, 2.10);
     // Who a pass would reach.
     let mate = (doing == "ball")
         .then(|| over(&game.body(play.mate()), 1.55))
@@ -292,8 +291,14 @@ pub(crate) fn show(
     board.hide_unless("fb-meter", timing.is_some() && clear);
     if let Some(timing) = timing {
         if let Some((across, down)) = place {
-            let fill = (board.fill / play::GOOD.1).min(1.0);
-            let style = format!("left:{across:.2}%;top:{down:.2}%;--fill:{fill:.3}");
+            let percent = |fill: f32| (fill / play::GOOD.1).min(1.0) * 100.0;
+            let style = format!(
+                "--x:{across:.2}%;top:{down:.2}%;--fill:{:.2}%;--good:{:.2}%;--gold-start:{:.2}%;--gold-end:{:.2}%",
+                percent(board.fill),
+                percent(play::GOOD.0),
+                percent(play::GOLD.0),
+                percent(play::GOLD.1),
+            );
             board.tell("fb-meter", "style", style);
         }
         board.tell("fb-meter", "data-zone", zone(timing).into());
@@ -303,8 +308,6 @@ pub(crate) fn show(
         board.tell("fb-word", TEXT, words.into());
     }
     let live = game.replay.is_none();
-    board.hide_unless("fb-tip", live && play.aim.is_some() && play.shots < LEARNT);
-    board.hide_unless("fb-ready", live && play.awaits());
     show_goal(&mut board, &game);
 
     // Goals have a banner of their own, and nothing is called out while one is shown again.
@@ -369,7 +372,7 @@ fn show_card(board: &mut Board, game: &Kickabout) {
     let Some(card) = game.card else { return };
     let [ours, theirs] = game.now.goals;
     let (title, go) = match card {
-        Card::Start => ("Five a side", "Kick off"),
+        Card::Start => ("Blaze v Town", "Kick off"),
         Card::Paused => ("Paused", "Play on"),
         Card::Over if ours > theirs => ("BLAZE WIN!", "Rematch"),
         Card::Over if ours < theirs => ("TOWN WIN!", "Rematch"),

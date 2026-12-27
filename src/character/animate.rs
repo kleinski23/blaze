@@ -141,7 +141,11 @@ pub(crate) fn animate(
     let spell = spell.filter(|spell| !spell.strolled);
     let unwinding = spell.map_or(0.0, crate::farm::Spell::weight);
     let pace = farmer.velocity.length();
-    let moving = if diving { 0.0 } else { farmer.gait_blend };
+    let moving = if diving || farmer.bike.is_some() {
+        0.0
+    } else {
+        farmer.gait_blend
+    };
     let running = running_share(pace);
     let swim = f32::from(diving);
     let aboard = farm.as_deref().is_some_and(crate::farm::Farm::is_sailing) && !diving;
@@ -264,7 +268,7 @@ const BENCH_LEGS: [(&str, &str, Vec3); 6] = [
 ];
 
 /// The local turn that points a bone, whose child lies at `child`, along `target` in the world.
-fn aim(parent: Quat, local: Quat, child: Vec3, target: Vec3) -> Quat {
+pub(super) fn aim(parent: Quat, local: Quat, child: Vec3, target: Vec3) -> Quat {
     let turned = parent * local;
     let swing = Quat::from_rotation_arc((turned * child).normalize(), target.normalize());
     parent.inverse() * swing * turned
@@ -301,6 +305,8 @@ fn angler_pose(farm: &crate::farm::Farm, now: f32) -> Vec2 {
     }
 }
 
+pub(super) type Joints<'w, 's> = Query<'w, 's, &'static mut Transform, Without<Player>>;
+
 /// On a bench the knees bend, at the fire the arms cook and eat, and a hooked fish is fought
 /// with the whole body. No clip does any of it, so those bones are turned over whatever is playing.
 pub(crate) fn strike_pose(
@@ -309,7 +315,7 @@ pub(crate) fn strike_pose(
     farmers: Query<(Entity, &Player, &Transform)>,
     named: Query<(Entity, &Name)>,
     parents: Query<&ChildOf>,
-    mut joints: Query<&mut Transform, Without<Player>>,
+    mut joints: Joints,
     mut found: Local<std::collections::HashMap<&'static str, Entity>>,
     // The angler's pose and how fast it is changing, sprung so that a strike snaps.
     mut haul: Local<(Vec2, Vec2)>,
@@ -341,13 +347,13 @@ pub(crate) fn strike_pose(
         .map(|&aim| (aim, bench))
         .chain(at_fire.into_iter().map(|aim| (aim, 1.0)))
         .collect();
-    if aims.is_empty() && !hauling {
+    if player.bike.is_none() && aims.is_empty() && !hauling {
         return;
     }
     // Suppliers share the rig, so only the farmer's own bones count.
     let mut bone = |suffix: &'static str| {
         if let Some(&held) = found.get(suffix)
-            && joints.contains(held)
+            && named.contains(held)
         {
             return Some(held);
         }
@@ -359,6 +365,10 @@ pub(crate) fn strike_pose(
         found.insert(suffix, entity);
         Some(entity)
     };
+    if let Some(angle) = player.bike {
+        super::ride::pose(angle, farmer, bone, &parents, &mut joints);
+        return;
+    }
     // The back first, so the arms turn from where it has carried them.
     let turns: Vec<_> = [("Spine", pose.x), ("RightArm", pose.y), ("LeftArm", pose.y)]
         .into_iter()

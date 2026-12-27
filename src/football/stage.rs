@@ -24,11 +24,11 @@ use crate::{
 };
 
 /// How wide the view opens from top to bottom, how far back it is taken from, and how high
-/// up. From there the roofs and the sky are in it.
+/// up for the broadcast view.
 const FOV: f32 = 34.0 * std::f32::consts::PI / 180.0;
-const AWAY: f32 = 15.0;
+const AWAY: f32 = 17.0;
 const FURTHEST: f32 = 24.0;
-const HIGH: f32 = 3.5;
+const HIGH: f32 = 7.5;
 /// How far along the pitch the middle of the view goes, either way.
 const END: f32 = 9.4;
 /// How far off the sky is.
@@ -51,13 +51,17 @@ const HOUSES: [(&str, f32, f32, f32, f32); 9] = [
 ];
 
 #[rustfmt::skip]
-const TREES: [(&str, f32, f32, f32, f32); 13] = [
+const TREES: [(&str, f32, f32, f32, f32); 17] = [
+    ("oak-tree", -14.2, -15.7, 45.0, 2.35),
+    ("oak-tree", -5.0, -17.2, 90.0, 1.55),
+    ("oak-tree", 5.9, -15.8, 10.0, 2.15),
+    ("oak-tree", 15.0, -17.0, 170.0, 2.05),
     ("oak-tree", -31.5, -15.0, 20.0, 1.5),
     ("oak-tree", -28.8, -29.6, 80.0, 1.6),
     ("pear-tree", -20.9, -22.6, 0.0, 1.05),
-    ("oak-tree", -11.7, -30.4, 140.0, 1.75),
+    ("oak-tree", -11.7, -30.4, 140.0, 3.1),
     ("apple-tree", -4.5, -23.0, 60.0, 1.0),
-    ("oak-tree", 5.4, -30.6, 200.0, 1.7),
+    ("oak-tree", 5.4, -30.6, 200.0, 3.4),
     ("pear-tree", 12.8, -22.8, 90.0, 1.05),
     ("oak-tree", 21.2, -30.0, 30.0, 1.7),
     ("oak-tree", 25.4, -14.4, 250.0, 1.35),
@@ -251,9 +255,11 @@ pub(crate) fn set(
 
     let look = Look::default();
     let camera = world::eye(&mut commands, FOV, look.view());
-    commands
-        .entity(camera)
-        .insert((look, DespawnOnExit(Session::Pitch)));
+    commands.entity(camera).insert((
+        look,
+        bevy::render::view::ColorGrading::default(),
+        DespawnOnExit(Session::Pitch),
+    ));
 }
 
 /// Late afternoon, the sun low over the camera's left shoulder.
@@ -261,7 +267,7 @@ fn light(commands: &mut Commands, vignette: &mut Vignette) {
     commands.insert_resource(ClearColor(AIR));
     commands.insert_resource(GlobalAmbientLight {
         color: Color::srgb(0.70, 0.80, 1.0),
-        brightness: 620.0,
+        brightness: 415.0,
         ..default()
     });
     commands.insert_resource(DirectionalLightShadowMap {
@@ -271,11 +277,11 @@ fn light(commands: &mut Commands, vignette: &mut Vignette) {
             4096
         },
     });
-    vignette.0 = 0.12;
+    vignette.0 = 0.22;
     commands.spawn((
         DespawnOnExit(Session::Pitch),
         DirectionalLight {
-            illuminance: 12_500.0,
+            illuminance: 14_000.0,
             color: Color::srgb(1.0, 0.94, 0.82),
             shadow_maps_enabled: !quality::low(),
             ..default()
@@ -332,7 +338,7 @@ impl Default for Look {
         Self {
             cut: Cut::Side,
             eye: Vec3::new(-0.6, HIGH, AWAY),
-            spot: Vec3::new(0.4, 1.1, -1.0),
+            spot: Vec3::new(0.4, 0.95, -0.5),
         }
     }
 }
@@ -364,10 +370,7 @@ impl Look {
             }
             (Cut::Behind, _) => {
                 let eye = Vec3::new(end * 16.7, 1.05, 3.1);
-                // The screen it is shown on lies left of the middle.
-                let to = (ball.with_y(ball.y * 0.6 + 0.5) - eye).normalize_or(Vec3::NEG_X);
-                let turn = Quat::from_rotation_y(-(0.21 * half).atan());
-                (eye, eye + turn * to * 6.0)
+                (eye, ball.with_y(ball.y * 0.6 + 0.5))
             }
             _ => Self::side(game, half),
         };
@@ -379,9 +382,12 @@ impl Look {
         let ball = game.ball();
         let lead = play.bodies[play.lead].at;
         // Ahead of whoever is attacking.
-        let on = if play.is_ours() { 2.0 } else { -1.4 };
+        let on = if play.is_ours() { 1.0 } else { -1.0 };
         let near = lead.distance(ball) < 7.0;
         let mut spot = ball.lerp(lead, if near { 0.3 } else { 0.12 }) + Vec2::new(on, 0.0);
+        if !matches!(play.holder, play::Holder::Feet(_)) {
+            spot.x += (play.ball.velocity.x * 0.14).clamp(-2.5, 2.5);
+        }
         let mut away = AWAY.max(5.6 / half);
         if play.aim.is_some() || (play.is_shot() && play::side(play.shot.who) == play::HOME) {
             // The shooter and the whole goal, however far apart.
@@ -391,13 +397,9 @@ impl Look {
         }
         spot.x = spot.x.clamp(-END, END);
         // It stands nearer the middle than what it looks at, and so turns with it.
-        let lag = if play.aim.is_some() { 0.86 } else { 0.62 };
-        let eye = Vec3::new(
-            spot.x * lag,
-            HIGH * away / AWAY,
-            away + spot.y.max(0.0) * 0.42,
-        );
-        (eye, Vec3::new(spot.x, 1.1, (spot.y * 0.4).min(2.0) - 1.0))
+        let lag = if play.aim.is_some() { 0.9 } else { 0.75 };
+        let eye = Vec3::new(spot.x * lag, HIGH * away / AWAY, away + spot.y * 0.64);
+        (eye, Vec3::new(spot.x, 0.95, spot.y * 0.64 - 0.5))
     }
 }
 
@@ -411,7 +413,7 @@ pub(crate) fn follow(
     };
     let wish = Look::wish(&game, lens.aspect_ratio);
     if look.cut == wish.cut {
-        let slow = if wish.cut == Cut::Side { 0.30 } else { 0.16 };
+        let slow = if wish.cut == Cut::Side { 0.19 } else { 0.16 };
         let ease = 1.0 - (-time.delta_secs().min(0.1) / slow).exp();
         look.eye = look.eye.lerp(wish.eye, ease);
         look.spot = look.spot.lerp(wish.spot, ease);
@@ -561,6 +563,38 @@ mod tests {
             assert!(out > 1.2, "{model} at {at}");
             let near_net = x.abs() < HALF.x + field::DEPTH + 1.0 && z.abs() < field::MOUTH + 1.0;
             assert!(!near_net, "{model} at {at}");
+        }
+    }
+
+    #[test]
+    fn kickoff_keeps_the_pass_target_visible() {
+        let game = Kickabout::new(3, Level::Normal);
+        let mate = game.now.bodies[game.now.mate()].at;
+        for wide in [0.75, 1.33, 1.78] {
+            let view = Look::wish(&game, wide).view().compute_affine().inverse();
+            let head = view.transform_point3(Vec3::new(mate.x, 1.55, mate.y));
+            let lead = game.now.bodies[game.now.lead].at;
+            let arrow = view.transform_point3(Vec3::new(lead.x, 1.8, lead.y));
+            assert!((head.x / head.z - arrow.x / arrow.z).abs() > 0.035);
+            assert!(head.x.abs() < -head.z * (FOV / 2.0).tan() * wide * 0.83);
+        }
+    }
+
+    #[test]
+    fn broadcast_keeps_the_ball_above_the_controls_on_both_wings() {
+        for y in [-8.7, 0.0, 8.7] {
+            let mut game = Kickabout::new(3, Level::Normal);
+            let at = Vec2::new(0.0, y);
+            game.now.bodies[0].at = at;
+            game.now.ball = Ball::resting(at);
+            game.before = game.now.clone();
+            let view = Look::wish(&game, 16.0 / 9.0).view();
+            let ball = view
+                .compute_affine()
+                .inverse()
+                .transform_point3(game.ball_at());
+            let height = ball.y / (-ball.z * (FOV * 0.5).tan());
+            assert!((-0.72..0.72).contains(&height), "at {y}: {height}");
         }
     }
 

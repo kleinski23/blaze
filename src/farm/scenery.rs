@@ -407,24 +407,6 @@ pub(crate) fn spawn(
         },
         Transform::from_xyz(dock_at().x - 4.0, 0.0, dock_at().y - 3.15),
     ));
-    // The harbour's own boats ride in the side berths, bows out to sea, on the pier's mooring lines.
-    for (number, x, z) in shore::BERTHS {
-        let berth = commands
-            .spawn((
-                shore::Floating,
-                Transform::from_xyz(dock_at().x + x, 0.0, dock_at().y + z),
-                Visibility::Inherited,
-            ))
-            .id();
-        visual::scene(
-            &mut commands,
-            &assets,
-            format!("farm/upgrades/boat-a{number}.glb#Scene0"),
-            Transform::from_xyz(0.0, shore::WATER_LEVEL + 0.18, 0.0)
-                .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)),
-            Some(berth),
-        );
-    }
     let boat = commands
         .spawn((
             Boat,
@@ -994,7 +976,7 @@ pub(crate) fn present(
         farm.harvest
     );
     // Indoors the page also follows the door and what is chosen in the catalogue.
-    let key = format!("{key}\n{}", farm.decor_key(position));
+    let key = format!("{key}\n{} {:?}", farm.decor_key(position), farm.bikes);
     if *last_status != key {
         *last_status = key;
         update_web(&day, &bed, &counts, &farm, voyage.as_ref(), position);
@@ -1178,6 +1160,7 @@ fn update_web(
     let Some(doc) = web_sys::window().and_then(|window| window.document()) else {
         return;
     };
+    farm.bikes.display(&doc, farm.market.coins);
     for (id, value) in [
         ("farm-day", day),
         (

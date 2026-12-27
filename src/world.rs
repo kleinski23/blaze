@@ -923,8 +923,8 @@ pub(crate) fn follow_player(
             if aspect < 1.0 { 4.4 } else { 2.1 }
         } else if farm.is_diving() {
             if farm.close_view { 0.85 } else { 1.25 }
-        } else if let Some((_, sail)) = farm.boat_camera() {
-            if sail { 1.58 } else { 1.18 }
+        } else if farm.boat_camera().is_some() {
+            1.58
         } else if farm.choosing_storefront() {
             // The tallest roof has to clear the screen above the catalogue.
             1.75
@@ -966,13 +966,9 @@ pub(crate) fn follow_player(
                 Vec3::new(room.x, 0.5, room.y + 0.2) + toward,
                 CAMERA_OFFSET - CAMERA_TARGET,
             )
-        } else if let Some((boat, sail)) = boat_view {
+        } else if let Some(boat) = boat_view {
             (
-                boat + if sail {
-                    Vec3::new(0.18, 1.06, -0.31)
-                } else {
-                    Vec3::Y * 0.10
-                },
+                boat + Vec3::new(0.18, 1.06, -0.31),
                 Vec3::new(7.0, 4.2, 4.0),
             )
         } else if farm.designing() {

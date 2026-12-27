@@ -14,18 +14,14 @@ fn billow(p: vec2<f32>) -> f32 {
         + flat_noise(p * 9.3 + vec2<f32>(1.1, 5.3)) * 0.08;
 }
 
-/// Fields and hedgerows as far as the hills, paler the further off.
+/// Ridgelines behind the houses, with sunlit crowns above cooler undergrowth.
 fn land(round: f32, up: f32) -> vec3<f32> {
-    // Distance squeezes them together toward the horizon.
-    let away = 1.0 / max(0.012 - up, 0.004);
-    let plot = floor(vec2<f32>(round * 9.0 + floor(away * 0.13) * 0.37, away * 0.13));
-    let crop = fract(sin(dot(plot, vec2<f32>(12.99, 78.23))) * 437.5);
-    let field = mix(vec3<f32>(0.19, 0.36, 0.08), vec3<f32>(0.42, 0.46, 0.13), crop);
-    let edge = fract(away * 0.13);
-    let hedge = smoothstep(0.80, 0.90, edge + 0.12 * flat_noise(vec2<f32>(round * 90.0, plot.y)));
-    let ground = mix(field, vec3<f32>(0.08, 0.20, 0.07), hedge);
-    let wood = mix(vec3<f32>(0.08, 0.21, 0.08), vec3<f32>(0.15, 0.32, 0.12), flat_noise(vec2<f32>(round * 80.0, up * 260.0)));
-    return mix(mix(ground, wood, smoothstep(-0.004, 0.0, up)), vec3<f32>(0.24, 0.50, 0.50), 0.22);
+    let p = vec2<f32>(round, up);
+    let crowns = flat_noise(p * 46.0) * 0.65 + flat_noise(p * 185.0) * 0.35;
+    let ridge = flat_noise(vec2<f32>(round * 11.0, 2.0)) * 0.05 + crowns * 0.04 - 0.066;
+    let leaves = mix(vec3<f32>(0.035, 0.13, 0.09), vec3<f32>(0.34, 0.47, 0.12), crowns);
+    let hills = mix(vec3<f32>(0.09, 0.28, 0.18), vec3<f32>(0.23, 0.44, 0.31), crowns);
+    return mix(leaves, hills, smoothstep(ridge, ridge + 0.003, up));
 }
 
 @fragment

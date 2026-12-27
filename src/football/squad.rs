@@ -98,6 +98,7 @@ pub(crate) struct Footballer {
     clock: f32,
     /// How much of a giant they are, from none to one.
     grown: f32,
+    lean: Vec2,
 }
 
 /// How much taller a keeper with the wall stands.
@@ -111,10 +112,11 @@ pub(crate) fn enter(mut commands: Commands, assets: Res<AssetServer>, game: Res<
                 shares: std::array::from_fn(|clip| f32::from(clip == IDLE)),
                 clock: who as f32 * 0.9,
                 grown: 0.0,
+                lean: Vec2::ZERO,
             },
             Costume::footballer(who),
             DespawnOnExit(Session::Pitch),
-            standing(&game.body(who), 0.0),
+            standing(&game.body(who), 0.0, Vec2::ZERO),
             Visibility::Inherited,
             WorldAssetRoot(
                 assets
@@ -126,12 +128,28 @@ pub(crate) fn enter(mut commands: Commands, assets: Res<AssetServer>, game: Res<
     }
 }
 
-fn standing(body: &Body, grown: f32) -> Transform {
+// Pitch into acceleration and bank toward the inside foot when cutting across a run.
+fn running_lean(body: &Body, before: &Body) -> Vec2 {
+    if body.act != Act::Move || body.at.distance_squared(before.at) > 0.25 {
+        return Vec2::ZERO;
+    }
+    let change = (body.velocity - before.velocity) / play::STEP;
+    let forward = body.velocity.dot(body.heading);
+    let pitch = forward * 0.022 + change.dot(body.heading) * 0.006;
+    let bank = body.heading.perp_dot(change) * 0.009;
+    Vec2::new(pitch.clamp(-0.15, 0.24), bank.clamp(-0.24, 0.24))
+}
+
+fn standing(body: &Body, grown: f32, lean: Vec2) -> Transform {
     let turn = body.heading.x.atan2(body.heading.y) + spun(body);
     let rush = rushed(body);
     // Leaning into a dash, and drawn out by it.
     Transform::from_xyz(body.at.x, lift(body), body.at.y)
-        .with_rotation(Quat::from_rotation_y(turn) * Quat::from_rotation_x(0.42 * rush))
+        .with_rotation(
+            Quat::from_rotation_y(turn)
+                * Quat::from_rotation_z(lean.y)
+                * Quat::from_rotation_x(0.42 * rush + lean.x),
+        )
         .with_scale(
             Vec3::new(1.0 - 0.06 * rush, 1.0 - 0.10 * rush, 1.0 + 0.22 * rush)
                 * SIZE
@@ -175,7 +193,12 @@ pub(crate) fn place(
     for (mut player, mut at) in &mut players {
         let giant = keeps(player.who) && game.now.has(play::side(player.who), Power::Wall);
         player.grown += (f32::from(giant) - player.grown) * ease;
-        *at = standing(&game.body(player.who), player.grown);
+        let who = player.who;
+        let lean = running_lean(&game.now.bodies[who], &game.before.bodies[who]);
+        player.lean = player
+            .lean
+            .lerp(lean, 1.0 - (-time.delta_secs() / 0.065).exp());
+        *at = standing(&game.body(who), player.grown, player.lean);
     }
 }
 
@@ -198,6 +221,7 @@ fn clips(who: usize, body: &Body, game: &Kickabout) -> Vec<(usize, f32, Option<f
     // A one-off gives way to the run again before it ends.
     let fading = |clip, time: f32, until: f32| {
         let left = ((until - since) / 0.12).clamp(0.0, 1.0);
+        let left = left * left * (3.0 - 2.0 * left);
         let mut mix: Vec<_> = gait(body.velocity.length())
             .map(|(clip, share)| (clip, share * (1.0 - left), None))
             .into();
@@ -383,6 +407,20 @@ pub(crate) fn animate(
 mod tests {
     use super::*;
     use crate::football::play::{Input, Level, STEP};
+
+    #[test]
+    fn cuts_bank_opposite_ways_and_stop_at_kick_contact() {
+        let before = Kickabout::new(1, Level::Normal).body(0);
+        let mut body = before;
+        body.velocity = Vec2::Y * 0.5;
+        let left = running_lean(&body, &before).y;
+        body.velocity = -body.velocity;
+        let up = standing(&body, 0.0, Vec2::new(0.0, left)).rotation * Vec3::Y;
+        assert!(up.z > 0.0, "the torso must lean into the cut");
+        assert_eq!(left, -running_lean(&body, &before).y);
+        body.act = Act::Shoot;
+        assert_eq!(running_lean(&body, &before), Vec2::ZERO);
+    }
 
     #[test]
     fn whatever_happens_somebody_is_always_drawn_doing_something() {

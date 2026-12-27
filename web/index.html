@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Blaze Valley</title>
+  <title>Blaze Valley · 1998</title>
   <link rel="icon" href="data:,">
   <script src="assets/farm/ui/retry.js"></script>
   <style>
@@ -91,6 +91,17 @@
     #farm-solar-status meter { display: block; width: 100%; height: 14px; margin: 5px 0; accent-color: #87c4a7; }
     #farm-solar-status .solar-hint { margin-top: 4px; color: #cdbda2; font-size: 11px; }
     #farm-solar-status .solar-warning { margin-top: 5px; color: #ffd293; }
+    #bike-controls { display: flex; gap: 4px; align-items: center; }
+    #bike-options { pointer-events: auto; }
+    #bike-options summary { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #2f2019e6; color: #ffe3a0; cursor: pointer; }
+    #bike-options summary::-webkit-details-marker { display: none; }
+    #bike-options summary:focus-visible { outline: 2px solid #ffe3a0; }
+    #bike-options[open] summary { background: #e3b366; color: #2e190c; }
+    #bike-options div { position: absolute; right: 100%; top: 0; margin-right: 8px; padding: 6px; background: #302117; border-radius: 14px; display: grid; gap: 3px; width: min(218px, calc(100vw - 174px)); max-height: 58vh; overflow-y: auto; }
+    #farm-ui #farm-build-tools #bike-options button { width: 100%; justify-content: space-between; flex-wrap: wrap; border: 0; border-radius: 8px; }
+    #bike-options span { font-weight: bold; color: #ffe3a0; }
+    #farm-ui #farm-build-tools #bike-options #bike-upgrade { justify-content: center; background: #e3b366; color: #2e190c; font-weight: bold; }
+    #farm-ui #farm-build-tools #bike-options #bike-upgrade:disabled { background: #47372a; color: #e7d6bb; cursor: default; }
     #farm-ui #farm-build-tools[hidden] { display: none; }
     #town-overlay { position: fixed; inset: 0; z-index: 60; background: #101922; }
     #town-overlay[hidden] { display: none; }
@@ -105,6 +116,10 @@
     #farm-ui #farm-build-tools button[aria-pressed="true"] .when-on { display: inline; }
     #farm-ui #farm-build-tools button[aria-pressed="true"] .when-off { display: none; }
     #farm-ui #farm-build-tools button[aria-pressed="true"] { background: #e3b366; color: #2e190c; }
+    @media (max-width: 680px) and (min-height: 560px) {
+      #farm-ui #farm-build-tools:has(#bike-controls) { bottom: 160px; }
+      #farm-ui #farm-build-tools #bike-options button { padding-inline: 6px; }
+    }
     @media (max-width: 1080px) { #farm-ui #farm-build-tools { bottom: calc(var(--gap, 16px) + var(--slot, 64px) + 42px); } }
     /* Optional frame monitor: a slim, translucent strip at top centre, out of the play area. */
     #farm-ui #farm-stats { position: fixed; z-index: 22; top: max(10px, var(--gap, 14px)); left: 50%; translate: -50% 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px 11px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 6px 10px 6px 12px; border: 1px solid #c99a5255; border-radius: 12px; background: #180f0bd9; color: #f4e7cc; box-shadow: 0 5px 18px #0007; font: 600 12px/1.2 system-ui, sans-serif; pointer-events: none; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
@@ -127,7 +142,7 @@
   <link rel="stylesheet" href="assets/farm/ui/workshops.css?v=individual-2">
   <link rel="stylesheet" href="assets/farm/ui/controls.css?v=aligned-1">
   <link rel="stylesheet" href="assets/farm/ui/store.css?v=6">
-  <link rel="stylesheet" href="assets/farm/ui/football.css?v=6">
+  <link rel="stylesheet" href="assets/farm/ui/football.css?v=11">
   <link rel="preload" as="image" href="assets/farm/ui/farm-icons.webp" fetchpriority="low">
 </head>
 <body>
@@ -206,7 +221,7 @@
               </section>
               <section role="tabpanel" id="character-page" aria-labelledby="tab-character" tabindex="0" hidden>
                 <div class="farmer-profile">
-                  <strong>Day <span id="stat-day"></span></strong>
+                  <strong>Day <span id="stat-day"></span> · 1998</strong>
                   <span class="balance"><span class="gold-icon" role="img" aria-label="Gold"></span><span id="stat-coins"></span></span>
                 </div>
                 <dl>
@@ -700,7 +715,21 @@
           </div>
         </section>
       </div>
-      <div id="farm-build-tools" role="group" aria-label="Build and clean up" hidden>
+      <div id="farm-build-tools" role="group" aria-label="Outdoor actions" hidden>
+        <div id="bike-controls">
+          <button type="button" data-action="bike" title="Ride or dismount (/)">Bike</button>
+          <details id="bike-options">
+            <summary aria-label="Customize bike" title="Customize bike">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 7h4m6 0h8M3 17h8m6 0h4"/><circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/></svg>
+            </summary>
+            <div>
+              <button type="button" data-action="bike-frame">Frame <span id="bike-frame"></span></button>
+              <button type="button" data-action="bike-paint">Paint <span id="bike-paint"></span></button>
+              <button type="button" data-action="bike-basket">Basket <span id="bike-basket"></span></button>
+              <button type="button" id="bike-upgrade" data-action="bike-upgrade" disabled></button>
+            </div>
+          </details>
+        </div>
         <button id="farm-build-button" type="button" data-action="build-decor" aria-pressed="false" title="Build and decorate the farm grounds">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l7.5-7.5M13.5 4.5l6 6M12 6l6 6-3.5 3.5-6-6zM4 20h2v-2H4z"/></svg>
           <span class="when-off">Build</span><span class="when-on">Done building</span>
@@ -738,9 +767,7 @@
         <span id="fb-word"></span>
         <span class="fb-bar"><i></i></span>
       </div>
-      <p id="fb-ready" class="fb-note fb-paper" hidden>Run to kick off</p>
-      <p id="fb-tip" class="fb-note fb-paper" hidden><span class="fb-arrows"><kbd>↑</kbd> <kbd>↓</kbd></span><span class="fb-letters"><kbd>W</kbd> <kbd>S</kbd></span> aim, let go on <mark>gold</mark></p>
-      <ul class="fb-keys fb-paper">
+      <ul class="fb-keys">
         <li class="fb-running"><span class="fb-arrows"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></span><span class="fb-letters"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> Run</li>
         <li class="fb-with-ball" data-key="pass"><kbd class="fb-arrows">S</kbd><kbd class="fb-letters">J</kbd> Pass</li>
         <li class="fb-with-ball" data-key="through"><kbd class="fb-arrows">W</kbd><kbd class="fb-letters">U</kbd> Through</li>
@@ -755,17 +782,24 @@
         <li class="fb-with-ball" data-key="taunt"><kbd>T</kbd> Taunt</li>
         <li class="fb-crossing" data-key="shoot"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Hold to volley</li>
         <li class="fb-crossing" data-key="trick"><kbd class="fb-arrows">F</kbd><kbd class="fb-letters">I</kbd> Bicycle kick</li>
-        <li class="fb-aiming" data-key="shoot"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Let go to shoot</li>
+        <li class="fb-aiming"><span class="fb-arrows"><kbd>↑</kbd><kbd>↓</kbd></span><span class="fb-letters"><kbd>W</kbd><kbd>S</kbd></span> Aim</li>
+        <li class="fb-aiming" data-key="shoot"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Release on gold</li>
         <li class="fb-aiming" data-key="trick"><kbd class="fb-arrows">F</kbd><kbd class="fb-letters">I</kbd> Knuckleball</li>
         <li class="fb-scored" data-key="taunt"><kbd>T</kbd> Next celebration</li>
       </ul>
       <div id="fb-cam" aria-hidden="true" hidden>
-        <div class="fb-cam-body"><i></i><i></i><i></i></div>
+        <div class="fb-deck">
+          <strong>VALLEY <i>PV-98</i></strong>
+          <div class="fb-pad"></div>
+          <div class="fb-rocker"></div>
+          <div class="fb-speaker"></div>
+        </div>
         <div class="fb-screen">
           <b class="fb-tape-rewind">◀◀ REW</b>
           <b class="fb-tape-play">▶ REPLAY</b>
           <span id="fb-cam-pace"></span>
           <span id="fb-cam-time"></span>
+          <span class="fb-stamp">1998</span>
           <span id="fb-cam-bar"></span>
         </div>
       </div>
@@ -775,7 +809,7 @@
       </div>
       <button type="button" id="fb-skip" class="fb-paper" data-ask="skip" hidden>Skip <kbd>Enter</kbd></button>
       <div id="fb-card" role="dialog" aria-labelledby="fb-card-title" data-card="start" hidden>
-        <h2 id="fb-card-title">Five a side</h2>
+        <h2 id="fb-card-title">Blaze v Town</h2>
         <p id="fb-card-score" hidden><span class="fb-strip"><span class="fb-ours">Blaze</span><b id="fb-card-ours">0</b><b id="fb-card-theirs">0</b><span class="fb-theirs">Town</span></span></p>
         <div class="fb-sheet">
           <div class="fb-levels" role="radiogroup" aria-label="Difficulty">
@@ -1772,13 +1806,23 @@
         frame = requestAnimationFrame(tick);
       }).observe(craft, { attributes: true, attributeFilter: ["hidden"] });
     }
+    const bikeOptions = document.querySelector("#bike-options");
+    document.addEventListener("pointerdown", event => {
+      if (bikeOptions.open && !bikeOptions.contains(event.target)) bikeOptions.open = false;
+    });
+    bikeOptions.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        bikeOptions.open = false;
+        bikeOptions.querySelector("summary").focus();
+      }
+    });
     controls.addEventListener("click", (event) => {
       const button = event.target.closest("button[data-action]");
       if (button?.matches('#cook-tend[aria-disabled="true"]')) return;
       if (!button || ((button === forage || button === fishGame) && event.detail > 0)) return;
       if (settings.contains(button)) settings.hidden = true;
       controls.dataset.command = button.dataset.action;
-      if (event.detail > 0 && !shop.contains(button) && !button.closest(".bag-panel")) canvas.focus({ preventScroll: true });
+      if (event.detail > 0 && !bikeOptions.contains(button) && !shop.contains(button) && !button.closest(".bag-panel")) canvas.focus({ preventScroll: true });
     });
 
     // Football takes the keys straight away, even when nothing was clicked to get there.

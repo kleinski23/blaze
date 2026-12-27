@@ -14,6 +14,7 @@ The farm is bordered by higher and lower ground: hills and hollows to the west, 
 | 1–5 while sitting | Listen to music, lie back, or smoke a joint, bong or gravity bong (a rolled joint or cured plants first; refills stamina) |
 | Backpack weed or joint | Roll a joint from the weed, or smoke a joint |
 | X | Climb the water tower ladder, or head back down (W and S also steer) |
+| / or Bike | Ride or dismount outdoors. Use the controls beside Bike to change frame, paint and basket. While riding, press `\` for the next frame, comma for paint or period for a basket. Shift + `\` buys the next gear upgrade for all bikes (3-speed for 10 coins, then 7-speed for 25). Rebuild the bikes with `blender -b --factory-startup -P scripts/model-bike.py` |
 | R | Switch between the default 3.15× wider view and the original close view |
 | Arrow keys | Select a garden bed |
 | Click or tap | Walk to the marked tile. On a bed, use what you hold; a farming tool with nothing to do there does the bed's next chore instead (clear, till, water or pick). On a tree, shop, tower, beacon or boat, walk over and use it. The hex is green when a click will work and red when it will not |
@@ -35,7 +36,7 @@ The farm is bordered by higher and lower ground: hills and hollows to the west, 
 | N | End the day by the farmhouse door |
 | F | Pick fruit near its tree. On the boat, beside the sea or at the pond, hold to cast, press to hook, hold to reel |
 | F at the campfire | Cook a fish from the basket: E grills it, Q makes soup (uses one water). Tap Flip or Stir, then Serve, or press Space at each prompt. Missed steps finish automatically at lower quality. Cooked dishes sell for more; a good one fills stamina, and you sit down to eat it (walk off to stop) |
-| B | Board or moor the boat at the east dock |
+| B | Board or moor at Lantern Harbour or the southern marina |
 | U | Cycle A1–A9 while ashore at the dock. New farms start with A2. |
 | L | Decorate the moored boat. ↑/↓ choose a category, ←/→ preview, Delete resets the category, Enter applies all changes and Esc cancels. |
 | V | Dive from the boat or the water's edge, or climb back up near the ladder |
@@ -109,7 +110,7 @@ Rebuild the regional crop models with `blender -b --factory-startup --python-exi
 
 Inspect the [Lantern sailboat](http://127.0.0.1:8037/workspace/?model=lantern-outrigger#library) in the workspace. Rebuild the farmhouse, Thyme shop, greenhouse, water tower, lighthouse, terrace, coop and sailboat with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-buildings.py`; append `-- farmhouse lighthouse` to rebuild only some.
 
-Board at the east dock with **B**. Tap **W** or **S** to step between reverse, stop, rowing, half sail and full sail. The setting holds until you change it. Hold **A/D**, or drag the wheel, to steer and press **Space** (the anchor) to stop; press it again once nearly stopped to drop anchor. The boat has weight: she gathers way slowly, swings on after you ease the helm, drifts through turns and glides before she stops. Seas are calm in the harbour and roll higher offshore. A2, A5 and A8 carry sails. The wind indicator points where the air is going. Row or tack when facing into the wind. The browser also has helm buttons.
+Click any boat at Lantern Harbour or the southern marina to walk over and board, or press **B** beside its berth. Borrowed boats return to their own berths when moored. Tap **W** or **S** to step between reverse, stop, rowing, half sail and full sail. The setting holds until you change it. Hold **A/D**, or drag the wheel, to steer and press **Space** (the anchor) to stop; press it again once nearly stopped to drop anchor. The boat has weight: she gathers way slowly, swings on after you ease the helm, drifts through turns and glides before she stops. Seas are calm in the harbour and roll higher offshore. All nine boats carry wind-driven sails. Use **L** at the main dock to change the sailcloth. The wind indicator points where the air is going. Row or tack when facing into the wind. The browser also has helm buttons.
 
 Hold **F** to wind up a throw and let go to cast; a longer hold reaches farther and favours rarer fish. The float dips twice before the true bite. Click or press **F** to hook, then hold the mouse or **F** to reel and let go before the line snaps: the ring turns red when the fish pulls. Point at the water while winding up to choose where the float lands.
 
@@ -148,6 +149,8 @@ Upgrade the hoe, watering can, basket and rod on the Skills tab: Wooden, Copper,
 The flame button in the web game opens a store of outfits, hats and other clothes, for looks only: open capsules with published odds, buy items outright, and wear them. Coins cannot be bought with real money yet. See [the store](doc/store.md).
 
 ### Kickabout
+
+Blaze Valley is set in 1998. Goal replays play on a pocket video player. Master controls match sounds including footsteps, tackles, kicks and cheers. Music controls the soundtrack separately.
 
 Rafi, the football captain, stands by the small court on the shore road, at the east end of town. Press **F** beside them, or click them, to play five a side on the village pitch against a town team. The farm waits while you play, though its clock runs on, and leaving brings you back to the court. The first to three goals wins, or whoever leads after a minute and a half. After each goal comes a slow replay, which **Enter** skips. Choose Easy, Normal, Hard or Legend before kick-off, or change it from the pause card (**Esc**), which is also where you leave.
 

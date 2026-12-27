@@ -2,12 +2,12 @@ import bpy
 from mathutils import Vector
 
 
-def thumbnail(path):
+def thumbnail(path, view=(4,-7,3.6)):
     scene = bpy.context.scene
     obj = bpy.context.object
     corners = [obj.matrix_world @ Vector(v) for v in obj.bound_box]
     center = sum(corners,Vector())/8
-    bpy.ops.object.camera_add(location=center+Vector((4,-7,3.6)))
+    bpy.ops.object.camera_add(location=center+Vector(view))
     cam = scene.camera = bpy.context.object
     cam.rotation_euler = (center-cam.location).to_track_quat('-Z','Y').to_euler()
     cam.data.type = 'ORTHO'

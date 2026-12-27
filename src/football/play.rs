@@ -80,6 +80,11 @@ const POKES: (f32, f32) = (0.03, 0.24);
 const POKE_TIME: f32 = 0.38;
 /// How far in front of a runner a through ball is meant to be met.
 const THROUGH: f32 = 4.4;
+
+fn through_target(runner: &Body) -> Vec2 {
+    let to = runner.at + runner.velocity * 0.35 + Vec2::X * THROUGH;
+    Vec2::new(to.x.min(HALF.x - 3.0), to.y * 0.92)
+}
 /// How long a turn on the ball lasts, and until the next.
 pub(crate) const SPIN_TIME: f32 = 0.48;
 const SPIN_AGAIN: f32 = 1.1;
@@ -95,9 +100,9 @@ const ARRIVAL: f32 = 5.6;
 
 /// How long the bar takes to fill, and where on it the gold lies.
 pub(crate) const FILL: f32 = 0.85;
-pub(crate) const GOLD: (f32, f32) = (0.66, 0.84);
+pub(crate) const GOLD: (f32, f32) = (0.56, 0.89);
 /// Around the gold a shot is still a good one.
-pub(crate) const GOOD: (f32, f32) = (0.44, 1.0);
+pub(crate) const GOOD: (f32, f32) = (0.32, 1.0);
 /// Held past this the shot goes off by itself, too late.
 pub(crate) const SPENT: f32 = 1.32;
 /// How fast the star crosses the goal, and how far in from the posts it stays.
@@ -231,7 +236,8 @@ pub(crate) enum Event {
     Control,
     /// Taken off somebody by this side.
     Steal(usize),
-    Slide,
+    Slide(usize),
+    SlideHit,
     Poke,
     Spin,
     /// A shot met somebody on its way.
@@ -705,7 +711,7 @@ impl Play {
 
     /// Everyone back to their places, the ball at the feet of the side that starts.
     fn kick_off(&mut self, first: usize) {
-        let own = [(-3.6, 0.6), (-4.6, -4.6), (-4.6, 4.6), (-9.0, 0.0)];
+        let own = [(-3.6, 0.6), (-2.55, -4.6), (-3.4, 4.6), (-9.0, 0.0)];
         for side in [HOME, AWAY] {
             let turn = if side == HOME { 1.0 } else { -1.0 };
             for (who, at) in outfield(side).zip(own) {
@@ -1191,7 +1197,7 @@ impl Play {
     fn slide(&mut self, who: usize) {
         self.go_in(who, SLIDE);
         self.bodies[who].start(Act::Slide);
-        self.events.push(Event::Slide);
+        self.events.push(Event::Slide(who));
     }
 
     /// The foot meets the ball.
@@ -1220,9 +1226,7 @@ impl Play {
                 play.events.push(Event::Pass);
             }
             What::Through(mate) => {
-                let runner = &play.bodies[mate];
-                let to = runner.at + runner.velocity * 0.35 + Vec2::X * THROUGH;
-                let to = Vec2::new(to.x.min(HALF.x - 3.0), to.y * 0.92);
+                let to = through_target(&play.bodies[mate]);
                 let to = field::keep_in(to + play.off_by(who, to), 1.2);
                 play.roll_to(to);
                 play.send(mate);
@@ -1337,9 +1341,12 @@ impl Play {
                 (speed, Vec3::new(0.0, bend * 34.0, 0.0))
             }
             Timing::Good => {
-                target.z = target.z * 0.9 + wide * 0.62 * far;
+                // A quick release still rewards aiming at the open corner.
+                let accuracy = if mine == HOME { 0.96 } else { 0.90 };
+                target.z = target.z * accuracy + wide * 0.62 * far;
                 target.y = (target.y * 0.82 + high * 0.42 * far).max(0.25);
-                (17.5, Vec3::new(0.0, bend * 16.0, 0.0))
+                let speed = if mine == HOME { 19.0 } else { 17.5 };
+                (speed, Vec3::new(0.0, bend * 16.0, 0.0))
             }
             Timing::Early => {
                 target.z = target.z * 0.75 + wide * 0.8 * far;
@@ -1540,7 +1547,7 @@ impl Play {
             body.go(aim.way * JOG * AIMING * haste, 14.0, 0.0);
             body.face(Vec2::new(HALF.x, aim.star) - body.at, 5.0);
         } else if self.holder == Holder::Feet(self.lead) {
-            body.go(way * pace * DRIBBLING, 22.0, 11.0);
+            body.go(way * pace * DRIBBLING, 31.0, 15.0);
         } else if self.bound == Some(self.lead) {
             // A pass is met without being asked; the keys only lean them.
             let lean = if self.aim.is_some() { Vec2::ZERO } else { way };
@@ -1553,7 +1560,7 @@ impl Play {
             // Left alone, they do what any of the others would.
             self.wander(self.lead, body, haste);
         } else {
-            body.go(way * pace, 24.0, 14.0);
+            body.go(way * pace, 32.0, 17.0);
         }
     }
 
@@ -1640,6 +1647,7 @@ impl Play {
                 let way = body.heading * 5.5;
                 self.ball.velocity = Vec3::new(way.x, 1.2, way.y);
                 self.touched = others;
+                self.events.push(Event::SlideHit);
                 self.events.push(Event::Steal(others));
                 return;
             }
@@ -1792,7 +1800,13 @@ impl Play {
                 continue;
             }
             self.bodies[who].rest = 0.35;
-            if self.shot.fire || self.roll() > 0.55 {
+            // A well-placed drive is harder to stop with a last-second block.
+            let block = match (side(who), self.shot.timing) {
+                (AWAY, Timing::Gold) => 0.12 + self.level.skill().eager * 0.42,
+                (AWAY, Timing::Good) => 0.27 + self.level.skill().eager * 0.30,
+                _ => 0.55,
+            };
+            if self.shot.fire || self.roll() > block {
                 continue;
             }
             let (aside, up) = (self.stray(), self.roll());
@@ -2323,6 +2337,45 @@ mod tests {
     }
 
     #[test]
+    fn a_half_second_hold_and_a_three_quarter_second_hold_both_hit_gold() {
+        for seconds in [0.5, 0.75] {
+            let mut play = facing_goal(5, Vec2::new(6.0, 1.0));
+            let shot = Input {
+                shoot: true,
+                ..Input::default()
+            };
+            for _ in 0..(seconds / STEP).round() as usize {
+                play.step(shot);
+            }
+            assert!(hold(
+                &mut play,
+                Input::default(),
+                0.3,
+                happened(Event::Shot(Timing::Gold))
+            ));
+        }
+    }
+
+    #[test]
+    fn good_unsteered_finishes_are_viable_from_nine_metres() {
+        for level in [Level::Easy, Level::Normal] {
+            let mut goals = 0;
+            for seed in 1..=40 {
+                let mut play = facing_goal(seed * 7919, Vec2::new(5.0, 1.5));
+                play.level = level;
+                shoot(&mut play, 0.36, 0.0);
+                goals += u32::from(hold(
+                    &mut play,
+                    Input::default(),
+                    1.5,
+                    happened(Event::Goal(HOME)),
+                ));
+            }
+            assert!(goals >= 18, "{level:?}: {goals} of 40 good finishes");
+        }
+    }
+
+    #[test]
     fn gold_into_the_corner_beats_the_keeper() {
         for seed in 1..=40 {
             for steer in [-1.0, 1.0] {
@@ -2712,6 +2765,9 @@ mod tests {
             if hold(&mut play, slide, 0.5, happened(Event::Steal(HOME))) {
                 won += 1;
                 let down = play.bodies[5].act == Act::Tumble;
+                if down {
+                    assert!(play.events.contains(&Event::SlideHit));
+                }
                 assert!(down || play.holder == Holder::Feet(play.lead));
             }
         }
@@ -3020,6 +3076,9 @@ mod tests {
             assert!(hold(&mut play, press, 1.5, |play| near(play) || ours(play)));
             won += u32::from(ours(&play) || hold(&mut play, poke, 0.3, &ours));
             let down = play.bodies[5].act == Act::Tumble;
+            if down {
+                assert!(play.events.contains(&Event::SlideHit));
+            }
             assert!(!down, "a poke brings nobody down");
         }
         assert!(won >= 13, "{won} of 20");
