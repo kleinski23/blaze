@@ -8,11 +8,29 @@
   // Spread out, so that files refused together do not all come back together.
   const pause = seconds => new Promise(done => setTimeout(done, seconds * (700 + 600 * Math.random())));
   const ask = window.fetch.bind(window);
+  // A build made to share has a small copy of each model and of the game: see scripts/pack-web.mjs.
+  const packed = 'packed' in document.documentElement.dataset && 'DecompressionStream' in window;
 
   // The game's models, sounds and shaders all come through here.
   window.fetch = async (what, options) => {
     const request = new Request(what, options);
-    if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return ask(what, options);
+    const url = new URL(request.url);
+    if (request.method !== 'GET' || url.origin !== location.origin) return ask(what, options);
+    if (packed && /\.(glb|wasm)$/.test(url.pathname)) {
+      url.pathname += '.gz';
+      const small = await persist(new Request(url, { signal: request.signal }));
+      if (small.ok) return unpack(small, request.url);
+    }
+    return persist(request);
+  };
+
+  function unpack(answer, address) {
+    // Some hosts say the file is gzipped, and then the browser has unpacked it already.
+    const body = answer.headers.has('Content-Encoding') ? answer.body : answer.body.pipeThrough(new DecompressionStream('gzip'));
+    return new Response(body, { headers: { 'Content-Type': address.includes('.wasm') ? 'application/wasm' : 'model/gltf-binary' } });
+  }
+
+  async function persist(request) {
     for (const wait of WAITS) {
       try {
         const answer = await ask(request.clone());
@@ -23,7 +41,7 @@
       await pause(wait);
     }
     return ask(request);
-  };
+  }
 
   // The browser gets pictures and style sheets itself and never tries again. Once such a file can be
   // had, it is put back under a slightly different address, which makes the browser look again.

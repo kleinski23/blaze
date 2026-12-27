@@ -25,7 +25,7 @@
   border: 0;
   border-radius: 10px;
   background: var(--shortcut-icon, none) center / 52% 52% no-repeat,
-    url('generated/cannabis-workshops-v2/utility-socket.png') center / contain no-repeat;
+    url('generated/cannabis-workshops-v2/utility-socket.webp') center / contain no-repeat;
   font-size: 0;
   line-height: 1;
 }
@@ -54,7 +54,7 @@
   padding: 0;
   border: 0;
   border-radius: 10px;
-  background: url('generated/cannabis-workshops-v2/utility-socket.png') center / contain no-repeat;
+  background: url('generated/cannabis-workshops-v2/utility-socket.webp') center / contain no-repeat;
   font-size: 0;
   line-height: 1;
   color: #ffe5a7;
@@ -102,7 +102,7 @@
 #farm-build-tools { position: relative; pointer-events: auto; }
 #farm-ui #farm-build-menu {
   display: block; box-sizing: border-box; width: var(--shortcut); height: var(--shortcut); min-height: var(--shortcut); padding: 0; border: 0; border-radius: 10px; cursor: pointer;
-  background: url('build/tool-rack.webp') center / 70% 70% no-repeat, url('generated/cannabis-workshops-v2/utility-socket.png') center / contain no-repeat;
+  background: url('build/tool-rack.webp') center / 70% 70% no-repeat, url('generated/cannabis-workshops-v2/utility-socket.webp') center / contain no-repeat;
 }
 #farm-ui #farm-build-menu:hover, #farm-ui #farm-build-menu[aria-expanded="true"] { filter: brightness(1.18); }
 #farm-ui #farm-build-menu:focus-visible { outline: 2px solid #ffe5a7; outline-offset: 2px; }

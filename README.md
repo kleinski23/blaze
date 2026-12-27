@@ -172,7 +172,7 @@ The court is `src/football/court.rs`, and `src/aside.rs` hides the farm meanwhil
 
 `cargo run --locked -- --dev`, or add `?dev` to the game's web address. It has its own save, so the real farm is untouched: 999,999 coins, every tool at Iron, top levels, full stock, rolled joints of every strain in the backpack (smoke as many as you like), no tiring and no snapped lines.
 
-Everyday check: `pwsh -File scripts/check.ps1` (Windows PowerShell works too) tidies, lints and tests. Quick web build: `scripts/build-web.ps1 -Quick`, which the workspace launcher uses; leave `-Quick` off for a build to share.
+Everyday check: `pwsh -File scripts/check.ps1` (Windows PowerShell works too) tidies, lints and tests. Quick web build: `scripts/build-web.ps1 -Quick`, which the workspace launcher uses; leave `-Quick` off for a build to share, which also gets small copies of the models and the game to download (`scripts/pack-web.mjs`, needs Node).
 
 Run `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked`, and `cargo build --locked` to check the prototype. Install the `rustfmt` and `clippy` Rustup components if your toolchain is missing them. See the [task tracker](doc/task.md) for remaining release work.
 

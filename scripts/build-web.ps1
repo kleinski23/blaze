@@ -1,4 +1,4 @@
-# -Quick is the everyday build. Leave it off for the one to share.
+# -Quick is the everyday build. Leave it off for the one to share, which also gets small copies to download.
 # -WebGpu builds the WebGPU version into target/web/pkg-gpu beside the WebGL 2 one in pkg. The page picks it with ?renderer=webgpu.
 param([switch]$Profile, [switch]$Quick, [switch]$WebGpu)
 
@@ -28,6 +28,10 @@ try {
     Copy-Item -LiteralPath 'web/index.html' -Destination $webOutput
     & (Join-Path $PSScriptRoot 'copy-workspace.ps1') -WebOutput $webOutput
     Copy-Item -LiteralPath 'assets' -Destination $webOutput -Recurse -Force
+    if (-not $Quick) {
+        node (Join-Path $PSScriptRoot 'pack-web.mjs') $webOutput
+        if ($LASTEXITCODE) { throw "pack-web failed" }
+    }
 }
 finally {
     Pop-Location

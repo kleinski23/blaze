@@ -35,7 +35,7 @@
   flex: 0 0 auto;
   width: 100%;
   aspect-ratio: 1.86;
-  background-image: url('generated/camp-hud/workshop-atlas-v1.png');
+  background-image: url('generated/camp-hud/workshop-atlas-v1.webp');
   background-size: 200% auto;
   background-repeat: no-repeat;
   border-bottom: 1px solid #ac804e80;
@@ -76,7 +76,7 @@
 #farm-ui .breeding-recipe i { font-style: normal; color: #bea16c; }
 #farm-ui .workshop-footnote { margin-top: 12px; color: #a8bba5; font: 11px/1.65 Georgia, serif; }
 #farm-craft .bench { width: min(430px, 100%); padding: 18px 22px 24px; border: 2px solid #b28d50; border-radius: 20px; background: #0c2d25; color: #eee5cb; box-shadow: 0 12px 55px #041a15aa; }
-#farm-craft .bench::before { content: ''; display: block; width: calc(100% + 44px); aspect-ratio: 1.86; margin: -18px -22px 5px; border-radius: 18px 18px 0 0; background: url('generated/camp-hud/workshop-atlas-v1.png') right top / 200% auto no-repeat; }
+#farm-craft .bench::before { content: ''; display: block; width: calc(100% + 44px); aspect-ratio: 1.86; margin: -18px -22px 5px; border-radius: 18px 18px 0 0; background: url('generated/camp-hud/workshop-atlas-v1.webp') right top / 200% auto no-repeat; }
 #farm-ui #craft-step { color: #ffedc6; }
 #farm-ui #farm-craft #craft-work { border: 1px solid #d9b46b; border-radius: 10px; background: linear-gradient(#b38e48, #80602f); color: #fff4d2; min-height: 48px; }
 @media (max-width: 680px) {
@@ -111,7 +111,7 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: url('generated/camp-hud/workshop-atlas-v1.png') left top / 200% 100% no-repeat;
+  background: url('generated/camp-hud/workshop-atlas-v1.webp') left top / 200% 100% no-repeat;
   mask-image: linear-gradient(to right, #000 0 22px, transparent 22px calc(100% - 22px), #000 calc(100% - 22px));
 }
 #farm-ui #farm-lab::before { background-position: right top; }
@@ -121,7 +121,7 @@
   display: block;
   flex: 0 0 54px;
   width: 100%;
-  background: url('generated/camp-hud/workshop-atlas-v1.png') left bottom / 200% auto no-repeat;
+  background: url('generated/camp-hud/workshop-atlas-v1.webp') left bottom / 200% auto no-repeat;
   pointer-events: none;
 }
 #farm-ui #farm-lab::after { background-position: right bottom; }
@@ -150,22 +150,22 @@
   background-size: contain;
   background-position: center;
 }
-#farm-ui .solar-hero { background-image: url('generated/cannabis-workshops-v2/solar-header.png'); }
-#farm-ui .botanical-hero { background-image: url('generated/cannabis-workshops-v2/breeding-header.png'); }
+#farm-ui .solar-hero { background-image: url('generated/cannabis-workshops-v2/solar-header.webp'); }
+#farm-ui .botanical-hero { background-image: url('generated/cannabis-workshops-v2/breeding-header.webp'); }
 #farm-ui #farm-solar-status::before, #farm-ui #farm-lab::before {
-  background-image: url('generated/cannabis-workshops-v2/panel-frame.png');
+  background-image: url('generated/cannabis-workshops-v2/panel-frame.webp');
   background-size: 100% 100%;
   background-position: center;
 }
 #farm-ui #farm-solar-status::after, #farm-ui #farm-lab::after {
-  background-image: url('generated/cannabis-workshops-v2/panel-frame.png');
+  background-image: url('generated/cannabis-workshops-v2/panel-frame.webp');
   background-size: 100% auto;
   background-position: center bottom;
   flex-basis: 58px;
 }
 #farm-craft .bench::before {
   aspect-ratio: 3;
-  background-image: url('generated/cannabis-workshops-v2/breeding-header.png');
+  background-image: url('generated/cannabis-workshops-v2/breeding-header.webp');
   background-size: contain;
   background-position: center;
 }
@@ -211,7 +211,7 @@
   background: none;
   mask-image: none;
   border: 44px solid transparent;
-  border-image: url('generated/cannabis-workshops-v2/panel-frame.png') 220 fill / 44px stretch;
+  border-image: url('generated/cannabis-workshops-v2/panel-frame.webp') 220 fill / 44px stretch;
 }
 #farm-ui .workshop-hero { margin: 44px 22px 0; width: calc(100% - 44px); }
 #farm-ui #farm-solar-status::after, #farm-ui #farm-lab::after { flex-basis: 44px; background: none; }

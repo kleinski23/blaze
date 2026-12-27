@@ -36,13 +36,17 @@ impl Plugin for Creator {
             .add_systems(OnExit(Session::Character), leave)
             .add_systems(
                 Update,
-                (put_tools_away, breathe, frame, tell).run_if(in_state(Session::Character)),
+                (appear, put_tools_away, breathe, frame, tell).run_if(in_state(Session::Character)),
             );
     }
 }
 
 #[derive(Component)]
 struct Model;
+
+/// Where the farmer's own scene goes.
+#[derive(Component)]
+struct Farmer;
 
 #[derive(Component)]
 struct Eye {
@@ -53,11 +57,15 @@ struct Eye {
 #[derive(Component)]
 struct Backdrop;
 
-/// Keeps the files the page needs from being dropped between two looks.
+/// Keeps the files the page needs from being dropped between two looks, and before the farm asks
+/// for the same ones: each would be downloaded and read again.
+///
+/// The parts are kept as the scene the racks and the villagers ask for. Asking for the file in one
+/// place and for its scene in another starts two downloads while neither is done.
 #[derive(Resource)]
 struct Kept {
     farmer: Handle<Gltf>,
-    parts: Handle<Gltf>,
+    _parts: Handle<WorldAsset>,
 }
 
 /// Where on the page the farmer stands, as shares of it, how far they are turned, and whether
@@ -111,10 +119,10 @@ fn enter(
     let here = DespawnOnExit(Session::Character);
     commands.insert_resource(Kept {
         farmer: assets.load(rig()),
-        parts: assets
+        _parts: assets
             .load_builder()
             .with_settings(villagers::off_the_gpu)
-            .load(villagers::WARDROBE),
+            .load(GltfAssetLabel::Scene(0).from_asset(villagers::WARDROBE)),
     });
     commands
         .spawn((
@@ -125,7 +133,7 @@ fn enter(
             Visibility::Inherited,
         ))
         .with_child((
-            WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(rig()))),
+            Farmer,
             Transform::from_scale(Vec3::splat(SIZE)),
             Visibility::Inherited,
         ));
@@ -182,9 +190,8 @@ fn enter(
         ));
 }
 
-fn leave(mut commands: Commands, mut time: ResMut<Time<Virtual>>) {
+fn leave(mut time: ResMut<Time<Virtual>>) {
     time.pause();
-    commands.remove_resource::<Kept>();
 }
 
 /// The soft shade they stand on.
@@ -217,6 +224,24 @@ fn put_tools_away(mut commands: Commands, nodes: Query<(Entity, &Name), Added<Na
         if name.starts_with("Tool_") {
             commands.entity(node).insert(Visibility::Hidden);
         }
+    }
+}
+
+/// Brings the farmer in once the whole file is there. Asking for its scene while the file is still
+/// on its way would download it a second time.
+fn appear(
+    mut commands: Commands,
+    kept: Res<Kept>,
+    files: Res<Assets<Gltf>>,
+    waiting: Query<Entity, (With<Farmer>, Without<WorldAssetRoot>)>,
+) {
+    let Some(scene) = files.get(&kept.farmer).and_then(|file| file.scenes.first()) else {
+        return;
+    };
+    for entity in &waiting {
+        commands
+            .entity(entity)
+            .insert(WorldAssetRoot(scene.clone()));
     }
 }
 

@@ -117,7 +117,7 @@ To add a choice: put it in `creator.json`, run the model script with `--villager
 
 ## Limits
 
-- `villagers.glb` holds the clothes of all 33 villagers: 1.0 million triangles, counting shared parts once, in 33 MB, against 2.1 MB in the last commit. `player.glb` is 5.6 MB. `football.glb` is 10.7 MB, half of it the heads and hair a player can choose. That is a lot for the browser build: every visitor downloads every villager's clothes. Measure it before publishing.
+- `villagers.glb` holds the clothes of all 33 villagers: 1.0 million triangles, counting shared parts once, in 33 MB, against 2.1 MB in the last commit. `player.glb` is 5.6 MB. `football.glb` is 10.7 MB, half of it the heads and hair a player can choose. Every visitor downloads every villager's clothes. The build to share sends them gzipped: 13.7 MB for `villagers.glb` and 2.5 MB for `player.glb`.
 - A bag strap crosses the print on `top.tee`.
 - Expressions are parts chosen in `cast.json`; nothing changes them during play yet, and nobody blinks.
 - The head is larger than the old farmer's. Check hats and hair against doorways, and big arm swings against the head.

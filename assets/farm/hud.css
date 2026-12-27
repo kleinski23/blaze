@@ -568,7 +568,7 @@
 #farm-ui #helm button:focus-visible { outline:3px solid #ffe7a0; outline-offset:2px; }
 #farm-ui #helm #wheel { grid-area:wheel; justify-self:center; width:clamp(104px,18vh,136px); height:auto; aspect-ratio:1; border:0; background:none; box-shadow:none; touch-action:none; cursor:grab; }
 #wheel:active { cursor:grabbing; }
-#wheel i { width:100%; height:100%; background:url("ui/coast/pieces.png") 0 0/300% 300%; rotate:var(--wheel); filter:drop-shadow(0 3px 3px #120b0688); }
+#wheel i { width:100%; height:100%; background:url("ui/coast/pieces.webp") 0 0/300% 300%; rotate:var(--wheel); filter:drop-shadow(0 3px 3px #120b0688); }
 #helm [data-action=slower] { grid-area:slower; }
 #helm [data-action=faster] { grid-area:faster; }
 /* The anchor sits beside the wheel, the way home circles it. */
@@ -608,16 +608,16 @@
 #fish-game[data-holding=true][data-taut=true] .reel { animation-duration:.28s; }
 /* A running fish strips line off backwards. */
 #fish-game:is([data-act=run],[data-act=leap])[data-holding=false] .reel { animation:spin .25s linear infinite reverse; }
-#fish-game:is([data-kind=wait],[data-kind=bite],[data-kind=cast]) .reel { width:30%; background:url("ui/coast/pieces.png") 100% 50% / 300% 300% no-repeat; scale:1.5; }
+#fish-game:is([data-kind=wait],[data-kind=bite],[data-kind=cast]) .reel { width:30%; background:url("ui/coast/pieces.webp") 100% 50% / 300% 300% no-repeat; scale:1.5; }
 #fish-game[data-kind=wait] .reel { animation:bob 1.3s ease-in-out infinite alternate; }
 #fish-game[data-kind=bite] { animation:strike .28s ease-in-out infinite alternate; --hue:#ffd35a; }
 #fish-game[data-kind=bite] .reel { translate:0 6px; }
 /* Water bursting up where the float went under. */
-#fish-game[data-kind=bite]::after { content:""; position:absolute; inset:-14% -14% 2%; background:url("ui/coast/motion.png") 0 100% / 200% 200% no-repeat; animation:burst .55s ease-out infinite; pointer-events:none; }
+#fish-game[data-kind=bite]::after { content:""; position:absolute; inset:-14% -14% 2%; background:url("ui/coast/motion.webp") 0 100% / 200% 200% no-repeat; animation:burst .55s ease-out infinite; pointer-events:none; }
 #fish-game[data-kind=bite] #fish-game-state { font-size:16px; background-image:url("ui/coast/legendary.webp"); }
 #fish-game[data-act=tell] { animation:shake .06s linear infinite alternate; }
 #fish-game[data-act=leap] { animation:strike .2s ease-in-out infinite alternate; }
-#fish-game[data-act=leap]::after { content:""; position:absolute; inset:-18% -18% -4%; background:url("ui/coast/motion.png") 0 100% / 200% 200% no-repeat; animation:burst .8s ease-out; pointer-events:none; }
+#fish-game[data-act=leap]::after { content:""; position:absolute; inset:-18% -18% -4%; background:url("ui/coast/motion.webp") 0 100% / 200% 200% no-repeat; animation:burst .8s ease-out; pointer-events:none; }
 #fish-game[data-pulling=true][data-holding=true] { animation:shake .08s linear infinite alternate; }
 @keyframes spin { to { rotate:1turn; } }
 @keyframes bob { to { translate:0 6px; } }
@@ -628,7 +628,7 @@
 #dive-game { display:none; }
 #farm-ui[data-diving=true] #dive-game { display:flex; justify-content:center; gap:6px; width:auto; padding:0; border:0; background:none; box-shadow:none; }
 #dive-game span { display:grid; justify-items:center; min-width:92px; white-space:nowrap; font:700 11px/1.2 var(--serif, Georgia); color:#fff0cc; text-shadow:0 1px 3px #001719; text-align:center; }
-#dive-game span::before { content:""; width:46px; aspect-ratio:1; margin-bottom:2px; border-radius:50%; border:2px solid #c99a52; background:url("ui/coast/pieces.png") var(--x) 100%/300% 300%, radial-gradient(circle at 35% 30%,#24575a,#0f2c33); }
+#dive-game span::before { content:""; width:46px; aspect-ratio:1; margin-bottom:2px; border-radius:50%; border:2px solid #c99a52; background:url("ui/coast/pieces.webp") var(--x) 100%/300% 300%, radial-gradient(circle at 35% 30%,#24575a,#0f2c33); }
 #reef-0 { --x:0%; }
 #reef-1 { --x:50%; }
 #reef-2 { --x:100%; }

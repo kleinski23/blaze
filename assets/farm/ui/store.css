@@ -33,7 +33,7 @@
   inset: 0;
   z-index: -1;
   border: 78px solid transparent;
-  border-image: url('generated/cannabis-workshops-v2/panel-frame.png') 220 fill / 78px stretch;
+  border-image: url('generated/cannabis-workshops-v2/panel-frame.webp') 220 fill / 78px stretch;
 }
 #farm-store::backdrop { background: #0a1713b8; }
 #farm-store :is(h3, h4, p, ul) { margin: 0; }
@@ -76,7 +76,7 @@
   width: 252px;
   aspect-ratio: 4.35;
   margin: -8px 0 0 -6px;
-  background: url('structures/titles.png') center 22.2% / 100% auto no-repeat;
+  background: url('structures/titles.webp') center 22.2% / 100% auto no-repeat;
   color: #fff1ca;
   font: 700 18px/1.1 Georgia, serif;
   text-shadow: 0 1px 2px #260f05;
@@ -96,7 +96,7 @@
   height: 44px;
   padding: 0;
   border: 0;
-  background: url('generated/cannabis-workshops-v2/utility-socket.png') center / contain no-repeat;
+  background: url('generated/cannabis-workshops-v2/utility-socket.webp') center / contain no-repeat;
   box-shadow: none;
   color: #ffe5a7;
   font-size: 0;
@@ -217,9 +217,9 @@
   padding: 12px;
   overflow: auto;
   border: 7px solid transparent;
-  border-image: url('structures/badge-rails.png') 100 / 13px repeat;
+  border-image: url('structures/badge-rails.webp') 100 / 13px repeat;
   border-radius: 14px;
-  background: #fae7bf url('structures/paper.png') center / 320px repeat padding-box;
+  background: #fae7bf url('structures/paper.webp') center / 320px repeat padding-box;
   color: #392211;
   text-align: center;
 }
