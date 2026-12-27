@@ -3,7 +3,7 @@
 
 use bevy::{asset::RenderAssetUsages, mesh::PrimitiveTopology, prelude::*};
 
-use super::{ground::Ground, height, past_coast, paths, relief};
+use super::{ground::Ground, height, past_coast, paths, relief, town};
 use crate::farm::{Painted, Sites, coast, dock_at, harbour, in_field, pond};
 
 /// The step from one course of stones to the next.
@@ -198,9 +198,9 @@ impl Paving {
     }
 }
 
-/// Dry level ground, where stones can be bedded.
+/// Dry level ground, where stones can be bedded, with no other surface on it.
 fn open(at: Vec2) -> bool {
-    past_coast(at.x, at.y) < -0.55 && pond::within(at) < -0.2
+    past_coast(at.x, at.y) < -0.55 && pond::within(at) < -0.2 && town::laid().at(at).is_none()
 }
 
 /// A repeatable number in [0, 1) for one `salt` of one stone.
@@ -388,7 +388,7 @@ fn shingle(paving: &mut Paving, ground: &Ground) {
             knot(paving, at, key);
         }
     }
-    for (i, (x, z, size)) in relief::BOULDERS.into_iter().enumerate() {
+    for (i, &(x, z, size)) in relief::boulders().iter().enumerate() {
         for n in 0..9u32 {
             let key = 4_000_000 + i as u32 * 16 + n;
             let angle = (n as f32 + random(key, 20)) * 0.7;

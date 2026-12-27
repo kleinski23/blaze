@@ -12,7 +12,10 @@ use super::{
     Command, Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, POND, Sites, assembly, bed_at, boons, coast,
     coop, dock_at, grid, horizontal, house_at, ladder, pointer, solid, stand_at,
 };
-use crate::world::{campfire_at, town::Layout};
+use crate::world::{
+    campfire_at,
+    town::{Layout, Structures},
+};
 use crate::{character::Player, visual, world::YardCamera};
 
 /// The pieces that join up with their own kind; the model of each is half a run.
@@ -611,7 +614,11 @@ impl Item {
     /// Whether it belongs on the build bar's Lights tab.
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(super) fn of_lights(self) -> bool {
-        self.pole().is_some() || matches!(self.entry().key, "camp-lantern" | "tiki-torch" | "torch-post" | "solar-path-light")
+        self.pole().is_some()
+            || matches!(
+                self.entry().key,
+                "camp-lantern" | "tiki-torch" | "torch-post" | "solar-path-light"
+            )
     }
 
     fn is_tree(self) -> bool {
@@ -813,6 +820,17 @@ impl Piece {
         sum / count + Vec2::new(f32::from(self.nudge[0]), f32::from(self.nudge[1])) / 100.0
     }
 
+    /// Whether this is the town's building of that model, on its spot.
+    #[cfg(test)]
+    pub(super) fn stands_for(self, model: &str, at: Vec2) -> bool {
+        self.item.entry().model == format!("town/{model}")
+            && Self::settled(self.item, at)
+                .transform()
+                .translation
+                .distance(self.transform().translation)
+                < 0.5
+    }
+
     pub(super) fn transform(self) -> Transform {
         let centre = self.centre();
         let entry = self.item.entry();
@@ -872,6 +890,9 @@ impl Piece {
     }
 }
 
+/// How far, in metres, a structure can push a tree out of its way.
+const PUSHED: f32 = 24.0;
+
 /// Everything standing on the farm grounds, as saved.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(into = "Vec<Piece>", try_from = "Vec<Stored>")]
@@ -928,20 +949,40 @@ impl TryFrom<Vec<Stored>> for Yard {
 impl Yard {
     pub(super) fn power_ids(&mut self, next: &mut u32, reserved: &std::collections::BTreeSet<u32>) {
         const LIMIT: u32 = 1_000_000_000;
-        if !self.0.iter().any(|p| matches!(boons::tiered(p.item.entry().key), Some(("bank", _)))) {
+        if !self
+            .0
+            .iter()
+            .any(|p| matches!(boons::tiered(p.item.entry().key), Some(("bank", _))))
+        {
             return;
         }
         let mut taken = reserved.clone();
-        taken.extend(self.0.iter().filter(|p| matches!(boons::tiered(p.item.entry().key), Some(("bank", _))))
-            .map(|p| p.power_id).filter(|id| (1..=LIMIT).contains(id)));
-        let largest = taken.iter().copied().filter(|id| *id <= LIMIT).max().unwrap_or(0);
+        taken.extend(
+            self.0
+                .iter()
+                .filter(|p| matches!(boons::tiered(p.item.entry().key), Some(("bank", _))))
+                .map(|p| p.power_id)
+                .filter(|id| (1..=LIMIT).contains(id)),
+        );
+        let largest = taken
+            .iter()
+            .copied()
+            .filter(|id| *id <= LIMIT)
+            .max()
+            .unwrap_or(0);
         *next = (*next).clamp(1, LIMIT).max(largest + 1);
-        if *next > LIMIT { *next = 1; }
+        if *next > LIMIT {
+            *next = 1;
+        }
         let mut used = std::collections::BTreeSet::new();
         for piece in &mut self.0 {
-            if !matches!(boons::tiered(piece.item.entry().key), Some(("bank", _))) { continue; }
+            if !matches!(boons::tiered(piece.item.entry().key), Some(("bank", _))) {
+                continue;
+            }
             if piece.power_id == 0 || piece.power_id > LIMIT || !used.insert(piece.power_id) {
-                while taken.contains(next) { *next = *next % LIMIT + 1; }
+                while taken.contains(next) {
+                    *next = *next % LIMIT + 1;
+                }
                 piece.power_id = *next;
                 taken.insert(*next);
                 used.insert(*next);
@@ -998,26 +1039,32 @@ impl Yard {
         yard
     }
 
-    /// Sets out the tent, the seats and the light poles about the fire, as pieces of their own.
-    pub(super) fn settle_camp(&mut self) {
-        let fire = campfire_at();
-        for (key, x, z, turn) in CAMP_SET {
-            let Some(item) = Item::named(key) else {
-                continue;
-            };
+    /// The tent, the seats and the light poles about the fire at `fire`, as pieces of their own.
+    fn camp_about(fire: Vec2) -> impl Iterator<Item = Piece> {
+        CAMP_SET.into_iter().filter_map(move |(key, x, z, turn)| {
             let at = fire + Vec2::new(x, z);
-            let mut piece = Piece::new(item, cell_of(at), turn);
+            let mut piece = Piece::new(Item::named(key)?, cell_of(at), turn);
             // A long piece's middle is not its first hex's, so measure from where it lands.
             let off = ((at - piece.centre()) * 100.0)
                 .round()
                 .clamp(Vec2::splat(-127.0), Vec2::splat(127.0));
             piece.nudge = [off.x as i8, off.y as i8];
-            // What the player already stood there stays; the camp's piece goes beside it.
-            if !self.occupied(piece.cells()) {
-                self.add(piece);
-            } else if let Some(piece) = self.nearest_room(piece) {
-                self.add(piece);
-            }
+            Some(piece)
+        })
+    }
+
+    pub(super) fn settle_camp(&mut self) {
+        for piece in Self::camp_about(campfire_at()) {
+            self.settle_beside(piece);
+        }
+    }
+
+    /// What the player already stood there stays; `piece` goes beside it.
+    fn settle_beside(&mut self, piece: Piece) {
+        if !self.occupied(piece.cells()) {
+            self.add(piece);
+        } else if let Some(piece) = self.nearest_room(piece) {
+            self.add(piece);
         }
     }
 
@@ -1051,6 +1098,7 @@ impl Yard {
             if let Some(item) = Item::named(&building.model) {
                 self.add(Piece {
                     caption: signs.get(&building.sign).copied(),
+                    turn: building.turn,
                     ..Piece::settled(item, building.at.into())
                 });
             }
@@ -1108,6 +1156,31 @@ impl Yard {
         }
         self.0
             .retain(|piece| !gone.iter().any(|old| old.stands_as(*piece)));
+        // The first pass knows trees by where these structures push them. One still where the
+        // old town planted it, or where the old structures pushed it, goes too.
+        let [planted, kept] = [was, now].map(|town| {
+            let mut yard = Self::default();
+            yard.plant(town);
+            yard.0
+        });
+        for &old in planted.iter().filter(|&&p| !among(&kept, p)) {
+            let index = (0..self.0.len())
+                .filter(|&i| {
+                    let p = self.0[i];
+                    p.item == old.item
+                        && !p.movable
+                        && p.centre().distance(old.centre()) < PUSHED
+                        && !among(&before, p)
+                        && !among(&after, p)
+                })
+                .min_by(|&a, &b| {
+                    let far = |i: usize| self.0[i].centre().distance(old.centre());
+                    far(a).total_cmp(&far(b))
+                });
+            if let Some(index) = index {
+                self.0.remove(index);
+            }
+        }
         let mut left = Vec::new();
         let mut all = true;
         for (piece, old) in moves {
@@ -1140,9 +1213,11 @@ impl Yard {
         all
     }
 
-    /// A wooden fence behind and beside the house, open at the front to the camp,
-    /// with bushes about it. It keeps only clear of walls, doors and the worn ways.
-    pub(super) fn fence_the_house(&mut self, sites: &Sites) {
+    /// A wooden fence behind and beside the house at `house`, open at the front to the camp,
+    /// with bushes about it.
+    fn garden_about(house: Vec2) -> Vec<Piece> {
+        // Set out about the house's first place, and carried along with it.
+        let by = cell_of(house) - cell_of(Vec2::new(-4.8, -11.2));
         // Straight runs on hexes: along a row, or up a column two rows at a time.
         let row = |from: f32, to: f32, z: f32| {
             let (a, b) = (cell_of(Vec2::new(from, z)), cell_of(Vec2::new(to, z)));
@@ -1173,22 +1248,131 @@ impl Yard {
             ("berry-bush", -1.6, -3.9),
         ]
         .map(|(key, x, z)| (key, cell_of(Vec2::new(x, z))));
-        for (key, cell) in bushes.into_iter().chain(fence) {
-            let Some(item) = Item::named(key) else {
-                continue;
-            };
-            let piece = Piece::new(item, cell, 0);
-            let at = piece.centre();
-            if !self.occupied(piece.cells())
-                && !solid::taken(at)
-                && crate::world::path_distance(at) > 0.45
-                && at.distance(house_at()) > 1.6
-                && !crate::world::camp_covers(at, 0.0)
-                && !sites.covers_ground(at, 0.0)
-            {
-                self.add(piece);
+        bushes
+            .into_iter()
+            .chain(fence)
+            .filter_map(|(key, cell)| Some(Piece::new(Item::named(key)?, cell + by, 0)))
+            .collect()
+    }
+
+    /// The grounds as a farm in the town `was` would have them, for tests of moving on.
+    #[cfg(test)]
+    pub(super) fn set_out(was: &Layout, sites: &Sites) -> Self {
+        let mut yard = Self::default();
+        yard.plant(was);
+        yard.seat_gate();
+        yard.settle_town(was, &Default::default());
+        for piece in Self::garden_about(was.structures.farmhouse.into())
+            .into_iter()
+            .chain(Self::camp_about(was.structures.campfire.into()))
+        {
+            if !yard.occupied(piece.cells()) && !sites.covers_ground(piece.centre(), 0.0) {
+                yard.add(piece);
             }
         }
+        yard.clear_structures(sites);
+        yard
+    }
+
+    /// Fences the house in, keeping only what is clear of walls, doors and the worn ways.
+    pub(super) fn fence_the_house(&mut self, sites: &Sites) {
+        for piece in Self::garden_about(super::farmhouse_at()) {
+            self.fence_with(piece, sites);
+        }
+    }
+
+    fn fence_with(&mut self, piece: Piece, sites: &Sites) {
+        let at = piece.centre();
+        if !self.occupied(piece.cells())
+            && !solid::taken(at)
+            && crate::world::path_distance(at) > 0.45
+            && at.distance(house_at()) > 1.6
+            && !crate::world::camp_covers(at, 0.0)
+            && !sites.covers_ground(at, 0.0)
+        {
+            self.add(piece);
+        }
+    }
+
+    /// Carries the camp and the house's garden along when the farm's buildings are laid out
+    /// anew, and moves whatever the player stood where they are now. Returns whether
+    /// everything found room.
+    pub(super) fn follow_farmyard(
+        &mut self,
+        [seats, fence]: [Vec<Piece>; 2],
+        sites: &Sites,
+        taken: impl Fn(Vec2) -> bool,
+    ) -> bool {
+        let start = Self::planted().0;
+        let mut all = true;
+        for index in 0..self.0.len() {
+            let piece = self.0[index];
+            let in_the_way = |at: Vec2| in_farmyard_way(at) || sites.covers_ground(at, 0.0);
+            if piece.item.is_tree()
+                || piece.item.of_town()
+                || piece.item.entry().span > 0.0
+                || start.iter().any(|p| p.stands_as(piece))
+                || !piece.cells().map(middle).any(in_the_way)
+            {
+                continue;
+            }
+            let room = (1..=24)
+                .flat_map(|ring| {
+                    (0..24).map(move |i| {
+                        Vec2::from_angle(i as f32 * std::f32::consts::TAU / 24.0) * ring as f32
+                    })
+                })
+                .map(|by| {
+                    let cell = cell_of(piece.centre() + by);
+                    Piece {
+                        col: cell.x,
+                        row: cell.y,
+                        ..piece
+                    }
+                })
+                .find(|room| {
+                    !self.occupied(room.cells())
+                        && room.cells().map(middle).all(|at| {
+                            buildable(at)
+                                && !near_site(at)
+                                && !sites.covers_ground(at, 0.0)
+                                && !crate::world::camp_covers(at, 0.0)
+                                && !taken(at)
+                        })
+                });
+            match room {
+                Some(room) => self.0[index] = room,
+                None => all = false,
+            }
+        }
+        for piece in seats {
+            self.settle_beside(piece);
+        }
+        for piece in fence {
+            self.fence_with(piece, sites);
+        }
+        all
+    }
+
+    /// Takes up what of the camp and the house's garden moves with them, as it will stand after.
+    pub(super) fn lift_farmyard(&mut self, was: &Structures, now: &Structures) -> [Vec<Piece>; 2] {
+        let mut carried = |was: Vec<Piece>, now: Vec<Piece>| -> Vec<Piece> {
+            was.into_iter()
+                .zip(now)
+                .filter(|(old, new)| old != new)
+                .filter_map(|(old, new)| {
+                    let index = self.0.iter().position(|p| p.stands_as(old))?;
+                    self.0.remove(index);
+                    Some(new)
+                })
+                .collect()
+        };
+        let camp = |structures: &Structures| Self::camp_about(structures.campfire.into()).collect();
+        let garden = |structures: &Structures| Self::garden_about(structures.farmhouse.into());
+        [
+            carried(camp(was), camp(now)),
+            carried(garden(was), garden(now)),
+        ]
     }
 
     pub(super) fn trees_clear(&self, sites: &Sites) -> bool {
@@ -1289,7 +1473,7 @@ impl Yard {
     }
 
     fn clear_for_tree(at: Vec2, sites: &Sites) -> bool {
-        at.distance(crate::world::CAMP_OAK) > 2.7
+        at.distance(crate::world::camp_oak()) > 2.7
             && !crate::world::camp_covers(at, 0.55)
             && at.distance(coop::run()) > 2.4
             && sites.tree_clear(at)
@@ -1314,7 +1498,7 @@ impl Yard {
                 continue;
             }
             let origin = tree.centre();
-            let replacement = (1..=24)
+            let replacement = (1..=PUSHED as i32)
                 .flat_map(|ring| {
                     (0..24).map(move |i| {
                         origin
@@ -1628,7 +1812,7 @@ fn near_site(at: Vec2) -> bool {
     let sites = [
         (house_at(), 2.0),
         (stand_at(), 1.9),
-        (super::lounge::MIDDLE, super::lounge::REACH),
+        (super::lounge::middle(), super::lounge::REACH),
         (coop::gate(), 1.5),
         (dock_at(), 1.7),
         (Vec2::new(ladder(0.0).0.x, ladder(0.0).0.z), 1.4),
@@ -1636,6 +1820,14 @@ fn near_site(at: Vec2) -> bool {
         (POND, super::pond::REACH + 1.0),
     ];
     sites.iter().any(|(site, size)| at.distance(*site) < *size)
+}
+
+/// Whether something standing at `at` is in the way of the farm's buildings, doors or roads.
+pub(super) fn in_farmyard_way(at: Vec2) -> bool {
+    solid::taken(at)
+        || near_site(at)
+        || crate::world::path_distance(at) < 0.5
+        || crate::world::relief::uneven(at)
 }
 
 /// A decoration in the player's hands.
@@ -2290,13 +2482,22 @@ mod tests {
 
     #[test]
     fn solar_battery_keeps_its_identity_when_moved() {
-        let mut farm = Farm { yard: default(), ..default() };
+        let mut farm = Farm {
+            yard: default(),
+            ..default()
+        };
         let item = item("bank-1");
         farm.yard.add(Piece::new(item, IVec2::new(-30, -30), 0));
         farm.advance_solar(0.0, 0.0, false);
         let original = farm.yard.pieces().next().unwrap();
         assert_ne!(original.power_id, 0);
-        let moved = Held { item, turn: 1, from: Some(original), aim: None }.piece((IVec2::new(-28, -30), 1));
+        let moved = Held {
+            item,
+            turn: 1,
+            from: Some(original),
+            aim: None,
+        }
+        .piece((IVec2::new(-28, -30), 1));
         assert_eq!(moved.power_id, original.power_id);
     }
 
@@ -2356,7 +2557,9 @@ mod tests {
             town.trees.remove(8);
         });
         let mut yard = Yard::planted();
-        let others = yard.pieces().filter(|p| !p.item.is_tree() && !p.item.of_town());
+        let others = yard
+            .pieces()
+            .filter(|p| !p.item.is_tree() && !p.item.of_town());
         let others: Vec<_> = others.collect();
         assert!(yard.follow_town(&was, &now, |_| false));
         assert_eq!(town_of(&yard), town_of(&Yard::planted_in(&now)));
@@ -2421,7 +2624,13 @@ mod tests {
         next.buildings[0].at = (-2.0, 24.0);
         yard.follow_town(&now, &next, |_| false);
         let cabins = yard.pieces().filter(|p| p.item == cabin.item).count();
-        assert_eq!(cabins, was.buildings.iter().filter(|b| b.model == lot.model).count());
+        assert_eq!(
+            cabins,
+            was.buildings
+                .iter()
+                .filter(|b| b.model == lot.model)
+                .count()
+        );
     }
 
     #[test]
@@ -2436,7 +2645,10 @@ mod tests {
         yard.0.retain(|piece| !piece.item.is_tree());
         yard.follow_town(&was, &now, |_| false);
         let at = Piece::settled(cabin.item, Vec2::new(9.5, 3.5));
-        assert!(yard.pieces().any(|p| p.stands_as(at) && p.caption == caption));
+        assert!(
+            yard.pieces()
+                .any(|p| p.stands_as(at) && p.caption == caption)
+        );
         assert!(!yard.pieces().any(|p| p.item.is_tree()));
     }
 

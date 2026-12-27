@@ -8,8 +8,7 @@ use serde::{Deserialize, Deserializer, Serialize, de::Error};
 
 /// 24 added solar storage; 25 keys strain tables by strain ID instead of listing them in order.
 const VERSION: u32 = 25;
-const TOWN_CROWDED: &str =
-    "Some town edits did not fit on your farm. What stood there was kept.";
+const TOWN_CROWDED: &str = "Some town edits did not fit on your farm. What stood there was kept.";
 const MAX_BYTES: usize = 196_608;
 const STORAGE_UNAVAILABLE: &str = "Autosave is unavailable. Progress is kept for this session.";
 const INVALID_SAVE: &str = "This farm save could not be loaded. The original save is still stored.";
@@ -389,9 +388,33 @@ impl Farm {
         if was == now {
             return;
         }
+        let moved = was.structures != now.structures;
+        // The camp and the house's garden are up while the town changes, so nothing meets them.
+        let lifted = moved.then(|| {
+            self.sites.follow(&was.structures, &now.structures);
+            self.yard.lift_farmyard(&was.structures, &now.structures)
+        });
         let (sites, houses) = (self.sites, &self.houses);
         let taken = |at| sites.covers_ground(at, 0.0) || houses.covers(at, 0.0);
-        if !self.yard.follow_town(was, now, taken) {
+        let mut room = self.yard.follow_town(was, now, taken);
+        if let Some(lifted) = lifted {
+            room &= self.yard.follow_farmyard(lifted, &sites, taken);
+            // Level ground under the walls and before the doors.
+            let clear = |cell| {
+                let at = super::PLOT_ORIGIN + super::grid::center(cell);
+                !super::yard::in_farmyard_way(at) && !sites.covers_ground(at, 0.0)
+            };
+            self.sculpt.retain_rocks(clear);
+            let dug: Vec<_> = self.sculpt.cells().map(|(cell, _)| cell).collect();
+            for cell in dug.into_iter().filter(|&cell| !clear(cell)) {
+                self.sculpt.set(cell, None);
+            }
+            // A house the player built is theirs to move.
+            room &= town::STRUCTURES
+                .iter()
+                .all(|name| !houses.covers(now.structures.spot(name), 1.2));
+        }
+        if !room {
             self.message = TOWN_CROWDED;
         }
     }
@@ -763,6 +786,79 @@ mod tests {
         assert!(!restored.solar_cells().is_empty());
     }
 
+    /// A farm under way takes on any of the Town editor's templates, and goes back again.
+    #[test]
+    fn a_farm_under_way_moves_to_every_template_and_back() {
+        for (name, layout) in town::template_layouts() {
+            let mut farm = Farm::default();
+            farm.follow_town(town::built_in(), &layout);
+            let stands = |farm: &Farm, layout: &town::Layout| {
+                layout
+                    .buildings
+                    .iter()
+                    .filter(|b| {
+                        !farm
+                            .yard
+                            .pieces()
+                            .any(|p| p.stands_for(&b.model, b.at.into()))
+                    })
+                    .map(|b| format!("{} {:?}", b.model, b.at))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(stands(&farm, &layout), Vec::<String>::new(), "{name}");
+            assert_ne!(farm.message, TOWN_CROWDED, "{name}");
+            assert_eq!(farm.sites, super::super::Sites::of(&layout.structures));
+            let mut new = Farm::default();
+            new.yard = super::super::yard::Yard::set_out(&layout, &farm.sites);
+            assert_eq!(trees(&farm), trees(&new), "{name}: old trees stay behind");
+            farm.follow_town(&layout, town::built_in());
+            assert_eq!(
+                stands(&farm, town::built_in()),
+                Vec::<String>::new(),
+                "{name}"
+            );
+        }
+    }
+
+    fn trees(farm: &Farm) -> usize {
+        let yard = farm.yard.pieces();
+        yard.filter(|p| p.item.entry().key.ends_with("-tree"))
+            .count()
+    }
+
+    /// The built-in town plays here unless ORCHARD_TOWN names another, whose farmyard an old
+    /// farm then moves to.
+    #[test]
+    fn a_farm_from_the_first_farmyard_follows_the_one_being_played() {
+        let (was, now) = (town::built_in(), town::layout());
+        let mut farm = Farm {
+            sites: super::super::Sites::of(&was.structures),
+            ..Farm::default()
+        };
+        farm.yard = super::super::yard::Yard::set_out(was, &farm.sites);
+        let pieces = farm.yard.pieces().count();
+        farm.follow_town(was, now);
+        assert_eq!(farm.sites, super::super::Sites::default());
+        assert_ne!(farm.message, TOWN_CROWDED);
+        let fresh = Farm::default();
+        for tent in fresh
+            .yard
+            .pieces()
+            .filter(|p| p.item.entry().key.starts_with("camp-"))
+        {
+            assert!(
+                farm.yard.pieces().any(|p| p == tent),
+                "{} {:?}",
+                tent.item.entry().key,
+                tent.centre()
+            );
+        }
+        assert_eq!(trees(&farm), trees(&fresh), "old trees stay behind");
+        if was == now {
+            assert_eq!(farm.yard.pieces().count(), pieces);
+        }
+    }
+
     #[test]
     fn a_farm_set_out_from_an_edited_town_follows_the_next_edit() {
         let lamps = |farm: &Farm| {
@@ -792,7 +888,8 @@ mod tests {
         let mut farm = Farm::default();
         let mut town = town::built_in().clone();
         // The middle of a bed.
-        let bed = super::super::PLOT_ORIGIN + super::super::grid::center(super::super::plot_cell(4));
+        let bed =
+            super::super::PLOT_ORIGIN + super::super::grid::center(super::super::plot_cell(4));
         town.lanterns.push(bed.into());
         farm.follow_town(town::built_in(), &town);
         assert_eq!(farm.message, TOWN_CROWDED);
@@ -1285,7 +1382,11 @@ mod tests {
         let crops: Vec<_> = save.plots[..3].iter().map(|plot| plot.crop).collect();
         assert_eq!(
             crops,
-            [Some(Crop::Tomato), Some(Crop::HangKrarok), Some(Crop::TideCitrus)]
+            [
+                Some(Crop::Tomato),
+                Some(Crop::HangKrarok),
+                Some(Crop::TideCitrus)
+            ]
         );
     }
 

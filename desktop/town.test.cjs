@@ -54,12 +54,13 @@ test('moves, additions and removals undo and redo; a drag is one step', async ()
   ed.move({ list: 'buildings', index: 0 }, -22.1, 32.4, 0.25);
   ed.end();
   assert.deepEqual(ed.get({ list: 'buildings', index: 0 }).at, [-22, 32.5]);
+  const objects = ed.toTown().objects.length;
   const shop = ed.addObject('upgrades/shop-bloom', 5, 36, 90);
   const house = ed.addBuilding('town/inn'.replace('town/', ''), 4, 31);
   assert.equal(ed.get(house).sign, 'town/inn/4/31');
   assert.equal(ed.addBuilding('inn', 4, 31) && ed.get({ list: 'buildings', index: 19 }).sign, 'town/inn/4/31/2', 'sign keys stay unique');
   ed.remove(shop);
-  assert.equal(ed.toTown().objects.length, 0);
+  assert.equal(ed.toTown().objects.length, objects);
   assert.equal(ed.remove({ list: 'fountain' }), false, 'the fountain stays');
   while (ed.canUndo) ed.undo();
   assert.equal(JSON.stringify(ed.toTown()), start);
@@ -100,7 +101,7 @@ test('publishing writes a valid town, keeps the old one, and refuses a bad one',
 
 test('trees, paths and lanterns are part of the town, validated and editable', async () => {
   const { createTownEditor } = await edit();
-  assert.deepEqual([town().trees.length, town().paths.length, town().lanterns.length], [36, 25, 28]);
+  assert.deepEqual([town().trees.length, town().paths.length, town().lanterns.length], [36, 27, 28]);
   assert.deepEqual(await problems(t => { t.trees[0][4] = 5; }), ['trees[0]: size must be above 0 and kind 0 or 1']);
   assert.match((await problems(t => { t.paths[0] = [[0, 0]]; }))[0], /paths\[0\].*2 to/);
   assert.match((await problems(t => { t.lanterns[1] = [1]; }))[0], /lanterns\[1\]/);
@@ -128,6 +129,185 @@ test('trees, paths and lanterns are part of the town, validated and editable', a
   assert.equal(JSON.stringify(ed.toTown()), start);
 });
 
+test('a drawn road keeps its bends, joins roads close by and undoes in one step', async () => {
+  const { createTownEditor, simplify, nearRoad } = await edit();
+  const bend = Array.from({ length: 41 }, (_, i) => (i <= 20 ? [i / 2, Math.sin(i) * 0.05] : [10, (i - 20) / 2]));
+  assert.deepEqual(simplify(bend, 0.3), [[0, 0], [10, bend[20][1]], [10, 10]]);
+  const ed = createTownEditor({ ...town(), paths: [[[0, 0], [0, 10]]] });
+  const road = ed.addRoad([[0.6, 5], [4, 5], [8, 5]]);
+  assert.deepEqual(ed.get(road), [[0, 5], [8, 5]], 'it starts on the road it was drawn from');
+  assert.equal(nearRoad(ed.town.paths, [3, 7]), undefined);
+  assert.equal(ed.addRoad([[20, 20], [20.2, 20]]), undefined, 'a slip of the hand is no road');
+  const wiggle = Array.from({ length: 400 }, (_, i) => [i / 4 - 50, Math.sin(i / 3) * 3 + 60]);
+  assert.ok(ed.get(ed.addRoad(wiggle)).length <= 64);
+  ed.undo();
+  ed.move(road, 2, 6);
+  assert.deepEqual(ed.get(road), [[2, 6], [10, 6]], 'a whole road moves together');
+  ed.undo(); ed.undo();
+  assert.equal(ed.canUndo, false);
+});
+
+test('roads have types, stay joined, bend, split and grow', async () => {
+  const { createTownEditor, rub } = await edit();
+  const { ROAD_KINDS } = await schema();
+  const { SURFACES } = await import('../assets/farm/ui/town-map.js');
+  assert.deepEqual(Object.keys(ROAD_KINDS).sort(), Object.keys(SURFACES).sort(), 'the valley map colours every type');
+  const tiles = fs.readFileSync(path.join(__dirname, '../src/farm/paint.rs'), 'utf8');
+  for (const [kind, [, picture]] of Object.entries(ROAD_KINDS)) {
+    assert.match(tiles, new RegExp(`Self::${kind} => "ground-${picture}"`), kind);
+    assert.ok(fs.existsSync(path.join(__dirname, `../assets/farm/ui/build/ground-${picture}.webp`)), picture);
+  }
+  assert.deepEqual(await problems(t => { t.paths.push({ kind: 'Cobble', points: [[0, 0], [3, 0]] }); }), []);
+  assert.match((await problems(t => { t.paths[0] = { kind: 'Lava', points: [[0, 0], [3, 0]] }; }))[0], /paths\[0\].*Lava/);
+  assert.match((await problems(t => { t.paths[0] = { kind: 'Brick' }; }))[0], /paths\[0\].*points/);
+  const ed = createTownEditor({ ...town(), paths: [[[0, 0], [0, 10]], [[0, 10], [5, 10]]] });
+  const first = { list: 'paths', index: 0 };
+  ed.setKind(first, 'Brick');
+  assert.equal(ed.kind(first), 'Brick');
+  ed.move({ ...first, point: 1 }, 1, 12);
+  assert.deepEqual(ed.get({ list: 'paths', index: 1 })[0], [1, 12], 'roads that meet move together');
+  assert.deepEqual(ed.insertPoint(first, 0, 2, 5), { ...first, point: 1 });
+  assert.deepEqual(ed.get(first), [[0, 0], [2, 5], [1, 12]]);
+  ed.straighten(first);
+  assert.deepEqual(ed.get(first), [[0, 0], [1, 12]]);
+  ed.setKind(first, '');
+  assert.ok(Array.isArray(ed.town.paths[0]), 'a country path is kept as bare points');
+  const more = ed.addRoad([[5, 10], [9, 10], [9, 15]]);
+  assert.deepEqual([more.index, ed.get(more).length], [1, 4], 'drawn on from its end, a road grows');
+  assert.equal(ed.addRoad([[9, 15], [9, 20]], 'Slate').index, 2, 'another type is another road');
+  assert.deepEqual(rub([[0, 0], [10, 0]], [5, 0], 1), [[[0, 0], [4, 0]], [[6, 0], [10, 0]]]);
+  assert.equal(rub([[0, 0], [10, 0]], [5, 3], 1), undefined);
+  const before = JSON.stringify(ed.toTown());
+  ed.begin('erasing');
+  ed.erase(9, 17, 0.8);
+  ed.erase(9, 18, 0.8);
+  ed.end();
+  assert.equal(ed.undoLabel, 'erasing');
+  assert.equal(ed.town.paths[2].kind, 'Slate', 'what is left keeps its type');
+  ed.undo();
+  assert.equal(JSON.stringify(ed.toTown()), before);
+});
+
+test('the land can be shaped, moved and removed, and undone', async () => {
+  const { createTownEditor } = await edit();
+  const { lift, across, featureAt } = await import('../web/workspace/town-land.js');
+  const { land } = town();
+  // The same spots as the test in src/world/relief.rs.
+  assert.ok(lift(land, -24.6, -24.6) > 1.4);
+  assert.ok(lift(land, -26.2, -8.6) < -0.6);
+  assert.ok(lift(land, -28, -15.6) < -1.5);
+  assert.equal(lift(land, -15, 10), 0, 'the beds stay level');
+  assert.deepEqual(featureAt(land, -28, -15.6), { list: 'ravines', index: 0 });
+  assert.deepEqual(featureAt(land, -24.6, -24.6), { list: 'plateaus', index: 0 });
+  assert.equal(featureAt(land, 5, 5), undefined);
+  assert.equal(across(land, [5, 5]), undefined);
+  assert.match((await problems(t => { t.land.hills[0][3] = 40; }))[0], /land\.hills\[0\].*height/);
+  assert.match((await problems(t => { t.land.ravines[0] = [[0, 0]]; }))[0], /land\.ravines\[0\]/);
+  assert.deepEqual(await problems(t => { delete t.land; }), []);
+
+  const ed = createTownEditor({ ...town(), land: undefined }, land);
+  assert.deepEqual(ed.toTown().land, land, 'a town from before has the built-in land');
+  const hill = ed.addHill(-40, 10);
+  ed.set(hill, { radius: 6, height: 2 });
+  assert.ok(Math.abs(lift(ed.town.land, -40, 10) - 2) < 0.01);
+  ed.move(hill, -45, 10);
+  assert.equal(lift(ed.town.land, -40, 10) < 1, true);
+  const [x, z] = ed.at({ list: 'bridges', index: 0 });
+  ed.move({ list: 'ravines', index: 0 }, -74, 2);
+  assert.ok(Math.abs(ed.at({ list: 'bridges', index: 0 })[1] - z) > 1, 'a bridge goes with its ravine');
+  ed.undo();
+  assert.deepEqual(ed.at({ list: 'bridges', index: 0 }), [x, z]);
+  ed.remove({ list: 'ravines', index: 0 });
+  assert.deepEqual([ed.town.land.ravines, ed.town.land.bridges], [[], []], 'and is taken away with it');
+  assert.ok(Math.abs(lift(ed.town.land, -28, -15.6)) < 0.05);
+  while (ed.canUndo) ed.undo();
+  assert.deepEqual(ed.toTown().land, land);
+});
+
+test('steps survive leaving the editor, but only for the same town', async () => {
+  const { createTownEditor } = await edit();
+  const ed = createTownEditor(town());
+  ed.addLantern(1, 2);
+  ed.replace({ ...town(), lanterns: [] }, 'opening a file');
+  const steps = JSON.parse(JSON.stringify(ed.steps()));
+  const again = createTownEditor(ed.toTown());
+  assert.equal(again.resume(steps), true);
+  assert.equal(again.undoLabel, 'opening a file');
+  again.undo();
+  assert.equal(again.town.lanterns.length, 29);
+  assert.equal(createTownEditor(town()).resume(steps), false);
+});
+
+test('every template makes a finished valley with room about everything', async () => {
+  const { templates, valleys, crowded, templatesFile } = await import('../scripts/town-templates.mjs');
+  const { townAssets } = await tools();
+  const { validateTown } = await schema();
+  const models = new Set(townAssets().map(a => a.id));
+  const all = JSON.parse(fs.readFileSync(templatesFile, 'utf8'));
+  assert.deepEqual(all, JSON.parse(JSON.stringify(templates())), 'run: node scripts/town-templates.mjs');
+  assert.ok(all.farms.length === 11);
+  for (const { name, town } of valleys(all)) {
+    assert.deepEqual(validateTown(town, models), [], name);
+    assert.deepEqual(crowded(town), [], name);
+    const has = model => town.buildings.some(b => b.model === model);
+    for (const needed of ['general-store', 'goods', 'tool-house', 'hospital', 'bakery', 'pub', 'hall', 'church']) assert.ok(has(needed), `${name} has no ${needed}`);
+    assert.ok(town.buildings.filter(b => ['cottage', 'cabin', 'townhouse', 'mayor'].includes(b.model)).length >= 5, `${name}: homes`);
+    // Houses stand well apart: four metres and more of open ground between any two.
+    town.buildings.forEach((b, i) => town.buildings.slice(i + 1).forEach(o => assert.ok(Math.hypot(b.at[0] - o.at[0], b.at[1] - o.at[1]) > 7.9, `${name}: ${b.model} ${b.at} and ${o.model} ${o.at}`)));
+  }
+  assert.match((await problems(t => { t.people = { Nia: [1, 2] }; }))[0], /people\.Nia/);
+});
+
+test('a template lays out its own part and leaves the rest', async () => {
+  const { layOut, split, PARTS } = await import('../web/workspace/town-parts.js');
+  const { templatesFile, valleys } = await import('../scripts/town-templates.mjs');
+  const all = JSON.parse(fs.readFileSync(templatesFile, 'utf8'));
+  const valley = valleys(all)[1].town;
+  valley.objects.push({ model: 'yard/gazebo', at: [-30, 50] });
+  const lists = { town: all.towns, countryside: all.countryside, farm: all.farms };
+  for (const name of PARTS) for (const { id, part } of lists[name]) {
+    const laid = layOut(valley, name, part, all);
+    assert.deepEqual(split(laid, name), { ...split(valley, name), ...part }, id);
+    for (const other of PARTS.filter(p => p !== name)) assert.deepEqual(split(laid, other), split(valley, other), `${id} changes the ${other}`);
+  }
+});
+
+test('a new farmyard goes in beside the original town, and a new town takes its place', async () => {
+  const { layOut } = await import('../web/workspace/town-parts.js');
+  const { templatesFile } = await import('../scripts/town-templates.mjs');
+  const { validateTown } = await schema();
+  const { townAssets } = await tools();
+  const models = new Set(townAssets().map(a => a.id));
+  const all = JSON.parse(fs.readFileSync(templatesFile, 'utf8'));
+  const court = all.farms.find(f => f.id === 'courtyard').part;
+  const yard = layOut(town(), 'farm', court, all);
+  assert.deepEqual(yard.buildings, town().buildings);
+  assert.deepEqual(yard.fountain, town().fountain);
+  assert.deepEqual(yard.structures, court.structures);
+  const moved = layOut(yard, 'town', all.towns[1].part, all);
+  assert.deepEqual(moved.buildings, all.towns[1].part.buildings);
+  assert.deepEqual(moved.structures, court.structures);
+  for (const result of [yard, moved]) assert.deepEqual(validateTown(result, models), []);
+});
+
+test('buildings turn by quarters', async () => {
+  const { createTownEditor } = await edit();
+  assert.deepEqual(await problems(t => { t.buildings[0].rot = 270; }), []);
+  assert.match((await problems(t => { t.buildings[0].rot = 45; }))[0], /buildings\[0\].*rot/);
+  const ed = createTownEditor(town());
+  ed.set({ list: 'buildings', index: 0 }, { rot: 90 });
+  assert.equal(ed.get(ed.duplicate({ list: 'buildings', index: 0 }, 6, 0)).rot, 90);
+});
+
+test('the valley map shows what stands in the town, back to front', async () => {
+  const { standing, place } = await import('../assets/farm/ui/town-map.js');
+  assert.deepEqual(place([0, 0]), [200, 160]);
+  const all = standing(town());
+  assert.ok(all.filter(t => t.width === 46).length === 18);
+  assert.ok(all.every((t, i) => !i || t.y >= all[i - 1].y));
+  for (const { href } of all) assert.ok(fs.existsSync(path.join(__dirname, '..', href)), href);
+});
+
 test('an object can block walking, within limits', async () => {
   assert.deepEqual(await problems(t => { t.objects = [{ model: 'upgrades/shop-bloom', at: [1, 1], solid: 1.2 }]; }), []);
   assert.match((await problems(t => { t.objects = [{ model: 'upgrades/shop-bloom', at: [1, 1], solid: 9 }]; }))[0], /solid/);
@@ -146,7 +326,7 @@ test('objects can be lifted and a copy keeps height and blocking', async () => {
 
 test('the farm structures are part of the town and can be moved', async () => {
   const { createTownEditor } = await edit();
-  assert.deepEqual(town().structures, { farmhouse: [-4.8, -11.2], stand: [2.4, -5.4], tower: [-24.6, 13.5], coop: [-10.95, -15.2], lighthouse: [-10, -25], campfire: [-4.8, -5.7], dock: [6.9, -25], greenhouse: [-11.4, -2.4], nursery: [-17.4, -7.4], shed: [-10.4, -9.8], terrace: [-21.2, 1.4], tower_turn: -0.25 });
+  assert.deepEqual(town().structures, { farmhouse: [-4.8, -11.2], stand: [2.4, -5.4], tower: [-24.6, 13.5], coop: [-10.95, -15.2], lighthouse: [-10, -25], campfire: [-4.8, -5.7], dock: [14.9, -25], greenhouse: [-11.4, -2.4], nursery: [-17.4, -7.4], shed: [-10.4, -9.8], terrace: [-21.2, 1.4], tower_turn: -0.25 });
   assert.match((await problems(t => { t.structures.barn = [0, 0]; }))[0], /structures\.barn/);
   assert.match((await problems(t => { t.structures.coop = [0]; }))[0], /structures\.coop/);
   const ed = createTownEditor({ ...town(), structures: undefined });

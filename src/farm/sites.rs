@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{
     character::Player,
-    world::{YardCamera, campfire_at},
+    world::{YardCamera, campfire_at, town::Structures},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,8 +90,14 @@ const FIRST: [[i16; 2]; 4] = [[-114, -24], [-174, -74], [-104, -98], [-212, 14]]
 
 impl Default for Sites {
     fn default() -> Self {
+        Self::of(&crate::world::town::layout().structures)
+    }
+}
+
+impl Sites {
+    pub(super) fn of(structures: &Structures) -> Self {
         let tenths = |name| {
-            let at = (crate::world::town::structure(name) * 10.0).round();
+            let at = (structures.spot(name) * 10.0).round();
             [at.x as i16, at.y as i16]
         };
         Self([
@@ -143,6 +149,16 @@ impl Sites {
         for site in Site::ALL {
             if self.0[site as usize] == FIRST[site as usize] {
                 self.0[site as usize] = Self::default().0[site as usize];
+            }
+        }
+    }
+
+    /// Takes the buildings the player left where the town `was` had them to where it has them `now`.
+    pub(super) fn follow(&mut self, was: &Structures, now: &Structures) {
+        let (was, now) = (Self::of(was), Self::of(now));
+        for site in 0..self.0.len() {
+            if self.0[site] == was.0[site] {
+                self.0[site] = now.0[site];
             }
         }
     }
@@ -227,7 +243,7 @@ fn fixed_doors() -> [(Vec2, f32); 8] {
     [
         (house_at(), 2.0),
         (stand_at(), 1.9),
-        (super::lounge::MIDDLE, super::lounge::REACH),
+        (super::lounge::middle(), super::lounge::REACH),
         (coop::gate(), 1.5),
         (dock_at(), 1.7),
         (horizontal(ladder(0.0).0), 1.4),

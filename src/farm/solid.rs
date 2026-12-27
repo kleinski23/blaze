@@ -195,7 +195,7 @@ fn buildings() -> Vec<Shape> {
         Shape::Round(tower_at(), 0.85 * scale),
         Shape::Round(town::fountain(), 1.25),
     ];
-    walls.extend(super::lounge::TABLES.map(|(at, radius)| Shape::Round(at, radius)));
+    walls.extend(super::lounge::tables().map(|(at, radius)| Shape::Round(at, radius)));
     walls.extend(crate::football::court::slabs().map(|(at, half)| Shape::Slab(at, half)));
     walls.extend(town::blockers().map(|(at, radius)| Shape::Round(at, radius)));
     walls
@@ -210,7 +210,7 @@ fn greenery() -> Vec<Shape> {
     shapes.extend(shore::boulders().map(|(at, size)| Shape::Round(at, size * 0.3)));
     shapes.extend(super::port::bench_slabs().map(|(at, half)| Shape::Slab(at, half)));
     shapes.extend(super::port::rocks().map(|(at, size)| Shape::Round(at, size * 0.45)));
-    shapes.push(Shape::Round(crate::world::CAMP_OAK, 0.63));
+    shapes.push(Shape::Round(crate::world::camp_oak(), 0.63));
     // The long fire pit; the furniture about it is the yard's, and moves.
     shapes.push(Shape::Slab(
         campfire_at() + Vec2::X * 0.04,
@@ -267,7 +267,7 @@ mod tests {
     #[test]
     fn the_great_oak_and_coop_leave_the_farm_accessible() {
         let farm = Farm::default();
-        let oak = crate::world::CAMP_OAK;
+        let oak = crate::world::camp_oak();
         assert!(!farm.walkable(oak));
         assert!(oak.y > 0.0 && crate::world::path_distance(oak) > 0.9);
         assert!(!crate::farm::on_beds(oak));

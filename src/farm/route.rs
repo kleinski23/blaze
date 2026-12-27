@@ -33,7 +33,7 @@ const STEP: f32 = 0.2;
 pub(super) const ELBOW_ROOM: f32 = villagers::GIRTH + solid::BODY;
 
 /// What stands in the field just now: filled cells, and trunks and rocks within them.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Walls {
     hexes: Vec<Vec2>,
     /// By bed: how near its trunk or rock can be passed, nothing where it has none.
@@ -108,8 +108,30 @@ impl Farm {
         let mut came = vec![start; cost.len()];
         // Each point used to repeat the same collision checks for up to eight neighbours.
         let mut passable = vec![None; cost.len()];
+        // A town has hundreds of circles to keep out of, so they are marked on the grid once.
+        for &(middle, radius) in &walls.decor {
+            let within = |at: Vec2| {
+                ((at - low) / STEP)
+                    .ceil()
+                    .as_ivec2()
+                    .clamp(IVec2::ZERO, size)
+            };
+            let (first, last) = (within(middle - radius), within(middle + radius));
+            for y in first.y..last.y {
+                for x in first.x..last.x {
+                    let cell = IVec2::new(x, y);
+                    if place(cell).distance(middle) < radius {
+                        passable[index(cell)] = Some(false);
+                    }
+                }
+            }
+        }
+        let bare = Walls {
+            decor: Vec::new(),
+            ..walls.clone()
+        };
         let mut free =
-            |cell| *passable[index(cell)].get_or_insert_with(|| open(&walls, place(cell)));
+            |cell| *passable[index(cell)].get_or_insert_with(|| open(&bare, place(cell)));
         let mut queue = BinaryHeap::new();
         cost[index(start)] = 0;
         queue.push((Reverse(guess(start)), start.x, start.y));
@@ -289,7 +311,7 @@ mod tests {
         let yard = Vec2::new(0.0, -0.9);
         let top = Vec2::new(-24.6, -24.6);
         let path = farm.route(yard, top).expect("no way up");
-        let (bridge, ..) = relief::BRIDGE;
+        let (bridge, _) = relief::bridges().next().unwrap();
         let mut at = yard;
         let mut crossed = false;
         for next in path.into_iter().rev() {

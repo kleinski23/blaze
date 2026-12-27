@@ -53,6 +53,8 @@ pub(super) struct Ground {
     paths: HashSet<IVec2>,
     spurs: Vec<[(f32, f32); 2]>,
     aprons: Vec<(Vec2, f32)>,
+    /// Whether the first farmyard's trodden middle is there. A new one has its own.
+    yard: bool,
 }
 
 impl Ground {
@@ -67,6 +69,7 @@ impl Ground {
                 .collect(),
             spurs,
             aprons: aprons().into_iter().chain(sites.aprons()).collect(),
+            yard: super::town::first_farmhouse(),
         }
     }
 
@@ -95,10 +98,11 @@ impl Ground {
             .aprons
             .iter()
             .map(|(site, size)| size - at.distance(*site))
-            .chain([
-                oval(at - Vec2::new(-0.3, -0.9), Vec2::new(2.7, 1.5)),
-                super::camp_depth(at),
-            ])
+            .chain(
+                self.yard
+                    .then(|| oval(at - Vec2::new(-0.3, -0.9), Vec2::new(2.7, 1.5))),
+            )
+            .chain([super::camp_depth(at)])
             .fold(f32::MIN, f32::max);
         if inside < -0.6 {
             return 0.0;
@@ -113,7 +117,7 @@ impl Ground {
         let at = middle(cell);
         // The beach is the terrain's own.
         past_coast(at.x, at.y) < -0.45
-            && (((at.x + 0.3) / 2.7).powi(2) + ((at.y + 0.9) / 1.5).powi(2) < 1.0
+            && (self.yard && ((at.x + 0.3) / 2.7).powi(2) + ((at.y + 0.9) / 1.5).powi(2) < 1.0
                 || in_camp(at)
                 || self
                     .aprons
@@ -734,6 +738,37 @@ pub(super) fn painted(painted: &Painted, spurs: &[[(f32, f32); 2]]) -> Mesh {
     pieces(painted, &shapes, &mut vertex, &mut indices);
     dress_roads(painted, &mut vertex, &mut indices);
     land_mesh(positions, colors, indices)
+}
+
+/// The town's own laid roads, less whatever has been `painted` over them since.
+pub(super) fn town_roads(painted: &Painted, spurs: &[[(f32, f32); 2]]) -> Mesh {
+    let mut mesh = self::painted(super::town::laid(), spurs);
+    if painted.is_empty() {
+        return mesh;
+    }
+    let (Some(positions), Some(indices)) = (
+        mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+            .and_then(bevy::mesh::VertexAttributeValues::as_float3),
+        mesh.indices(),
+    ) else {
+        return mesh;
+    };
+    let corners: Vec<u32> = indices.iter().map(|i| i as u32).collect();
+    let bare = corners
+        .chunks_exact(3)
+        .filter(|face| {
+            let middle = face
+                .iter()
+                .map(|&i| Vec3::from(positions[i as usize]).xz())
+                .sum::<Vec2>()
+                / 3.0;
+            painted.at(middle).is_none()
+        })
+        .flatten()
+        .copied()
+        .collect();
+    mesh.insert_indices(bevy::mesh::Indices::U32(bare));
+    mesh
 }
 
 /// Part of a brushed surface: the middle of a cell, or one of its corners.

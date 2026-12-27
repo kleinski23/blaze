@@ -35,7 +35,7 @@ use crate::{
 };
 
 /// The ground the field covers.
-const LOW: Vec2 = Vec2::new(-64.0, -46.0);
+const LOW: Vec2 = Vec2::new(-144.0, -46.0);
 const HIGH: Vec2 = Vec2::new(16.0, 58.0);
 /// One mesh is built for each square of this side, so a change only redraws its own.
 const CHUNK: f32 = 4.0;
@@ -55,6 +55,13 @@ const FINE_REACH: f32 = 22.0;
 const FINE_KEPT: f32 = 26.0;
 /// Rows of a fine square sown each frame, so that walking does not hitch.
 const FINE_ROWS: u32 = 8;
+/// Grass stands this far about a point `AHEAD` of what the camera looks at, which is more than it
+/// can see, and is let go `KEPT` farther out. The whole field would double the memory.
+const SEEN: f32 = 56.0;
+const AHEAD: f32 = 16.0;
+const KEPT: f32 = 10.0;
+/// More squares than this missing at once means the camera has jumped, not walked.
+const JUMP: usize = 48;
 
 pub(crate) type Meadow = ExtendedMaterial<StandardMaterial, Breeze>;
 
@@ -117,7 +124,11 @@ pub(crate) struct Chunk {
 
 /// The field as it was last sown.
 #[derive(Resource, Default)]
-pub(crate) struct Sown(Option<(Cleared, Handle<Meadow>)>);
+pub(crate) struct Sown {
+    drawn: Option<(Cleared, Handle<Meadow>)>,
+    /// The corners of the squares sown now, whether or not any grass came up.
+    squares: HashSet<IVec2>,
+}
 
 /// A square whose fine blades are being sown, a few rows a frame.
 pub(crate) struct Sowing {
@@ -128,7 +139,7 @@ pub(crate) struct Sowing {
 }
 
 /// The farmland that has been worked, where no grass grows.
-#[derive(Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 pub(crate) struct Cleared {
     sculpt: Sculpt,
     painted: Painted,
@@ -159,9 +170,7 @@ impl<'a> Field<'a> {
             spurs: paths::spurs(&cleared.sites),
             cleared,
             sparse: crate::quality::low(),
-            rocks: relief::BOULDERS
-                .map(|(x, z, size)| (Vec2::new(x, z), relief::BOULDER_GIRTH * size))
-                .into_iter()
+            rocks: relief::boulder_rings()
                 .chain(farm::pond::solids())
                 .collect(),
         }
@@ -188,14 +197,14 @@ impl<'a> Field<'a> {
             || relief::on_bridge(at)
             || self.cleared.sites.covers_ground(at, 0.05)
             || self.cleared.houses.covers(at, 0.08)
-            || (at.y > 24.0 && town::footprint(at))
+            || town::footprint(at)
             || [
                 (farm::farmhouse_at(), 2.2),
                 (farm::tower_at(), 1.0),
                 (farm::coop::run(), 1.6),
                 (farm::lighthouse_at(), 2.6),
                 (farm::stand_at(), 1.3),
-                (farm::LOUNGE, farm::LOUNGE_REACH),
+                (farm::lounge_at(), farm::LOUNGE_REACH),
             ]
             .iter()
             .any(|(site, clear)| at.distance(*site) < *clear)
@@ -267,20 +276,10 @@ impl<'a> Field<'a> {
         if self.sparse { LOW_ROWS } else { ROWS }
     }
 
-    /// The side of the square one mesh covers.
-    fn span(&self) -> f32 {
-        CHUNK * if self.sparse { LOW_SPAN as f32 } else { 1.0 }
-    }
-
-    /// The corner of the mesh that holds the chunk at `corner`.
-    fn block(&self, corner: Vec2) -> Vec2 {
-        LOW + ((corner - LOW) / self.span()).floor() * self.span()
-    }
-
     /// Adds every chunk of the mesh at `block` to each of `sorts`.
     fn sow_block(&self, block: Vec2, sorts: &mut [Blades]) {
         if self.sparse {
-            for corner in corners().filter(|&corner| self.block(corner) == block) {
+            for corner in corners().filter(|&corner| self::block(corner, span(true)) == block) {
                 self.sow(corner, 0..LOW_ROWS, sorts);
             }
         } else {
@@ -438,7 +437,11 @@ impl Blades {
     fn plain() -> Self {
         Self {
             plain: true,
-            broad: if crate::quality::low() { LOW_WIDTH } else { 1.0 },
+            broad: if crate::quality::low() {
+                LOW_WIDTH
+            } else {
+                1.0
+            },
             ..default()
         }
     }
@@ -729,10 +732,25 @@ fn middle(corner: Vec2) -> Vec3 {
     at.extend(height(at.x, at.y)).xzy()
 }
 
+/// The side of the square one mesh covers.
+fn span(sparse: bool) -> f32 {
+    CHUNK * if sparse { LOW_SPAN as f32 } else { 1.0 }
+}
+
+/// The corner of the mesh that holds the chunk at `corner`.
+fn block(corner: Vec2, span: f32) -> Vec2 {
+    LOW + ((corner - LOW) / span).floor() * span
+}
+
 fn corners() -> impl Iterator<Item = Vec2> {
-    let count = ((HIGH - LOW) / CHUNK).ceil().as_ivec2();
+    tiled(CHUNK)
+}
+
+/// The corners of the squares `span` wide that cover the field.
+fn tiled(span: f32) -> impl Iterator<Item = Vec2> {
+    let count = ((HIGH - LOW) / span).ceil().as_ivec2();
     (0..count.y).flat_map(move |row| {
-        (0..count.x).map(move |column| LOW + Vec2::new(column as f32, row as f32) * CHUNK)
+        (0..count.x).map(move |column| LOW + Vec2::new(column as f32, row as f32) * span)
     })
 }
 
@@ -785,17 +803,42 @@ fn changed_chunks(old: &Cleared, new: &Cleared) -> Vec<Vec2> {
         .collect()
 }
 
-/// Sows the field, and redraws the squares where land has been worked or built over.
+/// The middle of the ground worth sowing: ahead of where `camera` looks.
+fn outlook(camera: &Transform) -> Vec2 {
+    let ahead = camera.forward();
+    let down = (-ahead.y).max(0.2);
+    let reach = (camera.translation.y.max(0.0) / down).min(60.0);
+    camera.translation.xz() + ahead.xz() * reach + ahead.xz().normalize_or_zero() * AHEAD
+}
+
+/// Sows the field about the camera, a square or so a frame as it moves on, and redraws the
+/// squares where land has been worked or built over.
 pub(crate) fn tend(
     farm: Res<Farm>,
+    cameras: Query<&Transform, With<super::YardCamera>>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<Meadow>>,
     mut sown: ResMut<Sown>,
     chunks: Query<(Entity, &Chunk)>,
 ) {
-    let drawn = &mut sown.0;
-    if drawn.is_some() && !farm.is_changed() {
+    let Sown { drawn, squares } = &mut *sown;
+    let middle_of_view = cameras.single().map_or(Vec2::ZERO, outlook);
+    let span = span(crate::quality::low());
+    let away = |corner: Vec2| (corner + span / 2.0).distance(middle_of_view);
+    if drawn.is_some() {
+        for (entity, chunk) in &chunks {
+            if away(chunk.corner) > SEEN + KEPT {
+                commands.entity(entity).despawn();
+            }
+        }
+        squares.retain(|corner| away(corner.as_vec2()) <= SEEN + KEPT);
+    }
+    let mut missing: Vec<Vec2> = tiled(span)
+        .filter(|&corner| away(corner) <= SEEN && !squares.contains(&corner.as_ivec2()))
+        .collect();
+    let worked = drawn.is_none() || farm.is_changed();
+    if !worked && missing.is_empty() {
         return;
     }
     sculpt::show(farm.sculpt());
@@ -805,17 +848,22 @@ pub(crate) fn tend(
     if first_sowing {
         crate::startup::mark("orchard:grass-start");
     }
-    let cleared = Cleared {
-        sculpt: farm.sculpt().clone(),
-        painted: farm.painted().clone(),
-        sites: *farm.sites(),
-        houses: farm.houses().clone(),
-        beds: farm.groomed_beds().collect(),
-        ponds: farm.yard_ponds().collect(),
+    let old = drawn.take();
+    // Dug up since: the squares that show it. Otherwise only ground coming into view is sown.
+    let cleared = match old {
+        Some((ref old, _)) if !worked => old.clone(),
+        _ => Cleared {
+            sculpt: farm.sculpt().clone(),
+            painted: farm.painted().clone(),
+            sites: *farm.sites(),
+            houses: farm.houses().clone(),
+            beds: farm.groomed_beds().collect(),
+            ponds: farm.yard_ponds().collect(),
+        },
     };
-    let (dirty, material): (Vec<Vec2>, _) = match drawn.as_ref() {
+    let (mut dirty, material): (Vec<Vec2>, _) = match old.as_ref() {
         None => (
-            corners().collect(),
+            Vec::new(),
             materials.add(Meadow {
                 base: StandardMaterial {
                     perceptual_roughness: 0.95,
@@ -826,9 +874,22 @@ pub(crate) fn tend(
                 extension: Breeze::default(),
             }),
         ),
-        Some((old, _)) if *old == cleared => return,
+        Some((old, material)) if *old == cleared => (Vec::new(), material.clone()),
         Some((old, material)) => (changed_chunks(old, &cleared), material.clone()),
     };
+    dirty.retain(|&corner| squares.contains(&block(corner, span).as_ivec2()));
+    // A step brings a few squares into view; a jump across the map, most of them.
+    let batch = if old.is_none() {
+        missing.len()
+    } else if missing.len() > JUMP {
+        JUMP / 4
+    } else {
+        1
+    };
+    missing.sort_by(|&a, &b| away(a).total_cmp(&away(b)));
+    missing.truncate(batch);
+    squares.extend(missing.iter().map(|corner| corner.as_ivec2()));
+    dirty.extend(missing);
     #[cfg(target_arch = "wasm32")]
     if !first_sowing {
         crate::startup::mark_latest("orchard:grass-rebuild-start");
@@ -838,7 +899,7 @@ pub(crate) fn tend(
     let mut dirty_grid = HashSet::new();
     let dirty: Vec<Vec2> = dirty
         .into_iter()
-        .map(|corner| field.block(corner))
+        .map(|corner| block(corner, span))
         .filter(|block| dirty_grid.insert(block.as_ivec2()))
         .collect();
     // A square seen up close stays fine through the change.
@@ -859,7 +920,7 @@ pub(crate) fn tend(
             sorts.push(Blades::fine());
         }
         field.sow_block(corner, &mut sorts);
-        let middle = middle(corner + (field.span() - CHUNK) / 2.0);
+        let middle = middle(corner + (span - CHUNK) / 2.0);
         let mut sorts = sorts.into_iter().filter_map(|blades| blades.mesh(middle));
         if let Some((plain, bounds)) = sorts.next() {
             let plain = meshes.add(plain);
@@ -900,7 +961,7 @@ pub(crate) fn refine(
     mut chunks: Query<(Entity, &mut Chunk, &mut Mesh3d, &ViewVisibility)>,
     mut sowing: Local<Option<Sowing>>,
 ) {
-    let (Some((cleared, _)), Ok(camera)) = (&sown.0, cameras.single()) else {
+    let (Some((cleared, _)), Ok(camera)) = (&sown.drawn, cameras.single()) else {
         return;
     };
     let away = |corner: Vec2| {
@@ -1087,7 +1148,7 @@ mod tests {
                 sparse,
                 ..field(&cleared)
             };
-            let blocks: HashSet<_> = corners().map(|at| field.block(at).as_ivec2()).collect();
+            let blocks: HashSet<_> = tiled(span(sparse)).map(|at| at.as_ivec2()).collect();
             let mut blades = 0;
             for block in &blocks {
                 let block = block.as_vec2();
@@ -1096,7 +1157,7 @@ mod tests {
                 let [sort] = sorts;
                 blades += sort.indices.len() / 3;
                 // Everything has to lie within reach of the middle it is packed about.
-                let middle = middle(block + (field.span() - CHUNK) / 2.0);
+                let middle = middle(block + (span(sparse) - CHUNK) / 2.0);
                 for point in &sort.positions {
                     let off = (Vec3::from(*point) - middle).abs();
                     assert!(off.max_element() < REACH, "{point:?} from {middle}");
@@ -1116,7 +1177,10 @@ mod tests {
         let mut app = App::new();
         app.init_resource::<Assets<Mesh>>()
             .init_resource::<Time<Real>>()
-            .insert_resource(Sown(Some((Cleared::default(), Handle::default()))))
+            .insert_resource(Sown {
+                drawn: Some((Cleared::default(), Handle::default())),
+                ..default()
+            })
             .add_systems(Update, refine);
         let plain = app
             .world_mut()
@@ -1159,6 +1223,39 @@ mod tests {
         assert!(!look(&mut app, 10.0), "fine up close");
         assert!(!look(&mut app, 24.0), "kept a little past where it turned");
         assert!(look(&mut app, 40.0), "plain again");
+    }
+
+    #[test]
+    fn the_field_is_sown_about_the_camera_and_follows_it() {
+        let mut app = App::new();
+        app.init_resource::<Assets<Mesh>>()
+            .init_resource::<Assets<Meadow>>()
+            .init_resource::<Farm>()
+            .init_resource::<Sown>()
+            .add_systems(Update, tend);
+        let over = |x: f32| Transform::from_xyz(x + 15.0, 22.0, 40.0).looking_at(Vec3::new(x, 0.0, 12.0), Vec3::Y);
+        let camera = app
+            .world_mut()
+            .spawn((super::super::YardCamera, over(0.0)))
+            .id();
+        let squares = |app: &mut App, x: f32, frames: usize| {
+            *app.world_mut().get_mut::<Transform>(camera).unwrap() = over(x);
+            for _ in 0..frames {
+                app.update();
+            }
+            let mut chunks = app.world_mut().query::<&Chunk>();
+            let corners: HashSet<_> = chunks
+                .iter(app.world())
+                .map(|chunk| chunk.corner.as_ivec2())
+                .collect();
+            assert_eq!(corners.len(), chunks.iter(app.world()).count(), "none twice");
+            corners
+        };
+        let home = squares(&mut app, 0.0, 1);
+        assert!(home.len() < tiled(CHUNK).count() * 2 / 3, "{}", home.len());
+        let town = squares(&mut app, -97.0, 120);
+        assert!(town.contains(&IVec2::new(-100, 14)) && !town.contains(&IVec2::new(-12, 10)));
+        assert!(squares(&mut app, 0.0, 120).contains(&IVec2::new(-12, 10)));
     }
 
     #[test]

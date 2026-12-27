@@ -22,7 +22,8 @@ Every picture drawn as inline SVG in `web/index.html` is a stand-in. Replace the
 | Art | Find by |
 |---|---|
 | Compass or radar face and wind arrow | `viewBox="140 100 120 120"`, `radar-wind`, `wind-arrow` |
-| World map (drawn by `scripts/draw-map.py` from the real coast, paths and buildings) | `assets/farm/ui/map/valley.webp` |
+| World map: the land (painted by `scripts/draw-map.py` from the real coast), and the roads, buildings and lighthouse over it (`assets/farm/ui/town-map.js`) | `assets/farm/ui/map/valley.webp` |
+| Country path and ravine tiles in the Town Editor | `web/workspace/town-editor.js`, in `LAYOUT` |
 | More button | `id="farm-more"` |
 
 ## Interface icons

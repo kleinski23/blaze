@@ -548,7 +548,8 @@ pub(crate) fn move_player(
                     && player.sit_blend < 0.1
                     && (transform.translation.y - crate::world::relief::footing(at)).abs() < 0.05;
                 if grounded && landed && player.gait_blend > 0.3 {
-                    let paved = farm.painted().at(at).is_some_and(|tile| !tile.is_turf());
+                    let paved = farm.painted().at(at).is_some_and(|tile| !tile.is_turf())
+                        || crate::world::town::laid().at(at).is_some();
                     snow.footfall(
                         at,
                         player.velocity.xz(),

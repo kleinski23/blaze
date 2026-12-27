@@ -99,8 +99,13 @@ impl Look {
 }
 
 static CAST: LazyLock<Cast> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../assets/farm/people/cast.json"))
-        .expect("assets/farm/people/cast.json")
+    let mut cast: Cast = serde_json::from_str(include_str!("../../assets/farm/people/cast.json"))
+        .expect("assets/farm/people/cast.json");
+    // The town being played may have moved them. The captain stays by the pitch.
+    for look in cast.villagers.iter_mut().filter(|look| !look.captain) {
+        (look.at, look.face) = crate::world::town::home(&look.name, look.at, look.face);
+    }
+    cast
 });
 
 /// What the farmer wears, which is all their model holds.

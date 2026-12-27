@@ -2,82 +2,74 @@
 //! and the islands off the east coast. Everything here is flat zero over the farm itself.
 
 use bevy::prelude::*;
+use serde::Deserialize;
 
 use crate::still::{Place, Still};
 use crate::visual::{self, Piece, Shape::Bevel, Visuals};
 
-/// The mesa: middle, radius of its top, height, and the way its ramp faces.
-const MESA: (Vec2, f32, f32, Vec2) = (Vec2::new(-24.6, -24.6), 3.4, 1.5, Vec2::new(0.958, 0.287));
-/// How wide the mesa's cliffs are, and its ramp.
+/// What the town file says of the land, `assets/farm/town.json`: the Town editor shapes it.
+/// Angles are degrees on the ground, from east towards south.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub(crate) struct Land {
+    /// Flat heights with cliffs about them and one ramp up: x, z, the radius of the top,
+    /// height, and the way the ramp faces.
+    plateaus: Vec<(f32, f32, f32, f32, f32)>,
+    /// Rounded rises, or hollows where the height is below zero: x, z, radius and height.
+    hills: Vec<(f32, f32, f32, f32)>,
+    /// Each a list of points. Nobody gets over but by a bridge.
+    ravines: Vec<Vec<(f32, f32)>>,
+    /// Plank bridges: x, z and the way across.
+    bridges: Vec<(f32, f32, f32)>,
+    /// Loose boulders: x, z and size.
+    boulders: Vec<(f32, f32, f32)>,
+}
+
+/// How wide a plateau's cliffs are, and its ramp.
 const CLIFF: f32 = 0.6;
 const RAMP: f32 = 3.6;
 
-/// Rounded rises, or hollows where the height is below zero: middle, radius and height.
-const HILLS: [(f32, f32, f32, f32); 12] = [
-    (-18.4, -27.8, 4.6, 1.5),
-    (-14.6, -30.4, 3.4, 0.7),
-    (-28.2, -30.0, 4.0, 1.0),
-    (-21.6, -10.6, 3.2, 0.55),
-    (-27.6, 19.0, 4.2, 1.5),
-    (-26.4, 24.2, 3.4, 1.0),
-    // The skyline past the edge of the farm.
-    (-66.0, 0.0, 5.5, 2.4),
-    (-68.0, 14.0, 6.5, 3.0),
-    (-66.0, 30.0, 6.0, 2.6),
-    (-27.0, -40.0, 8.0, 3.0),
-    // Lower ground.
-    (-26.2, -8.6, 3.4, -0.7),
-    (-26.6, 3.4, 2.8, -0.55),
-];
-
-/// The ravine runs from beyond the west edge to beyond the north one, so the only way
-/// over is the bridge.
-const RAVINE: [Vec2; 10] = [
-    Vec2::new(-74.0, -1.0),
-    Vec2::new(-38.0, -11.0),
-    Vec2::new(-32.0, -14.0),
-    Vec2::new(-28.0, -15.6),
-    Vec2::new(-22.0, -15.0),
-    Vec2::new(-18.0, -17.5),
-    Vec2::new(-15.6, -21.6),
-    Vec2::new(-15.2, -27.0),
-    Vec2::new(-16.4, -36.0),
-    Vec2::new(-20.0, -56.0),
-];
 const RAVINE_DEPTH: f32 = 1.7;
 /// Half the width at the rim, and how much of it is wall.
 const RAVINE_HALF: f32 = 1.3;
 const RAVINE_WALL: f32 = 0.75;
 
-/// The plank bridge: middle, the way across, half its length and half its width.
-pub(crate) const BRIDGE: (Vec2, Vec2, f32, f32) =
-    (Vec2::new(-20.0, -16.25), Vec2::new(0.530, 0.848), 1.85, 0.8);
+/// Half a bridge's length and half its width.
+const BRIDGE_HALF: Vec2 = Vec2::new(1.85, 0.8);
 const DECK: f32 = 0.04;
-
-/// Loose boulders: x, z and size.
-pub(crate) const BOULDERS: [(f32, f32, f32); 18] = [
-    (-23.9, -13.2, 2.2),
-    (-25.0, -13.6, 1.3),
-    (-17.2, -14.9, 1.8),
-    (-16.4, -15.8, 1.1),
-    (-13.4, -22.8, 2.4),
-    (-13.0, -28.0, 1.6),
-    (-22.8, -19.4, 2.6),
-    (-28.6, -21.0, 2.0),
-    (-20.6, -31.2, 2.8),
-    (-19.6, -30.4, 1.4),
-    (-25.6, -25.8, 1.5),
-    (-23.4, -23.0, 1.0),
-    (-28.4, -11.4, 1.7),
-    (-24.2, -6.4, 1.2),
-    (-28.0, 15.4, 2.1),
-    (-27.0, 14.8, 1.1),
-    (-25.2, 21.2, 1.6),
-    (-27.8, 27.0, 1.9),
-];
 
 /// How near a boulder of size one can be passed.
 pub(crate) const BOULDER_GIRTH: f32 = 0.3;
+
+/// The beds and the yard stay level whatever is raised beside them: the rectangle of the
+/// beds, how far east anything rises, and how far from both the land comes to its height.
+const BEDS: (Vec2, Vec2) = (Vec2::new(-15.5, 8.0), Vec2::new(-0.5, 23.5));
+const YARD: f32 = -8.0;
+const EASE: f32 = 3.0;
+
+fn land() -> &'static Land {
+    super::town::land()
+}
+
+/// Loose boulders: x, z and size.
+pub(crate) fn boulders() -> &'static [(f32, f32, f32)] {
+    &land().boulders
+}
+
+/// What each boulder keeps a walker and the grass out of.
+pub(crate) fn boulder_rings() -> impl Iterator<Item = (Vec2, f32)> {
+    boulders()
+        .iter()
+        .map(|&(x, z, size)| (Vec2::new(x, z), BOULDER_GIRTH * size))
+}
+
+/// The middle of each bridge and the way across it.
+pub(crate) fn bridges() -> impl Iterator<Item = (Vec2, Vec2)> {
+    land()
+        .bridges
+        .iter()
+        .map(|&(x, z, way)| (Vec2::new(x, z), Vec2::from_angle(way.to_radians())))
+}
 
 /// Islands far off the coast: x, z, radius and the height of the crown.
 pub(crate) const ISLANDS: [(f32, f32, f32, f32); 3] = [
@@ -102,30 +94,44 @@ fn ease(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-fn mesa(at: Vec2) -> f32 {
-    let (middle, top, height, ramp) = MESA;
-    let out = at - middle;
-    let distance = out.length();
-    let facing = out.normalize_or_zero().dot(ramp);
-    let slope = CLIFF + (RAMP - CLIFF) * ease((facing - 0.72) / 0.2);
-    height * ease((top + slope - distance) / slope)
-}
-
-fn hills(at: Vec2) -> f32 {
-    HILLS
+fn plateaus(at: Vec2) -> f32 {
+    land()
+        .plateaus
         .iter()
-        .map(|(x, z, radius, height)| height * ease(1.0 - at.distance(Vec2::new(*x, *z)) / radius))
+        .map(|&(x, z, top, height, ramp)| {
+            let out = at - Vec2::new(x, z);
+            let distance = out.length();
+            if distance > top + RAMP {
+                return 0.0;
+            }
+            let facing = out
+                .normalize_or_zero()
+                .dot(Vec2::from_angle(ramp.to_radians()));
+            let slope = CLIFF + (RAMP - CLIFF) * ease((facing - 0.72) / 0.2);
+            height * ease((top + slope - distance) / slope)
+        })
         .sum()
 }
 
-/// Metres from `at` to the middle of the ravine.
+fn hills(at: Vec2) -> f32 {
+    land()
+        .hills
+        .iter()
+        .map(|&(x, z, radius, height)| height * ease(1.0 - at.distance(Vec2::new(x, z)) / radius))
+        .sum()
+}
+
+/// Metres from `at` to the middle of the nearest ravine.
 fn to_ravine(at: Vec2) -> f32 {
-    RAVINE
-        .windows(2)
+    land()
+        .ravines
+        .iter()
+        .flat_map(|ravine| ravine.windows(2))
         .map(|leg| {
-            let along = leg[1] - leg[0];
-            let t = ((at - leg[0]).dot(along) / along.length_squared()).clamp(0.0, 1.0);
-            at.distance(leg[0] + along * t)
+            let (from, to) = (Vec2::from(leg[0]), Vec2::from(leg[1]));
+            let along = to - from;
+            let t = (at - from).dot(along) / along.length_squared().max(f32::EPSILON);
+            at.distance(from + along * t.clamp(0.0, 1.0))
         })
         .fold(f32::MAX, f32::min)
 }
@@ -137,20 +143,25 @@ pub(crate) fn lift(x: f32, z: f32) -> f32 {
 
 /// The lift before build mode reshaped anything.
 pub(super) fn natural_lift(x: f32, z: f32) -> f32 {
-    // Everything raised or cut lies well west of the yard.
-    if x > -8.0 {
+    if x > YARD {
         return 0.0;
     }
     let at = Vec2::new(x, z);
-    let raised = mesa(at) + hills(at);
+    let beds = at.distance(at.clamp(BEDS.0, BEDS.1));
+    let free = ease((YARD - x).min(beds) / EASE);
+    if free <= 0.0 {
+        return 0.0;
+    }
+    let raised = plateaus(at) + hills(at);
     let cut = ease((RAVINE_HALF - to_ravine(at)) / RAVINE_WALL);
-    raised * (1.0 - cut) - RAVINE_DEPTH * cut
+    free * (raised * (1.0 - cut) - RAVINE_DEPTH * cut)
 }
 
 pub(super) fn on_bridge(at: Vec2) -> bool {
-    let (middle, across, long, wide) = BRIDGE;
-    let out = at - middle;
-    out.dot(across).abs() <= long && out.perp_dot(across).abs() <= wide
+    bridges().any(|(middle, across)| {
+        let out = at - middle;
+        out.dot(across).abs() <= BRIDGE_HALF.x && out.perp_dot(across).abs() <= BRIDGE_HALF.y
+    })
 }
 
 /// The height underfoot on the ground, bridge or harbour deck.
@@ -169,7 +180,7 @@ pub(crate) fn footing(at: Vec2) -> f32 {
 /// Whether the ground is too steep to stand on: cliffs, ravine walls and the bridge's sides.
 pub(crate) fn steep(at: Vec2) -> bool {
     const REACH: f32 = 0.15;
-    if super::sculpt::rock(at) || at.x > -8.0 && !super::sculpt::near(at) {
+    if super::sculpt::rock(at) || at.x > YARD && !super::sculpt::near(at) {
         return false;
     }
     let here = footing(at);
@@ -208,10 +219,16 @@ pub(crate) fn uneven(at: Vec2) -> bool {
             })
 }
 
-/// The bridge: thick planks on two great beams, braced square posts, two courses of
+pub(super) fn span(commands: &mut Commands, art: &mut Visuals) {
+    for (middle, across) in bridges() {
+        bridge(commands, art, middle, across);
+    }
+}
+
+/// A bridge: thick planks on two great beams, braced square posts, two courses of
 /// rail and trestles standing in the ravine.
-pub(super) fn bridge(commands: &mut Commands, art: &mut Visuals) {
-    let (middle, across, long, wide) = BRIDGE;
+fn bridge(commands: &mut Commands, art: &mut Visuals, middle: Vec2, across: Vec2) {
+    let Vec2 { x: long, y: wide } = BRIDGE_HALF;
     let yaw = -across.y.atan2(across.x);
     let turn = Quat::from_rotation_y(yaw);
     let plank = Color::srgb(0.47, 0.31, 0.19);
@@ -304,8 +321,8 @@ pub(super) fn bridge(commands: &mut Commands, art: &mut Visuals) {
 }
 
 /// The boulders about the hills and the ravine, half bedded in the ground.
-pub(super) fn boulders(commands: &mut Commands, assets: &AssetServer) {
-    for (i, (x, z, size)) in BOULDERS.into_iter().enumerate() {
+pub(super) fn strew(commands: &mut Commands, assets: &AssetServer) {
+    for (i, &(x, z, size)) in boulders().iter().enumerate() {
         visual::fixture(
             commands,
             assets,
@@ -416,20 +433,31 @@ mod tests {
 
     #[test]
     fn the_land_has_heights_hollows_and_a_ravine_with_one_way_over() {
-        assert!(lift(MESA.0.x, MESA.0.y) > 1.4);
+        let (x, z, top, _, ramp) = land().plateaus[0];
+        let (mesa, ramp) = (Vec2::new(x, z), Vec2::from_angle(ramp.to_radians()));
+        assert!(lift(x, z) > 1.4);
         assert!(lift(-26.2, -8.6) < -0.6);
         assert!(lift(-28.0, -15.6) < -1.5 && steep(Vec2::new(-28.0, -14.7)));
         // The bridge is level, and its sides are not to be stepped off.
-        let (middle, across, long, wide) = BRIDGE;
+        let (middle, across) = bridges().next().unwrap();
+        let Vec2 { x: long, y: wide } = BRIDGE_HALF;
         for i in -10..=10 {
             let at = middle + across * (i as f32 * 0.1 * long);
             assert!(!steep(at), "{at}");
         }
         assert!(steep(middle + across.perp() * wide));
         // Cliffs on the far side of the mesa, a walk up the ramp.
-        let (mesa, top, _, ramp) = MESA;
         assert!(steep(mesa - ramp * (top + CLIFF * 0.5)));
         assert!((0..40).all(|i| !steep(mesa + ramp * (i as f32 * 0.19))));
+    }
+
+    #[test]
+    fn beds_and_yard_stay_level_beside_raised_land() {
+        // Clear of both, the land stands at its full height.
+        assert!((lift(-26.4, 24.2) - 1.0).abs() < 0.3);
+        for (x, z) in [(-15.0, 10.0), (-1.0, 23.0), (-8.0, -30.0)] {
+            assert_eq!(lift(x, z), 0.0);
+        }
     }
 
     #[test]

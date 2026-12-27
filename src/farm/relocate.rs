@@ -5,7 +5,7 @@ use bevy::prelude::*;
 
 use super::{Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, coast, grid, in_field, pond, shop};
 use crate::football::court;
-use crate::world::{CAMP_OAK, relief, town};
+use crate::world::{camp_oak, relief, town};
 
 /// Where a farmer starts after loading, which nothing may stand on.
 pub(super) const START: Vec2 = Vec2::new(0.0, -0.9);
@@ -72,7 +72,7 @@ impl Farm {
             .cmpgt(half(place) + Vec2::new(1.35, 1.1))
             .any();
         shop && others.into_iter().all(|(_, other)| apart(other))
-            && (place.key == Some("campfire") || (at - CAMP_OAK).abs().cmpgt(half(place)).any())
+            && (place.key == Some("campfire") || (at - camp_oak()).abs().cmpgt(half(place)).any())
             && footprint(place, cell).into_iter().all(|cell| {
                 let point = PLOT_ORIGIN + grid::center(cell);
                 point.x >= LAND_MIN.x + 0.5

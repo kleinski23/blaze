@@ -1,3 +1,4 @@
+mod countryside;
 mod fire;
 pub(crate) mod flora;
 mod grass;
@@ -13,13 +14,13 @@ pub(crate) mod town;
 
 use crate::farm::{Movable, Painted, Site, Sites};
 pub(crate) use fire::Fire;
-pub(crate) use flora::belt_tree;
+pub(crate) use flora::{belt_tree, seasons};
 pub(crate) use grass::{
     Meadow, SnowCover, Snowpack, Sown, kick_up, refine, snow, soak, stir, tend, verge, wear_off,
 };
 pub(crate) use life::{Sway, flutter, flutter_tips, hop, rustle, wildlife};
 pub(crate) use light::{
-    CAMP_OAK, Daylight, FirePit, GRILL_AT, Glow, POT_AT, StreetLamp, camp_covers, camp_depth,
+    Daylight, FirePit, GRILL_AT, Glow, POT_AT, StreetLamp, camp_covers, camp_depth, camp_oak,
     campfire_at, fill, fire_pits, hour, in_camp, lantern, minutes, street_lamps,
 };
 pub(crate) use light::{Embers, halo};
@@ -223,6 +224,15 @@ pub(crate) fn spawn(
         // Flat stones: their shadows hardly show, and cost 340k triangles in every shadow pass.
         NotShadowCaster,
     ));
+    if !town::laid().is_empty() {
+        commands.spawn((
+            Land,
+            Earth(3),
+            Mesh3d(meshes.add(ground::town_roads(&Painted::default(), &spurs))),
+            MeshMaterial3d(soil.clone()),
+            NotShadowCaster,
+        ));
+    }
     for (positions, colors, indices) in relief::island_meshes() {
         commands.spawn((
             Land,
@@ -239,19 +249,21 @@ pub(crate) fn spawn(
         &mut burning,
     );
     let mut visuals = Visuals::new(&mut meshes, &mut materials);
-    relief::bridge(&mut commands, &mut visuals);
+    relief::span(&mut commands, &mut visuals);
     meadow_gate(&mut commands, &mut visuals);
-    relief::boulders(&mut commands, &assets);
+    relief::strew(&mut commands, &assets);
     relief::plant_islands(&mut commands, &assets);
     flora::scatter(&mut commands, &assets, &ground);
+    countryside::spawn(&mut commands, &assets);
     let shade = crate::farm::contact_material(&mut materials, &mut images);
     flora::contact(&mut commands, &mut meshes, shade, &ground);
     town::spawn(&mut commands, &assets);
+    let oak = camp_oak();
     visual::scene(
         &mut commands,
         &assets,
         "farm/oak-tree.glb#Scene0",
-        Transform::from_xyz(CAMP_OAK.x, 0.0, CAMP_OAK.y).with_scale(Vec3::new(1.72, 2.35, 1.72)),
+        Transform::from_xyz(oak.x, 0.0, oak.y).with_scale(Vec3::new(1.72, 2.35, 1.72)),
         None,
     );
     for (model, site, turn) in [
@@ -360,9 +372,7 @@ pub(crate) fn fit_shadows(
 /// Everything planted or posted that stops a walker, as circles on the ground.
 pub(crate) fn solids() -> Vec<(Vec2, f32)> {
     let mut solids = flora::solids(&ground::Ground::new(&Sites::default()));
-    solids.extend(
-        relief::BOULDERS.map(|(x, z, size)| (Vec2::new(x, z), relief::BOULDER_GIRTH * size)),
-    );
+    solids.extend(relief::boulder_rings());
     solids.extend([-GATE_HALF, GATE_HALF].map(|x| (GATE + Vec2::X * x, 0.18)));
     solids.extend(crate::farm::pond::solids());
     solids
@@ -614,6 +624,8 @@ pub(crate) fn reshape_ground(
             continue;
         } else if earth.0 == 1 {
             ground::Ground::new(&sites).tiles()
+        } else if earth.0 == 3 {
+            ground::town_roads(farm.painted(), &spurs)
         } else {
             paving::mesh(&sites, farm.painted())
         };
@@ -667,11 +679,7 @@ pub(crate) fn reshape_ground(
     *drawn = (sites, farm.painted().clone(), farm.sculpt().clone());
     // A plant under a building's default place was never sown, so only moves matter.
     for (plant, mut visibility) in &mut plants {
-        visibility.set_if_neq(if covered(&farm, plant.0) {
-            Visibility::Hidden
-        } else {
-            Visibility::Inherited
-        });
+        visibility.set_if_neq(plant.shown(&farm, crate::weather::winter()));
     }
     if let Some(mut stills) = stills {
         stills.recheck(|at| covered(&farm, at));
@@ -680,13 +688,9 @@ pub(crate) fn reshape_ground(
     crate::startup::mark_latest("orchard:ground-rebuild-finish");
 }
 
-fn terrain_color(at: Vec2, spurs: &[[(f32, f32); 2]]) -> [f32; 4] {
-    let wear = if (-36.0..=16.0).contains(&at.x) && (-26.0..=58.0).contains(&at.y) {
-        paths::wear(at, spurs)
-    } else {
-        0.0
-    };
-    earth(at.x, at.y, wear, 0.0)
+/// `legs` are the paths that come near, from `paths::chunk_legs`.
+fn terrain_color(at: Vec2, legs: &[[(f32, f32); 2]]) -> [f32; 4] {
+    earth(at.x, at.y, paths::chunk_wear(at, legs), 0.0)
 }
 
 fn recolor_moved_paths(mesh: &mut Mesh, old: &Sites, new: &Sites) -> bool {
@@ -699,7 +703,13 @@ fn recolor_moved_paths(mesh: &mut Mesh, old: &Sites, new: &Sites) -> bool {
         return false;
     };
     let bounds: Vec<_> = paths::changed_spur_bounds(old, new).collect();
-    let spurs = paths::spurs(new);
+    let (low, high) = positions
+        .iter()
+        .map(|&[x, _, z]| Vec2::new(x, z))
+        .fold((Vec2::MAX, Vec2::MIN), |(low, high), at| {
+            (low.min(at), high.max(at))
+        });
+    let legs = paths::chunk_legs(low, high, &paths::spurs(new));
     let changed: Vec<_> = positions
         .iter()
         .enumerate()
@@ -708,7 +718,7 @@ fn recolor_moved_paths(mesh: &mut Mesh, old: &Sites, new: &Sites) -> bool {
             bounds
                 .iter()
                 .any(|&(min, max)| at.cmpge(min - 0.001).all() && at.cmple(max + 0.001).all())
-                .then(|| (index, terrain_color(at, &spurs)))
+                .then(|| (index, terrain_color(at, &legs)))
         })
         .collect();
     let Some(VertexAttributeValues::Float32x4(colors)) = mesh.attribute_mut(Mesh::ATTRIBUTE_COLOR)
@@ -722,7 +732,7 @@ fn recolor_moved_paths(mesh: &mut Mesh, old: &Sites, new: &Sites) -> bool {
 }
 
 // Fine triangles across the entire lane network, including the dock.
-const COLS: u32 = 497;
+const COLS: u32 = 769;
 const ROWS: u32 = 641;
 /// Quads along a zone's side. Shaping the land rebuilds only the zones it touches.
 const ZONE: u32 = 64;
@@ -738,7 +748,9 @@ fn zones() -> impl Iterator<Item = UVec2> {
 
 /// Where the grid's column `col` runs.
 fn grid_x(col: u32) -> f32 {
-    (col as f32 - 380.0) * 0.18 - (24.0 - col as f32).max(0.0) * 1.65
+    let col = col as f32;
+    // Closest about the farm, wider over the country to the west, and widest beyond it.
+    (col - 652.0) * 0.18 - (296.0 - col).max(0.0) * 0.1 - (24.0 - col).max(0.0) * 1.55
 }
 
 /// Where row `row` runs, keeping the playable mesh and spreading distant vertices.
@@ -796,6 +808,11 @@ fn grid_mesh(low: UVec2, high: UVec2, spurs: &[[(f32, f32); 2]]) -> Mesh {
         }
     }
     let at_height = |col: u32, row: u32| heights[((row - from.y) * wide + col - from.x) as usize];
+    let legs = paths::chunk_legs(
+        Vec2::new(grid_x(low.x), grid_z(low.y)),
+        Vec2::new(grid_x(high.x), grid_z(high.y)),
+        spurs,
+    );
     let size = high - low + 1;
     let mut positions = Vec::with_capacity((size.x * size.y) as usize);
     let mut normals = Vec::with_capacity(positions.capacity());
@@ -813,7 +830,7 @@ fn grid_mesh(low: UVec2, high: UVec2, spurs: &[[(f32, f32); 2]]) -> Mesh {
             let along =
                 (at_height(col, south) - at_height(col, north)) / (grid_z(south) - grid_z(north));
             normals.push(Vec3::new(-across, 1.0, -along).normalize().to_array());
-            colors.push(terrain_color(Vec2::new(x, z), spurs));
+            colors.push(terrain_color(Vec2::new(x, z), &legs));
             if row < high.y && col < high.x {
                 let base = (row - low.y) * size.x + col - low.x;
                 indices.extend([

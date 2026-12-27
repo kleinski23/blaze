@@ -306,7 +306,7 @@
  {
   "id": "hedge-1x1",
   "model": "yard/hedge-1x1",
-  "name": "Hedge 1×1",
+  "name": "Hedge",
   "scale": 1,
   "w": 1,
   "d": 1
@@ -365,6 +365,62 @@
   "name": "Young pine",
   "scale": 0.76,
   "w": 1,
+  "d": 1
+ },
+ {
+  "id": "stone-column",
+  "model": "yard/stone-column",
+  "name": "Stone column",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "balustrade",
+  "model": "yard/balustrade",
+  "name": "Balustrade",
+  "scale": 1,
+  "w": 2,
+  "d": 1
+ },
+ {
+  "id": "clock-post",
+  "model": "yard/clock-post",
+  "name": "Clock post",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "police-lamp",
+  "model": "yard/police-lamp",
+  "name": "Police lamp",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "flower-pots",
+  "model": "yard/flower-pots",
+  "name": "Flower pots",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "grow-bench",
+  "model": "yard/grow-bench",
+  "name": "Grow bench",
+  "scale": 1,
+  "w": 2,
+  "d": 1
+ },
+ {
+  "id": "grow-lamp",
+  "model": "yard/grow-lamp",
+  "name": "Grow lamp",
+  "scale": 1,
+  "w": 2,
   "d": 1
  },
  {
@@ -734,6 +790,430 @@
   "scale": 1,
   "w": 5,
   "d": 5
+ },
+ {
+  "id": "camp-tent",
+  "model": "camp/tent",
+  "name": "Tent",
+  "scale": 1,
+  "w": 2,
+  "d": 2
+ },
+ {
+  "id": "camp-bench",
+  "model": "camp/bench",
+  "name": "Camp bench",
+  "scale": 1,
+  "w": 2,
+  "d": 1
+ },
+ {
+  "id": "camp-blanket",
+  "model": "camp/blanket",
+  "name": "Picnic blanket",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "camp-bedroll",
+  "model": "camp/bedroll",
+  "name": "Bedroll and pack",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "camp-woodpile",
+  "model": "camp/woodpile",
+  "name": "Camp woodpile",
+  "scale": 1,
+  "w": 2,
+  "d": 1
+ },
+ {
+  "id": "camp-block",
+  "model": "camp/chopping-block",
+  "name": "Chopping block",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "camp-table",
+  "model": "camp/camp-table",
+  "name": "Camp table",
+  "scale": 1,
+  "w": 2,
+  "d": 1
+ },
+ {
+  "id": "camp-stump",
+  "model": "camp/stump-table",
+  "name": "Stump table",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "camp-lantern",
+  "model": "camp/ground-lantern",
+  "name": "Camp lantern",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "pole-rope",
+  "model": "camp/pole-rope",
+  "name": "Rope light pole",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "pole-birch",
+  "model": "camp/pole-birch",
+  "name": "Birch light pole",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "pole-hook",
+  "model": "camp/pole-hook",
+  "name": "Crook light pole",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "pole-paper",
+  "model": "camp/pole-paper",
+  "name": "Paper lantern pole",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "pole-bunting",
+  "model": "camp/pole-bunting",
+  "name": "Pennant light pole",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "iron-fence",
+  "model": "yard/iron-fence",
+  "name": "Iron railing",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "ranch-fence",
+  "model": "yard/ranch-fence",
+  "name": "Ranch rail",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "stone-wall",
+  "model": "yard/stone-wall",
+  "name": "Stone wall",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "brick-wall",
+  "model": "yard/brick-wall",
+  "name": "Brick wall",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "bamboo-fence",
+  "model": "yard/bamboo-fence",
+  "name": "Bamboo fence",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "rope-fence",
+  "model": "yard/rope-fence",
+  "name": "Rope fence",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "stone-lantern",
+  "model": "yard/stone-lantern",
+  "name": "Stone lantern",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "water-basin",
+  "model": "yard/water-basin",
+  "name": "Water basin",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "zen-rocks",
+  "model": "yard/zen-rocks",
+  "name": "Zen rocks",
+  "scale": 1,
+  "w": 2,
+  "d": 2
+ },
+ {
+  "id": "tiki-torch",
+  "model": "yard/tiki-torch",
+  "name": "Tiki torch",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "surf-rack",
+  "model": "yard/surf-rack",
+  "name": "Surfboard rack",
+  "scale": 1,
+  "w": 2,
+  "d": 1
+ },
+ {
+  "id": "beach-lounger",
+  "model": "yard/beach-lounger",
+  "name": "Beach lounger",
+  "scale": 1,
+  "w": 2,
+  "d": 1
+ },
+ {
+  "id": "jack-lanterns",
+  "model": "yard/jack-lanterns",
+  "name": "Jack-o'-lanterns",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "corn-stook",
+  "model": "yard/corn-stook",
+  "name": "Corn stook",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "cider-barrels",
+  "model": "yard/cider-barrels",
+  "name": "Cider barrels",
+  "scale": 1,
+  "w": 2,
+  "d": 1
+ },
+ {
+  "id": "holiday-fence",
+  "model": "yard/holiday-fence",
+  "name": "Garland fence",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "holiday-tree",
+  "model": "yard/holiday-tree",
+  "name": "Holiday tree",
+  "scale": 1,
+  "w": 2,
+  "d": 2
+ },
+ {
+  "id": "snowman",
+  "model": "yard/snowman",
+  "name": "Snowman",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "gift-stack",
+  "model": "yard/gift-stack",
+  "name": "Gift stack",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "sleigh",
+  "model": "yard/sleigh",
+  "name": "Gift sleigh",
+  "scale": 1,
+  "w": 2,
+  "d": 1
+ },
+ {
+  "id": "reindeer",
+  "model": "yard/reindeer",
+  "name": "Reindeer",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "cocoa-stand",
+  "model": "yard/cocoa-stand",
+  "name": "Cocoa stand",
+  "scale": 1,
+  "w": 2,
+  "d": 1
+ },
+ {
+  "id": "candy-lamp",
+  "model": "yard/candy-lamp",
+  "name": "Candy cane lamp",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "holiday-bench",
+  "model": "yard/holiday-bench",
+  "name": "Holiday bench",
+  "scale": 1,
+  "w": 2,
+  "d": 1
+ },
+ {
+  "id": "sled-bench",
+  "model": "yard/sled-bench",
+  "name": "Sled seat",
+  "scale": 1,
+  "w": 2,
+  "d": 1
+ },
+ {
+  "id": "cosy-chair",
+  "model": "yard/cosy-chair",
+  "name": "Cosy armchair",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "holiday-swing",
+  "model": "yard/holiday-swing",
+  "name": "Holiday swing",
+  "scale": 1,
+  "w": 2,
+  "d": 1
+ },
+ {
+  "id": "winter-fire",
+  "model": "yard/winter-fire",
+  "name": "Winter fire",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "parol-post",
+  "model": "yard/parol-post",
+  "name": "Parol post",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "christmas-lantern",
+  "model": "yard/christmas-lantern",
+  "name": "Christmas lantern",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "series-pole",
+  "model": "yard/series-pole",
+  "name": "Series light pole",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "gift-tower",
+  "model": "yard/gift-tower",
+  "name": "Gift tower",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "santa-sack",
+  "model": "yard/santa-sack",
+  "name": "Santa sack",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "pole-festoon",
+  "model": "camp/pole-festoon",
+  "name": "Festoon light pole",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "pole-star",
+  "model": "camp/pole-star",
+  "name": "Star light pole",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "pole-blossom",
+  "model": "camp/pole-blossom",
+  "name": "Blossom light pole",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "solar-path-light",
+  "model": "camp/solar-path-light",
+  "name": "Solar path light",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "solar-controller",
+  "model": "camp/solar-controller",
+  "name": "Solar charge controller",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "torch-post",
+  "model": "camp/torch-post",
+  "name": "Torch street light",
+  "scale": 1,
+  "w": 1,
+  "d": 1
  },
  {
   "id": "blackberry-bush",

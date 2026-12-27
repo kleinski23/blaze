@@ -112,9 +112,9 @@
     @media (max-width: 920px) { #farm-ui #farm-stats { gap: 5px 9px; padding: 5px 8px 5px 10px; } #farm-stats > kbd, #farm-stats .pair.canvas { display: none; } }
     @media (max-width: 700px) { #farm-stats .pair.low { display: none; } #farm-stats #stats-fps { font-size: 18px; } #farm-stats .unit { margin-left: 0; } #farm-ui #farm-stats { gap: 4px 6px; padding: 4px 8px; } }
   </style>
-  <link rel="stylesheet" href="assets/farm/hud.css?v=angler-6">
+  <link rel="stylesheet" href="assets/farm/hud.css?v=angler-7">
   <link rel="stylesheet" href="assets/farm/ui/workshops.css?v=individual-3">
-  <link rel="stylesheet" href="assets/farm/ui/controls.css?v=aligned-9">
+  <link rel="stylesheet" href="assets/farm/ui/controls.css?v=aligned-10">
   <link rel="stylesheet" href="assets/farm/ui/store.css?v=9">
   <link rel="stylesheet" href="assets/farm/ui/football.css?v=6">
   <link rel="stylesheet" href="assets/farm/ui/opening.css?v=9">
@@ -324,7 +324,7 @@
         <details id="farm-radar" class="chart" hidden>
           <summary class="radar" aria-label="Radar. Open the trail map" title="Trail map">
             <svg viewBox="140 100 120 120" aria-hidden="true">
-              <g id="radar-land"><image href="assets/farm/ui/map/valley.webp" x="-180" y="-240" width="840" height="780"/></g>
+              <g id="radar-land"><image href="assets/farm/ui/map/valley.webp?v=5" x="-740" y="-240" width="1400" height="780"/><g data-town-map></g></g>
               <circle id="radar-you" r="6" cx="200" cy="160"/>
             </svg>
             <span class="north" aria-hidden="true">N</span>
@@ -332,16 +332,17 @@
           </summary>
           <div class="map-panel">
             <button type="button" id="close-map" class="hud-close" aria-label="Close map" title="Close map"></button>
-            <svg viewBox="-180 -240 840 780" role="img" aria-label="Lantern Cape north of the farm, Stone Terrace west, the pond far north-west, harbour north-east">
-              <image href="assets/farm/ui/map/valley.webp" x="-180" y="-240" width="840" height="780"/>
+            <svg viewBox="-740 -240 1400 780" role="img" aria-label="Lantern Cape north of the farm, Stone Terrace west, the pond north-west, the town, harbour north-east">
+              <image href="assets/farm/ui/map/valley.webp?v=5" x="-740" y="-240" width="1400" height="780"/>
+              <g data-town-map></g>
               <g class="names">
-                <text x="134" y="-32">Lantern Cape</text>
+                <text x="152" y="-46" data-name-of="lighthouse">Lantern Cape</text>
                 <text x="-98" y="-20">West Pond</text>
-                <text x="196" y="102">Farm</text>
-                <text x="48" y="160">Stone Terrace</text>
-                <text x="330" y="196">Harbour</text>
-                <text x="346" y="276">Marina</text>
-                <text x="36" y="480">Town</text>
+                <text x="224" y="84" data-name-of="farmhouse">Farm</text>
+                <text x="-28" y="182" data-name-of="terrace">Stone Terrace</text>
+                <text x="396" y="182">Harbour</text>
+                <text x="362" y="262">Marina</text>
+                <text x="-12" y="302" data-town-name>Town</text>
               </g>
               <circle id="trail-player" cx="0" cy="0" r="10"/>
             </svg>
@@ -836,6 +837,7 @@
     import "./assets/farm/ui/creator.js";
     import "./assets/farm/ui/chat.js";
     import "./assets/farm/ui/banter.js";
+    import { drawTown, nameFarm, townName, townPlayed } from "./assets/farm/ui/town-map.js";
     import { setupHotbar } from "./assets/farm/ui/hotbar.js";
     import { setupSolar } from "./assets/farm/ui/solar.js";
     import { setupStore } from "./assets/farm/ui/store.js?v=6";
@@ -1417,6 +1419,8 @@
       radar.querySelector("#radar-you").setAttribute("cx", x);
       radar.querySelector("#radar-you").setAttribute("cy", y);
     }).observe(you, { attributes: true, attributeFilter: ["transform"] });
+    townPlayed().then((town) => { for (const layer of controls.querySelectorAll("[data-town-map]")) drawTown(layer, town); const [x, y] = townName(town); const name = controls.querySelector("[data-town-name]"); name.setAttribute("x", x); name.setAttribute("y", y); nameFarm(controls, town); })
+      .catch((error) => console.warn("The map has no town:", error));
     north.style.setProperty("--turn", "29deg");
     const wind = controls.querySelector("#wind-arrow");
     new MutationObserver(() => {

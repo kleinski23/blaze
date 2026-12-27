@@ -97,7 +97,7 @@ impl Field<'_> {
             || relief::steep(at)
             || relief::on_bridge(at)
             || self.cleared.sites.covers_ground(at, 0.05)
-            || (at.y > 24.0 && town::footprint(at))
+            || town::footprint(at)
             || [
                 (farm::farmhouse_at(), 2.2),
                 (farm::tower_at(), 1.0),
@@ -118,7 +118,8 @@ impl Field<'_> {
             .cleared
             .painted
             .at(at)
-            .is_some_and(|tile| !tile.is_turf());
+            .is_some_and(|tile| !tile.is_turf())
+            || town::laid().at(at).is_some();
         let trodden = if paved {
             0.45
         } else {

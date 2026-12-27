@@ -97,7 +97,7 @@ pub(super) fn chunk_wear(at: Vec2, legs: &[[(f32, f32); 2]]) -> f32 {
 fn lane_wear(at: Vec2, near: f32) -> f32 {
     let lane = ((LANE_RADIUS - near) / 0.31).clamp(0.0, 1.0);
     let lane = lane * lane * (3.0 - 2.0 * lane);
-    if at.y > 30.0 {
+    if super::town::near(at) {
         lane.max(super::town::wear(at))
     } else {
         lane

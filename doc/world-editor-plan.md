@@ -114,8 +114,8 @@ The town is data now: `assets/farm/town.json`, built into the game and read by `
 
 - `buildings` are the street frontages (a name inside `assets/farm/town`): they wear paving, block walking and keep trees back. `entry` is the door's offset along the front and must lie inside `half_width`. `sign` is where the building's sign text is saved, so the text stays when it moves.
 - `objects` are any model anywhere in the town, by path under `assets/farm`: shop fronts (`upgrades/shop-*`), decoration (`upgrades/decor-*`), boats (`upgrades/boat-*`, `sailboat`), yard and flora pieces, SDF props. About 230 models are listed, grouped Town buildings, Shops, Decor, Boats, Structures, Yard, Flora, SDF props, World, Farm. An object is scenery unless it has `solid`, a radius in metres (0 to 6, set with Blocks in the editor) that the farmer cannot walk through.
-- `trees` are the town's first trees as `[x, z, size, turn, kind]`; the game plants them on the hex grid (so a tree snaps to its hex) and picks the model from where it stands and its size. `paths` are the fixed dirt paths, each a list of `[x, z]` points (two at least; each leg should join neighbouring hexes). `lanterns` are `[x, z]` lamp posts.
-- Metres on the ground plane, x east, z south. Fronts face south. `rot` is degrees, `scale` 0.1 to 5, `y` (Height in the editor) lifts an object off the ground: -0.5 sits a boat on the sea.
+- `trees` are the town's first trees as `[x, z, size, turn, kind]`; the game plants them on the hex grid (so a tree snaps to its hex) and picks the model from where it stands and its size. `paths` are the fixed dirt paths, each a list of `[x, z]` points (two at least; they may run at any angle). `lanterns` are `[x, z]` lamp posts.
+- Metres on the ground plane, x east, z south. Fronts face south, or turn with `rot` (0, 90, 180 or 270 for buildings). For objects `rot` is any degrees, `scale` 0.1 to 5, `y` (Height in the editor) lifts an object off the ground: -0.5 sits a boat on the sea.
 
 **Town layout** in the palette adds a tree, a lantern post or a dirt path (click its points, Escape ends it). Trees and lanterns drag like buildings; every path point is a handle you can drag or delete.
 
@@ -125,4 +125,4 @@ To make an edit the town for good: in the desktop workspace press **Make it the 
 
 Checks: `node scripts/world.mjs validate-town town.json`; after adding models, `node scripts/world.mjs export-town-assets` refreshes the palette.
 
-Not yet: objects that carry signs, buildings facing other ways, arranging the town while playing, and the farm's own structures (house, stand, tower, dock, pond), which are still constants in `src/farm.rs`; the greenhouse, nursery, shed and terrace move with Arrange mode in the game.
+Not yet: objects that carry signs, arranging the town while playing, and the farm's own structures (house, stand, tower, dock, pond), which are still constants in `src/farm.rs`; the greenhouse, nursery, shed and terrace move with Arrange mode in the game.

@@ -347,7 +347,7 @@ fn main() {
             farm::decorate_boat,
             (farm::build_nursery, farm::build_terrace),
             farm::place_buildings,
-            world::reshape_ground,
+            (world::reshape_ground, world::seasons),
             world::flutter,
             farm::topple,
             farm::bow_spray,

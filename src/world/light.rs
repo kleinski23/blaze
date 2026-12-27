@@ -87,8 +87,10 @@ fn phase(minutes: u32) -> &'static str {
 pub(crate) fn campfire_at() -> Vec2 {
     super::town::structure("campfire")
 }
-/// The great oak, out west past the greenhouse, where its crown hides nothing.
-pub(crate) const CAMP_OAK: Vec2 = Vec2::new(-15.5, 0.5);
+/// The great oak.
+pub(crate) fn camp_oak() -> Vec2 {
+    super::town::structure("oak")
+}
 /// The swept-earth lawn that carries the camp south from the fire, leaving a clear plot
 /// for a house between the south bench and the west path.
 pub(crate) fn camp_lawn() -> Vec2 {
@@ -433,7 +435,7 @@ pub(crate) fn hour(
     let frost = if crate::quality::low() {
         Vec3::new(0.84, 0.94, 1.14)
     } else {
-        Vec3::new(0.97, 0.99, 1.04)
+        Vec3::new(0.90, 0.97, 1.12)
     };
     let chill = |rgb: Vec3| rgb * Vec3::ONE.lerp(frost, cold);
     let overcast =
@@ -478,8 +480,13 @@ pub(crate) fn hour(
             Vec3::ONE.lerp(Vec3::new(1.0, 1.14, 0.88), low_sun)
         };
         sun.color = color(overcast(lit_by.sun * gold) * copper);
-        sun.illuminance = lit_by.lux * (1.0 - 0.55 * weather.cloud) * dim * strong;
-        transform.rotation = Quat::from_euler(EulerRot::XYZ, lit_by.angle.0, lit_by.angle.1, 0.0);
+        let (angle, share) = if crate::quality::low() {
+            (lit_by.angle, 1.0)
+        } else {
+            moonrise(lit_by.late, lit_by.angle)
+        };
+        sun.illuminance = lit_by.lux * (1.0 - 0.55 * weather.cloud) * dim * strong * share;
+        transform.rotation = Quat::from_euler(EulerRot::XYZ, angle.0, angle.1, 0.0);
     }
     vignette.0 = if farm.is_indoors() {
         0.20
@@ -611,6 +618,15 @@ fn update_clock(minutes: u32) {
 /// casts none, so what shadows the rest throws stay faint.
 const FIRE_SHADED: f32 = 36_000.0;
 const FIRE_PLAIN: f32 = 90_000.0;
+
+/// Where the light stands and how much of it there is. The sun goes down on one side and the moon
+/// comes up on the other, so night has shadows of its own. They change over while both are faint.
+fn moonrise(late: f32, sun: (f32, f32)) -> ((f32, f32), f32) {
+    const CHANGE: f32 = 0.82;
+    const MOON: (f32, f32) = (-0.86, 0.95);
+    let share = ((late - CHANGE).abs() / 0.14).clamp(0.0, 1.0);
+    (if late > CHANGE { MOON } else { sun }, share)
+}
 
 /// How much of `FIRE_SHADED` throws shadows. By day the sun drowns them, and their six maps cost
 /// over 400 draws a frame, so the plain light carries it all. It is handed over as dusk begins.

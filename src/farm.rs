@@ -108,7 +108,7 @@ mod sites;
 mod smoke;
 mod yard_water;
 pub(crate) use boats::{decorate_boat, identify_finishes, paint_boat};
-pub(crate) use lounge::{MIDDLE as LOUNGE, REACH as LOUNGE_REACH, build_lounge};
+pub(crate) use lounge::{REACH as LOUNGE_REACH, build_lounge, middle as lounge_at};
 pub(crate) use nursery::{build_nursery, dress_nursery, identify_nursery};
 pub(crate) use tables::show_greenhouses;
 pub(crate) use shop::display_shop;
@@ -164,7 +164,7 @@ pub(crate) struct Unpainted;
 pub(crate) const PLOT_ORIGIN: Vec2 = Vec2::new(-3.39, 7.02);
 const BED_HALF: f32 = 0.40;
 const LAND_MAX: Vec3 = Vec3::new(28.0, 0.0, 58.0);
-const LAND_MIN: Vec3 = Vec3::new(-64.0, 0.0, -46.0);
+pub(crate) const LAND_MIN: Vec3 = Vec3::new(-140.0, 0.0, -46.0);
 pub(crate) fn lighthouse_at() -> Vec2 {
     crate::world::town::structure("lighthouse")
 }

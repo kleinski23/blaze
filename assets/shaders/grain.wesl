@@ -296,12 +296,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let sky = smoothstep(0.45, 0.85, pbr_input.world_normal.y);
         // It lies on the crowns of trees as well, whose leaves face every way.
         @if(!LOW_GRAPHICS)
-        let sky = smoothstep(select(0.45, -0.05, data.snow.z > 0.5), select(0.85, 0.55, data.snow.z > 0.5), pbr_input.world_normal.y);
+        let sky = smoothstep(select(0.36, -0.05, data.snow.z > 0.5), select(0.66, 0.55, data.snow.z > 0.5), pbr_input.world_normal.y);
         let patchy = 0.72 + 0.28 * smoothstep(0.3, 0.7, noise(p * 2.3 + vec3<f32>(3.1)));
         @if(LOW_GRAPHICS)
         let cover = sky * patchy * data.snow.x;
         @if(!LOW_GRAPHICS)
-        let cover = sky * mix(patchy, 1.0, select(0.62, 0.0, data.snow.z > 0.5)) * data.snow.x;
+        let cover = sky * mix(patchy, 1.0, select(0.85, 0.0, data.snow.z > 0.5)) * data.snow.x;
         // Lanes and yards are trodden to slush, so they still lead the eye across the white.
         @if(!LOW_GRAPHICS)
         let trodden = select(0.0, 0.62, p.y < 0.35 && pbr_input.world_normal.y > 0.75)

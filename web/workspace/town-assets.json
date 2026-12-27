@@ -5,6 +5,106 @@
   "group": "Farm"
  },
  {
+  "id": "camp/bedroll",
+  "name": "Bedroll",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/bench",
+  "name": "Bench",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/blanket",
+  "name": "Blanket",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/camp-table",
+  "name": "Camp table",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/chopping-block",
+  "name": "Chopping block",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/ground-lantern",
+  "name": "Ground lantern",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/pole-birch",
+  "name": "Pole birch",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/pole-blossom",
+  "name": "Pole blossom",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/pole-bunting",
+  "name": "Pole bunting",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/pole-festoon",
+  "name": "Pole festoon",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/pole-hook",
+  "name": "Pole hook",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/pole-paper",
+  "name": "Pole paper",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/pole-rope",
+  "name": "Pole rope",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/pole-star",
+  "name": "Pole star",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/solar-controller",
+  "name": "Solar controller",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/solar-path-light",
+  "name": "Solar path light",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/stump-table",
+  "name": "Stump table",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/tent",
+  "name": "Tent",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/torch-post",
+  "name": "Torch post",
+  "group": "Farm"
+ },
+ {
+  "id": "camp/woodpile",
+  "name": "Woodpile",
+  "group": "Farm"
+ },
+ {
   "id": "cape-beacon",
   "name": "Cape beacon",
   "group": "Farm"
@@ -180,13 +280,1233 @@
   "group": "Flora"
  },
  {
+  "id": "house/bluestone-doorbase",
+  "name": "Bluestone doorbase",
+  "group": "Farm"
+ },
+ {
+  "id": "house/bluestone-gable-1",
+  "name": "Bluestone gable 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/bluestone-gable-2",
+  "name": "Bluestone gable 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/bluestone-gable-3",
+  "name": "Bluestone gable 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/bluestone-gable-4",
+  "name": "Bluestone gable 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/bluestone-gable-5",
+  "name": "Bluestone gable 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/bluestone-gable-6",
+  "name": "Bluestone gable 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/bluestone-post",
+  "name": "Bluestone post",
+  "group": "Farm"
+ },
+ {
+  "id": "house/bluestone-stub",
+  "name": "Bluestone stub",
+  "group": "Farm"
+ },
+ {
+  "id": "house/bluestone-wall",
+  "name": "Bluestone wall",
+  "group": "Farm"
+ },
+ {
+  "id": "house/brick-doorbase",
+  "name": "Brick doorbase",
+  "group": "Farm"
+ },
+ {
+  "id": "house/brick-gable-1",
+  "name": "Brick gable 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/brick-gable-2",
+  "name": "Brick gable 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/brick-gable-3",
+  "name": "Brick gable 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/brick-gable-4",
+  "name": "Brick gable 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/brick-gable-5",
+  "name": "Brick gable 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/brick-gable-6",
+  "name": "Brick gable 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/brick-post",
+  "name": "Brick post",
+  "group": "Farm"
+ },
+ {
+  "id": "house/brick-stub",
+  "name": "Brick stub",
+  "group": "Farm"
+ },
+ {
+  "id": "house/brick-wall",
+  "name": "Brick wall",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-end-1",
+  "name": "Clay end 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-end-2",
+  "name": "Clay end 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-end-3",
+  "name": "Clay end 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-end-4",
+  "name": "Clay end 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-end-5",
+  "name": "Clay end 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-end-6",
+  "name": "Clay end 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-flat",
+  "name": "Clay flat",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-hip-1",
+  "name": "Clay hip 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-hip-2",
+  "name": "Clay hip 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-hip-3",
+  "name": "Clay hip 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-hip-4",
+  "name": "Clay hip 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-hip-5",
+  "name": "Clay hip 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-hip-6",
+  "name": "Clay hip 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-parapet",
+  "name": "Clay parapet",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-roof-1",
+  "name": "Clay roof 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-roof-2",
+  "name": "Clay roof 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-roof-3",
+  "name": "Clay roof 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-roof-4",
+  "name": "Clay roof 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-roof-5",
+  "name": "Clay roof 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/clay-roof-6",
+  "name": "Clay roof 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/door-arched",
+  "name": "Door arched",
+  "group": "Farm"
+ },
+ {
+  "id": "house/door-double",
+  "name": "Door double",
+  "group": "Farm"
+ },
+ {
+  "id": "house/door-glazed",
+  "name": "Door glazed",
+  "group": "Farm"
+ },
+ {
+  "id": "house/door-plank",
+  "name": "Door plank",
+  "group": "Farm"
+ },
+ {
+  "id": "house/floor-brick",
+  "name": "Floor brick",
+  "group": "Farm"
+ },
+ {
+  "id": "house/floor-flagstone",
+  "name": "Floor flagstone",
+  "group": "Farm"
+ },
+ {
+  "id": "house/floor-plank",
+  "name": "Floor plank",
+  "group": "Farm"
+ },
+ {
+  "id": "house/floor-tile",
+  "name": "Floor tile",
+  "group": "Farm"
+ },
+ {
+  "id": "house/floor-walnut",
+  "name": "Floor walnut",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-doorbase",
+  "name": "Glass doorbase",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-end-1",
+  "name": "Glass end 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-end-2",
+  "name": "Glass end 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-end-3",
+  "name": "Glass end 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-end-4",
+  "name": "Glass end 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-end-5",
+  "name": "Glass end 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-end-6",
+  "name": "Glass end 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-flat",
+  "name": "Glass flat",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-gable-1",
+  "name": "Glass gable 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-gable-2",
+  "name": "Glass gable 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-gable-3",
+  "name": "Glass gable 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-gable-4",
+  "name": "Glass gable 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-gable-5",
+  "name": "Glass gable 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-gable-6",
+  "name": "Glass gable 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-hip-1",
+  "name": "Glass hip 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-hip-2",
+  "name": "Glass hip 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-hip-3",
+  "name": "Glass hip 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-hip-4",
+  "name": "Glass hip 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-hip-5",
+  "name": "Glass hip 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-hip-6",
+  "name": "Glass hip 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-parapet",
+  "name": "Glass parapet",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-post",
+  "name": "Glass post",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-roof-1",
+  "name": "Glass roof 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-roof-2",
+  "name": "Glass roof 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-roof-3",
+  "name": "Glass roof 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-roof-4",
+  "name": "Glass roof 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-roof-5",
+  "name": "Glass roof 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-roof-6",
+  "name": "Glass roof 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-stub",
+  "name": "Glass stub",
+  "group": "Farm"
+ },
+ {
+  "id": "house/glass-wall",
+  "name": "Glass wall",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-end-1",
+  "name": "Green end 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-end-2",
+  "name": "Green end 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-end-3",
+  "name": "Green end 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-end-4",
+  "name": "Green end 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-end-5",
+  "name": "Green end 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-end-6",
+  "name": "Green end 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-flat",
+  "name": "Green flat",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-hip-1",
+  "name": "Green hip 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-hip-2",
+  "name": "Green hip 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-hip-3",
+  "name": "Green hip 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-hip-4",
+  "name": "Green hip 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-hip-5",
+  "name": "Green hip 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-hip-6",
+  "name": "Green hip 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-parapet",
+  "name": "Green parapet",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-roof-1",
+  "name": "Green roof 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-roof-2",
+  "name": "Green roof 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-roof-3",
+  "name": "Green roof 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-roof-4",
+  "name": "Green roof 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-roof-5",
+  "name": "Green roof 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/green-roof-6",
+  "name": "Green roof 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/halftimber-doorbase",
+  "name": "Halftimber doorbase",
+  "group": "Farm"
+ },
+ {
+  "id": "house/halftimber-gable-1",
+  "name": "Halftimber gable 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/halftimber-gable-2",
+  "name": "Halftimber gable 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/halftimber-gable-3",
+  "name": "Halftimber gable 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/halftimber-gable-4",
+  "name": "Halftimber gable 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/halftimber-gable-5",
+  "name": "Halftimber gable 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/halftimber-gable-6",
+  "name": "Halftimber gable 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/halftimber-post",
+  "name": "Halftimber post",
+  "group": "Farm"
+ },
+ {
+  "id": "house/halftimber-stub",
+  "name": "Halftimber stub",
+  "group": "Farm"
+ },
+ {
+  "id": "house/halftimber-wall",
+  "name": "Halftimber wall",
+  "group": "Farm"
+ },
+ {
+  "id": "house/leaf-arched",
+  "name": "Leaf arched",
+  "group": "Farm"
+ },
+ {
+  "id": "house/leaf-double",
+  "name": "Leaf double",
+  "group": "Farm"
+ },
+ {
+  "id": "house/leaf-double-r",
+  "name": "Leaf double r",
+  "group": "Farm"
+ },
+ {
+  "id": "house/leaf-glazed",
+  "name": "Leaf glazed",
+  "group": "Farm"
+ },
+ {
+  "id": "house/leaf-plank",
+  "name": "Leaf plank",
+  "group": "Farm"
+ },
+ {
+  "id": "house/log-doorbase",
+  "name": "Log doorbase",
+  "group": "Farm"
+ },
+ {
+  "id": "house/log-gable-1",
+  "name": "Log gable 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/log-gable-2",
+  "name": "Log gable 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/log-gable-3",
+  "name": "Log gable 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/log-gable-4",
+  "name": "Log gable 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/log-gable-5",
+  "name": "Log gable 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/log-gable-6",
+  "name": "Log gable 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/log-post",
+  "name": "Log post",
+  "group": "Farm"
+ },
+ {
+  "id": "house/log-stub",
+  "name": "Log stub",
+  "group": "Farm"
+ },
+ {
+  "id": "house/log-wall",
+  "name": "Log wall",
+  "group": "Farm"
+ },
+ {
+  "id": "house/painted-doorbase",
+  "name": "Painted doorbase",
+  "group": "Farm"
+ },
+ {
+  "id": "house/painted-gable-1",
+  "name": "Painted gable 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/painted-gable-2",
+  "name": "Painted gable 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/painted-gable-3",
+  "name": "Painted gable 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/painted-gable-4",
+  "name": "Painted gable 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/painted-gable-5",
+  "name": "Painted gable 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/painted-gable-6",
+  "name": "Painted gable 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/painted-post",
+  "name": "Painted post",
+  "group": "Farm"
+ },
+ {
+  "id": "house/painted-stub",
+  "name": "Painted stub",
+  "group": "Farm"
+ },
+ {
+  "id": "house/painted-wall",
+  "name": "Painted wall",
+  "group": "Farm"
+ },
+ {
+  "id": "house/plaster-doorbase",
+  "name": "Plaster doorbase",
+  "group": "Farm"
+ },
+ {
+  "id": "house/plaster-gable-1",
+  "name": "Plaster gable 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/plaster-gable-2",
+  "name": "Plaster gable 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/plaster-gable-3",
+  "name": "Plaster gable 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/plaster-gable-4",
+  "name": "Plaster gable 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/plaster-gable-5",
+  "name": "Plaster gable 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/plaster-gable-6",
+  "name": "Plaster gable 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/plaster-post",
+  "name": "Plaster post",
+  "group": "Farm"
+ },
+ {
+  "id": "house/plaster-stub",
+  "name": "Plaster stub",
+  "group": "Farm"
+ },
+ {
+  "id": "house/plaster-wall",
+  "name": "Plaster wall",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-end-1",
+  "name": "Red end 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-end-2",
+  "name": "Red end 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-end-3",
+  "name": "Red end 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-end-4",
+  "name": "Red end 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-end-5",
+  "name": "Red end 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-end-6",
+  "name": "Red end 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-flat",
+  "name": "Red flat",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-hip-1",
+  "name": "Red hip 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-hip-2",
+  "name": "Red hip 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-hip-3",
+  "name": "Red hip 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-hip-4",
+  "name": "Red hip 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-hip-5",
+  "name": "Red hip 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-hip-6",
+  "name": "Red hip 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-parapet",
+  "name": "Red parapet",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-roof-1",
+  "name": "Red roof 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-roof-2",
+  "name": "Red roof 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-roof-3",
+  "name": "Red roof 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-roof-4",
+  "name": "Red roof 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-roof-5",
+  "name": "Red roof 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/red-roof-6",
+  "name": "Red roof 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/sandstone-doorbase",
+  "name": "Sandstone doorbase",
+  "group": "Farm"
+ },
+ {
+  "id": "house/sandstone-gable-1",
+  "name": "Sandstone gable 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/sandstone-gable-2",
+  "name": "Sandstone gable 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/sandstone-gable-3",
+  "name": "Sandstone gable 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/sandstone-gable-4",
+  "name": "Sandstone gable 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/sandstone-gable-5",
+  "name": "Sandstone gable 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/sandstone-gable-6",
+  "name": "Sandstone gable 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/sandstone-post",
+  "name": "Sandstone post",
+  "group": "Farm"
+ },
+ {
+  "id": "house/sandstone-stub",
+  "name": "Sandstone stub",
+  "group": "Farm"
+ },
+ {
+  "id": "house/sandstone-wall",
+  "name": "Sandstone wall",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-end-1",
+  "name": "Slate end 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-end-2",
+  "name": "Slate end 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-end-3",
+  "name": "Slate end 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-end-4",
+  "name": "Slate end 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-end-5",
+  "name": "Slate end 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-end-6",
+  "name": "Slate end 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-flat",
+  "name": "Slate flat",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-hip-1",
+  "name": "Slate hip 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-hip-2",
+  "name": "Slate hip 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-hip-3",
+  "name": "Slate hip 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-hip-4",
+  "name": "Slate hip 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-hip-5",
+  "name": "Slate hip 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-hip-6",
+  "name": "Slate hip 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-parapet",
+  "name": "Slate parapet",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-roof-1",
+  "name": "Slate roof 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-roof-2",
+  "name": "Slate roof 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-roof-3",
+  "name": "Slate roof 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-roof-4",
+  "name": "Slate roof 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-roof-5",
+  "name": "Slate roof 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/slate-roof-6",
+  "name": "Slate roof 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stairs-brick",
+  "name": "Stairs brick",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stairs-flagstone",
+  "name": "Stairs flagstone",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stairs-plank",
+  "name": "Stairs plank",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stairs-tile",
+  "name": "Stairs tile",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stairs-walnut",
+  "name": "Stairs walnut",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stone-doorbase",
+  "name": "Stone doorbase",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stone-gable-1",
+  "name": "Stone gable 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stone-gable-2",
+  "name": "Stone gable 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stone-gable-3",
+  "name": "Stone gable 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stone-gable-4",
+  "name": "Stone gable 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stone-gable-5",
+  "name": "Stone gable 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stone-gable-6",
+  "name": "Stone gable 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stone-post",
+  "name": "Stone post",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stone-stub",
+  "name": "Stone stub",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stone-wall",
+  "name": "Stone wall",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stub-post",
+  "name": "Stub post",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-end-1",
+  "name": "Thatch end 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-end-2",
+  "name": "Thatch end 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-end-3",
+  "name": "Thatch end 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-end-4",
+  "name": "Thatch end 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-end-5",
+  "name": "Thatch end 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-end-6",
+  "name": "Thatch end 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-flat",
+  "name": "Thatch flat",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-hip-1",
+  "name": "Thatch hip 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-hip-2",
+  "name": "Thatch hip 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-hip-3",
+  "name": "Thatch hip 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-hip-4",
+  "name": "Thatch hip 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-hip-5",
+  "name": "Thatch hip 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-hip-6",
+  "name": "Thatch hip 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-parapet",
+  "name": "Thatch parapet",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-roof-1",
+  "name": "Thatch roof 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-roof-2",
+  "name": "Thatch roof 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-roof-3",
+  "name": "Thatch roof 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-roof-4",
+  "name": "Thatch roof 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-roof-5",
+  "name": "Thatch roof 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/thatch-roof-6",
+  "name": "Thatch roof 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/timber-doorbase",
+  "name": "Timber doorbase",
+  "group": "Farm"
+ },
+ {
+  "id": "house/timber-gable-1",
+  "name": "Timber gable 1",
+  "group": "Farm"
+ },
+ {
+  "id": "house/timber-gable-2",
+  "name": "Timber gable 2",
+  "group": "Farm"
+ },
+ {
+  "id": "house/timber-gable-3",
+  "name": "Timber gable 3",
+  "group": "Farm"
+ },
+ {
+  "id": "house/timber-gable-4",
+  "name": "Timber gable 4",
+  "group": "Farm"
+ },
+ {
+  "id": "house/timber-gable-5",
+  "name": "Timber gable 5",
+  "group": "Farm"
+ },
+ {
+  "id": "house/timber-gable-6",
+  "name": "Timber gable 6",
+  "group": "Farm"
+ },
+ {
+  "id": "house/timber-post",
+  "name": "Timber post",
+  "group": "Farm"
+ },
+ {
+  "id": "house/timber-stub",
+  "name": "Timber stub",
+  "group": "Farm"
+ },
+ {
+  "id": "house/timber-wall",
+  "name": "Timber wall",
+  "group": "Farm"
+ },
+ {
+  "id": "house/window-arched",
+  "name": "Window arched",
+  "group": "Farm"
+ },
+ {
+  "id": "house/window-cottage",
+  "name": "Window cottage",
+  "group": "Farm"
+ },
+ {
+  "id": "house/window-round",
+  "name": "Window round",
+  "group": "Farm"
+ },
+ {
+  "id": "house/window-wide",
+  "name": "Window wide",
+  "group": "Farm"
+ },
+ {
   "id": "lantern-outrigger",
-  "name": "Lantern sailboat",
+  "name": "Lantern outrigger",
   "group": "Boats"
  },
  {
   "id": "luzon-terrace",
-  "name": "Stone terrace",
+  "name": "Luzon terrace",
   "group": "Farm"
  },
  {
@@ -197,6 +1517,26 @@
  {
   "id": "pear-tree",
   "name": "Pear tree",
+  "group": "Farm"
+ },
+ {
+  "id": "people/football",
+  "name": "Football",
+  "group": "Farm"
+ },
+ {
+  "id": "people/player",
+  "name": "Player",
+  "group": "Farm"
+ },
+ {
+  "id": "people/stances",
+  "name": "Stances",
+  "group": "Farm"
+ },
+ {
+  "id": "people/villagers",
+  "name": "Villagers",
   "group": "Farm"
  },
  {
@@ -305,6 +1645,56 @@
   "group": "SDF props"
  },
  {
+  "id": "store/machine",
+  "name": "Machine",
+  "group": "Farm"
+ },
+ {
+  "id": "store/wardrobe",
+  "name": "Wardrobe",
+  "group": "Farm"
+ },
+ {
+  "id": "tools/cookware/bowl",
+  "name": "Bowl",
+  "group": "Farm"
+ },
+ {
+  "id": "tools/cookware/fan",
+  "name": "Fan",
+  "group": "Farm"
+ },
+ {
+  "id": "tools/cookware/fork",
+  "name": "Fork",
+  "group": "Farm"
+ },
+ {
+  "id": "tools/cookware/ladle",
+  "name": "Ladle",
+  "group": "Farm"
+ },
+ {
+  "id": "tools/cookware/morsel",
+  "name": "Morsel",
+  "group": "Farm"
+ },
+ {
+  "id": "tools/cookware/plate",
+  "name": "Plate",
+  "group": "Farm"
+ },
+ {
+  "id": "tools/cookware/spoon",
+  "name": "Spoon",
+  "group": "Farm"
+ },
+ {
+  "id": "tools/cookware/turner",
+  "name": "Turner",
+  "group": "Farm"
+ },
+ {
   "id": "town/bakery",
   "name": "Bakery",
   "group": "Town buildings"
@@ -395,6 +1785,21 @@
   "group": "Town buildings"
  },
  {
+  "id": "upgrades/array-1",
+  "name": "Array 1",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/array-2",
+  "name": "Array 2",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/array-3",
+  "name": "Array 3",
+  "group": "Structures"
+ },
+ {
   "id": "upgrades/atrium-1",
   "name": "Atrium 1",
   "group": "Structures"
@@ -407,6 +1812,21 @@
  {
   "id": "upgrades/atrium-3",
   "name": "Atrium 3",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/bank-1",
+  "name": "Bank 1",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/bank-2",
+  "name": "Bank 2",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/bank-3",
+  "name": "Bank 3",
   "group": "Structures"
  },
  {
@@ -800,6 +2220,11 @@
   "group": "Structures"
  },
  {
+  "id": "upgrades/lab",
+  "name": "Lab",
+  "group": "Structures"
+ },
+ {
   "id": "upgrades/lumen-1",
   "name": "Lumen 1",
   "group": "Structures"
@@ -995,6 +2420,36 @@
   "group": "Shops"
  },
  {
+  "id": "upgrades/sundryer-1",
+  "name": "Sundryer 1",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/sundryer-2",
+  "name": "Sundryer 2",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/sundryer-3",
+  "name": "Sundryer 3",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/sunpump-1",
+  "name": "Sunpump 1",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/sunpump-2",
+  "name": "Sunpump 2",
+  "group": "Structures"
+ },
+ {
+  "id": "upgrades/sunpump-3",
+  "name": "Sunpump 3",
+  "group": "Structures"
+ },
+ {
   "id": "upgrades/tide-1",
   "name": "Tide 1",
   "group": "Structures"
@@ -1175,6 +2630,26 @@
   "group": "World"
  },
  {
+  "id": "yard/balustrade",
+  "name": "Balustrade",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/bamboo-fence",
+  "name": "Bamboo fence",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/bamboo-fence-span",
+  "name": "Bamboo fence span",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/beach-lounger",
+  "name": "Beach lounger",
+  "group": "Yard"
+ },
+ {
   "id": "yard/beehive",
   "name": "Beehive",
   "group": "Yard"
@@ -1190,8 +2665,53 @@
   "group": "Yard"
  },
  {
+  "id": "yard/brick-gate",
+  "name": "Brick gate",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/brick-wall",
+  "name": "Brick wall",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/brick-wall-span",
+  "name": "Brick wall span",
+  "group": "Yard"
+ },
+ {
   "id": "yard/bud-counter",
   "name": "Bud counter",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/bulb-lamp",
+  "name": "Bulb lamp",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/candy-lamp",
+  "name": "Candy lamp",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/christmas-lantern",
+  "name": "Christmas lantern",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/cider-barrels",
+  "name": "Cider barrels",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/clock-post",
+  "name": "Clock post",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/cocoa-stand",
+  "name": "Cocoa stand",
   "group": "Yard"
  },
  {
@@ -1202,6 +2722,16 @@
  {
   "id": "yard/compost-bin",
   "name": "Compost bin",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/corn-stook",
+  "name": "Corn stook",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/cosy-chair",
+  "name": "Cosy chair",
   "group": "Yard"
  },
  {
@@ -1225,8 +2755,18 @@
   "group": "Yard"
  },
  {
+  "id": "yard/floor-planter",
+  "name": "Floor planter",
+  "group": "Yard"
+ },
+ {
   "id": "yard/flower-bed",
   "name": "Flower bed",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/flower-pots",
+  "name": "Flower pots",
   "group": "Yard"
  },
  {
@@ -1247,6 +2787,31 @@
  {
   "id": "yard/gazebo",
   "name": "Gazebo",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/gift-stack",
+  "name": "Gift stack",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/gift-tower",
+  "name": "Gift tower",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/glazed-urn",
+  "name": "Glazed urn",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/grow-bench",
+  "name": "Grow bench",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/grow-lamp",
+  "name": "Grow lamp",
   "group": "Yard"
  },
  {
@@ -1290,13 +2855,58 @@
   "group": "Yard"
  },
  {
+  "id": "yard/hedge-span",
+  "name": "Hedge span",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/herb-cauldron",
+  "name": "Herb cauldron",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/holiday-bench",
+  "name": "Holiday bench",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/holiday-fence",
+  "name": "Holiday fence",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/holiday-fence-span",
+  "name": "Holiday fence span",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/holiday-swing",
+  "name": "Holiday swing",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/holiday-tree",
+  "name": "Holiday tree",
+  "group": "Yard"
+ },
+ {
   "id": "yard/iron-fence",
   "name": "Iron fence",
   "group": "Yard"
  },
  {
+  "id": "yard/iron-fence-span",
+  "name": "Iron fence span",
+  "group": "Yard"
+ },
+ {
   "id": "yard/iron-gate",
   "name": "Iron gate",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/jack-lanterns",
+  "name": "Jack lanterns",
   "group": "Yard"
  },
  {
@@ -1350,6 +2960,11 @@
   "group": "Yard"
  },
  {
+  "id": "yard/nursery-table",
+  "name": "Nursery table",
+  "group": "Yard"
+ },
+ {
   "id": "yard/parasol-table",
   "name": "Parasol table",
   "group": "Yard"
@@ -1360,8 +2975,23 @@
   "group": "Yard"
  },
  {
+  "id": "yard/parol-arch",
+  "name": "Parol arch",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/parol-post",
+  "name": "Parol post",
+  "group": "Yard"
+ },
+ {
   "id": "yard/picket-fence",
   "name": "Picket fence",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/picket-gate",
+  "name": "Picket gate",
   "group": "Yard"
  },
  {
@@ -1380,6 +3010,16 @@
   "group": "Yard"
  },
  {
+  "id": "yard/police-lamp",
+  "name": "Police lamp",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/potting-bench",
+  "name": "Potting bench",
+  "group": "Yard"
+ },
+ {
   "id": "yard/pumpkin-patch",
   "name": "Pumpkin patch",
   "group": "Yard"
@@ -1395,8 +3035,33 @@
   "group": "Yard"
  },
  {
+  "id": "yard/ranch-fence-span",
+  "name": "Ranch fence span",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/reindeer",
+  "name": "Reindeer",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/rope-fence",
+  "name": "Rope fence",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/rope-fence-span",
+  "name": "Rope fence span",
+  "group": "Yard"
+ },
+ {
   "id": "yard/rose-obelisk",
   "name": "Rose obelisk",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/santa-sack",
+  "name": "Santa sack",
   "group": "Yard"
  },
  {
@@ -1405,8 +3070,38 @@
   "group": "Yard"
  },
  {
+  "id": "yard/seed-shelf",
+  "name": "Seed shelf",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/series-pole",
+  "name": "Series pole",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/sled-bench",
+  "name": "Sled bench",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/sleigh",
+  "name": "Sleigh",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/snowman",
+  "name": "Snowman",
+  "group": "Yard"
+ },
+ {
   "id": "yard/stone-arch",
   "name": "Stone arch",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/stone-column",
+  "name": "Stone column",
   "group": "Yard"
  },
  {
@@ -1415,13 +3110,43 @@
   "group": "Yard"
  },
  {
+  "id": "yard/stone-lantern",
+  "name": "Stone lantern",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/stone-wall",
+  "name": "Stone wall",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/stone-wall-span",
+  "name": "Stone wall span",
+  "group": "Yard"
+ },
+ {
   "id": "yard/sundial",
   "name": "Sundial",
   "group": "Yard"
  },
  {
+  "id": "yard/surf-rack",
+  "name": "Surf rack",
+  "group": "Yard"
+ },
+ {
   "id": "yard/swing-bench",
   "name": "Swing bench",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/tiki-gate",
+  "name": "Tiki gate",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/tiki-torch",
+  "name": "Tiki torch",
   "group": "Yard"
  },
  {
@@ -1440,6 +3165,11 @@
   "group": "Yard"
  },
  {
+  "id": "yard/torii-gate",
+  "name": "Torii gate",
+  "group": "Yard"
+ },
+ {
   "id": "yard/town-gate",
   "name": "Town gate",
   "group": "Yard"
@@ -1455,6 +3185,16 @@
   "group": "Yard"
  },
  {
+  "id": "yard/vine-trellis",
+  "name": "Vine trellis",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/water-basin",
+  "name": "Water basin",
+  "group": "Yard"
+ },
+ {
   "id": "yard/water-trough",
   "name": "Water trough",
   "group": "Yard"
@@ -1467,6 +3207,21 @@
  {
   "id": "yard/windmill",
   "name": "Windmill",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/winter-fire",
+  "name": "Winter fire",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/wreath-gate",
+  "name": "Wreath gate",
+  "group": "Yard"
+ },
+ {
+  "id": "yard/zen-rocks",
+  "name": "Zen rocks",
   "group": "Yard"
  }
 ]

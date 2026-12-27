@@ -67,7 +67,7 @@
 
 /* Top left: the clock in its frame, the purse beside it, four shortcuts under them. */
 .corner {
-  --status-width: clamp(258px, 23vw, 354px);
+  --status-width: clamp(232px, 18vw, 300px);
   position: absolute;
   top: var(--gap);
   left: var(--gap);
@@ -78,11 +78,11 @@
   z-index: 3;
 }
 .status {
-  --badge: clamp(90px, 8vw, 122px);
+  --badge: clamp(78px, 6.4vw, 102px);
   display: grid;
   width: var(--status-width);
   color: var(--paper);
-  font-size: clamp(17px, 1.45vw, 22px);
+  font-size: clamp(15px, 1.15vw, 19px);
 }
 .emblem {
   position: relative;
@@ -378,7 +378,7 @@
 #hud-tooltip { position: absolute; bottom: calc(100% - 2px); translate: -50% 0; padding: 5px 40px 11px; background: url("ui/theme/tooltip.webp") center / 100% 100% no-repeat; white-space: nowrap; pointer-events: none; }
 #farm-ui .slots kbd { position: absolute; top: 5px; left: 6px; opacity: 1; }
 .slots :is(kbd, .count) { text-shadow: 0 1px 2px #120a04, 0 0 3px #120a04; }
-.slots .count { position: absolute; right: 5px; bottom: 2px; font-size: 11px; }
+.slots .count { position: absolute; right: 3px; bottom: 3px; padding: 0 4px; border-radius: 6px; background: #24140be0; color: #fff2d0; font-size: 13px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .bag { pointer-events: auto; }
 .bag-panel {
   position: fixed;

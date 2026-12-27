@@ -5,8 +5,11 @@
 //! for `?town=draft` (a desktop run reads the file named by `ORCHARD_TOWN`).
 use std::sync::LazyLock;
 
-use bevy::prelude::*;
+use bevy::{platform::collections::HashMap, prelude::*};
 use serde::{Deserialize, Serialize};
+
+use super::relief::Land;
+use crate::farm::{Painted, Tile, road};
 
 const EMBEDDED: &str = include_str!("../../assets/farm/town.json");
 
@@ -16,13 +19,30 @@ pub(crate) struct Building {
     pub(crate) at: Vec2,
     pub(crate) half_width: f32,
     entry: f32,
+    /// Quarter turns from facing south.
+    turn: u8,
     /// Where its sign's text was saved before the building became a yard piece.
     pub(crate) sign: String,
 }
 
 impl Building {
     pub(crate) fn doorstep(&self) -> Vec2 {
-        self.at + Vec2::new(self.entry, 2.1)
+        self.at + turned(Vec2::new(self.entry, 2.1), self.turn)
+    }
+
+    /// `at` as seen from the middle of the building, its front along +y.
+    fn local(&self, at: Vec2) -> Vec2 {
+        turned(at - self.at, 4 - self.turn)
+    }
+}
+
+/// `v` on the ground turned by quarter turns, the way a model's own turn carries it.
+fn turned(v: Vec2, quarters: u8) -> Vec2 {
+    match quarters % 4 {
+        0 => v,
+        1 => Vec2::new(v.y, -v.x),
+        2 => -v,
+        _ => Vec2::new(-v.y, v.x),
     }
 }
 
@@ -47,8 +67,12 @@ struct Town {
     objects: Vec<Object>,
     trees: Vec<(f32, f32, f32, f32, usize)>,
     paths: Vec<Vec<(f32, f32)>>,
+    /// The paths with a surface of their own.
+    laid: Painted,
     lanterns: Vec<(f32, f32)>,
     structures: Structures,
+    land: Land,
+    people: HashMap<String, [f32; 3]>,
 }
 
 /// What a farm takes over from the town as pieces of its own. A farm set out from an edited
@@ -58,6 +82,13 @@ pub(crate) struct Layout {
     pub(crate) buildings: Vec<Lot>,
     pub(crate) trees: Vec<(f32, f32, f32, f32, usize)>,
     pub(crate) lanterns: Vec<(f32, f32)>,
+    #[serde(default = "built_in_structures")]
+    pub(crate) structures: Structures,
+}
+
+/// A save from before the farm's buildings were kept with it had them on their first places.
+fn built_in_structures() -> Structures {
+    built_in().structures.clone()
 }
 
 // The numbers are read from JSON, which has no NaN.
@@ -68,7 +99,13 @@ pub(crate) struct Lot {
     pub(crate) model: String,
     pub(crate) at: (f32, f32),
     half_width: f32,
+    #[serde(default, skip_serializing_if = "south")]
+    pub(crate) turn: u8,
     pub(crate) sign: String,
+}
+
+fn south(turn: &u8) -> bool {
+    *turn == 0
 }
 
 impl From<&Town> for Layout {
@@ -77,12 +114,14 @@ impl From<&Town> for Layout {
             model: b.model.clone(),
             at: b.at.into(),
             half_width: b.half_width,
+            turn: b.turn,
             sign: b.sign.clone(),
         };
         Self {
             buildings: town.buildings.iter().map(lot).collect(),
             trees: town.trees.clone(),
             lanterns: town.lanterns.clone(),
+            structures: town.structures.clone(),
         }
     }
 }
@@ -91,7 +130,7 @@ impl Layout {
     pub(crate) fn tree_clear(&self, at: Vec2) -> bool {
         self.buildings.iter().all(|b| {
             let delta = at - Vec2::from(b.at);
-            let outside = delta.abs() - Vec2::new(b.half_width, 1.85);
+            let outside = turned(delta, 4 - b.turn).abs() - Vec2::new(b.half_width, 1.85);
             outside.max(Vec2::ZERO).length_squared() >= 2.5 * 2.5
                 && crown_clear(delta, b.half_width)
         })
@@ -99,10 +138,10 @@ impl Layout {
 }
 
 /// The farm's own buildings: where each stands, and the turn of the water tower.
-#[derive(Debug, Clone, Deserialize)]
-struct Structures {
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+pub(crate) struct Structures {
     #[serde(default = "default_farmhouse")]
-    farmhouse: [f32; 2],
+    pub(crate) farmhouse: [f32; 2],
     #[serde(default = "default_stand")]
     stand: [f32; 2],
     #[serde(default = "default_tower")]
@@ -112,7 +151,7 @@ struct Structures {
     #[serde(default = "default_lighthouse")]
     lighthouse: [f32; 2],
     #[serde(default = "default_campfire")]
-    campfire: [f32; 2],
+    pub(crate) campfire: [f32; 2],
     #[serde(default = "default_dock")]
     dock: [f32; 2],
     #[serde(default = "default_greenhouse")]
@@ -123,6 +162,10 @@ struct Structures {
     shed: [f32; 2],
     #[serde(default = "default_terrace")]
     terrace: [f32; 2],
+    #[serde(default = "default_lounge")]
+    lounge: [f32; 2],
+    #[serde(default = "default_oak")]
+    oak: [f32; 2],
     #[serde(default = "default_turn")]
     tower_turn: f32,
 }
@@ -138,6 +181,15 @@ fn default_shed() -> [f32; 2] {
 }
 fn default_terrace() -> [f32; 2] {
     [-21.2, 1.4]
+}
+
+/// The paved seats by the shop.
+fn default_lounge() -> [f32; 2] {
+    [7.8, -7.0]
+}
+/// The great oak, out west past the greenhouse, where its crown hides nothing.
+fn default_oak() -> [f32; 2] {
+    [-15.5, 0.5]
 }
 
 fn default_lighthouse() -> [f32; 2] {
@@ -180,6 +232,8 @@ impl Default for Structures {
             nursery: default_nursery(),
             shed: default_shed(),
             terrace: default_terrace(),
+            lounge: default_lounge(),
+            oak: default_oak(),
             tower_turn: default_turn(),
         }
     }
@@ -195,13 +249,45 @@ struct File {
     /// x, z, size, turn and which of the two kinds.
     #[serde(default)]
     trees: Vec<(f32, f32, f32, f32, usize)>,
-    /// Dirt paths as lists of points; each leg joins neighbouring hexes.
     #[serde(default)]
-    paths: Vec<Vec<(f32, f32)>>,
+    paths: Vec<Way>,
     #[serde(default)]
     lanterns: Vec<(f32, f32)>,
     #[serde(default)]
     structures: Structures,
+    /// A town from before the land could be shaped has the built-in lie of it.
+    land: Option<Land>,
+    /// Villagers with a spot of their own in this town, by name: x, z and which way they look.
+    #[serde(default)]
+    people: HashMap<String, [f32; 3]>,
+}
+
+/// A path as points at any angle: bare, it is worn and strewn with stones as the place
+/// suits; or it is laid with a surface of the build menu's.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Way {
+    Worn(Vec<(f32, f32)>),
+    Laid { kind: Tile, points: Vec<(f32, f32)> },
+}
+
+fn surfaces(ways: &[Way]) -> Painted {
+    let leg = |tile: Tile, leg: &[(f32, f32)]| road::Road {
+        tile,
+        from: road::stored(leg[0].into()),
+        to: road::stored(leg[1].into()),
+        sweep: 0,
+    };
+    Painted::with_roads(
+        ways.iter()
+            .filter_map(|way| match way {
+                Way::Worn(_) => None,
+                Way::Laid { kind, points } => Some(points.windows(2).map(|ends| leg(*kind, ends))),
+            })
+            .flatten()
+            .filter(|road| road.from != road.to)
+            .collect(),
+    )
 }
 
 #[derive(Deserialize)]
@@ -256,17 +342,25 @@ fn parse(text: &str) -> Result<Town, String> {
                 at: Vec2::from(b.at),
                 half_width: b.half_width,
                 entry: b.entry,
+                turn: (b.rot / 90.0).round().rem_euclid(4.0) as u8,
                 sign,
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
-    if let Some(i) = file.paths.iter().position(|path| path.len() < 2) {
+    let laid = surfaces(&file.paths);
+    let mut paths: Vec<_> = file
+        .paths
+        .into_iter()
+        .map(|way| match way {
+            Way::Worn(points) | Way::Laid { points, .. } => points,
+        })
+        .collect();
+    if let Some(i) = paths.iter().position(|path| path.len() < 2) {
         return Err(format!("paths[{i}]: a path needs two points"));
     }
     // The pier always stands at the water's edge: a town saved before the shore moved
     // would leave it, and the boats with it, inland.
     let mut structures = file.structures;
-    let mut paths = file.paths;
     let [was, z] = structures.dock;
     let shore = ((crate::farm::bank(z) + DOCK_OUT) * 10.0).round() / 10.0;
     if (shore - was).abs() > 0.5 {
@@ -284,8 +378,11 @@ fn parse(text: &str) -> Result<Town, String> {
     Ok(Town {
         trees: file.trees,
         paths,
+        laid,
         lanterns: file.lanterns,
         structures,
+        land: file.land.unwrap_or_else(built_in_land),
+        people: file.people,
         fountain: Vec2::from(file.fountain.at),
         fountain_sign: if file.fountain.sign.is_empty() {
             "town/fountain".into()
@@ -306,6 +403,16 @@ fn parse(text: &str) -> Result<Town, String> {
             })
             .collect(),
     })
+}
+
+fn built_in_land() -> Land {
+    #[derive(Deserialize)]
+    struct Ground {
+        land: Land,
+    }
+    serde_json::from_str::<Ground>(EMBEDDED)
+        .expect("assets/farm/town.json has no land")
+        .land
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -371,9 +478,39 @@ pub(crate) fn paths() -> &'static [Vec<(f32, f32)>] {
     &TOWN.paths
 }
 
+/// The roads of the town that have a surface of their own.
+pub(crate) fn laid() -> &'static Painted {
+    &TOWN.laid
+}
+
+pub(crate) fn land() -> &'static Land {
+    &TOWN.land
+}
+
 /// Lantern posts, set just off the paths.
 pub(crate) fn lanterns() -> &'static [(f32, f32)] {
     &TOWN.lanterns
+}
+
+/// Where a villager stands in this town, and the degrees they look from south: `at` unless
+/// the town gives them a spot, and before the door of any building that stands on it.
+pub(crate) fn home(name: &str, at: [f32; 2], face: f32) -> ([f32; 2], f32) {
+    housed(&TOWN, name, at, face)
+}
+
+fn housed(town: &Town, name: &str, at: [f32; 2], face: f32) -> ([f32; 2], f32) {
+    let (at, face) = match town.people.get(name) {
+        Some(&[x, z, face]) => ([x, z], face),
+        None => (at, face),
+    };
+    let over = town.buildings.iter().find(|b| {
+        let delta = b.local(at.into()).abs();
+        delta.x < b.half_width + 0.3 && delta.y < 2.2
+    });
+    over.map_or((at, face), |b| {
+        let before = b.doorstep() + turned(Vec2::new(1.0, 0.5), b.turn);
+        (before.into(), f32::from(b.turn) * 90.0)
+    })
 }
 
 /// Where placed objects stop a walker: centre and radius.
@@ -384,23 +521,49 @@ pub(crate) fn blockers() -> impl Iterator<Item = (Vec2, f32)> {
         .map(|o| (o.at, o.solid))
 }
 
-/// Where one of the farm's own buildings stands: farmhouse, stand, tower or coop.
+/// Whether the town has set something at `at`, solid or not, so that no wild tree grows into it.
+pub(crate) fn planted(at: Vec2) -> bool {
+    TOWN.objects.iter().any(|o| o.at.distance(at) < 1.6)
+}
+
+/// The farm's buildings that are walked up to.
+pub(crate) const STRUCTURES: [&str; 9] = [
+    "farmhouse",
+    "stand",
+    "tower",
+    "coop",
+    "campfire",
+    "greenhouse",
+    "nursery",
+    "shed",
+    "terrace",
+];
+
+impl Structures {
+    /// Where one of the farm's own buildings stands: farmhouse, stand, tower or coop.
+    pub(crate) fn spot(&self, name: &str) -> Vec2 {
+        Vec2::from(match name {
+            "farmhouse" => self.farmhouse,
+            "stand" => self.stand,
+            "tower" => self.tower,
+            "coop" => self.coop,
+            "lighthouse" => self.lighthouse,
+            "campfire" => self.campfire,
+            "dock" => self.dock,
+            "greenhouse" => self.greenhouse,
+            "nursery" => self.nursery,
+            "shed" => self.shed,
+            "terrace" => self.terrace,
+            "lounge" => self.lounge,
+            "oak" => self.oak,
+            _ => panic!("no farm structure called {name}"),
+        })
+    }
+}
+
+/// Where the town being played stands it.
 pub(crate) fn structure(name: &str) -> Vec2 {
-    let s = &TOWN.structures;
-    Vec2::from(match name {
-        "farmhouse" => s.farmhouse,
-        "stand" => s.stand,
-        "tower" => s.tower,
-        "coop" => s.coop,
-        "lighthouse" => s.lighthouse,
-        "campfire" => s.campfire,
-        "dock" => s.dock,
-        "greenhouse" => s.greenhouse,
-        "nursery" => s.nursery,
-        "shed" => s.shed,
-        "terrace" => s.terrace,
-        _ => panic!("no farm structure called {name}"),
-    })
+    TOWN.structures.spot(name)
 }
 
 pub(crate) fn tower_turn() -> f32 {
@@ -522,6 +685,27 @@ fn a_moved_structure_is_written_into_the_town() {
     assert_eq!(town.fountain, Vec2::new(1.0, 2.0));
 }
 
+#[test]
+fn roads_take_a_surface_and_an_old_town_keeps_its_land() {
+    let mut old: serde_json::Value = serde_json::from_str(EMBEDDED).unwrap();
+    old.as_object_mut().unwrap().remove("land");
+    old["paths"] = serde_json::json!([
+        [[0, 0], [4, 0]],
+        { "kind": "Cobble", "points": [[4, 0], [8, 0], [8, 5]] },
+    ]);
+    let town = parse(&old.to_string()).unwrap();
+    assert_eq!(town.paths[1].len(), 3);
+    assert_eq!(town.laid.roads().len(), 2);
+    assert_eq!(town.laid.at(Vec2::new(8.0, 3.0)), Some(Tile::Cobble));
+    assert_eq!(town.laid.at(Vec2::new(2.0, 0.0)), None);
+    assert_eq!(format!("{:?}", town.land), format!("{:?}", built_in_land()));
+}
+
+/// Whether the farmhouse is where the first farmyard has it.
+pub(super) fn first_farmhouse() -> bool {
+    TOWN.structures.farmhouse == default_farmhouse()
+}
+
 pub(crate) fn tree_clear(at: Vec2) -> bool {
     layout().tree_clear(at)
 }
@@ -537,35 +721,83 @@ pub(super) fn spawn(commands: &mut Commands, assets: &AssetServer) {
     );
     commands.entity(fountain).insert(crate::weld::Weld);
     crate::farm::signs::fixed(commands, fountain, "fountain", TOWN.fountain_sign.clone());
-    for object in &TOWN.objects {
-        crate::visual::scene(
+    for (i, object) in TOWN.objects.iter().enumerate() {
+        let at = object.at.extend(object.lift).xzy()
+            + Vec3::Y * super::relief::lift(object.at.x, object.at.y);
+        let entity = crate::visual::scene(
             commands,
             assets,
             format!("farm/{}.glb#Scene0", object.model),
             Transform {
-                translation: Vec3::new(object.at.x, object.lift, object.at.y),
+                translation: at,
                 rotation: Quat::from_rotation_y(object.rot.to_radians()),
                 scale: Vec3::splat(object.scale),
             },
             None,
         );
+        let mut entity = commands.entity(entity);
+        // What grows or lies about makes way for whatever the farm builds there.
+        if !["upgrades/", "town/"]
+            .iter()
+            .any(|kit| object.model.starts_with(kit))
+        {
+            entity.insert(super::flora::Greenery {
+                at: object.at,
+                blooms: BLOOMS.contains(&object.model.as_str()),
+            });
+        }
+        if object.model.ends_with("-tree") {
+            entity.insert(super::Sway::tree(at, i as f32));
+        }
     }
+}
+
+/// What the snow puts to bed.
+const BLOOMS: [&str; 10] = [
+    "yard/lavender-row",
+    "flora/bluebell",
+    "flora/buttercup",
+    "flora/daisy",
+    "flora/fern",
+    "flora/foxglove",
+    "flora/lavender",
+    "flora/poppy",
+    "flora/seed-grass",
+    "flora/sunflower",
+];
+
+/// Whether any building, doorstep or square could reach `at`.
+pub(super) fn near(at: Vec2) -> bool {
+    const REACH: f32 = 5.0;
+    static BOUNDS: LazyLock<Rect> = LazyLock::new(|| {
+        buildings()
+            .iter()
+            .fold(
+                Rect::from_corners(TOWN.fountain, TOWN.fountain),
+                |all, b| all.union_point(b.at),
+            )
+            .inflate(REACH)
+    });
+    BOUNDS.contains(at)
 }
 
 /// Whether `at` is street, square or under a building.
 pub(crate) fn footprint(at: Vec2) -> bool {
-    wear(at) > 0.0
-        || crate::football::court::gap(at) < 0.05
-        || buildings().iter().any(|b| {
-            let delta = (at - b.at).abs();
-            delta.x < b.half_width + 0.32 && delta.y < 2.0
-        })
+    if crate::football::court::gap(at) < 0.05 {
+        return true;
+    }
+    near(at)
+        && (wear(at) > 0.0
+            || buildings().iter().any(|b| {
+                let delta = b.local(at).abs();
+                delta.x < b.half_width + 0.32 && delta.y < 2.0
+            }))
 }
 
 pub(super) fn wear(at: Vec2) -> f32 {
     let plaza = at.distance(fountain()) - 2.36;
     let edge = buildings().iter().fold(plaza, |gap, building| {
-        let delta = at - building.doorstep();
+        let delta = turned(at - building.doorstep(), 4 - building.turn);
         gap.min(Vec2::new(delta.x, delta.y - delta.y.clamp(-0.75, 0.9)).length() - 0.48)
     });
     (0.5 - edge / 0.18).clamp(0., 1.)
@@ -617,8 +849,8 @@ fn a_town_with_a_door_outside_its_frontage_is_refused() {
 #[test]
 fn objects_and_unknown_fields_are_read() {
     let text = EMBEDDED.replace(
-        "\"objects\": []",
-        "\"lamp\": 1, \"objects\": [{\"model\": \"yard/lamp-post\", \"at\": [1, 2], \"rot\": 90}]",
+        "\"objects\": [",
+        "\"lamp\": 1, \"objects\": [{\"model\": \"yard/lamp-post\", \"at\": [1, 2], \"rot\": 90},",
     );
     let town = parse(&text).unwrap();
     assert_eq!(
@@ -646,13 +878,14 @@ fn a_path_needs_two_points() {
 #[test]
 fn an_object_with_a_radius_blocks_walkers() {
     let text = EMBEDDED.replace(
-        "\"objects\": []",
-        "\"objects\": [{\"model\": \"upgrades/shop-bloom\", \"at\": [4, 36], \"solid\": 1.5}, {\"model\": \"sailboat\", \"at\": [9, 9]}]",
+        "\"objects\": [",
+        "\"objects\": [{\"model\": \"upgrades/shop-bloom\", \"at\": [4, 36], \"solid\": 1.5}, {\"model\": \"sailboat\", \"at\": [9, 9]},",
     );
     let town = parse(&text).unwrap();
     let blocking: Vec<_> = town
         .objects
         .iter()
+        .take(2)
         .filter(|o| o.solid > 0.0)
         .map(|o| (o.at, o.solid))
         .collect();
@@ -671,4 +904,143 @@ fn the_farm_structures_come_from_the_file_with_the_old_places_as_defaults() {
         "",
     );
     assert_eq!(parse(&bare).unwrap().structures.coop, [-10.95, -15.2]);
+}
+
+#[test]
+fn a_turned_building_carries_its_door_and_walls_round_with_it() {
+    let text = EMBEDDED.replace(
+        "\"model\": \"bakery\", \"at\": [-14, 40],",
+        "\"model\": \"bakery\", \"at\": [-14, 40], \"rot\": 90,",
+    );
+    let town = parse(&text).unwrap();
+    let bakery = town.buildings.iter().find(|b| b.model == "bakery").unwrap();
+    // The front faces east, and the door is as far along it as before.
+    assert!((bakery.doorstep() - Vec2::new(-11.9, 41.1)).length() < 1e-4);
+    let front = Quat::from_rotation_y(90f32.to_radians()) * Vec3::Z;
+    assert!((front - Vec3::X).length() < 1e-5, "as the model turns");
+    assert!((bakery.local(bakery.doorstep()) - Vec2::new(-1.1, 2.1)).length() < 1e-4);
+    assert_eq!(Layout::from(&town).buildings[5].turn, 1);
+    let plain = serde_json::to_string(built_in()).unwrap();
+    assert!(
+        !plain.contains("\"turn\""),
+        "old saves still match the town"
+    );
+}
+
+#[test]
+fn the_built_in_objects_stand_on_dry_open_ground() {
+    let town = parse(EMBEDDED).unwrap();
+    assert!(town.objects.len() > 60);
+    for object in &town.objects {
+        let at = object.at;
+        assert!(at.x < crate::farm::coast(at.y) - 0.6, "{at} is in the sea");
+        assert!(!crate::farm::in_field(at), "{at} is on the beds");
+        assert!(super::paths::distance(at) > 0.6, "{at} is on a lane");
+    }
+}
+
+#[test]
+fn villagers_live_where_the_town_says_and_never_inside_a_wall() {
+    let text = EMBEDDED.replacen('{', r#"{"people": {"Nia": [-40, 20, 90]},"#, 1);
+    let town = parse(&text).unwrap();
+    assert_eq!(housed(&town, "Nia", [0.0, 0.0], 0.0), ([-40.0, 20.0], 90.0));
+    assert_eq!(
+        housed(&town, "Theo", [-6.0, 35.0], 5.0),
+        ([-6.0, 35.0], 5.0)
+    );
+    // On top of the bakery, so before its door instead.
+    let (at, _) = housed(&town, "Theo", [-14.0, 40.0], 5.0);
+    assert!(Vec2::from(at).y > 42.0);
+}
+
+/// The Town editor's templates as whole valleys: each town with a countryside and a farm.
+#[cfg(test)]
+fn templates() -> Vec<(String, Town)> {
+    use serde_json::Value;
+    let mut all: Value =
+        serde_json::from_str(include_str!("../../web/workspace/town-templates.json")).unwrap();
+    let mut halves = |name| match all[name].take() {
+        Value::Array(halves) => halves,
+        _ => panic!("no {name}"),
+    };
+    let [towns, countryside, farms] = ["towns", "countryside", "farms"].map(&mut halves);
+    // Lists run on, objects are joined key by key, and whatever only one part has is kept.
+    fn join(into: &mut Value, from: &Value) {
+        match (into, from) {
+            (Value::Array(into), Value::Array(from)) => into.extend(from.iter().cloned()),
+            (Value::Object(into), Value::Object(from)) => {
+                for (key, value) in from {
+                    match into.get_mut(key) {
+                        Some(here) => join(here, value),
+                        None => {
+                            into.insert(key.clone(), value.clone());
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    // The farms are the most, so each template is in at least one valley.
+    assert!(farms.len() >= towns.len() && farms.len() >= countryside.len());
+    farms
+        .iter()
+        .zip(countryside.iter().cycle())
+        .zip(towns.iter().cycle())
+        .map(|((farm, land), town)| {
+            let name = format!("{}, {}, {}", farm["name"], land["name"], town["name"]);
+            let mut valley = serde_json::json!({ "version": 1 });
+            join(&mut valley, &farm["part"]);
+            join(&mut valley, &land["part"]);
+            join(&mut valley, &town["part"]);
+            let valley = parse(&valley.to_string()).unwrap_or_else(|e| panic!("{name}: {e}"));
+            (name, valley)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+pub(crate) fn template_layouts() -> Vec<(String, Layout)> {
+    templates()
+        .into_iter()
+        .map(|(name, town)| (name, Layout::from(&town)))
+        .collect()
+}
+
+#[test]
+fn every_template_of_the_town_editor_is_a_town_the_game_can_build() {
+    assert!(templates().len() >= 5);
+    for (name, town) in templates() {
+        for b in &town.buildings {
+            let [x, z] = [Vec2::X * b.half_width, Vec2::Y * 1.9];
+            for corner in [x + z, x - z, z - x, -x - z] {
+                let at = b.at + turned(corner, b.turn);
+                assert!(
+                    !crate::farm::in_field(at),
+                    "{name}: {} on the beds",
+                    b.model
+                );
+                assert!(
+                    at.x < crate::farm::coast(at.y),
+                    "{name}: {} at sea",
+                    b.model
+                );
+            }
+        }
+        for object in &town.objects {
+            let at = object.at;
+            assert!(
+                at.x < crate::farm::coast(at.y) && !crate::farm::in_field(at),
+                "{name}: {} {at}",
+                object.model
+            );
+        }
+        for (who, &[x, z, _]) in &town.people {
+            assert_eq!(
+                housed(&town, who, [0.0, 0.0], 0.0).0,
+                [x, z],
+                "{name}: {who}"
+            );
+        }
+    }
 }

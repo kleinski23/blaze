@@ -4,25 +4,29 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use bevy::prelude::*;
 
 /// The middle of the paving, and how far it reaches.
-pub(crate) const MIDDLE: Vec2 = Vec2::new(7.8, -7.0);
+pub(crate) fn middle() -> Vec2 {
+    crate::world::town::structure("lounge")
+}
 pub(crate) const REACH: f32 = 2.7;
 
-/// What stands on it: model, place and turn. Benches can be sat on wherever they are.
+/// What stands on it: model, place from the middle and turn. Benches can be sat on wherever they are.
 const FURNITURE: [(&str, f32, f32, f32); 9] = [
-    ("parasol-table", 7.7, -8.0, 0.0),
-    ("park-bench", 7.7, -9.3, 0.0),
-    ("picnic-table", 7.8, -5.5, 0.0),
-    ("park-bench", 9.2, -6.8, -FRAC_PI_2),
-    ("leaf-lantern", 6.2, -9.2, 0.0),
-    ("leaf-lantern", 6.2, -4.6, 0.0),
-    ("planter-box", 8.9, -8.5, FRAC_PI_2),
-    ("kush-planter", 8.7, -4.8, 0.0),
-    ("park-bench", 7.8, -4.1, PI),
+    ("parasol-table", -0.1, -1.0, 0.0),
+    ("park-bench", -0.1, -2.3, 0.0),
+    ("picnic-table", 0.0, 1.5, 0.0),
+    ("park-bench", 1.4, 0.2, -FRAC_PI_2),
+    ("leaf-lantern", -1.6, -2.2, 0.0),
+    ("leaf-lantern", -1.6, 2.4, 0.0),
+    ("planter-box", 1.1, -1.5, FRAC_PI_2),
+    ("kush-planter", 0.9, 2.2, 0.0),
+    ("park-bench", 0.0, 2.9, PI),
 ];
 
 /// The tables, which are walked round: middle and radius.
-pub(super) const TABLES: [(Vec2, f32); 2] =
-    [(Vec2::new(7.7, -8.0), 0.7), (Vec2::new(7.8, -5.5), 0.8)];
+pub(super) fn tables() -> [(Vec2, f32); 2] {
+    [(Vec2::new(-0.1, -1.0), 0.7), (Vec2::new(0.0, 1.5), 0.8)]
+        .map(|(offset, radius)| (middle() + offset, radius))
+}
 
 pub(crate) fn build_lounge(
     mut commands: Commands,
@@ -40,7 +44,7 @@ pub(crate) fn build_lounge(
     });
     for row in 0..8 {
         for column in 0..5 {
-            let at = Vec2::new(6.3 + column as f32 * 0.7, -9.45 + row as f32 * 0.74);
+            let at = middle() + Vec2::new(-1.5 + column as f32 * 0.7, -2.45 + row as f32 * 0.74);
             // The paving stops short of the water round the point.
             if at.x + 0.45 > super::coast(at.y) {
                 continue;
@@ -59,7 +63,8 @@ pub(crate) fn build_lounge(
             &mut commands,
             &assets,
             format!("farm/yard/{model}.glb#Scene0"),
-            Transform::from_xyz(x, 0.03, z).with_rotation(Quat::from_rotation_y(turn)),
+            Transform::from_xyz(middle().x + x, 0.03, middle().y + z)
+                .with_rotation(Quat::from_rotation_y(turn)),
             None,
         );
     }
@@ -72,8 +77,9 @@ mod tests {
     #[test]
     fn the_lounge_stands_on_dry_land() {
         for (model, x, z, _) in FURNITURE {
+            let (x, z) = (middle().x + x, middle().y + z);
             assert!(x + 0.6 < super::super::coast(z), "{model} at {x}, {z}");
-            assert!(Vec2::new(x, z).distance(MIDDLE) <= REACH + 0.2, "{model}");
+            assert!(Vec2::new(x, z).distance(middle()) <= REACH + 0.2, "{model}");
         }
     }
 }

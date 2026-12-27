@@ -162,7 +162,36 @@ fn mushrooms(ground: &Ground) -> impl Iterator<Item = (usize, &'static str, Vec2
 
 /// A plant or stone on the ground, hidden while a building stands on it.
 #[derive(Component)]
-pub(crate) struct Greenery(pub(super) Vec2);
+pub(crate) struct Greenery {
+    pub(super) at: Vec2,
+    /// Gone in winter.
+    pub(super) blooms: bool,
+}
+
+impl Greenery {
+    pub(super) fn shown(&self, farm: &farm::Farm, winter: bool) -> Visibility {
+        if winter && self.blooms || super::covered(farm, self.at) {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        }
+    }
+}
+
+/// Flowers and ferns go when the snow comes, and are back with the green.
+pub(crate) fn seasons(
+    farm: Res<farm::Farm>,
+    mut was: Local<bool>,
+    mut plants: Query<(&Greenery, &mut Visibility)>,
+) {
+    let winter = crate::weather::winter();
+    if std::mem::replace(&mut *was, winter) == winter {
+        return;
+    }
+    for (plant, mut visibility) in &mut plants {
+        visibility.set_if_neq(plant.shown(&farm, winter));
+    }
+}
 
 fn plant(
     commands: &mut Commands,
@@ -181,9 +210,14 @@ fn plant(
         return;
     }
     let model = visual::scene(commands, assets, path, place, None);
-    commands.entity(model).insert(Greenery(at));
+    let stone = matches!(name, "boulder" | "flat-rock" | "pebbles");
+    let hardy = name.ends_with("-bush") || matches!(name, "tuft" | "seed-grass");
+    commands.entity(model).insert(Greenery {
+        at,
+        blooms: !stone && !hardy,
+    });
     // Stones stay put; everything that grows gives way.
-    if !matches!(name, "boulder" | "flat-rock" | "pebbles") {
+    if !stone {
         commands.entity(model).insert(super::Sway::plant(
             Vec3::new(at.x, relief::lift(at.x, at.y), at.y),
             turn,
@@ -194,7 +228,8 @@ fn plant(
 /// Paths, buildings and the fire, where nothing is planted.
 fn built(ground: &Ground, at: Vec2) -> bool {
     farm::pond::within(at) > -0.25
-        || (at.y > 28.0 && super::town::footprint(at))
+        || super::town::footprint(at)
+        || super::town::blockers().any(|(spot, reach)| at.distance(spot) < reach * 1.5 + 0.3)
         || ground.on_path(at)
         || {
             let home = farm::Sites::default();
@@ -215,7 +250,7 @@ fn built(ground: &Ground, at: Vec2) -> bool {
             (farm::coop::run(), 1.7),
             (farm::lighthouse_at(), 3.2),
             (farm::stand_at() - Vec2::Y * 2.3, 2.1),
-            (farm::LOUNGE, farm::LOUNGE_REACH),
+            (farm::lounge_at(), farm::LOUNGE_REACH),
         ]
         .iter()
         .any(|(site, clear)| at.distance(*site) < *clear)
@@ -247,6 +282,7 @@ fn shelterbelt(ground: &Ground) -> impl Iterator<Item = (usize, Vec2, f32)> {
             Vec2::new(-25.0 + (t - 24.0) * 1.03, 28.5 + (t * 2.2).cos() * 1.7)
         };
         let open = super::town::tree_clear(at)
+            && !super::town::planted(at)
             && !taken(ground, at)
             && !relief::steep(at)
             && farm::pond::within(at) <= -1.25;
@@ -428,6 +464,14 @@ fn drifts(ground: &Ground) -> impl Iterator<Item = (usize, &'static str, Vec2, f
         Vec2::new(50.0, 40.0),
         0.65,
     )
+    // The country to the west, past where the farm's own meadow ends.
+    .chain(clumps(
+        ground,
+        if crate::quality::low() { 40 } else { 130 },
+        Vec2::new(-138.0, -44.0),
+        Vec2::new(78.0, 100.0),
+        0.65,
+    ))
 }
 
 /// `count` clumps over the ground from `low`, `span` across, their plants no smaller than `least`.

@@ -192,6 +192,13 @@ fn key(cell: IVec2) -> (i16, i16) {
 }
 
 impl Painted {
+    pub(crate) fn with_roads(roads: Vec<Road>) -> Self {
+        Self {
+            tiles: BTreeMap::new(),
+            roads,
+        }
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
         self.tiles.is_empty() && self.roads.is_empty()
     }

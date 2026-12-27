@@ -317,38 +317,54 @@
         <header class="page-head"><h1>Town Editor</h1></header>
         <div class="world-layout">
           <aside class="world-tools" aria-label="Models">
-            <label for="town-group">Group</label>
-            <select id="town-group"></select>
+            <div id="town-shelves" role="group" aria-label="Kinds"></div>
             <input id="town-filter" type="search" placeholder="Search" aria-label="Search models">
             <ul id="town-assets" aria-label="Models"></ul>
           </aside>
           <article>
             <div class="world-bar">
-              <button type="button" class="button" id="town-undo">Undo</button>
-              <button type="button" class="button" id="town-redo">Redo</button>
+              <select id="town-template" class="button" aria-label="Town template"><option value="">Town template</option></select>
+              <select id="farm-template" class="button" aria-label="Farm template"><option value="">Farm template</option></select>
+              <select id="countryside-template" class="button" aria-label="Countryside template"><option value="">Countryside</option></select>
+              <button type="button" class="button" id="town-undo">↶ Undo</button>
+              <button type="button" class="button" id="town-redo">↷ Redo</button>
+              <button type="button" class="button" id="town-erase" aria-pressed="false" title="Erase (E)">Erase</button>
+              <button type="button" class="button" id="town-above" aria-pressed="false">From above</button>
               <button type="button" class="button" id="town-view-farm">Farm</button>
               <button type="button" class="button" id="town-view-town">Town</button>
-              <button type="button" class="button" id="town-reset">Built-in</button>
-              <label class="button" for="town-open">Open</label>
-              <input id="town-open" type="file" accept="application/json,.json" hidden>
-              <button type="button" class="button" id="town-save">Export</button>
+              <button type="button" class="button" id="town-view-pond">Pond</button>
               <button type="button" class="button" id="town-history-toggle">History</button>
+              <details class="town-files">
+                <summary class="button">File</summary>
+                <div>
+                  <label class="button" for="town-open">Open</label>
+                  <input id="town-open" type="file" accept="application/json,.json" hidden>
+                  <button type="button" class="button" id="town-save">Export</button>
+                  <button type="button" class="button" id="town-reset">Built-in town</button>
+                </div>
+              </details>
               <button type="button" class="button" id="town-publish" hidden>Make it the town</button>
               <button type="button" class="button primary" id="town-play">Play</button>
               <button type="button" class="button primary" id="town-back" hidden>Back to game</button>
             </div>
-            <div id="town-view"><div id="town-stage" tabindex="0" aria-label="Town. Drag a model to move it, right-drag to orbit, scroll to zoom."></div></div>
+            <div id="town-view"><div id="town-stage" tabindex="0" aria-label="Town. Drag a model to move it, drag the ground to look around, right-drag to orbit, scroll to zoom."></div></div>
             <form id="town-inspector" class="world-bar" hidden>
               <strong id="town-selected"></strong>
-              <label>X <input id="town-x" type="number" step="0.25"></label>
-              <label>Z <input id="town-z" type="number" step="0.25"></label>
-              <label data-for="object">Turn <input id="town-rot" type="number" step="15"></label>
+              <label data-for="road">Type <select id="town-kind"></select></label>
+              <button type="button" class="button" id="town-smooth" data-for="road ravine">Round bends</button>
+              <button type="button" class="button" id="town-straighten" data-for="road ravine">Straighten</button>
+              <label data-for="hill plateau">Size <input id="town-radius" type="range" step="0.25" min="1" max="20"></label>
+              <label data-for="hill plateau">Height <input id="town-raise" type="range" step="0.1" min="-1.5" max="6"></label>
+              <label data-for="building object tree tower plain boulder bridge">X <input id="town-x" type="number" step="0.25"></label>
+              <label data-for="building object tree tower plain boulder bridge">Z <input id="town-z" type="number" step="0.25"></label>
+              <label data-for="object building tower bridge plateau">Turn <input id="town-rot" type="number" step="15"></label>
               <label data-for="object">Height <input id="town-y" type="number" step="0.1" min="-5" max="20"></label>
               <label data-for="object">Blocks <input id="town-solid" type="number" step="0.1" min="0" max="6"></label>
-              <label data-for="size">Size <input id="town-scale" type="number" step="0.1" min="0.1" max="5"></label>
+              <label data-for="object tree boulder">Size <input id="town-scale" type="number" step="0.1" min="0.1" max="5"></label>
               <label data-for="building">Width <input id="town-width" type="number" step="0.05" min="0.5" max="8"></label>
               <label data-for="building">Door <input id="town-entry" type="number" step="0.05"></label>
               <button type="button" class="button" id="town-copy">Duplicate</button>
+              <button type="button" class="button" id="town-delete-point">Delete bend</button>
               <button type="button" class="button" id="town-delete">Delete</button>
             </form>
             <section id="town-history" hidden aria-label="Earlier versions"><ul id="town-history-list"></ul></section>
