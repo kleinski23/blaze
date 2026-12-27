@@ -1,8 +1,11 @@
 use bevy::{
     asset::RenderAssetUsages,
-    mesh::{Indices, PrimitiveTopology},
+    mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
+    pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
-    render::render_resource::AsBindGroup,
+    render::render_resource::{
+        AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError,
+    },
     shader::ShaderRef,
 };
 
@@ -11,7 +14,7 @@ use crate::visual;
 use crate::world::relief::{ISLANDS, off_shore};
 
 /// The sea sits below the yard, leaving a bank down to it.
-pub(super) const WATER_LEVEL: f32 = -0.5;
+pub(crate) const WATER_LEVEL: f32 = -0.5;
 
 /// Open-water swell: direction, wavelength, speed and height. `water.wesl` repeats these.
 const WAVES: [(f32, f32, f32, f32, f32); 5] = [
@@ -177,6 +180,17 @@ impl Material for Water {
 
     fn enable_prepass() -> bool {
         false
+    }
+
+    fn specialize(
+        _: &MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        _: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        crate::quality::lighten(descriptor);
+        crate::quality::mirroring(descriptor);
+        Ok(())
     }
 }
 

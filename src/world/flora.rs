@@ -290,18 +290,26 @@ pub(super) fn contact(
         let reach = (radius * 2.6).max(0.3);
         let y = relief::lift(at.x, at.y) + 0.03;
         let first = positions.len() as u32;
-        for (dx, dz, u, v) in [(-1.0, -1.0, 0.0, 0.0), (1.0, -1.0, 1.0, 0.0), (1.0, 1.0, 1.0, 1.0), (-1.0, 1.0, 0.0, 1.0)] {
+        for (dx, dz, u, v) in [
+            (-1.0, -1.0, 0.0, 0.0),
+            (1.0, -1.0, 1.0, 0.0),
+            (1.0, 1.0, 1.0, 1.0),
+            (-1.0, 1.0, 0.0, 1.0),
+        ] {
             positions.push([at.x + dx * reach, y, at.y + dz * reach]);
             uvs.push([u, v]);
         }
         indices.extend([first, first + 2, first + 1, first, first + 3, first + 2]);
     }
     let normals = vec![[0.0, 1.0, 0.0]; positions.len()];
-    let mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
-        .with_inserted_indices(Indices::U32(indices));
+    let mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
+    .with_inserted_indices(Indices::U32(indices));
     commands.spawn((
         farm::Unpainted,
         bevy::light::NotShadowCaster,
@@ -309,6 +317,24 @@ pub(super) fn contact(
         MeshMaterial3d(material),
         Transform::default(),
     ));
+}
+
+/// Low keeps the two orchard trees; Full mixes oaks and pines in among them.
+pub(crate) fn belt_tree(i: usize) -> &'static str {
+    const MIXED: [&str; 7] = [
+        farm::ORCHARD_MODELS[0],
+        "farm/pine-tree.glb#Scene0",
+        "farm/oak-tree.glb#Scene0",
+        farm::ORCHARD_MODELS[1],
+        "farm/pine-tree.glb#Scene0",
+        farm::ORCHARD_MODELS[0],
+        "farm/oak-tree.glb#Scene0",
+    ];
+    if crate::quality::low() {
+        farm::ORCHARD_MODELS[i % 2]
+    } else {
+        MIXED[(i * 5 + i / 7) % MIXED.len()]
+    }
 }
 
 pub(super) fn scatter(commands: &mut Commands, assets: &AssetServer, ground: &Ground) {
@@ -320,7 +346,7 @@ pub(super) fn scatter(commands: &mut Commands, assets: &AssetServer, ground: &Gr
         let tree = crate::visual::scene(
             commands,
             assets,
-            farm::ORCHARD_MODELS[i % 2],
+            belt_tree(i),
             Transform::from_xyz(at.x, relief::lift(at.x, at.y), at.y)
                 .with_rotation(Quat::from_rotation_y(t * 2.4))
                 .with_scale(Vec3::splat(size)),
@@ -366,6 +392,17 @@ pub(super) fn scatter(commands: &mut Commands, assets: &AssetServer, ground: &Gr
             plant(commands, assets, name, at, size, random(6.0) * 6.0);
         }
     }
+    if !crate::quality::low() {
+        for (i, name, at, size) in clumps(
+            ground,
+            90,
+            Vec2::new(-16.0, -34.0),
+            Vec2::new(24.0, 62.0),
+            0.95,
+        ) {
+            plant(commands, assets, name, at, size, i as f32 * 2.4);
+        }
+    }
     for (i, name, at, size) in drifts(ground) {
         plant(commands, assets, name, at, size, i as f32 * 2.4);
     }
@@ -384,19 +421,36 @@ const DRIFTS: [[&str; 3]; 7] = [
 
 /// Loose, mixed clumps across the western meadow.
 fn drifts(ground: &Ground) -> impl Iterator<Item = (usize, &'static str, Vec2, f32)> {
-    let drifts = (0..85).flat_map(|patch| {
+    clumps(
+        ground,
+        85,
+        Vec2::new(-58.0, -12.0),
+        Vec2::new(50.0, 40.0),
+        0.65,
+    )
+}
+
+/// `count` clumps over the ground from `low`, `span` across, their plants no smaller than `least`.
+fn clumps(
+    ground: &Ground,
+    count: usize,
+    low: Vec2,
+    span: Vec2,
+    least: f32,
+) -> impl Iterator<Item = (usize, &'static str, Vec2, f32)> {
+    let clumps = (0..count).flat_map(move |patch| {
         let p = patch as f32;
         let random = move |salt: f32| ((p * 12.9898 + salt).sin() * 43_758.547).fract().abs();
-        let middle = Vec2::new(-58.0 + random(1.0) * 50.0, -12.0 + random(2.0) * 40.0);
+        let middle = low + Vec2::new(random(1.0), random(2.0)) * span;
         let mix = DRIFTS[(random(3.0) * DRIFTS.len() as f32) as usize % DRIFTS.len()];
         (0..5).map(move |i| {
             let t = i as f32;
             let name = mix[if i == 0 { 0 } else { 1 + i % 2 }];
             let at = middle + Vec2::from_angle(t * 2.4 + p) * (0.42 * t.sqrt());
-            (name, at, 0.65 + 0.5 * random(4.0 + t))
+            (name, at, least + 0.5 * random(4.0 + t))
         })
     });
-    drifts
+    clumps
         .enumerate()
         .map(|(i, (name, at, size))| (i, name, at, size))
         .filter(|(_, _, at, _)| !taken(ground, *at) && !relief::steep(*at))

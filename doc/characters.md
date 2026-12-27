@@ -31,7 +31,12 @@ One body and one rig, dressed from a wardrobe of swappable parts: a cel-shaded c
 | `assets/farm/people/cast.json` | Who wears what, colours, position, facing, lines |
 | `assets/farm/people/player.glb` | New farmer: the parts they wear, tools, 25 clips |
 | `assets/farm/people/villagers.glb` | Every part some villager wears, `idle` and `walk` only, no tools. `--villagers` rebuilds only this |
+| `assets/farm/people/stances.glb` | How villagers stand, wave and stroll: bone turns only, no meshes. `--stances` rebuilds only this, from `scripts/stances.py` |
 | `assets/farm/store/wardrobe.glb` | Every part the store sells: see [store.md](store.md). `--store` rebuilds only this |
+| `assets/farm/people/creator.json` | What a player can choose for their farmer: builds, skins, colours, and the parts of every choice |
+| `assets/farm/people/creator/` | A picture of each choice, 176 px. `--creator` renders them again |
+| `src/character/creator.rs` | The farmer on the character page: camera, light, backdrop (`camp.jpg`), turning |
+| `assets/farm/ui/creator.js`, `farmer.js`, `farmer-rules.js` | The page's choices; keeping the farmer and telling the game; the rules, without the page |
 | `src/character/villagers.rs` | Spawn, dress (parts nobody wears are removed, not hidden), tint, idle, turn and speak; asset tests |
 | `src/character/join.rs` | Joins what each person wears into one mesh for each finish: villagers once, when dressed; the farmer again after each change of clothes. A new kind of paint finish costs everyone who wears it a draw, a new colour does not |
 | `src/character/animate.rs` | `rig()` picks the farmer model; skips villager rigs |
@@ -72,6 +77,22 @@ The first rebuilds the models, the second only renders the named characters, the
 
 A character needs one each of `head`, `nose`, `eyes`, `brows`, `mouth` (a beard with `face.walrus` can stand in for the mouth), `hair`, `top` and `shoes`, and a `bottom` unless the top is `top.dress` or one of the hippie dresses. Any beard goes with any moustache, one of each at most. Use `hair.cropped` or `hair.tucked` under hats. `long`, `lowbun` and `braids` also fit under `floppy`, `sunhat` and `crochethat`. `bow flowers headband leafcrown daisychain beadband butterflies circlet` go with any hair; `headwrap` wants hair that lies flat, such as `bun`. Necklaces sit best on tops without a shirt collar. `top.blouse` is slim enough for under `top.coat`; `top.vest` goes over `top.shirt`.
 
+## Builds and stances
+
+Each villager in `cast.json` names a `build` and a `stance`. `builds`, at the top of the file, says how big each is and which bones are longer or thicker; a bone's children grow with it, so `Foot` and `Neck` undo what they should not take on. `grow` in `villagers.rs` applies it, and `Build::lift` keeps the feet on the ground. Stances are posed in `scripts/stances.py`. Villagers wave as they greet the farmer. In Low graphics they hold their stance still, and neither wave nor walk.
+
+Now and then each takes a short walk in a straight line, within `ROAM` of their spot in `cast.json`, and stops when the farmer comes near. The football captain stays by the pitch. `PACE` in `villagers.rs` must match `STROLL`, `STEP` and `GROUNDED` in `stances.py`, or feet slide.
+
+`--only-preview` shows both.
+
+## The player's own farmer
+
+Browser only. The character page saves the choices in `localStorage` under `orchard-farmer` (`orchard-farmer-dev` with `?dev`), apart from the farm's save. Without it, or when every choice is the first one, the farmer is the one in `player.glb` as before.
+
+The page writes `data-look` (parts, colours, bones) and `data-head` (the head and build, for football) on `<html>`, and `look.rs` dresses the farmer. The parts come from `villagers.glb`, which the farm loads anyway, and from `football.glb` in a match. Store clothes go over the made ones, and a hat that covers the hair swaps it for the style's `underHat`.
+
+To add a choice: put it in `creator.json`, run the model script with `--villagers`, `--football` and `--creator`, then `node --test desktop/farmer.test.cjs`, which checks that every part and picture is there. Keep existing ids, or saved farmers lose that choice.
+
 ## Rules that keep it working
 
 - **Skeleton:** the script takes bones, clips and tools from `assets/farm/supplier-rig.glb` and does not move them. Keep the `mixamorig:`, `Tool_` and `Tip_` names. Rerun the script if that file changes.
@@ -96,9 +117,9 @@ A character needs one each of `head`, `nose`, `eyes`, `brows`, `mouth` (a beard 
 
 ## Limits
 
-- All 27 villagers together wear about 1.33 million triangles, down from 1.67 million before thinning. `player.glb` is 5.6 MB and `villagers.glb` 30 MB (14.8 MB if the server compresses it), against 36.8 MB (19 MB) before thinning and 2.1 MB in the last commit. That is a lot for the browser build: every visitor downloads every villager's clothes. Measure it before publishing.
+- `villagers.glb` holds the clothes of all 33 villagers: 1.0 million triangles, counting shared parts once, in 33 MB, against 2.1 MB in the last commit. `player.glb` is 5.6 MB. `football.glb` is 10.7 MB, half of it the heads and hair a player can choose. That is a lot for the browser build: every visitor downloads every villager's clothes. Measure it before publishing.
 - A bag strap crosses the print on `top.tee`.
 - Expressions are parts chosen in `cast.json`; nothing changes them during play yet, and nobody blinks.
 - The head is larger than the old farmer's. Check hats and hair against doorways, and big arm swings against the head.
-- Villagers stand in place. `walk` is exported but unused, and knees show through the short stiff skirts (`apron`, `coat`) at full stride; fix that before anyone walks. Also there are no schedules, quests or trading.
+- Give a villager a spot with open ground around it; a test checks they can walk from it. The stroll's steps are short because knees show through the short stiff skirts (`apron`, `coat`) at full stride. There are no schedules, quests or trading.
 - The workspace's outfit choices do not apply to the new farmer, who is now the default.

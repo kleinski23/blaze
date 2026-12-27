@@ -5,7 +5,10 @@ use std::sync::LazyLock;
 use bevy::{platform::collections::HashMap, prelude::*};
 
 use super::{BUILDING_SCALE, coop, dock_at, farmhouse_at, shop, shore, stand_at, tower_at};
-use crate::world::{campfire_at, relief};
+use crate::{
+    character::villagers,
+    world::{campfire_at, relief},
+};
 
 /// Room the farmer takes up beside whatever they brush past.
 pub(super) const BODY: f32 = 0.14;
@@ -223,6 +226,19 @@ pub(super) static LAND: LazyLock<Solids> = LazyLock::new(|| {
     )
 });
 
+/// Where each villager stands when at home.
+static HOMES: LazyLock<Solids> = LazyLock::new(|| {
+    Solids::new(
+        villagers::spots().map(|at| Shape::Round(at, villagers::GIRTH)),
+        BODY,
+    )
+});
+
+/// Whether nothing can be built at `at`: something stands there, or someone comes back to it.
+pub(super) fn taken(at: Vec2) -> bool {
+    LAND.covers(at) || HOMES.covers(at)
+}
+
 /// Jetties, the harbour's moored boats and the islands.
 pub(super) static SEA: LazyLock<Solids> = LazyLock::new(|| {
     let pier = super::port::slabs()
@@ -297,10 +313,10 @@ mod tests {
         let farm = Farm::default();
         for at in crate::character::villagers::spots() {
             assert!(!crate::farm::on_beds(at), "{at} is on the beds");
-            // Their own circle aside, nothing else may stand where they do.
+            // Nothing else may stand where they do.
             let crowding = crate::world::solids()
                 .into_iter()
-                .filter(|(other, radius)| *other != at && at.distance(*other) < *radius + 0.25)
+                .filter(|(other, radius)| at.distance(*other) < *radius + 0.25)
                 .count();
             assert_eq!(crowding, 0, "{at} is inside something");
             let open = (0..8)
@@ -309,6 +325,23 @@ mod tests {
                 .count();
             assert!(open >= 6, "{at} is hemmed in: {open} of 8 sides open");
         }
+    }
+
+    #[test]
+    fn every_villager_has_somewhere_to_stroll_and_can_be_walked_round() {
+        let mut farm = Farm::default();
+        for at in villagers::spots() {
+            let ways = (0..16)
+                .map(|turn| at + Vec2::from_angle(turn as f32 * std::f32::consts::PI / 8.0) * 2.0)
+                .filter(|&to| farm.strollable(at, to))
+                .count();
+            assert!(ways >= 3, "{at} has {ways} ways to go");
+        }
+        let at = villagers::spots().next().unwrap();
+        assert!(farm.walkable(at));
+        farm.folk = vec![at];
+        assert!(!farm.walkable(at));
+        assert!(taken(at));
     }
 
     #[test]

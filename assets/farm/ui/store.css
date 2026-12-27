@@ -1,6 +1,6 @@
 /* The store panel: a walnut and brass frame round deep green, like the workshops. Rarity is
    always written out as well as coloured. */
-#farm-ui .corner .quick { grid-template-columns: repeat(6, var(--shortcut)); }
+@media (min-width: 641px) { #farm-ui .corner .quick { grid-template-columns: repeat(7, var(--shortcut)); } }
 #farm-ui .quick #open-store { --shortcut-icon: url('../store/ember.webp'); }
 
 #farm-store {

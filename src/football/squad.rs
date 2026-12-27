@@ -10,6 +10,7 @@ use super::{
 use crate::{
     character::{
         SIZE,
+        look::{self, Shape},
         villagers::{Costume, off_the_gpu},
     },
     startup::Session,
@@ -105,14 +106,21 @@ const GIANT: f32 = 0.3;
 
 pub(crate) fn enter(mut commands: Commands, assets: Res<AssetServer>, game: Res<Kickabout>) {
     for who in 0..ALL {
-        commands.spawn((
+        // The player's own is the farmer they made.
+        let made = (who == 0).then(look::head).flatten();
+        let shape = made.as_ref().map(|head| Shape(head.bones.clone()));
+        let costume = Costume::footballer(who);
+        let mut player = commands.spawn((
             Footballer {
                 who,
                 shares: std::array::from_fn(|clip| f32::from(clip == IDLE)),
                 clock: who as f32 * 0.9,
                 grown: 0.0,
             },
-            Costume::footballer(who),
+            match made {
+                Some(head) => costume.with_head(head),
+                None => costume,
+            },
             DespawnOnExit(Session::Pitch),
             standing(&game.body(who), 0.0),
             Visibility::Inherited,
@@ -123,6 +131,9 @@ pub(crate) fn enter(mut commands: Commands, assets: Res<AssetServer>, game: Res<
                     .load(GltfAssetLabel::Scene(0).from_asset(KIT_BAG)),
             ),
         ));
+        if let Some(shape) = shape {
+            player.insert(shape);
+        }
     }
 }
 
@@ -248,9 +259,17 @@ fn clips(who: usize, body: &Body, game: &Kickabout) -> Vec<(usize, f32, Option<f
             let moving = (body.velocity.length() / 1.1).clamp(0.0, 1.0);
             vec![(READY, 1.0 - moving, None), (SHUFFLE, moving, None)]
         }
-        Act::Move => gait(body.velocity.length())
-            .map(|(clip, share)| (clip, share, None))
-            .into(),
+        Act::Move => {
+            let [(_, still), walk, run] = gait(body.velocity.length());
+            // On their toes while the ball is in play, some lower than others.
+            let crouch = 0.40 + 0.16 * (who * 5 % 4) as f32;
+            vec![
+                (IDLE, still * (1.0 - crouch), None),
+                (READY, still * crouch, None),
+                (walk.0, walk.1, None),
+                (run.0, run.1, None),
+            ]
+        }
     }
 }
 

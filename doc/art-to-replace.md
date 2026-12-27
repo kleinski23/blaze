@@ -22,7 +22,8 @@ Every picture drawn as inline SVG in `web/index.html` is a stand-in. Replace the
 | Art | Find by |
 |---|---|
 | Compass or radar face and wind arrow | `viewBox="140 100 120 120"`, `radar-wind`, `wind-arrow` |
-| World map | `viewBox="-180 -240 840 780"` |
+| World map (drawn by `scripts/draw-map.py` from the real coast, paths and buildings) | `assets/farm/ui/map/valley.webp` |
+| More button | `id="farm-more"` |
 
 ## Interface icons
 
@@ -38,4 +39,5 @@ Every picture drawn as inline SVG in `web/index.html` is a stand-in. Replace the
 
 | Picture | Find by |
 |---|---|
+| Wordmark on the opening pages (rendered by `scripts/render-title.py`) | `assets/farm/ui/opening/wordmark.webp` |
 | Plot upgrade (script-drawn stand-in) | `assets/farm/ui/build/plot-upgrade.webp` |

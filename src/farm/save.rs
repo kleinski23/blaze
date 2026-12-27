@@ -804,6 +804,7 @@ mod tests {
         let original = serde_json::to_string(&Snapshot::capture(&farm)).unwrap();
         assert!(!original.contains("recap_day"));
         Snapshot::decode(&original).unwrap().restore(&mut farm);
+        assert!(farm.daily_recap(100).is_none());
         farm.coop.nest = 3;
         assert!(
             farm.daily_recap(100)

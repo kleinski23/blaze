@@ -69,6 +69,18 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.base_color.rgb * mix(vec3<f32>(1.0), vec3<f32>(0.34, 0.43, 0.72), here) * (1.0 + 0.35 * lip),
         pbr_input.material.base_color.a,
     );
+    // Fresh snow is nearly white. Its drifts are shallow swells the wind has left across the lie of
+    // the ground, and here and there a crystal catches the light.
+    @if(!LOW_GRAPHICS) {
+        let blown = at.x * 1.1 + at.y * 2.3;
+        let swell = vec2<f32>(cos(blown + sin(at.x * 0.7) * 1.6), cos(blown * 0.47 + at.y * 0.9 + 2.0));
+        pbr_input.N = normalize(pbr_input.N + vec3<f32>(swell.x * 0.10, 0.0, swell.x * 0.16 + swell.y * 0.12));
+        let cell = floor(at * 34.0);
+        let glint = fract(sin(dot(cell, vec2<f32>(12.9898, 78.233))) * 43758.5453);
+        let white = pbr_input.material.base_color.rgb * vec3<f32>(1.24, 1.32, 1.44);
+        pbr_input.material.base_color = vec4<f32>(min(white, vec3<f32>(0.95)), pbr_input.material.base_color.a);
+        pbr_input.material.perceptual_roughness = select(0.78, 0.22, glint > 0.988);
+    }
     var out: FragmentOutput;
     @if(!LOW_GRAPHICS)
     out.color = apply_pbr_lighting(pbr_input);

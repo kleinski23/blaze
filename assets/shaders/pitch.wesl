@@ -1,6 +1,6 @@
 // Everything on the pitch but the ground, under a single sun. It looks as it would on the farm,
 // without what never shows out here: rain, snow, lamps and reflections.
-import package::shaders::{grain::toon, plain::{flat_noise, reflected}};
+import package::shaders::{heavens::{sky_light, sky_mirror}, grain::toon, plain::{flat_noise, reflected}};
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::{view, lights},
@@ -23,6 +23,19 @@ struct Paint {
 
 /// How much of the sky's light rough paint gives back, as the standard material has it.
 const SKY: f32 = 0.47;
+@if(LOW_GRAPHICS) const LOW: bool = true;
+@if(!LOW_GRAPHICS) const LOW: bool = false;
+
+/// The sky's light on people and whatever else moves.
+@if(LOW_GRAPHICS)
+fn sky(at: vec4<f32>, n: vec3<f32>, eye: vec3<f32>, color: vec3<f32>, mirrored: vec3<f32>, rough: f32) -> vec3<f32> {
+    return ambient_light(at, n, eye, max(dot(n, eye), 0.0001), color, mirrored, rough, vec3<f32>(1.0));
+}
+@if(!LOW_GRAPHICS)
+fn sky(at: vec4<f32>, n: vec3<f32>, eye: vec3<f32>, color: vec3<f32>, mirrored: vec3<f32>, rough: f32) -> vec3<f32> {
+    let edge = pow(1.0 - max(dot(n, eye), 0.0), 5.0) * (1.0 - rough);
+    return color * sky_light(n) + sky_mirror(reflect(-eye, n), rough) / view.exposure * (mirrored + edge);
+}
 
 fn own_color(in: VertexOutput) -> vec4<f32> {
     var color = paint.color;
@@ -69,7 +82,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let shade = 1.0 + (flat_noise(lie * 1.7) - 0.5) * 0.24 + (flat_noise(lie * 8.0) - 0.5) * 0.18;
         // Darker grain leans warm, like pigment settling into paper.
         let daub = color.rgb * shade * mix(vec3<f32>(1.04, 0.99, 0.94), vec3<f32>(1.0), clamp(shade, 0.0, 1.0));
-        let light = sunlight * facing * 0.31831 + lights.ambient_color.rgb * SKY;
+        let light = sunlight * facing * 0.31831 + sky_light(normal) * select(1.0, SKY, LOW);
         out.color = vec4<f32>(toon(daub * light * view.exposure + paint.glow.rgb, daub), 1.0);
     }
     @if(!DAUBED) {
@@ -77,8 +90,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let mirrored = vec3<f32>(0.16 * paint.gloss.y * paint.gloss.y);
         let rough = max(paint.gloss.x, 0.089);
         let light = reflected(color.rgb, mirrored, rough * rough, normal, eye, toward) * sunlight
-            + ambient_light(in.world_position, normal, eye, max(dot(normal, eye), 0.0001), color.rgb,
-                mirrored, rough, vec3<f32>(1.0));
+            + sky(in.world_position, normal, eye, color.rgb, mirrored, rough);
         out.color = vec4<f32>(light * view.exposure + paint.glow.rgb, max(color.a, paint.glow.w));
     }
     return out;

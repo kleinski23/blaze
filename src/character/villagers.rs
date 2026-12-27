@@ -1,7 +1,7 @@
 //! The townsfolk. Each is the shared wardrobe in `villagers.glb` with their own parts and
 //! colours from `assets/farm/people/cast.json`, standing about until the farmer comes by.
 
-use std::{collections::HashMap, sync::LazyLock};
+use std::{borrow::Cow, collections::HashMap, sync::LazyLock, time::Duration};
 
 use bevy::{
     asset::RenderAssetUsages,
@@ -11,9 +11,24 @@ use bevy::{
 };
 use serde::Deserialize;
 
-use super::Player;
+use super::{Player, look::Head};
 
-const WARDROBE: &str = "farm/people/villagers.glb";
+pub(crate) const WARDROBE: &str = "farm/people/villagers.glb";
+/// How they stand about, the wave and the walk.
+const STANCES: &str = "farm/people/stances.glb";
+const WAVE: &str = "wave";
+const STROLL: &str = "stroll";
+/// Moving between a stance and the wave.
+const EASE: Duration = Duration::from_millis(300);
+/// How fast the stroll in `scripts/stances.py` covers the ground, so planted feet do not slide.
+const PACE: f32 = 0.42 / (0.6 * 1.2) * super::SIZE;
+/// How far from home they stroll, and the least that is worth getting up for.
+const ROAM: f32 = 4.5;
+const OUTING: f32 = 1.5;
+/// How near two of them pass.
+const APART: f32 = 0.9;
+/// From the hips to the ankles, in the game's metres at [`super::SIZE`].
+const LEGS: f32 = 0.84 * super::SIZE;
 /// Worn by everyone, whatever else they have on.
 const BODY: [&str; 2] = ["body.head", "body.arms"];
 /// How near the farmer is when a villager turns to them, and when they speak.
@@ -25,14 +40,43 @@ pub(crate) const GIRTH: f32 = 0.28 * super::SIZE;
 #[derive(Deserialize)]
 struct Cast {
     colors: HashMap<String, String>,
+    builds: HashMap<String, Build>,
+    player: Outfit,
     villagers: Vec<Look>,
     /// Who plays football: the farmer in a shirt, their teammate and the keeper.
     footballers: Vec<Look>,
 }
 
 #[derive(Deserialize)]
+struct Outfit {
+    parts: Vec<String>,
+}
+
+/// How tall and how wide someone is.
+#[derive(Deserialize)]
+struct Build {
+    size: f32,
+    /// Bones that are longer or thicker than drawn; what hangs from one grows with it.
+    #[serde(default)]
+    bones: HashMap<String, Vec3>,
+}
+
+impl Build {
+    /// How far to raise them, so that longer or shorter legs still end on the ground.
+    fn lift(&self) -> f32 {
+        let tall = |bone| self.bones.get(bone).map_or(1.0, |scale: &Vec3| scale.y);
+        (tall("Hips") * tall("LeftUpLeg") - 1.0) * LEGS * self.size
+    }
+}
+
+#[derive(Clone, Deserialize)]
 struct Look {
     name: String,
+    #[serde(default)]
+    build: String,
+    /// The clip in [`STANCES`] they stand about in.
+    #[serde(default)]
+    stance: String,
     parts: Vec<String>,
     colors: HashMap<String, String>,
     /// Where they stand, as x and z.
@@ -59,6 +103,11 @@ static CAST: LazyLock<Cast> = LazyLock::new(|| {
         .expect("assets/farm/people/cast.json")
 });
 
+/// What the farmer wears, which is all their model holds.
+pub(crate) fn farmer() -> &'static [String] {
+    &CAST.player.parts
+}
+
 /// Where each villager stands, so walkers go round them.
 pub(crate) fn spots() -> impl Iterator<Item = Vec2> {
     CAST.villagers.iter().map(|look| Vec2::from(look.at))
@@ -77,17 +126,52 @@ pub(crate) fn captain() -> Vec2 {
 pub(crate) struct Villager {
     who: usize,
     greeted: bool,
+    /// Whether they are about to wave.
+    waving: bool,
     line: usize,
+    /// Where they are walking to.
+    goal: Option<Vec2>,
+    /// Seconds until they next set off, and how many times they have looked for somewhere to go.
+    rest: f32,
+    outings: u32,
+}
+
+impl Villager {
+    /// A number from 0 to 1 that differs for each of them and each outing.
+    fn whim(&self, salt: u32) -> f32 {
+        let seed = (self.who as u32 * 977 + self.outings * 131 + salt).wrapping_mul(2_654_435_761);
+        ((seed ^ (seed >> 15)).wrapping_mul(2_246_822_519) >> 12) as f32 / (1 << 20) as f32
+    }
+}
+
+/// On a villager's rig: whose it is, and the clips it goes between.
+#[derive(Component)]
+pub(crate) struct Stance {
+    villager: Entity,
+    rest: AnimationNodeIndex,
+    wave: AnimationNodeIndex,
+    stroll: AnimationNodeIndex,
 }
 
 /// Someone who keeps only their own parts of the wardrobe they arrive with, in their own colours.
 #[derive(Component)]
-pub(crate) struct Costume(&'static Look);
+pub(crate) struct Costume(Cow<'static, Look>);
 
 impl Costume {
     /// The farmer in a shirt first, by the numbers the match knows everyone by.
     pub(crate) fn footballer(who: usize) -> Self {
-        Self(&CAST.footballers[who])
+        Self(Cow::Borrowed(&CAST.footballers[who]))
+    }
+
+    /// The same shirt under another head.
+    pub(crate) fn with_head(self, head: Head) -> Self {
+        const SHIRT: [&str; 3] = ["top.", "bottom.", "shoes."];
+        let mut look = self.0.into_owned();
+        look.parts
+            .retain(|part| SHIRT.iter().any(|slot| part.starts_with(slot)));
+        look.parts.extend(head.parts);
+        look.colors.extend(head.colors);
+        Self(Cow::Owned(look))
     }
 }
 
@@ -106,17 +190,22 @@ pub(crate) fn spawn(
     };
     for (who, look) in CAST.villagers.iter().enumerate() {
         let at = Vec2::from(look.at);
+        let build = &CAST.builds[&look.build];
         commands.spawn((
             Name::new(look.name.clone()),
             Villager {
                 who,
                 greeted: false,
+                waving: false,
                 line: 0,
+                goal: None,
+                rest: 2.0 + who as f32 * 5.3 % 14.0,
+                outings: 0,
             },
-            Costume(look),
-            Transform::from_xyz(at.x, crate::world::relief::footing(at), at.y)
+            Costume(Cow::Borrowed(look)),
+            Transform::from_xyz(at.x, crate::world::relief::footing(at) + build.lift(), at.y)
                 .with_rotation(Quat::from_rotation_y(look.face.to_radians()))
-                .with_scale(Vec3::splat(super::SIZE)),
+                .with_scale(Vec3::splat(super::SIZE * build.size)),
             Visibility::Inherited,
             WorldAssetRoot(
                 assets
@@ -156,7 +245,7 @@ pub(crate) fn dress(
         parents
             .iter_ancestors(entity)
             .find_map(|up| costumes.get(up).ok())
-            .map(|costume| costume.0)
+            .map(|costume| &*costume.0)
     };
     // Part names are the only dotted ones in the file.
     for (entity, name) in &parts {
@@ -219,53 +308,208 @@ pub(crate) fn ink_throws_no_shadow(
     }
 }
 
-/// Starts each villager breathing, out of step with one another.
+/// Gives each villager their build. No stance has sizes of its own to undo it.
+pub(crate) fn grow(
+    villagers: Query<&Villager>,
+    parents: Query<&ChildOf>,
+    mut bones: Query<(Entity, &Name, &mut Transform), Added<Name>>,
+) {
+    for (entity, name, mut bone) in &mut bones {
+        let Some(name) = name.strip_prefix("mixamorig:") else {
+            continue;
+        };
+        let scale = parents
+            .iter_ancestors(entity)
+            .find_map(|up| villagers.get(up).ok())
+            .and_then(|villager| {
+                CAST.builds[&CAST.villagers[villager.who].build]
+                    .bones
+                    .get(name)
+            });
+        if let Some(scale) = scale {
+            bone.scale = *scale;
+        }
+    }
+}
+
+/// Starts each villager in their own stance, out of step with one another.
+// A Bevy system spells out its query filters in its signature.
+#[allow(clippy::type_complexity)]
 pub(crate) fn idle(
     mut commands: Commands,
     assets: Res<AssetServer>,
     files: Res<Assets<Gltf>>,
     mut graphs: ResMut<Assets<AnimationGraph>>,
     mut file: Local<Option<Handle<Gltf>>>,
-    mut clip: Local<Option<(Handle<AnimationGraph>, AnimationNodeIndex)>>,
-    villagers: Query<&Villager>,
+    mut clips: Local<Option<(Handle<AnimationGraph>, HashMap<String, AnimationNodeIndex>)>>,
+    villagers: Query<(Entity, &Villager)>,
     parents: Query<&ChildOf>,
     mut rigs: Query<(Entity, &mut AnimationPlayer), Without<AnimationGraphHandle>>,
 ) {
     if villagers.is_empty() {
         return;
     }
-    if clip.is_none() {
-        let file = file.get_or_insert_with(|| {
-            assets
-                .load_builder()
-                .with_settings(off_the_gpu)
-                .load(WARDROBE)
-        });
-        let Some(idle) = files
-            .get(&*file)
-            .and_then(|gltf| gltf.named_animations.get("idle"))
-        else {
+    if clips.is_none() {
+        let file = file.get_or_insert_with(|| assets.load(STANCES));
+        let Some(gltf) = files.get(&*file) else {
             return;
         };
-        let (graph, node) = AnimationGraph::from_clip(idle.clone());
-        *clip = Some((graphs.add(graph), node));
+        let mut graph = AnimationGraph::new();
+        let nodes = gltf
+            .named_animations
+            .iter()
+            .map(|(name, clip)| {
+                let node = graph.add_clip(clip.clone(), 1.0, graph.root);
+                (name.to_string(), node)
+            })
+            .collect();
+        *clips = Some((graphs.add(graph), nodes));
     }
-    let Some((graph, node)) = clip.as_ref() else {
+    let Some((graph, nodes)) = clips.as_ref() else {
         return;
     };
     for (entity, mut rig) in &mut rigs {
-        let Some(villager) = parents
+        let Some((villager, Villager { who, .. })) = parents
             .iter_ancestors(entity)
             .find_map(|up| villagers.get(up).ok())
         else {
             continue;
         };
-        rig.play(*node)
+        let rest = nodes[&CAST.villagers[*who].stance];
+        let mut moves = AnimationTransitions::new();
+        moves
+            .play(&mut rig, rest, Duration::ZERO)
             .repeat()
-            .set_seek_time(villager.who as f32 * 0.9);
-        commands
-            .entity(entity)
-            .insert(AnimationGraphHandle(graph.clone()));
+            .set_seek_time(*who as f32 * 0.9 % 1.8);
+        commands.entity(entity).insert((
+            AnimationGraphHandle(graph.clone()),
+            moves,
+            Stance {
+                villager,
+                rest,
+                wave: nodes[WAVE],
+                stroll: nodes[STROLL],
+            },
+        ));
+    }
+}
+
+/// Sends the villagers for a short walk now and then, never far from home. They stop for the farmer.
+pub(crate) fn stroll(
+    time: Res<Time>,
+    farm: Option<Res<crate::farm::Farm>>,
+    farmers: Query<&Transform, (With<Player>, Without<Villager>)>,
+    mut villagers: Query<(&mut Villager, &mut Transform)>,
+) {
+    let (Some(farm), Ok(farmer)) = (farm, farmers.single()) else {
+        return;
+    };
+    let farmer = farmer.translation.xz();
+    let folk: Vec<_> = villagers
+        .iter()
+        .map(|(villager, pose)| (villager.who, pose.translation.xz(), villager.goal))
+        .collect();
+    let mut leaving = false;
+    for (mut villager, mut pose) in &mut villagers {
+        let look = &CAST.villagers[villager.who];
+        let at = pose.translation.xz();
+        // Whoever starts a match is always found by the pitch.
+        if look.captain || at.distance(farmer) < NOTICE {
+            continue;
+        }
+        let me = villager.who;
+        let others = folk.iter().filter(|(who, ..)| *who != me);
+        if let Some(goal) = villager.goal {
+            let left = goal - at;
+            let way = left.normalize_or_zero();
+            let met = others
+                .clone()
+                .any(|(_, other, _)| at.distance(*other) < APART && (other - at).dot(way) > 0.0);
+            if met || left.length() < 0.05 {
+                villager.goal = None;
+                villager.rest = 5.0 + 11.0 * villager.whim(1);
+                continue;
+            }
+            // Only as they come to face it, so that nobody slides sideways.
+            let facing = (pose.rotation * Vec3::Z).xz().dot(way).max(0.0).powi(3);
+            let build = &CAST.builds[&look.build];
+            let step = PACE * build.size * facing * time.delta_secs();
+            let to = at + way * step.min(left.length());
+            pose.translation =
+                Vec3::new(to.x, crate::world::relief::footing(to) + build.lift(), to.y);
+            continue;
+        }
+        villager.rest -= time.delta_secs();
+        // Looking for a way is work, so one of them at a time.
+        if villager.rest > 0.0 || leaving {
+            continue;
+        }
+        leaving = true;
+        villager.outings += 1;
+        let home = Vec2::from(look.at);
+        let goal = if at.distance(home) > OUTING && villager.whim(2) < 0.5 {
+            home
+        } else {
+            home + Vec2::from_angle(villager.whim(3) * std::f32::consts::TAU)
+                * ROAM
+                * villager.whim(4).sqrt()
+        };
+        let way = goal - at;
+        let crossed = others.clone().any(|(_, other, bound)| {
+            let near = |spot: Vec2| {
+                let along = ((spot - at).dot(way) / way.length_squared()).clamp(0.0, 1.0);
+                (at + way * along).distance(spot) < APART
+            };
+            near(*other) && (other - at).dot(way) > 0.0 || bound.is_some_and(near)
+        });
+        if way.length() >= OUTING && !crossed && farm.strollable(at, goal) {
+            villager.goal = Some(goal);
+        } else {
+            villager.rest = 0.5;
+        }
+    }
+}
+
+/// Moves each villager between standing, walking and waving, and lets the farm know where they are.
+pub(crate) fn step(
+    farm: Option<ResMut<crate::farm::Farm>>,
+    farmers: Query<&Transform, (With<Player>, Without<Villager>)>,
+    mut villagers: Query<(&mut Villager, &Transform)>,
+    mut rigs: Query<(&Stance, &mut AnimationPlayer, &mut AnimationTransitions)>,
+) {
+    if let Some(mut farm) = farm {
+        // Not a change to the farm: nothing on it is drawn or saved again for this.
+        let folk = &mut farm.bypass_change_detection().folk;
+        folk.clear();
+        folk.extend(villagers.iter().map(|(_, pose)| pose.translation.xz()));
+    }
+    let farmer = farmers.single().ok().map(|farmer| farmer.translation.xz());
+    for (stance, mut rig, mut moves) in &mut rigs {
+        let Ok((mut villager, pose)) = villagers.get_mut(stance.villager) else {
+            continue;
+        };
+        let now = moves.get_main_animation();
+        let waving = now == Some(stance.wave);
+        let stopped = farmer.is_some_and(|farmer| pose.translation.xz().distance(farmer) < NOTICE);
+        let base = if villager.goal.is_some() && !stopped {
+            stance.stroll
+        } else {
+            stance.rest
+        };
+        if villager.waving {
+            villager.waving = false;
+            if !waving {
+                moves.play(&mut rig, stance.wave, EASE);
+            }
+        } else if now != Some(base)
+            && (!waving
+                || base == stance.stroll
+                || rig
+                    .animation(stance.wave)
+                    .is_none_or(|wave| wave.is_finished()))
+        {
+            moves.play(&mut rig, base, EASE).repeat();
+        }
     }
 }
 
@@ -305,8 +549,13 @@ pub(crate) fn greet(
         let near = toward.length();
         let yaw = if near < NOTICE {
             toward.x.atan2(toward.y)
-        } else {
+        } else if let Some(goal) = villager.goal {
+            let way = goal - transform.translation.xz();
+            way.x.atan2(way.y)
+        } else if transform.translation.xz().distance(look.at.into()) < 0.1 {
             look.face.to_radians()
+        } else {
+            continue;
         };
         let turn = Quat::from_rotation_y(yaw);
         if transform.rotation.angle_between(turn) > 0.002 {
@@ -316,6 +565,7 @@ pub(crate) fn greet(
         }
         if near < GREET && !villager.greeted {
             villager.greeted = true;
+            villager.waving = true;
             let line = &look.lines[villager.line % look.lines.len()];
             villager.line += 1;
             crate::farm::say(&format!("{}: {line}", look.name));
@@ -348,9 +598,35 @@ mod tests {
     fn the_wardrobe_holds_every_part_colour_and_clip_the_cast_asks_for() {
         let wardrobe = glb("assets/farm/people/villagers.glb");
         let (nodes, materials) = (names(&wardrobe, "nodes"), names(&wardrobe, "materials"));
-        assert!(names(&wardrobe, "animations").contains(&"idle".to_owned()));
+        let stances = glb("assets/farm/people/stances.glb");
+        let (bones, clips) = (names(&stances, "nodes"), names(&stances, "animations"));
+        assert!(
+            [WAVE, STROLL]
+                .iter()
+                .all(|move_| clips.iter().any(|clip| clip == move_))
+        );
+        for build in CAST.builds.values() {
+            for bone in build.bones.keys() {
+                assert!(
+                    bones.contains(&format!("mixamorig:{bone}")),
+                    "no bone {bone}"
+                );
+            }
+        }
         for look in &CAST.villagers {
             assert!(!look.lines.is_empty(), "{} has nothing to say", look.name);
+            assert!(
+                CAST.builds.contains_key(&look.build),
+                "{}: {}",
+                look.name,
+                look.build
+            );
+            assert!(
+                clips.contains(&look.stance),
+                "{}: {}",
+                look.name,
+                look.stance
+            );
             holds(look, &nodes, &materials);
         }
     }
@@ -417,12 +693,20 @@ mod tests {
         let who = Villager {
             who: 0,
             greeted: false,
+            waving: false,
             line: 0,
+            goal: None,
+            rest: 0.0,
+            outings: 0,
         };
         let world = app.world_mut();
-        let body = world.spawn((who, Costume(&CAST.villagers[0]))).id();
+        let body = world
+            .spawn((who, Costume(Cow::Borrowed(&CAST.villagers[0]))))
+            .id();
         let mut hang = |part: &str| {
-            let part_entity = world.spawn((Name::new(part.to_owned()), ChildOf(body))).id();
+            let part_entity = world
+                .spawn((Name::new(part.to_owned()), ChildOf(body)))
+                .id();
             let piece = world
                 .spawn((
                     Name::new(format!("{part}.ink")),

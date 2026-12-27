@@ -224,6 +224,12 @@ impl<'a> Field<'a> {
         } else {
             farm::worked_edge(at, |bed| self.cleared.beds.contains(&bed))
         };
+        // Full lets the turf thin out toward swept earth as it does toward a lane.
+        let worn = if turf || self.sparse {
+            worn
+        } else {
+            worn.max(self.ground.swept(at))
+        };
         let border = ((edge - 0.025) / 0.55).clamp(0.0, 1.0);
         let border = border * border * (3.0 - 2.0 * border);
         fringe * border * (1.0 - worn).powi(2)

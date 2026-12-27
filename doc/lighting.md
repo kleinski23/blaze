@@ -23,6 +23,20 @@ limit cannot be reached. Do not raise it above 80 (80 x 204 = 16,320).
 5. No shadows on lamps. Only the sun and one campfire light cast them.
 6. Anything the player can place without limit counts against the 204.
 
+## The picture in Full
+
+Low graphics has none of this and keeps its own look. In Full, in order:
+
+1. `src/heavens.rs` paints an HDR sky from the hour, sun and weather on the CPU, blurs it for every roughness and lights the scene with it. `GlobalAmbientLight` still sets how bright it is. It repaints in place, at most every 1.5 s and only when the sky has changed.
+2. `src/surface.rs` makes the normal, roughness and height maps at startup. `grain.wesl` picks one by a surface's colour, metalness and slant, so a new model needs no maps, but an odd colour can be read as the wrong stuff: see `make_of`.
+3. `src/optics.rs` runs the passes: `noted` and `moved` (motion vectors), `air` (contact shade, thin shadows, reflections in water and puddles, distance haze), `settle` (temporal anti-aliasing) and `smear` (motion blur, off for reduced motion). Bloom, the ACES curve and `grade.wesl` follow.
+
+What WebGL 2 forced: no compute, so Bevy's SSAO, SSR and sky filtering cannot run; Bevy's TAA shader does not compile there; and depth textures cannot be copied, so `noted` draws the movers' depth out between the prepass and the main pass. Only standard materials and football's `Paint` go through the prepass: anything else is taken to stand still.
+
+`world::fill` adds one short light on the farmer from the camera's side, so that their face reads by day and they can be found at night. The moon and the sky's light are stronger in Full than in Low for the same reason.
+
+Alpha in the HDR picture says what a surface is: 1 for most, less the more it mirrors, 0 for open water, 2 for the painted sky.
+
 ## Before shipping a lighting change
 
 Open the browser console at night, zoomed both in and out. There should be no

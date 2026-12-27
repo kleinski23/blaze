@@ -12,8 +12,11 @@ picks its own colours.
     blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py
     ... -- --preview DIR [ID...]     also renders those characters, or all of them, to DIR
     ... -- --only-preview DIR [ID...]     renders without rebuilding the models
+    ... -- --player    only rebuilds the farmer
     ... -- --store     only rebuilds the clothes the store sells, after a change to its catalog.json
     ... -- --football     only rebuilds the footballers' kit and moves
+    ... -- --stances     only rebuilds how the villagers stand and wave
+    ... -- --creator     only renders the pictures of the choices in creator.json
     ... -- --sheet DIR     only renders the design sheet, and its pieces, to DIR
 """
 import json
@@ -33,11 +36,16 @@ from mathutils.geometry import delaunay_2d_cdt
 
 sys.path.append(str(Path(__file__).parent))
 import football
+import stances
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets/farm"
 OUT = ASSETS / "people"
 CAST = json.loads((OUT / "cast.json").read_text(encoding="utf-8"))
+# What a player can choose for their farmer.
+CREATOR = json.loads((OUT / "creator.json").read_text(encoding="utf-8"))
+# The choices that still show under a football shirt.
+FACES_OF_PLAYERS = ("head", "eyes", "brows", "nose", "mouth", "cheeks", "glasses", "hair", "beard")
 VILLAGER_CLIPS = ("idle", "walk")
 PARTS = {}
 # How far the ink skin stands off the part it outlines, in metres.
@@ -3843,29 +3851,7 @@ def satchel(m):
     for x in (-0.100, 0.100):
         hoop = [place(x * 1.02, 0.016 * bend(cos(a), 4), 0.074 + 0.016 * bend(sin(a), 4)) for a in around(12)]
         m.tube([*hoop, hoop[0]], [0.0040] * 13, hips, "metal", sides=6, ends=(False, False), ink=0.0018)
-    # Round the body: up the front from the bag, over the shoulder, and down the back.
-    top = Vector((0.094, 0.046, 1.484))
-    front = [place(0.094, 0.0, 0.086), oval(TORSO, 1.09, radians(-36), 0.044), oval(TORSO, 1.20, radians(-8), 0.048),
-             oval(TORSO, 1.31, radians(20), 0.044), Vector((0.090, -0.040, 1.424)), top]
-    behind = [top, Vector((0.090, 0.138, 1.424)), oval(TORSO, 1.31, radians(156), 0.044), oval(TORSO, 1.20, radians(188), 0.042),
-              oval(TORSO, 1.09, radians(224), 0.042), place(-0.094, 0.0, 0.086)]
-    for path in (front, behind):
-        line = curve(path, 22)
-        weights = [torso_weights(p) if p.z > 1.0 else hips for p in line]
-        rings = []
-        for i, p in enumerate(line):
-            along = (line[min(i + 1, 22)] - line[max(i - 1, 0)]).normalized()
-            out = p - Vector((0, 0.040, p.z)) if p.z < 1.40 else Vector((0, 0, 1))
-            out = (out - along * out.dot(along)).normalized()
-            across = along.cross(out)
-            rings.append(([p + across * (0.0175 * x) + out * (0.0045 * y) for x, y in ((-1, -1), (-1, 1), (1, 1), (1, -1))], weights[i]))
-        first = len(m.faces)
-        m.loft(rings, "leather", ends=(True, True), ink=FINE, tone=1.0)
-        belt_ = Cloth(m, first)
-        for g in (0, 1):
-            edge = [(points[1] * (0.84 - 0.68 * g) + points[2] * (0.16 + 0.68 * g)) for points, _ in rings]
-            for k in range(0, 22, 11):
-                stitches(m, belt_, edge[k:k + 12:3] + [edge[min(k + 11, 22)]], "leather", 2.0, 0.014, 0.0014)
+    sling(m, place(0.094, 0.0, 0.086), place(-0.094, 0.0, 0.086), 1, "leather", hips)
 
 
 @part("extra.backpack")
@@ -4045,9 +4031,48 @@ def banding(m, cloth, points, half, paint, tone=1.0, lift=0.006, count=16, ink=0
     return Cloth(m, first)
 
 
-def sling(m, points, paint, half=0.0175, count=22, tone=1.0, thread=2.0, low=None):
+def taut(end, side, behind, grow=0.046, steps=40):
+    """A strap pulled tight from the top of a shoulder to `end`: dead straight seen from the front, and
+    as close to the body as it can be without bending inward."""
+    top, way = Vector((side * 0.094, 0.046, 1.484)), 1 if behind else -1
+    knots = [(0.0, top.y * way), (1.0, end.y * way)]
+    for i in range(1, steps):
+        p = top.lerp(end, i / steps)
+        rx, ry, cy = table(TORSO, p.z)
+        wide = abs(p.x) / (rx + grow)
+        if wide < 1 and p.z < 1.40:
+            knots.append((i / steps, way * cy + (ry + grow) * (1 - wide ** 2.3) ** (1 / 2.3)))
+    # Over the round of the shoulder.
+    f = (top.z - 1.424) / (top.z - end.z)
+    knots.append((f, 0.138 if behind else 0.040))
+    hull = []
+    for k in sorted(knots):
+        while len(hull) > 1 and (hull[-1][0] - hull[-2][0]) * (k[1] - hull[-2][1]) >= (hull[-1][1] - hull[-2][1]) * (k[0] - hull[-2][0]):
+            hull.pop()
+        hull.append(k)
+
+    def out(f):
+        for (a, u), (b, v) in zip(hull, hull[1:]):
+            if f <= b:
+                return mix(u, v, (f - a) / (b - a))
+        return hull[-1][1]
+    line = []
+    for i in range(23):
+        p = top.lerp(end, i / 22)
+        p.y = way * out(i / 22)
+        line.append(p)
+    return line
+
+
+def sling(m, front, back, side, paint, low, half=0.0175, tone=1.0, thread=2.0):
+    """A bag's strap: from its `front` ring over the shoulder on `side` and down to its `back` ring."""
+    for end, behind in ((front, False), (back, True)):
+        shoulder_strap(m, taut(end, side, behind), paint, half, 22, tone, thread, low)
+
+
+def shoulder_strap(m, points, paint, half=0.0175, count=22, tone=1.0, thread=2.0, low=None):
     """A strap over the shoulder, lying flat to the body; below the waist it moves with `low`."""
-    line = curve(points, count)
+    line = points if len(points) == count + 1 else curve(points, count)
     rings = []
     for i, p in enumerate(line):
         along = (line[min(i + 1, count)] - line[max(i - 1, 0)]).normalized()
@@ -4903,10 +4928,24 @@ def toolbelt(m):
             hemp_leaf(m, place(-0.006, -0.010, 0.060), out * 0.9 + Vector((0, 0, 0.4)), Vector((0, 0, 1)) + across * 0.35, 0.050, "hemp", hips, 0.86, 5)
 
 
+def bigger(m, first, about, size, move=(0, 0, 0)):
+    """Draws what was added since vertex `first` larger about a point, then moves it."""
+    for i in range(first, len(m.verts)):
+        m.verts[i] = about + (m.verts[i] - about) * size + Vector(move)
+
+
+def held_bigger(m, first, hold, size, side):
+    """The same for something carried: it hangs from the same fist, a little further out to clear the leg."""
+    for i in range(first, len(m.verts)):
+        off = m.verts[i] - hold
+        m.verts[i] = hold + off * size + Vector((side * 0.03 * min(1, -off.z / 0.06) if off.z < 0 else 0, 0, 0))
+
+
 @part("extra.basket")
 def basket(m):
     """A woven trug in the left hand, heaped with the hemp harvest."""
     hold, hand_ = grip(1)
+    start = len(m.verts)
     c = hold + Vector((0.052, -0.004, -0.196))
     place = lambda a, z, s=1.0: c + Vector((0.078 * s * bend(cos(a), 2.6), 0.112 * s * bend(sin(a), 2.6), z))
     n, rows = 60, 9
@@ -4923,12 +4962,14 @@ def basket(m):
     for a, s in ((-1.9, 0.074), (-0.5, 0.080), (0.7, 0.078), (1.9, 0.074), (3.0, 0.070)):
         way = Vector((cos(a), sin(a), 0.45))
         hemp_leaf(m, place(a, 0.092, 0.72), Vector((-0.45 * cos(a), -0.45 * sin(a), 1)), way, s, "hemp", hand_, 1.0, 5)
+    held_bigger(m, start, hold, 1.5, 1)
 
 
 @part("extra.lantern")
 def lantern(m):
     """A brass storm lantern in the left hand, lit."""
     hold, hand_ = grip(1)
+    first = len(m.verts)
     c = hold + Vector((0.026, -0.004, -0.175))
     up = lambda z: c + Vector((0, 0, z))
     m.tube([up(z) for z in (-0.012, -0.008, 0.012, 0.022, 0.026)], [0.044, 0.050, 0.050, 0.038, 0.030], hand_, "metal", sides=18, ink=FINE, tone=0.92)
@@ -4943,12 +4984,14 @@ def lantern(m):
         ring(m, up(z), r, r, 0.0026, hand_, "metal", n=20, ink=0.0014)
     bail = curve([up(0.108) + Vector((0, -0.045, 0)), up(0.140) + Vector((-0.010, -0.046, 0)), hold + Vector((0, -0.020, 0.003)), hold + Vector((0, 0.020, 0.003)), up(0.140) + Vector((-0.010, 0.046, 0)), up(0.108) + Vector((0, 0.045, 0))], 18)
     m.tube(bail, [0.0040] * 19, hand_, "metal", sides=6, ink=0.0020)
+    held_bigger(m, first, hold, 2, 1)
 
 
 @part("extra.can")
 def can(m):
     """A tin watering can in the right hand."""
     hold, hand_ = grip(-1)
+    start = len(m.verts)
     c = hold + Vector((-0.050, -0.010, -0.190))
     up = lambda z, y=0.0: c + Vector((0, y, z))
     first = len(m.faces)
@@ -4965,12 +5008,14 @@ def can(m):
     way = (spout[-1] - spout[-2]).normalized()
     m.tube([tip - way * 0.004, tip + way * 0.018, tip + way * 0.022], [0.0100, 0.0240, 0.0200], hand_, "metal", sides=14, ink=FINE)
     m.tube(curve([up(0.030, 0.060), up(0.060, 0.100), up(0.140, 0.092), hold + Vector((0, 0.030, 0.006)), hold + Vector((0, -0.028, 0.004)), up(0.140, -0.052), up(0.100, -0.050)], 20), [0.0072] * 21, hand_, "accent", sides=8, ink=FINE, tone=0.9)
+    held_bigger(m, start, hold, 1.6, -1)
 
 
 @part("extra.budjar")
 def budjar(m):
     """A labelled glass jar of cured flower, carried by its wire."""
     hold, hand_ = grip(-1)
+    start = len(m.verts)
     c = hold + Vector((-0.024, -0.004, -0.178))
     up = lambda z: c + Vector((0, 0, z))
     first = len(m.faces)
@@ -4989,6 +5034,7 @@ def budjar(m):
     m.tube([up(z) for z in (0.110, 0.112, 0.128, 0.132)], [0.040, 0.046, 0.046, 0.040], hand_, "metal", sides=22, ink=FINE)
     bail = curve([up(0.116) + Vector((0, -0.046, 0)), up(0.146) + Vector((0.008, -0.040, 0)), hold + Vector((0, -0.016, 0.003)), hold + Vector((0, 0.016, 0.003)), up(0.146) + Vector((0.008, 0.040, 0)), up(0.116) + Vector((0, 0.046, 0))], 16)
     m.tube(bail, [0.0036] * 17, hand_, "metal", sides=6, ink=0.0018)
+    held_bigger(m, start, hold, 1.6, -1)
 
 
 @part("extra.guitar")
@@ -4996,6 +5042,7 @@ def guitar(m):
     """An old guitar slung across the back, its neck over the left shoulder."""
     chest = both("Spine1", "Spine2")
     c = oval(TORSO, 1.165, pi, 0.092)
+    start, size, back = len(m.verts), 1.6, Vector((0, 0.034, 0))
     tilt = Matrix.Rotation(radians(50), 3, "Y")
     place = lambda x, y, z: c + tilt @ Vector((x, y, z))
     half = lambda s: max(1 - (abs(s) / 0.158) ** 3.2, 0) ** 0.5 * (0.094 - 0.15 * s - 0.024 * 2.718 ** (-((s - 0.028) / 0.034) ** 2))
@@ -5015,7 +5062,12 @@ def guitar(m):
             m.ball(place(g * 0.034, 0.026, z), (0.0095, 0.0060, 0.0060), chest, "metal", tilt, sides=8, rows=5, ink=0.0016)
     for x in (-0.009, -0.003, 0.003, 0.009):
         m.tube([place(x, 0.043, -0.072), place(x, 0.043, 0.39)], [0.0013] * 2, chest, "white", sides=4, ink=0)
-    sling(m, [place(0, -0.010, 0.150), Vector((0.112, 0.085, 1.452)), Vector((0.098, -0.010, 1.446)), oval(TORSO, 1.335, radians(28), 0.044), oval(TORSO, 1.215, radians(-8), 0.046), oval(TORSO, 1.100, radians(-52), 0.044), oval(TORSO, 1.045, radians(-105), 0.050), place(-0.02, -0.010, -0.150)], "band", 0.0170, 28)
+    bigger(m, start, c, size, back)
+    end = lambda z: c + tilt @ Vector((0, -0.010, z)) * size + back
+    hip = oval(TORSO, 1.045, radians(-105), 0.050)
+    shoulder_strap(m, taut(hip, 1, False), "band", 0.0170)
+    shoulder_strap(m, [Vector((0.094, 0.046, 1.484)), Vector((0.104, 0.100, 1.450)), end(0.150)], "band", 0.0170)
+    shoulder_strap(m, [hip, oval(TORSO, 1.052, radians(-135), 0.056), end(-0.150)], "band", 0.0170)
 
 
 @part("extra.planter")
@@ -5066,10 +5118,7 @@ def tote(m):
     for x, g in ((-0.040, -0.2), (-0.014, 0.12)):
         hemp_leaf(m, place(x, -0.004, 0.106), tilt @ Vector((0, -1, 0.25)), tilt @ Vector((g, 0, 1)), 0.064, "hemp", hips, 1.0, 5)
     m.tube([place(0.040, 0.002, z) for z in (0.070, 0.130, 0.160, 0.172)], [0.024, 0.025, 0.020, 0.008], hips, "wood", sides=12, ink=FINE, tone=1.25)
-    top = Vector((-0.094, 0.046, 1.484))
-    for path in ([place(-0.086, 0, 0.104), oval(TORSO, 1.09, radians(38), 0.046), oval(TORSO, 1.20, radians(8), 0.048), oval(TORSO, 1.31, radians(-20), 0.044), Vector((-0.090, -0.040, 1.424)), top],
-                 [top, Vector((-0.090, 0.138, 1.424)), oval(TORSO, 1.31, radians(-156), 0.044), oval(TORSO, 1.20, radians(-188), 0.042), oval(TORSO, 1.09, radians(-224), 0.042), place(0.086, 0, 0.104)]):
-        sling(m, path, "lace", 0.0150, 22, 0.96, 0.7, hips)
+    sling(m, place(-0.086, 0, 0.104), place(0.086, 0, 0.104), -1, "lace", hips, 0.0150, 0.96, 0.7)
 
 
 # --- the festival wardrobe: how it is made ----------------------------------------------------
@@ -5509,7 +5558,7 @@ def patchwork(m):
     patch(m, cloth, lambda u, v: oval(TORSO, 1.190 + 0.045 * v, radians(13 + 13 * u), 0.05), "sun", 1.0, 0.0105, 4, 4, 0.002)
     daisy(m, Cloth(m, len(m.faces) - 60), on_chest(13, 1.190), 0.026)
     for side, _ in SIDES:
-        sling(m, [oval(TORSO, 1.280, side * radians(28), 0.026), oval(TORSO, 1.360, side * radians(34), 0.026), Vector((side * 0.088, 0.020, 1.462)), Vector((side * 0.088, 0.100, 1.458)), oval(TORSO, 1.330, pi - side * radians(24), 0.024), oval(TORSO, 1.060, pi - side * radians(20), 0.026)], "top", 0.0165, 20, 1.0, None)
+        shoulder_strap(m, [oval(TORSO, 1.280, side * radians(28), 0.026), oval(TORSO, 1.360, side * radians(34), 0.026), Vector((side * 0.088, 0.020, 1.462)), Vector((side * 0.088, 0.100, 1.458)), oval(TORSO, 1.330, pi - side * radians(24), 0.024), oval(TORSO, 1.060, pi - side * radians(20), 0.026)], "top", 0.0165, 20, 1.0, None)
         m.ball(oval(TORSO, 1.276, side * radians(28), 0.036), (0.011, 0.006, 0.011), torso_weights, "metal", sides=10, rows=5, ink=0.0018)
     waistband(m, "trim", 1.036, 0.018, 0.012, 1.0, False)
 
@@ -5693,7 +5742,7 @@ def pinafore(m):
         (toadstool if k % 2 == 0 else daisy)(m, skirt_, on_skirt(place, a, 0.700 + 0.014 * (k % 2)), 0.042 if k % 2 == 0 else 0.026)
         crease(m, skirt_, [on_skirt(place, a + 20, 0.660)(x, y) for x, y in ((-0.012, -0.012), (-0.004, 0.012), (-0.010, 0.034))], 0.0050, "hemp", 1.0, 0.0024, 5, 0.3)
     for side, _ in SIDES:
-        sling(m, [oval(TORSO, 1.290, side * radians(26), 0.027), oval(TORSO, 1.365, side * radians(33), 0.027), Vector((side * 0.088, 0.020, 1.464)), Vector((side * 0.088, 0.100, 1.460)), oval(TORSO, 1.330, pi - side * radians(24), 0.024), oval(TORSO, 1.060, pi + side * radians(12), 0.026)], "bottom", 0.0165, 20, 1.0, None)
+        shoulder_strap(m, [oval(TORSO, 1.290, side * radians(26), 0.027), oval(TORSO, 1.365, side * radians(33), 0.027), Vector((side * 0.088, 0.020, 1.464)), Vector((side * 0.088, 0.100, 1.460)), oval(TORSO, 1.330, pi - side * radians(24), 0.024), oval(TORSO, 1.060, pi + side * radians(12), 0.026)], "bottom", 0.0165, 20, 1.0, None)
         m.ball(oval(TORSO, 1.284, side * radians(26), 0.038), (0.012, 0.006, 0.012), torso_weights, "metal", sides=10, rows=5, ink=0.0018)
         patch(m, skirt_, lambda u, v: place(0.900 + 0.046 * v, side * radians(52 + 17 * u), 0.006), "bottom", 1.06, 0.0060, 5, 3, 0.0022)
     waistband(m, "bottom", 1.036, 0.020, 0.012, 0.92)
@@ -6363,10 +6412,7 @@ def fringebag(m):
     stitches(m, front, [flap(x, 0.90, 0.02) for x in (-0.9, -0.5, 0, 0.5, 0.9)], "lace", 1.0, 0.012, 0.0018)
     daisy(m, front, lambda x, y: place(x, -0.070, y + 0.016), 0.032, "rose", "sun", 6)
     fringe(m, [place(-0.070 + 0.0117 * k, -0.012, -0.066) for k in range(13)], 0.110, hips, "leather", 0.0060, 1.08)
-    top = Vector((-0.094, 0.046, 1.484))
-    for path in ([place(-0.070, 0, 0.060), oval(TORSO, 1.09, radians(38), 0.046), oval(TORSO, 1.20, radians(8), 0.048), oval(TORSO, 1.31, radians(-20), 0.044), Vector((-0.090, -0.040, 1.424)), top],
-                 [top, Vector((-0.090, 0.138, 1.424)), oval(TORSO, 1.31, radians(-156), 0.044), oval(TORSO, 1.20, radians(-188), 0.042), oval(TORSO, 1.09, radians(-224), 0.042), place(0.070, 0, 0.060)]):
-        sling(m, path, "leather", 0.0090, 22, 1.1, None, hips)
+    sling(m, place(-0.070, 0, 0.060), place(0.070, 0, 0.060), -1, "leather", hips, 0.0090, 1.1, None)
 
 
 @part("extra.shawl")
@@ -6389,6 +6435,222 @@ def shawl(m):
         b = q * 2 * pi / 7
         m.ball(knot + face @ Vector((0.022 * cos(b), 0.022 * sin(b), 0.004)), (0.0180, 0.0110, 0.0050), chest, "sun", face @ Matrix.Rotation(b, 3, "Z"), sides=8, rows=4, ink=0.0020)
     m.ball(knot + blossom_at * 0.008, (0.0120, 0.0120, 0.0070), chest, "leather", face, sides=9, rows=5, ink=0.0014)
+
+
+# --- locs, tams and drums ---------------------------------------------------------------------
+
+def loc(m, path, wide, seed=0):
+    """One rope of hair along `path`: round, wound and a little uneven, blunt at its tip."""
+    rnd = random.Random(seed)
+    n, sides, u0 = len(path) - 1, 7, rnd.random() * 0.6
+    verts, faces, uv = [], [], []
+    turn_ = rnd.uniform(0, 6)
+    for i, p in enumerate(path):
+        f = i / n
+        along = (path[min(i + 1, n)] - path[max(i - 1, 0)]).normalized()
+        out = p - Vector((0, 0.06, min(p.z, 1.72)))
+        out = (out - along * out.dot(along)).normalized()
+        across = along.cross(out)
+        r = wide / 2 * (0.86 + 0.16 * sin(i * 2.4 + turn_)) * mix(0.8, 1.0, smooth(f / 0.3)) * (0.55 if i == n else 1)
+        for k in range(sides):
+            a = k / sides * 2 * pi + i * 0.35
+            verts.append(p + across * (r * cos(a)) + out * (r * sin(a)))
+            uv.append((u0 + k / sides * 0.3, mix(0.95, 0.10, f)))
+    for i in range(n):
+        for k in range(sides):
+            a, b = i * sides + k, i * sides + (k + 1) % sides
+            faces.append((a, b, b + sides, a + sides))
+    faces += [tuple(range(sides)), tuple(range(n * sides, (n + 1) * sides))]
+    m.add(verts, faces, fall, "hair", [0.90 + 0.10 * (i // sides % 2) for i in range(len(verts))], 0.0042, uv=uv)
+
+
+def locs(m, tiers, wide=0.040, seed=1, front=1.735, jag=0.035, ties=0):
+    """Locs all round the head; each tier is (how low, how far out, how many)."""
+    rnd = random.Random(seed)
+    for tier, (low, puff, number) in enumerate(tiers):
+        for j in range(number):
+            a = 360 * (j + 0.5 * (tier % 2)) / number + rnd.uniform(-3, 3)
+            t = degrees(turn(radians(a)))
+            z = low + rnd.uniform(-jag, jag)
+            if t < 58:
+                # Off the face.
+                z = max(z, front + 0.030 * rnd.random())
+            path = over(a, z, puff, kick=0.010, count=15)
+            sway, phase = rnd.uniform(0.004, 0.012), rnd.uniform(0, 6)
+            path = [p + Vector((cos(radians(a)), sin(radians(a)), 0)) * (sway * smooth(i / 8) * sin(i * 0.9 + phase)) for i, p in enumerate(path)]
+            loc(m, path, wide * rnd.uniform(0.88, 1.12), seed * 100 + tier * 40 + j)
+            if ties and t > 58 and tier == len(tiers) - 1 and j % ties == 0:
+                # A bead of metal, wood or colour near the end. Only the outer locs have them: under others, just slivers show.
+                p, q = path[-4], path[-3]
+                way = (q - p).normalized() * 0.036
+                m.tube([p + way * f for f in (0, 0.2, 0.8, 1)], [wide * w for w in (0.60, 0.76, 0.76, 0.60)], fall(p), ("metal", "wood", "band", "sun")[j // ties % 4], sides=10, ink=0.0024)
+
+
+@part("hair.dreads")
+def hair_dreads(m):
+    """Long locs down the back and over the shoulders."""
+    undercap(m)
+    # Hair behind the locs, so the clothes do not show between them.
+    sheet_of(m, 1.27, 11, 0.004, 0.125, 92, 268, seed=9, point=4)
+    locs(m, ((1.22, 0.022, 22), (1.20, 0.040, 22), (1.27, 0.060, 19)), 0.044, 3, ties=3)
+
+
+@part("hair.locs")
+def hair_locs(m):
+    """Locs to the jaw, swinging free."""
+    undercap(m)
+    locs(m, ((1.50, 0.030, 20), (1.55, 0.054, 18), (1.66, 0.066, 11)), 0.040, 5, front=1.720, ties=3)
+
+
+@part("hair.locsup")
+def hair_locsup(m):
+    """Locs gathered high and tied, the ends spilling over."""
+    knot = scalp((0, 0.40, 0.9), 0.030)
+    undercap(m)
+    middle = Vector((0, 0.07, 1.70))
+    for j in range(26):
+        a = radians(j * 360 / 26)
+        t = degrees(turn(a))
+        rim = skin_at(a, mix(1.800, 1.575, smooth((t - 60) / 40)), 0.014)
+        path = []
+        for i in range(11):
+            f = i / 10
+            d = (rim - middle).normalized().slerp((knot - middle).normalized(), f)
+            path.append(rim if i == 0 else scalp(d, mix(0.016, 0.030, f)))
+        loc(m, path, 0.040, 700 + j)
+    band(m, knot, (0, 0.4, 0.9), 0.046)
+    for j in range(17):
+        a = radians(j * 360 / 17 + 8)
+        way = Vector((sin(a), -cos(a) * 0.9 + 0.25, 0))
+        reach = 0.135 + 0.040 * (j % 3) / 2
+        drop = mix(0.10, 0.26, smooth((way.y + 0.2) / 1.0)) + 0.02 * (j % 2)
+        path = curve([knot, knot + Vector((0, 0.02, 0.060)) + way * reach * 0.35, knot + way * reach + Vector((0, 0.01, 0.050)),
+                      knot + way * (reach * 1.45) + Vector((0, 0.01, -drop * 0.35)), knot + way * (reach * 1.55) + Vector((0, 0.01, -drop))], 12)
+        loc(m, path, 0.040, 760 + j)
+
+
+@part("hat.tam")
+def tam(m):
+    """A big crocheted tam in rounds of red, gold and green, full at the back with the hair tucked in it."""
+    n, rings = 72, 26
+    first = len(m.faces)
+    full = lambda a, f: 0.115 * sin(pi * min(f * 0.92 + 0.02, 1)) ** 0.8 * (0.55 + 0.45 * smooth((0.9 - cos(a)) / 1.6))
+    line, cloth = crown(m, "hat", 26, 14, -8, 0.044, 0.020, n=n, rings=rings, shape=lambda a, f: 0.0030 * cos(a * 24 + f * 60) * (1 - f * f) + full(a, f),
+                        tone=lambda p: 0.95 + 0.06 * cos(atan2(p.x, 0.066 - p.y) * 24))
+    rounds = ("hat", "hat", "hat", "band", "band", "sun", "sun", "hat", "hat", "pupil")
+    for row in range(rings):
+        for k in range(n):
+            m.paints[first + row * n + k] = rounds[row % len(rounds)]
+    rib = []
+    for low, grow in ((-0.024, 0.000), (-0.028, 0.012), (-0.010, 0.020), (0.012, 0.020), (0.026, 0.012), (0.028, 0.000)):
+        rib.append(([hair_at(degrees(a), line(a), 0.040 + grow + 0.0028 * cos(k * pi) * (grow > 0.01)) + Vector((0, 0, low)) for k, a in enumerate(around(96))], H))
+    m.loft(rib, "pupil", tone=[0.6, 1.0, 1.3, 1.3, 1.0, 0.6])
+
+
+@part("hat.crownwrap")
+def crownwrap(m):
+    """A tall cloth wrap over the hair, wound in broad folds."""
+    n, first = 80, len(m.faces)
+    fold = lambda a, f: 0.011 * abs(sin(f * 4.5 * pi + a * 0.9)) + 0.050 * sin(pi * min(f, 1)) ** 0.7
+    line, cloth = crown(m, "hat", 30, 14, -4, 0.036, 0.085, n=n, rings=22, shape=fold,
+                        tone=lambda p: 1.0)
+    for row in range(22):
+        for k in range(n):
+            m.paints[first + row * n + k] = {3: "sun", 8: "band", 9: "band", 14: "sun"}.get(row, "hat")
+    binding(m, [hair_at(degrees(a), line(a), 0.044) for a in around(n)], "sun", 0.0090, weights=lambda p: H, closed=True)
+
+
+@part("top.rootstee")
+def rootstee(m):
+    """A tee with red, gold and green across the chest."""
+    first = len(m.faces)
+    bodice(m, "top", 4, 0.018, grow=0.016, low=1.005, puff=0.012, flare=0.020)
+    trunk = lambda p: abs(p.x) < mix(0.176, 0.128, smooth((p.z - 1.24) / 0.15))
+    rows = ((1.268, 1.300, "band"), (1.236, 1.268, "sun"), (1.204, 1.236, "accent"))
+    for z in (1.204, 1.236, 1.268, 1.300):
+        m.cut(first, (0, 0, z), (0, 0, 1), trunk)
+    for n in range(first, len(m.faces)):
+        c = sum((m.verts[i] for i in m.faces[n]), Vector()) / len(m.faces[n])
+        for low, high, paint in rows:
+            if trunk(c) and low < c.z < high:
+                m.paints[n] = paint
+    cloth = Cloth(m, first)
+    armhole_seam(m, cloth, "top")
+    for side, _ in SIDES:
+        cuff(m, side, 4, 0.028, 0.012, "trim", 0.008)
+    neckline(m, "trim")
+
+
+@part("top.dashiki")
+def dashiki(m):
+    """A loose tunic to the hip, its neck and hem worked in red, gold and green."""
+    cloth = bodice(m, "top", 5, 0.030, grow=0.028, low=1.000, faces=2200, over=True, flare=0.026)
+    armhole_seam(m, cloth, "top")
+    for side, _ in SIDES:
+        cuff(m, side, 5, 0.044, 0.020, "band", 0.009)
+    tail = lambda z, a, g=0.0: pleat(z, a, 0.044 + 0.10 * max(1.03 - z, 0) + g, 5)
+    heights = (1.050, 1.010, 0.960, 0.905, 0.850, 0.815)
+    m.loft([*[([tail(z, a) for a in around(70)], hang) for z in heights], *[([tail(z, a, -0.012) for a in around(70)], hang) for z in reversed(heights[2:])]], "top",
+           tone=[pleat_tone(5)] * 6 + [0.5] * 4)
+    for z, paint in ((0.822, "band"), (0.840, "sun"), (0.858, "accent")):
+        binding(m, [tail(z, a, 0.002) for a in around(70)], paint, 0.0085, weights=hang, closed=True)
+    first = len(m.faces)
+    rows = [([mantle(a, f, 0.014) for a in around(56)], mantle_weights) for f in (0.02, 0.09, 0.16, 0.23)]
+    m.loft(rows, "band", ink=FINE)
+    for k, paint in enumerate(("band", "sun", "accent")):
+        for j in range(56):
+            m.paints[first + k * 56 + j] = paint
+    whole = Cloth(m, 0)
+    # The panel down the chest.
+    for g, paint in ((0, "sun"), (-1, "accent"), (1, "accent")):
+        banding(m, whole, [oval(TORSO, z, radians(g * 9), 0.07) for z in (1.345, 1.280, 1.210, 1.140)], 0.0125, paint, 1.0, 0.0050, 12)
+    for z in (1.325, 1.270, 1.215, 1.160):
+        p, out, blend = whole.on(oval(TORSO, z, 0, 0.09), 0.006)
+        m.ball(p, (0.0095, 0.0095, 0.0045), blend, "band", facing(out), sides=9, rows=4, ink=0.0016)
+
+
+@part("top.trackjacket")
+def trackjacket(m):
+    """A zipped track jacket with three bright lines down each sleeve."""
+    cloth = bodice(m, "top", 9, 0.022, grow=0.024, low=0.985, faces=2500, over=True)
+    rumple(m, cloth, "top", 9)
+    armhole_seam(m, cloth, "top")
+    for side, _ in SIDES:
+        cuff(m, side, 9, 0.030, 0.016, "trim", 0.008)
+        for turn_, paint in ((66, "band"), (90, "sun"), (114, "accent")):
+            banding(m, cloth, [on_arm(side, s, turn_) for s in (1.6, 2.4, 3.4, 4.4, 5.4, 6.6, 7.7)], 0.0075, paint, 1.0, 0.0040, 24)
+    neckline(m, "trim", 0.026, 0.012)
+    banding(m, cloth, [oval(TORSO, z, 0, 0.09) for z in (1.400, 1.300, 1.200, 1.100, 1.010)], 0.0060, "trim", 1.0, 0.0045, 18)
+    p, out, blend = cloth.on(oval(TORSO, 1.375, 0, 0.09), 0.009)
+    m.box(p, (0.0065, 0.0130, 0.0030), blend, "metal", facing(out), ink=0.0018)
+    m.loft([([oval(TORSO, 0.995 + dz, a, 0.030 + g) for a in around(40)], torso_weights) for dz, g in ((-0.018, -0.004), (-0.016, 0.014), (0.012, 0.014), (0.014, -0.004))], "trim", ink=0.0022)
+
+
+@part("extra.drum")
+def drum(m):
+    """A hand drum at the left hip on a straight strap, roped and painted."""
+    hips = only("Hips")
+    tilt = Matrix.Rotation(radians(36), 3, "Z") @ Matrix.Rotation(radians(14), 3, "X")
+    c = Vector((0.186, -0.236, 0.850))
+    start, size = len(m.verts), 1.6
+    place = lambda x, y, z: c + tilt @ Vector((x, y, z))
+    ring_ = lambda r, z, n=32: [place(r * cos(a), r * sin(a), z) for a in around(n)]
+    first = len(m.faces)
+    shape = ((-0.150, 0.066), (-0.144, 0.070), (-0.100, 0.062), (-0.050, 0.064), (-0.018, 0.072), (0.014, 0.082), (0.046, 0.092), (0.100, 0.100), (0.112, 0.100))
+    m.loft([(ring_(r, z), hips) for z, r in shape], "wood", ends=(True, True), tone=0.95)
+    for row, paint in {3: "accent", 4: "sun", 5: "band"}.items():
+        for k in range(32):
+            m.paints[first + row * 32 + k] = paint
+    # The skin, its hoop, and the rope that tightens it.
+    m.loft([(ring_(0.101, 0.106), hips), (ring_(0.101, 0.117), hips), (ring_(0.090, 0.121), hips)], "lace", ends=(False, True), tone=1.12)
+    for z, r in ((0.098, 0.106), (-0.096, 0.067)):
+        hoop = ring_(r, z, 24)
+        m.tube([*hoop, hoop[0]], [0.0052] * 25, hips, "pupil", sides=6, ends=(False, False), ink=0.0018, tone=1.4)
+    zig = [place(r * cos(a), r * sin(a), z) for k in range(20) for a, (z, r) in ((k * pi / 10, ((0.094, 0.107), (-0.092, 0.069))[k % 2]),)]
+    for a, b in zip(zig, zig[1:] + zig[:1]):
+        m.tube([a, (a + b) / 2 + ((a + b) / 2 - c).normalized() * 0.010, b], [0.0028] * 3, hips, "white", sides=5, ink=0.0012)
+    bigger(m, start, c, size)
+    sling(m, c + tilt @ Vector((-0.100, 0, 0.094)) * size, c + tilt @ Vector((0.100, 0, 0.094)) * size, -1, "band", hips, 0.0160)
 
 
 # --- hippie boots -----------------------------------------------------------------------------
@@ -8280,6 +8542,12 @@ def carried(outfits):
     return list(PARTS) if "--all-parts" in sys.argv else [n for n in PARTS if any(n in worn for worn in outfits)]
 
 
+def creator_parts(kinds=None):
+    """The parts a player can choose for their farmer, all of them or only of some kinds."""
+    return [name for kind, choices in CREATOR["options"].items() if kinds is None or kind in kinds
+            for choice in choices for name in (*choice["parts"], *([choice["underHat"]] if "underHat" in choice else []))]
+
+
 def make_player():
     rig = skeleton()
     paints = palette(CAST["player"]["colors"])
@@ -8309,7 +8577,7 @@ def make_villagers():
     """One wardrobe for every villager; the game picks each one's parts and colours."""
     rig = bare_rig(VILLAGER_CLIPS)
     materials = {name: material(name, code) for name, code in palette({}).items()}
-    for name in carried([outfit(look) for look in CAST["villagers"]]):
+    for name in carried([*(outfit(look) for look in CAST["villagers"]), [n for n in creator_parts() if n not in CAST["player"]["parts"]]]):
         build(name, rig, materials)
     export(OUT / "villagers.glb", rig)
 
@@ -8319,9 +8587,47 @@ def make_football():
     rig = bare_rig(("idle", "walk", "run"))
     football.moves(rig)
     materials = {name: material(name, code) for name, code in palette({}).items()}
-    for name in carried([outfit(look) for look in CAST["footballers"]]):
+    for name in carried([*(outfit(look) for look in CAST["footballers"]), creator_parts(FACES_OF_PLAYERS)]):
         build(name, rig, materials)
     export(OUT / "football.glb", rig)
+
+
+def make_stances():
+    """How the villagers stand about: moves alone, for the bones they arrive with."""
+    rig = bare_rig(("idle", "walk"))
+    stances.make(rig)
+    path = OUT / "stances.glb"
+    rig.data.pose_position = "POSE"
+    bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_yup=True, export_animations=True,
+                              export_animation_mode="ACTIONS", export_frame_step=3)
+    turns_only(path)
+
+
+def turns_only(path):
+    """Leaves each clip the turns of the bones and where the hips are, so sizes stay the game's to set."""
+    data = path.read_bytes()
+    size = struct.unpack_from("<I", data, 12)[0]
+    book, body = json.loads(data[20:20 + size]), data[28 + size:]
+    for clip in book["animations"]:
+        kept = [c for c in clip["channels"] if c["target"]["path"] == "rotation"
+                or (c["target"]["path"] == "translation" and book["nodes"][c["target"]["node"]]["name"] == "mixamorig:Hips")]
+        used = sorted({c["sampler"] for c in kept})
+        clip["samplers"] = [clip["samplers"][n] for n in used]
+        clip["channels"] = [{**c, "sampler": used.index(c["sampler"])} for c in kept]
+    book.setdefault("meshes", [])
+    unused(book)
+    out = bytearray()
+    for view in book["bufferViews"]:
+        start = view.get("byteOffset", 0)
+        view["byteOffset"] = len(out)
+        out += body[start:start + view["byteLength"]] + bytes(-view["byteLength"] % 4)
+    if not book["meshes"]:
+        del book["meshes"]
+    book["buffers"][0]["byteLength"] = len(out)
+    head = json.dumps(book, separators=(",", ":")).encode()
+    head += b" " * (-len(head) % 4)
+    path.write_bytes(struct.pack("<4sIIII", b"glTF", 2, 28 + len(head) + len(out), len(head), 0x4E4F534A) + head
+                     + struct.pack("<II", len(out), 0x004E4942) + out)
 
 
 def make_store():
@@ -8377,7 +8683,8 @@ def cel(made):
 
 def stage(size, back="#b9b4c9"):
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    # Blender 5 took the "next" off its name.
+    scene.render.engine = "BLENDER_EEVEE" if bpy.app.version >= (5,) else "BLENDER_EEVEE_NEXT"
     scene.eevee.taa_render_samples = 24
     scene.render.resolution_x, scene.render.resolution_y = size
     scene.render.film_transparent = back is None
@@ -8445,12 +8752,61 @@ def preview(folder, wanted):
         if wanted and name not in wanted:
             continue
         rig = dressed(look)
-        pose(rig)
+        if "stance" in look:
+            # Leaves the clip off afterwards, so that the build stays put.
+            stances.make(rig)
+            pose(rig, look["stance"], 12)
+            held = {bone.name: bone.matrix_basis.copy() for bone in rig.pose.bones}
+            rig.animation_data_clear()
+            for bone in rig.pose.bones:
+                bone.matrix_basis = held[bone.name]
+            stances.grow(rig, CAST["builds"][look["build"]])
+        else:
+            pose(rig)
         stage((560, 900))
         for view, angle in VIEWS if "--face" not in sys.argv else ():
             shoot(folder / f"{name}-{view}.png", angle)
         bpy.context.scene.render.resolution_x = 900
         shoot(folder / f"{name}-face.png", 14, 1.72, 0.78)
+
+
+# Where to look at each kind of choice: the angle, the height of its middle and how much shows.
+THUMBS = {"head": (0, 1.60, 0.76), "eyes": (0, 1.62, 0.44), "brows": (0, 1.68, 0.40), "nose": (24, 1.55, 0.25), "mouth": (0, 1.47, 0.24),
+          "cheeks": (0, 1.54, 0.44), "glasses": (0, 1.62, 0.66), "hair": (28, 1.60, 0.98), "beard": (14, 1.52, 0.72),
+          "top": (14, 0.98, 0.92), "bottom": (14, 0.62, 0.98), "shoes": (34, 0.16, 0.50), "bag": (0, 0.92, 1.0)}
+
+
+def thumbnails():
+    """A picture of every choice in the character creator, on the default farmer."""
+    folder = OUT / "creator"
+    folder.mkdir(exist_ok=True)
+    options = CREATOR["options"]
+    look = looks()["farmer"]
+    rig = dressed(look, list(dict.fromkeys(outfit(look) + creator_parts() + ["hair.cropped"])))
+    pose(rig)
+    stage((176, 176), None)
+    scene = bpy.context.scene
+    scene.render.image_settings.file_format = "WEBP"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.image_settings.quality = 82
+    base = {kind: next(o for o in options[kind] if o["id"] == CREATOR["default"][kind]) for kind in options}
+    for kind, choices in options.items():
+        for choice in choices:
+            if not choice["parts"]:
+                continue
+            worn = {**base, kind: choice}
+            if kind in ("head", "brows"):
+                worn["hair"] = {"parts": ["hair.cropped"]}
+            if kind in ("top", "bottom"):
+                worn["bag"] = {"parts": []}
+            if choice.get("whole"):
+                worn["bottom"] = {"parts": []}
+            shown = {"body.head", "body.arms", *(part_ for one in worn.values() for part_ in one["parts"])}
+            for obj in bpy.data.objects:
+                if obj.name in PARTS:
+                    obj.hide_render = obj.name not in shown
+            angle, middle, tall = THUMBS[kind]
+            shoot(folder / f"{kind}-{choice['id']}.webp", angle, middle, tall)
 
 
 def closeups(folder, wanted):
@@ -8749,14 +9105,21 @@ def main():
         return closeups(Path(folder), wanted)
     if "--store" in args:
         return make_store()
+    if "--player" in args:
+        return make_player()
     if "--villagers" in args:
         return make_villagers()
     if "--football" in args:
         return make_football()
+    if "--stances" in args:
+        return make_stances()
+    if "--creator" in args:
+        return thumbnails()
     if not {"--only-preview", "--sheet", "--wardrobe"} & set(args):
         make_player()
         make_villagers()
         make_football()
+        make_stances()
         make_store()
     if "--sheet" in args:
         folder = Path(args[args.index("--sheet") + 1]).resolve()

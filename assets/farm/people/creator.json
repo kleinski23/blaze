@@ -1,0 +1,226 @@
+{
+  "default": {
+    "build": "regular",
+    "skin": "#f7c9a3",
+    "head": "soft",
+    "eyes": "round",
+    "eyeColor": "#a5633a",
+    "brows": "bold",
+    "nose": "button",
+    "mouth": "smile",
+    "cheeks": "blush",
+    "glasses": "none",
+    "hair": "swept",
+    "hairColor": "#a6644c",
+    "beard": "none",
+    "top": "shirt-vest",
+    "topColor": "#f3ead6",
+    "secondColor": "#4f7a4a",
+    "bottom": "trousers",
+    "bottomColor": "#4569a8",
+    "shoes": "boots",
+    "shoesColor": "#7d4a2d",
+    "bag": "satchel"
+  },
+  "builds": [
+    {"id": "regular", "name": "Regular", "bones": {}},
+    {"id": "slim", "name": "Slim", "bones": {"Hips": [0.91, 1, 0.93], "Neck": [1.07, 1, 1.05]}},
+    {"id": "broad", "name": "Broad", "bones": {"Spine2": [1.2, 1.02, 1.12], "Neck": [0.82, 0.95, 0.88]}},
+    {
+      "id": "round",
+      "name": "Round",
+      "bones": {
+        "Hips": [1.24, 1, 1.24],
+        "Spine1": [1.05, 1, 1.08],
+        "LeftShoulder": [0.86, 0.86, 0.86],
+        "RightShoulder": [0.86, 0.86, 0.86],
+        "Neck": [0.8, 1.02, 0.78]
+      }
+    }
+  ],
+  "skins": [
+    {"name": "Porcelain", "skin": "#fbd3b4"},
+    {"name": "Peach", "skin": "#f7c9a3"},
+    {"name": "Sand", "skin": "#f0bf9a"},
+    {"name": "Honey", "skin": "#e2a47e"},
+    {"name": "Amber", "skin": "#d39a72"},
+    {"name": "Copper", "skin": "#b87a50"},
+    {"name": "Chestnut", "skin": "#9a6042", "lips": "#8f4a44", "blush": "#b8604f"},
+    {"name": "Umber", "skin": "#7d4e36", "lips": "#8f4a44", "blush": "#b8604f"},
+    {"name": "Cocoa", "skin": "#6f4230", "lips": "#8f4a44", "blush": "#b8604f"},
+    {"name": "Espresso", "skin": "#5f3a2a", "lips": "#8f4a44", "blush": "#b8604f"}
+  ],
+  "hairColors": {
+    "Black": "#2b2022",
+    "Dark brown": "#4a2e28",
+    "Brown": "#6b3a2a",
+    "Russet": "#a6644c",
+    "Copper": "#c9763a",
+    "Ginger": "#d9713a",
+    "Honey": "#c9803a",
+    "Blonde": "#e0b45c",
+    "Grey": "#8d8580",
+    "White": "#f4efe6",
+    "Rose": "#e28ca0",
+    "Plum": "#9a4a86",
+    "Indigo": "#4d4a78",
+    "Moss": "#6b8f5a"
+  },
+  "eyeColors": {
+    "Brown": "#a5633a",
+    "Dark brown": "#5f3a24",
+    "Hazel": "#9a7a3a",
+    "Green": "#4f7a3f",
+    "Blue": "#4f8fa8",
+    "Violet": "#7a5a9a",
+    "Grey": "#7d8790",
+    "Red": "#b8453a"
+  },
+  "clothColors": {
+    "Cream": "#f3ead6",
+    "Oat": "#e0cda6",
+    "Marigold": "#efb23a",
+    "Rust": "#c9622e",
+    "Brick": "#a8443a",
+    "Rose": "#d9607a",
+    "Plum": "#6b4f86",
+    "Midnight": "#35325a",
+    "Denim": "#4569a8",
+    "Sky": "#7fb8d9",
+    "Teal": "#2f8a86",
+    "Leaf": "#4f7a4a",
+    "Pine": "#2a5a41",
+    "Olive": "#8a7452",
+    "Brown": "#7d4a2d",
+    "Charcoal": "#35302f"
+  },
+  "options": {
+    "head": [
+      {"id": "soft", "name": "Soft", "parts": ["head.soft"]},
+      {"id": "round", "name": "Round", "parts": ["head.round"]},
+      {"id": "sharp", "name": "Pointed", "parts": ["head.sharp"]},
+      {"id": "square", "name": "Square", "parts": ["head.square"]},
+      {"id": "heart", "name": "Heart", "parts": ["head.heart"]}
+    ],
+    "eyes": [
+      {"id": "round", "name": "Round", "parts": ["eyes.round"]},
+      {"id": "lash", "name": "Lashes", "parts": ["eyes.lash"]},
+      {"id": "doll", "name": "Doll", "parts": ["eyes.doll"]},
+      {"id": "gentle", "name": "Gentle", "parts": ["eyes.gentle"]},
+      {"id": "wide", "name": "Wide", "parts": ["eyes.wide"]},
+      {"id": "cat", "name": "Cat", "parts": ["eyes.cat"]},
+      {"id": "keen", "name": "Keen", "parts": ["eyes.keen"]},
+      {"id": "sleepy", "name": "Sleepy", "parts": ["eyes.sleepy"]},
+      {"id": "narrow", "name": "Narrow", "parts": ["eyes.narrow"]},
+      {"id": "star", "name": "Starry", "parts": ["eyes.star"]},
+      {"id": "dot", "name": "Dots", "parts": ["eyes.dot"]},
+      {"id": "happy", "name": "Smiling", "parts": ["eyes.happy"]}
+    ],
+    "brows": [
+      {"id": "soft", "name": "Soft", "parts": ["brows.soft"]},
+      {"id": "bold", "name": "Bold", "parts": ["brows.bold"]},
+      {"id": "bushy", "name": "Bushy", "parts": ["brows.bushy"]},
+      {"id": "thin", "name": "Thin", "parts": ["brows.thin"]},
+      {"id": "flat", "name": "Flat", "parts": ["brows.flat"]},
+      {"id": "short", "name": "Short", "parts": ["brows.short"]},
+      {"id": "stern", "name": "Stern", "parts": ["brows.stern"]},
+      {"id": "worried", "name": "Worried", "parts": ["brows.worried"]}
+    ],
+    "nose": [
+      {"id": "button", "name": "Button", "parts": ["nose.button"]},
+      {"id": "small", "name": "Small", "parts": ["nose.small"]},
+      {"id": "pointed", "name": "Pointed", "parts": ["nose.pointed"]},
+      {"id": "round", "name": "Round", "parts": ["nose.round"]},
+      {"id": "broad", "name": "Broad", "parts": ["nose.broad"]},
+      {"id": "long", "name": "Long", "parts": ["nose.long"]}
+    ],
+    "mouth": [
+      {"id": "smile", "name": "Smile", "parts": ["mouth.smile"]},
+      {"id": "smirk", "name": "Smirk", "parts": ["mouth.smirk"]},
+      {"id": "grin", "name": "Grin", "parts": ["mouth.grin"]},
+      {"id": "laugh", "name": "Laugh", "parts": ["mouth.laugh"]},
+      {"id": "cat", "name": "Cat", "parts": ["mouth.cat"]},
+      {"id": "flat", "name": "Flat", "parts": ["mouth.flat"]},
+      {"id": "oh", "name": "Surprised", "parts": ["mouth.oh"]}
+    ],
+    "cheeks": [
+      {"id": "none", "name": "None", "parts": []},
+      {"id": "blush", "name": "Blush", "parts": ["cheeks.blush"]},
+      {"id": "rosy", "name": "Rosy", "parts": ["cheeks.rosy"]},
+      {"id": "freckles", "name": "Freckles", "parts": ["cheeks.freckles"]},
+      {"id": "mole", "name": "Mole", "parts": ["cheeks.mole"]},
+      {"id": "scar", "name": "Scar", "parts": ["cheeks.scar"]}
+    ],
+    "glasses": [
+      {"id": "none", "name": "None", "parts": []},
+      {"id": "glasses", "name": "Square glasses", "parts": ["face.glasses"]},
+      {"id": "rounds", "name": "Round glasses", "parts": ["face.rounds"]}
+    ],
+    "hair": [
+      {"id": "swept", "name": "Swept", "parts": ["hair.swept"], "underHat": "hair.cropped"},
+      {"id": "cropped", "name": "Cropped", "parts": ["hair.cropped"], "underHat": "hair.cropped"},
+      {"id": "tucked", "name": "Tucked", "parts": ["hair.tucked"], "underHat": "hair.tucked"},
+      {"id": "bob", "name": "Bob", "parts": ["hair.bob"], "underHat": "hair.tucked"},
+      {"id": "girlbob", "name": "Round bob", "parts": ["hair.girlbob"], "underHat": "hair.tucked"},
+      {"id": "curly", "name": "Curly", "parts": ["hair.curly"], "underHat": "hair.cropped"},
+      {"id": "wavy", "name": "Wavy", "parts": ["hair.wavy"], "underHat": "hair.tucked"},
+      {"id": "long", "name": "Long", "parts": ["hair.long"], "underHat": "hair.tucked"},
+      {"id": "hime", "name": "Straight fringe", "parts": ["hair.hime"], "underHat": "hair.tucked"},
+      {"id": "sidebraid", "name": "Side braid", "parts": ["hair.sidebraid"], "underHat": "hair.tucked"},
+      {"id": "braids", "name": "Braids", "parts": ["hair.braids"], "underHat": "hair.tucked"},
+      {"id": "hightail", "name": "High ponytail", "parts": ["hair.hightail"], "underHat": "hair.tucked"},
+      {"id": "bun", "name": "Bun", "parts": ["hair.bun"], "underHat": "hair.tucked"},
+      {"id": "buns", "name": "Two buns", "parts": ["hair.buns"], "underHat": "hair.tucked"},
+      {"id": "lowbun", "name": "Low bun", "parts": ["hair.lowbun"], "underHat": "hair.tucked"},
+      {"id": "locs", "name": "Short locs", "parts": ["hair.locs"], "underHat": "hair.tucked"},
+      {"id": "locsup", "name": "Tied-up locs", "parts": ["hair.locsup"], "underHat": "hair.tucked"},
+      {"id": "dreads", "name": "Long dreads", "parts": ["hair.dreads"], "underHat": "hair.tucked"}
+    ],
+    "beard": [
+      {"id": "none", "name": "None", "parts": []},
+      {"id": "goatee", "name": "Goatee", "parts": ["face.goatee"]},
+      {"id": "shortbeard", "name": "Short beard", "parts": ["face.shortbeard"]},
+      {"id": "beard", "name": "Beard", "parts": ["face.beard"]},
+      {"id": "longbeard", "name": "Long beard", "parts": ["face.longbeard"]},
+      {"id": "moustache", "name": "Moustache", "parts": ["face.moustache"]},
+      {"id": "handlebar", "name": "Handlebar", "parts": ["face.handlebar"]},
+      {"id": "chops", "name": "Sideburns", "parts": ["face.chops"]}
+    ],
+    "top": [
+      {"id": "shirt-vest", "name": "Shirt and vest", "parts": ["top.shirt", "top.vest"], "second": "accent"},
+      {"id": "shirt", "name": "Shirt", "parts": ["top.shirt"]},
+      {"id": "tee", "name": "T-shirt", "parts": ["top.tee"], "second": "trim"},
+      {"id": "rootstee", "name": "Roots T-shirt", "parts": ["top.rootstee"], "second": "trim", "colors": {"band": "#b8352c", "accent": "#2f7a45"}},
+      {"id": "trackjacket", "name": "Track jacket", "parts": ["top.trackjacket"], "second": "trim", "colors": {"band": "#b8352c", "accent": "#2f7a45"}},
+      {"id": "dashiki", "name": "Dashiki", "parts": ["top.dashiki"], "second": "accent", "colors": {"band": "#b8352c"}},
+      {"id": "bellblouse", "name": "Bell blouse", "parts": ["top.bellblouse"], "second": "trim"},
+      {"id": "fringevest", "name": "Fringe vest", "parts": ["top.fringevest"], "second": "accent", "colors": {"trim": "#5f3a24"}},
+      {"id": "dress", "name": "Dress", "parts": ["top.dress"], "second": "trim", "whole": true},
+      {"id": "hempdress", "name": "Hemp dress", "parts": ["top.hempdress"], "second": "accent", "whole": true},
+      {"id": "sunmaxi", "name": "Sun dress", "parts": ["top.sunmaxi"], "second": "trim", "whole": true}
+    ],
+    "bottom": [
+      {"id": "trousers", "name": "Patched trousers", "parts": ["bottom.trousers"]},
+      {"id": "joggers", "name": "Joggers", "parts": ["bottom.joggers"]},
+      {"id": "leggings", "name": "Leggings", "parts": ["bottom.leggings"]},
+      {"id": "overalls", "name": "Overalls", "parts": ["bottom.overalls"]},
+      {"id": "skirt", "name": "Skirt", "parts": ["bottom.skirt"]},
+      {"id": "longskirt", "name": "Long skirt", "parts": ["bottom.longskirt"]}
+    ],
+    "shoes": [
+      {"id": "boots", "name": "Work boots", "parts": ["shoes.boots"]},
+      {"id": "chelsea", "name": "Chelsea boots", "parts": ["shoes.chelsea"]},
+      {"id": "cowboy", "name": "Cowboy boots", "parts": ["shoes.cowboy"]},
+      {"id": "loafers", "name": "Loafers", "parts": ["shoes.loafers"]},
+      {"id": "maryjanes", "name": "Mary Janes", "parts": ["shoes.maryjanes"]},
+      {"id": "moccasins", "name": "Moccasins", "parts": ["shoes.moccasins"]},
+      {"id": "clogs", "name": "Clogs", "parts": ["shoes.clogs"]},
+      {"id": "sandals", "name": "Sandals", "parts": ["shoes.sandals"]}
+    ],
+    "bag": [
+      {"id": "none", "name": "None", "parts": []},
+      {"id": "satchel", "name": "Satchel", "parts": ["extra.satchel"]},
+      {"id": "tote", "name": "Tote", "parts": ["extra.tote"]}
+    ]
+  }
+}

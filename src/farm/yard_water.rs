@@ -48,6 +48,7 @@ impl Material for YardWater {
         _: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
         descriptor.primitive.cull_mode = None;
+        crate::quality::lighten(descriptor);
         Ok(())
     }
 }

@@ -14,7 +14,7 @@ use bevy::{
     world_serialization::WorldInstanceReady,
 };
 
-use super::{Player, villagers::Costume};
+use super::{look::Wearer, villagers::Costume};
 use crate::weld;
 
 /// One white twin of each finish, shared by everyone.
@@ -239,7 +239,7 @@ pub(crate) fn villagers(
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn farmer(
     mut commands: Commands,
-    farmers: Query<Entity, With<Player>>,
+    farmers: Query<Entity, With<Wearer>>,
     parents: Query<&ChildOf>,
     parts: Query<(&Name, &Visibility), Without<Mesh3d>>,
     pieces: Query<(Entity, &ChildOf, Piece)>,
@@ -423,7 +423,7 @@ mod tests {
     fn the_farmer_is_joined_again_when_the_clothes_change() {
         let mut app = App::new();
         app.add_systems(Update, farmer);
-        let (_, body, parts) = person(&mut app, Player::default());
+        let (_, body, parts) = person(&mut app, Wearer);
         app.update();
         let first = [(1, false), (1, true), (2, true)];
         assert_eq!(cubes(&mut app, body), first);

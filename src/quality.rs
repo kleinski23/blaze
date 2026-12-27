@@ -3,7 +3,30 @@
 
 use std::sync::OnceLock;
 
-use bevy::render::render_resource::RenderPipelineDescriptor;
+use bevy::render::render_resource::{
+    BlendComponent, BlendFactor, BlendOperation, RenderPipelineDescriptor,
+};
+
+/// In Full, water leaves nothing in the picture's alpha, which tells `air.wesl` where to put the
+/// reflections of what stands about it.
+pub(crate) fn mirroring(descriptor: &mut RenderPipelineDescriptor) {
+    if low() {
+        return;
+    }
+    if let Some(blend) = descriptor
+        .fragment
+        .as_mut()
+        .and_then(|fragment| fragment.targets.first_mut())
+        .and_then(Option::as_mut)
+        .and_then(|target| target.blend.as_mut())
+    {
+        blend.alpha = BlendComponent {
+            src_factor: BlendFactor::Zero,
+            dst_factor: BlendFactor::Zero,
+            operation: BlendOperation::Add,
+        };
+    }
+}
 
 /// Whether this run draws the lighter farm: `data-graphics="low"` on the page, or
 /// `ORCHARD_GRAPHICS=low` for a native run.

@@ -210,17 +210,26 @@ export function topUp(state, catalog, packId) {
   return { ...state, embers: state.embers + pack.coins };
 }
 
-/** What the game has to do to the farmer: parts to hide, and parts to add with their paints. */
-export function look(state, catalog) {
+/**
+ * What the game has to do to the farmer: parts to hide, and parts to add with their paints.
+ * `made` is the farmer the player made (`compose` in farmer-rules.js), or null for the first one.
+ */
+export function look(state, catalog, made = null) {
   const items = byId(catalog);
   const hide = new Set();
   const wears = {};
   const prints = {};
   const glow = {};
   const put = (part, colors) => { wears[part] = colors; };
+  const cast = { ...made?.cast };
   for (const [slot, id] of Object.entries(state.worn)) {
     const item = items.get(id);
-    for (const part of catalog.slots[slot].replaces) hide.add(part);
+    for (const part of catalog.slots[slot].replaces) {
+      if (!made) hide.add(part);
+      const kind = part.split('.')[0];
+      for (const own of Object.keys(cast)) if (own.startsWith(`${kind}.`)) delete cast[own];
+    }
+    if (slot === 'face') for (const own of made?.glasses ?? []) delete cast[own];
     const more = item.upgrades?.[designOf(state, item).on - 1];
     const printed = printsOf(state, item, catalog);
     for (const part of [...item.parts, ...more?.parts ?? []]) {
@@ -228,15 +237,19 @@ export function look(state, catalog) {
       if (Object.keys(printed).length) prints[part] = printed;
       if (more?.glow) glow[part] = more.glow;
     }
-    if (item.covers) {
+    if (item.covers && made) {
+      for (const own of Object.keys(cast)) if (own.startsWith('hair.')) delete cast[own];
+      cast[made.underHat] = {};
+    } else if (item.covers) {
       hide.add(catalog.underHat.hides);
       put(catalog.underHat.wears, catalog.underHat.colors);
     }
   }
-  const made = { hide: [...hide].sort(), wear: wears };
-  if (Object.keys(prints).length) made.prints = prints;
-  if (Object.keys(glow).length) made.glow = glow;
-  return made;
+  const all = { hide: [...hide].sort(), wear: wears };
+  if (made) Object.assign(all, { body: made.body, cast, bones: made.bones });
+  if (Object.keys(prints).length) all.prints = prints;
+  if (Object.keys(glow).length) all.glow = glow;
+  return all;
 }
 
 /** The chance of one item from one ordinary capsule, in percent. */

@@ -8,7 +8,10 @@ use super::{
     BUILDING_SCALE, Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, Sites, bed_at, coast, farmhouse_at,
     grid, harbour, lighthouse_at, plot_center, shop, solid,
 };
-use crate::world::{campfire_at, relief};
+use crate::{
+    character::villagers,
+    world::{campfire_at, relief},
+};
 
 /// Buildings and the fire, as circles on the ground.
 pub(super) fn built() -> [(Vec2, f32); 8] {
@@ -26,6 +29,8 @@ pub(super) fn built() -> [(Vec2, f32); 8] {
 /// Half the width of the cell a thicket fills. Neighbours overlap, so a patch is a wall.
 pub(super) const THICKET: f32 = 0.47;
 const STEP: f32 = 0.2;
+/// How near the middle of a villager can be passed.
+pub(super) const ELBOW_ROOM: f32 = villagers::GIRTH + solid::BODY;
 
 /// What stands in the field just now: filled cells, and trunks and rocks within them.
 #[derive(Default)]
@@ -63,12 +68,27 @@ impl Farm {
     }
 
     pub(super) fn walkable(&self, at: Vec2) -> bool {
-        open(&self.walls(), at)
+        open(&self.walls_and_folk(), at)
+    }
+
+    fn walls_and_folk(&self) -> Walls {
+        let mut walls = self.walls();
+        walls
+            .decor
+            .extend(self.folk.iter().map(|&at| (at, ELBOW_ROOM)));
+        walls
+    }
+
+    /// Whether a villager can walk straight from `from` to `to`, off the beds.
+    pub(crate) fn strollable(&self, from: Vec2, to: Vec2) -> bool {
+        let steps = (from.distance(to) / 0.4).ceil().max(1.0) as u32;
+        (0..=steps).all(|step| !super::in_field(from.lerp(to, step as f32 / steps as f32)))
+            && clear(&self.walls(), from, to)
     }
 
     /// Waypoints from `from` to `to`, the next one last, or `None` if something is in the way.
     pub(super) fn route(&self, from: Vec2, to: Vec2) -> Option<Vec<Vec2>> {
-        let walls = self.walls();
+        let walls = self.walls_and_folk();
         if !open(&walls, to) {
             return None;
         }

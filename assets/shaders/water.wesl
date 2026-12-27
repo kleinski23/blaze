@@ -1,4 +1,5 @@
 // Stylised coastal water. uv.x is the distance in metres out from the shoreline.
+import package::shaders::heavens::sky_mirror;
 import bevy_pbr::render::{
     mesh_view_bindings::{globals, lights, view},
     view_transformations::position_world_to_clip,
@@ -254,6 +255,9 @@ fn fragment(in: Water) -> @location(0) vec4<f32> {
     let normal = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
 
     let eye = normalize(view.world_from_view[2].xyz);
+    @if(!LOW_GRAPHICS)
+    let sun = normalize(lights.directional_lights[0].direction_to_light);
+    @if(LOW_GRAPHICS)
     let sun = normalize(vec3<f32>(-0.55, 0.62, -0.56));
     // How far this face leans toward the eye: toward it we see into the sea, away we see sky.
     let lean = dot(normal.xz, normalize(eye.xz));
@@ -283,9 +287,11 @@ fn fragment(in: Water) -> @location(0) vec4<f32> {
     color *= 1.0 + clamp(in.lift * 2.2, -0.12, 0.22);
 
     let sky = mix(vec3<f32>(0.27, 0.45, 0.55), vec3<f32>(0.07, 0.19, 0.38), smoothstep(-0.05, 0.25, -lean));
+    @if(LOW_GRAPHICS) {
     // Schlick Fresnel strengthens sky reflection at grazing angles.
     let fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(normal, eye), 0.0, 1.0), 5.0);
     color = mix(color, sky, (0.10 + 0.40 * fresnel) * smoothstep(0.1, 1.6, d));
+    }
     // Light shines through the thin tops of the waves.
     color += vec3<f32>(0.010, 0.140, 0.115) * smoothstep(0.0, 0.14, in.lift + touch) * (0.8 + lean);
 
@@ -354,6 +360,18 @@ fn fragment(in: Water) -> @location(0) vec4<f32> {
     var lit = color * mix(vec3<f32>(1.0), tint, 0.14) * strength;
     if dusk > 0.0 {
         lit += lamplight(p, in.world.y, slope, eye) * dusk * (1.0 - foam * 0.5);
+    }
+    // The painted sky, and the sun's own glint, mirrored as strongly as real water would.
+    @if(!LOW_GRAPHICS) {
+        let to = normalize(view.world_position - in.world);
+        let facet = normalize(vec3<f32>(-slope.x * 1.3, 1.0, -slope.y * 1.3));
+        let bare = (1.0 - foam) * smoothstep(0.05, 1.2, d);
+        let bounce = 0.02 + 0.98 * pow(1.0 - max(dot(facet, to), 0.0), 5.0);
+        // The film curve leans blue toward violet, and this sea is teal.
+        lit *= mix(vec3<f32>(1.0), vec3<f32>(0.55, 1.18, 0.98), bare);
+        lit = mix(lit, sky_mirror(reflect(-to, facet), 0.12) * vec3<f32>(0.66, 0.98, 0.94), clamp(bounce * 1.5 + 0.08, 0.0, 1.0) * bare);
+        let half_way = max(dot(facet, normalize(sun + to)), 0.0);
+        lit += day * (pow(half_way, 900.0) * 1.6 + pow(half_way, 120.0) * 0.035) * bare * (1.0 - weather.z);
     }
     return vec4<f32>(lit, alpha);
 }

@@ -1444,7 +1444,7 @@ impl Farm {
                     .yard
                     .on(grid::cell_at(point - PLOT_ORIGIN))
                     .is_some_and(|piece| piece.cells().nth(1).is_some());
-                !wide && !super::solid::LAND.covers(point)
+                !wide && !super::solid::taken(point)
             });
         ring && yard::open_lane(middle)
             && (-reach..=reach)

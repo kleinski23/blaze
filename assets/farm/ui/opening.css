@@ -1,0 +1,64 @@
+/* The pages before the farm: the wordmark, the farmer, the day's recap and the wait. They stand
+   over the farm at dusk, and fade into the farm itself. */
+#opening {
+  position: absolute; inset: 0; z-index: 40; overflow: hidden;
+  background: #1d1f1a; color: #f8ecd2;
+  font: 600 17px/1.45 "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  transition: opacity .6s ease-out, visibility 0s .6s;
+}
+#opening[data-gone] { opacity: 0; visibility: hidden; pointer-events: none; }
+#opening .vista img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: opening-drift 40s ease-in-out infinite alternate; }
+@keyframes opening-drift { from { scale: 1.015; } to { scale: 1.075; translate: -.9% .7%; } }
+/* Dusk gathers on the side the words stand on. */
+#opening .vista::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(28 20 12 / .5), rgb(28 20 12 / .26) 30%, transparent 52%); }
+.opening-page { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: start; gap: clamp(18px, 3.4vh, 38px); padding: clamp(20px, 5vw, 96px); }
+.wordmark { width: min(46vw, 82vh, 720px); height: auto; margin-left: -7.5%; }
+.opening-words { display: grid; justify-items: start; gap: 18px; width: min(400px, 100%); }
+.opening-words > :empty { display: none; }
+.opening-words h1 { margin: 0; font-size: clamp(34px, 4.2vw, 56px); line-height: 1.08; letter-spacing: -.01em; text-wrap: balance; color: #ffe3b0; }
+.opening-words p { margin: 0; }
+#opening-go {
+  min-width: 232px; min-height: 60px; box-sizing: border-box; padding: 6px 30px 8px;
+  border: solid transparent; border-width: 0 26px; cursor: pointer;
+  color: #ffe9c0; font: 700 22px/1.2 "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  text-shadow: 0 1px 2px #1c0d05;
+  background: url("walnut/normal-left.webp") left center / auto 100% no-repeat border-box,
+    url("walnut/normal-right.webp") right center / auto 100% no-repeat border-box,
+    url("walnut/normal-middle.webp") left center / auto 100% repeat-x padding-box;
+  transition: filter .15s;
+}
+#opening-go[hidden], .opening-words h1[hidden] { display: none; }
+#opening-go:hover { filter: brightness(1.18); }
+#opening-go:active { filter: brightness(.88); }
+#opening-go:focus-visible { outline: 2px solid #ffe3a0; outline-offset: 5px; border-radius: 10px; }
+#opening-tally { display: grid; grid-template-columns: 1fr auto; width: 100%; margin: 0; font-variant-numeric: tabular-nums; }
+#opening-tally :is(dt, dd) { margin: 0; padding: 11px 0; border-top: 1px solid rgb(248 236 210 / .24); }
+#opening-tally dd { padding-left: 24px; text-align: right; font-size: 21px; line-height: 1.17; color: #ffd68a; }
+
+/* The wait: a line of lamplight running along a track. */
+.opening-wait { display: none; position: relative; width: 232px; height: 3px; overflow: hidden; border-radius: 2px; background: rgb(248 236 210 / .2); }
+[data-kind="loading"] .opening-wait { display: block; }
+.opening-wait::after { content: ""; position: absolute; inset: 0 62% 0 0; border-radius: 2px; background: #f0b45c; animation: opening-run 1.5s ease-in-out infinite alternate; }
+@keyframes opening-run { to { translate: 164%; } }
+
+#opening[data-kind="recap"] .wordmark { display: none; }
+#opening[data-kind="recap"] .vista::after { background: linear-gradient(90deg, rgb(28 20 12 / .8), rgb(28 20 12 / .62) 30%, transparent 56%); }
+
+@media (max-aspect-ratio: 4/5) {
+  #opening .vista::after { background: linear-gradient(0deg, rgb(17 16 14 / .9), rgb(17 16 14 / .5) 34%, transparent 58%); }
+  .opening-page { align-content: space-between; justify-items: center; padding: max(6vh, 28px) 24px max(7vh, 32px); }
+  .wordmark { width: min(88vw, 520px); margin: 0; }
+  .opening-words { justify-items: center; text-align: center; }
+  #opening-tally { text-align: left; }
+  #opening-go { width: min(320px, 100%); }
+  #opening[data-kind="recap"] .opening-page { align-content: end; }
+}
+@media (max-height: 480px) {
+  .opening-page { gap: 14px; padding-block: 14px; }
+  .wordmark { width: min(40vw, 74vh); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #opening { transition: none; }
+  #opening .vista img { animation: none; }
+  .opening-wait::after { animation-duration: 4s; }
+}

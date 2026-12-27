@@ -13,29 +13,29 @@ pub(crate) mod town;
 
 use crate::farm::{Movable, Painted, Site, Sites};
 pub(crate) use fire::Fire;
-pub(crate) use light::{Embers, halo};
+pub(crate) use flora::belt_tree;
 pub(crate) use grass::{
     Meadow, SnowCover, Snowpack, Sown, kick_up, refine, snow, soak, stir, tend, verge, wear_off,
 };
 pub(crate) use life::{Sway, flutter, flutter_tips, hop, rustle, wildlife};
 pub(crate) use light::{
-    minutes, Daylight,
-    CAMP_OAK, FirePit, GRILL_AT, Glow, POT_AT, StreetLamp, camp_covers, campfire_at, fire_pits,
-    hour, in_camp, lantern, street_lamps,
+    CAMP_OAK, Daylight, FirePit, GRILL_AT, Glow, POT_AT, StreetLamp, camp_covers, camp_depth,
+    campfire_at, fill, fire_pits, hour, in_camp, lantern, minutes, street_lamps,
 };
+pub(crate) use light::{Embers, halo};
 pub(crate) use strings::string_lights;
 
 use bevy::{
     asset::RenderAssetUsages,
+    camera::Hdr,
     camera::primitives::Aabb,
     camera::visibility::NoFrustumCulling,
-    camera::Hdr,
-    pbr::{DistanceFog, FogFalloff},
     light::{
         CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap,
         NotShadowCaster, cluster::ClusterConfig,
     },
     mesh::{Indices, PrimitiveTopology},
+    pbr::{DistanceFog, FogFalloff},
     post_process::bloom::Bloom,
     prelude::*,
     render::view::{ColorGrading, ColorGradingGlobal},
@@ -126,6 +126,8 @@ pub(crate) fn eye(commands: &mut Commands, fov: f32, view: Transform) -> Entity 
     ));
     if crate::quality::low() {
         camera.insert(Msaa::Off).remove::<Bloom>();
+    } else {
+        camera.insert(crate::optics::lens());
     }
     camera.id()
 }
@@ -146,13 +148,16 @@ pub(crate) fn spawn(
     let camera = eye(&mut commands, FOV, view);
     let mut camera = commands.entity(camera);
     // Distance fog is one more uniform buffer in every material's fragment stage, and WebGL 2
-    // allows only 12. Light.rs sets its colour and reach each frame.
-    if cfg!(any(not(target_arch = "wasm32"), feature = "webgpu")) {
+    // allows only 12. Light.rs sets its colour and reach each frame. Full has `optics.rs` instead.
+    if crate::quality::low() && cfg!(any(not(target_arch = "wasm32"), feature = "webgpu")) {
         camera.insert(DistanceFog {
             color: Color::NONE,
             directional_light_color: Color::NONE,
             directional_light_exponent: 8.0,
-            falloff: FogFalloff::Linear { start: 20.0, end: 60.0 },
+            falloff: FogFalloff::Linear {
+                start: 20.0,
+                end: 60.0,
+            },
         });
     }
     commands.insert_resource(GlobalAmbientLight {
@@ -360,9 +365,6 @@ pub(crate) fn solids() -> Vec<(Vec2, f32)> {
     );
     solids.extend([-GATE_HALF, GATE_HALF].map(|x| (GATE + Vec2::X * x, 0.18)));
     solids.extend(crate::farm::pond::solids());
-    solids.extend(
-        crate::character::villagers::spots().map(|at| (at, crate::character::villagers::GIRTH)),
-    );
     solids
 }
 
@@ -1142,12 +1144,22 @@ mod tests {
             .id();
         let away = (CAMERA_OFFSET - CAMERA_TARGET).normalize() * stand_off(3.15, 16.0 / 9.0);
         let centre = |app: &App| {
-            app.world().entity(camera).get::<Transform>().unwrap().translation.x
+            app.world()
+                .entity(camera)
+                .get::<Transform>()
+                .unwrap()
+                .translation
+                .x
                 - CAMERA_TARGET.x
                 - away.x
         };
         let step = |app: &mut App, to: f32| {
-            app.world_mut().entity_mut(farmer).get_mut::<Transform>().unwrap().translation.x = to;
+            app.world_mut()
+                .entity_mut(farmer)
+                .get_mut::<Transform>()
+                .unwrap()
+                .translation
+                .x = to;
             app.world_mut()
                 .resource_mut::<Time>()
                 .advance_by(std::time::Duration::from_millis(16));

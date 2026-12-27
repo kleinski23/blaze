@@ -18,10 +18,7 @@ use bevy::{
     shader::ShaderRef,
 };
 
-use super::{
-    CHUNK, Cleared, Field, changed_chunks, corners,
-    tracks::Snowpack,
-};
+use super::{CHUNK, Cleared, Field, changed_chunks, corners, tracks::Snowpack};
 use crate::{
     character::Player,
     farm::{self, Farm},
@@ -117,11 +114,21 @@ impl Field<'_> {
             let edge = farm::worked_edge(at, |bed| self.cleared.beds.contains(&bed));
             ((edge - 0.025) / 0.3).clamp(0.0, 1.0)
         };
-        let paved = self.cleared.painted.at(at).is_some_and(|tile| !tile.is_turf());
+        let paved = self
+            .cleared
+            .painted
+            .at(at)
+            .is_some_and(|tile| !tile.is_turf());
         let trodden = if paved {
             0.45
         } else {
-            1.0 - 0.55 * paths::wear(at, &self.spurs)
+            let worn = paths::wear(at, &self.spurs);
+            if self.sparse {
+                1.0 - 0.55 * worn
+            } else {
+                // Full clears the lanes and the yard to slush.
+                1.0 - 0.80 * worn.max(0.75 * self.ground.swept(at))
+            }
         };
         bed * trodden * (0.85 + 0.3 * mottle(at.x * 0.7 + 3.0, at.y * 0.7))
     }
@@ -158,7 +165,14 @@ impl Field<'_> {
                 // Thinner snow is greyer, so that lanes and roads show as they cross the field.
                 let thin = 1.0 - cover(x + 1, z + 1).min(1.0);
                 let light = 0.94 + 0.08 * mottle(at.x * 1.3, at.y * 1.3 + 9.0) - 0.22 * thin;
-                let white = Color::srgb(0.80 * light, 0.84 * light, 0.90 * light).to_linear();
+                let slush = if self.sparse {
+                    0.0
+                } else {
+                    (thin * 1.25 - 0.1).clamp(0.0, 0.85)
+                };
+                let [r, g, b] = [(0.80, 0.50), (0.84, 0.43), (0.90, 0.38)]
+                    .map(|(snow, earth): (f32, f32)| (snow * light).lerp(earth, slush));
+                let white = Color::srgb(r, g, b).to_linear();
                 shades.push([white.red, white.green, white.blue, 1.0]);
             }
         }

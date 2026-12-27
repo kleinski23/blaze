@@ -37,6 +37,7 @@ impl Material for Sky {
         _: &MeshVertexBufferLayoutRef,
         _: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
+        crate::quality::lighten(descriptor);
         // It is looked at from within.
         descriptor.primitive.cull_mode = None;
         Ok(())

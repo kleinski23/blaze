@@ -1,5 +1,6 @@
 // Water standing in the yard's decorations: still basins, the rings where water lands and
 // the jets that fall into them. Unlit, taking its colour of day from the sun like the sea.
+@if(!LOW_GRAPHICS) import package::shaders::heavens::sky_mirror;
 import bevy_pbr::render::{
     mesh_functions::get_world_from_local,
     mesh_view_bindings::{globals, lights, view},
@@ -95,5 +96,16 @@ fn fragment(in: Water) -> @location(0) vec4<f32> {
     let day = lights.directional_lights[0].color.rgb * view.exposure;
     let tint = clamp(day / max(max(day.r, max(day.g, day.b)), 0.001), vec3<f32>(0.0), vec3<f32>(1.0));
     let strength = clamp(dot(day, vec3<f32>(0.30, 0.55, 0.15)) / 8.0, 0.32, 1.05);
-    return vec4<f32>(color * mix(vec3<f32>(1.0), tint, 0.14) * strength, alpha);
+    var lit = color * mix(vec3<f32>(1.0), tint, 0.14) * strength;
+    @if(!LOW_GRAPHICS)
+    if kind == POOL || kind == DEEP {
+        let to = normalize(view.world_position - in.world);
+        let stir = vec2<f32>(noise(p * 9.0 + t), noise(p * 9.0 - t + 5.0)) - 0.5;
+        let facet = normalize(vec3<f32>(stir.x * 0.16, 1.0, stir.y * 0.16));
+        let bounce = 0.02 + 0.98 * pow(1.0 - max(dot(facet, to), 0.0), 5.0);
+        lit = mix(lit, sky_mirror(reflect(-to, facet), 0.1) * vec3<f32>(0.70, 0.98, 0.94), clamp(bounce * 1.6 + 0.12, 0.0, 1.0));
+        let half_way = max(dot(facet, normalize(lights.directional_lights[0].direction_to_light + to)), 0.0);
+        lit += day * pow(half_way, 400.0) * 0.8;
+    }
+    return vec4<f32>(lit, alpha);
 }

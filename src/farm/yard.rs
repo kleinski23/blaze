@@ -1180,7 +1180,7 @@ impl Yard {
             let piece = Piece::new(item, cell, 0);
             let at = piece.centre();
             if !self.occupied(piece.cells())
-                && !solid::LAND.covers(at)
+                && !solid::taken(at)
                 && crate::world::path_distance(at) > 0.45
                 && at.distance(house_at()) > 1.6
                 && !crate::world::camp_covers(at, 0.0)
@@ -1607,7 +1607,7 @@ fn buildable_by(at: Vec2, clearance: f32) -> bool {
     land && ashore
         && bed_at(cell_of(at)).is_none()
         && crate::world::path_distance(at) > clearance
-        && !solid::LAND.covers(at)
+        && !solid::taken(at)
         && !crate::world::relief::uneven(at)
 }
 
@@ -1619,7 +1619,7 @@ fn gateway(at: Vec2) -> bool {
         && at.y >= LAND_MIN.z + 1.0
         && at.y <= LAND_MAX.z - 0.5
         && bed_at(cell_of(at)).is_none()
-        && !solid::LAND.covers(at)
+        && !solid::taken(at)
         && !crate::world::relief::uneven(at)
 }
 
@@ -2833,7 +2833,7 @@ mod tests {
                 buildable(at) && !near_site(at),
                 "{at}: path {}, solid {}, site {}, field {}",
                 crate::world::path_distance(at),
-                solid::LAND.covers(at),
+                solid::taken(at),
                 near_site(at),
                 super::super::in_field(at)
             );

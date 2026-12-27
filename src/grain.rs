@@ -21,7 +21,7 @@ pub(crate) type Painted = ExtendedMaterial<StandardMaterial, Grain>;
 /// each was a batch of its own, written again for every view and shadow face.
 #[derive(Asset, TypePath, AsBindGroup, Clone, Default)]
 #[data(50, GrainData, binding_array(101))]
-#[bindless(index_table(range(50..51), binding(100)))]
+#[bindless(index_table(range(50..53), binding(100)))]
 pub(crate) struct Grain {
     /// x: how wet the surface is. yzw: where the farmer stands.
     pub(crate) wet: Vec4,
@@ -30,6 +30,10 @@ pub(crate) struct Grain {
     pub(crate) drift: Vec4,
     /// x: snow cover. y: cloud shadow strength. z: broadleaf foliage lighting.
     pub(crate) snow: Vec4,
+    /// The normal and roughness maps of `surface.rs`. Low graphics leaves them alone.
+    #[texture(51, dimension = "2d_array")]
+    #[sampler(52)]
+    pub(crate) relief: Handle<Image>,
 }
 
 /// A paint for something that glows by itself, such as lamp glass: it takes no grain, rain or snow,
@@ -52,6 +56,7 @@ impl Grain {
             wet: Vec4::new(0.0, NOWHERE.x, NOWHERE.y, NOWHERE.z),
             drift: Vec4::ZERO,
             snow: Vec4::ZERO,
+            relief: crate::surface::MAPS,
         }
     }
 
@@ -81,6 +86,11 @@ impl From<&Grain> for GrainData {
 }
 
 impl MaterialExtension for Grain {
+    // Only what moves by itself is noted in the prepass: see `optics.rs`.
+    fn enable_prepass() -> bool {
+        false
+    }
+
     fn fragment_shader() -> ShaderRef {
         "shaders/grain.wesl".into()
     }
@@ -216,7 +226,16 @@ pub(crate) fn see_through(
     time: Res<Time>,
     player: Query<&GlobalTransform, With<Player>>,
     camera: Query<&GlobalTransform, With<crate::world::YardCamera>>,
-    props: Query<(&GlobalTransform, Option<&Aabb>, &MeshMaterial3d<Painted>), Without<Player>>,
+    props: Query<
+        (
+            &GlobalTransform,
+            Option<&Aabb>,
+            &MeshMaterial3d<Painted>,
+            Option<&ChildOf>,
+        ),
+        Without<Player>,
+    >,
+    lamps: Query<(), With<crate::world::StreetLamp>>,
     swapped: Query<(), Changed<MeshMaterial3d<Painted>>>,
     mut painted: ResMut<Assets<Painted>>,
     mut told: Local<Told>,
@@ -283,7 +302,11 @@ pub(crate) fn see_through(
         let mut near = HashSet::new();
         if at != NOWHERE {
             // The ray from the farmer's middle toward the camera.
-            for (place, bounds, paint) in &props {
+            for (place, bounds, paint, stands) in &props {
+                // A lamp post is too slender to hide anyone, and half faded it looks broken.
+                if !crate::quality::low() && stands.is_some_and(|of| lamps.contains(of.parent())) {
+                    continue;
+                }
                 let (center, size) = bounds.map_or((Vec3::ZERO, f32::MAX), |bounds| {
                     (
                         Vec3::from(bounds.center),

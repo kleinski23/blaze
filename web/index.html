@@ -22,7 +22,6 @@
     }
     /* The yard fills the screen, so a focus ring only draws a stray line along its edges. */
     canvas:focus { outline: none; }
-    #status { position: absolute; top: 1rem; left: 1rem; max-width: calc(100% - 2rem); }
     #farm-ui { position: absolute; inset: 0; pointer-events: none; color: #fff5df; }
     #farm-ui[hidden] { display: none; }
     #farm-reward span { display: inline-block;
@@ -72,7 +71,6 @@
     #sign-rename button[type=submit] { background: #4b6247; color: #fff9ed; border-color: #4b6247; }
     #sign-rename :focus-visible { outline: 2px solid #536e4d; outline-offset: 2px; }
     /* Build entry and the temporary remove tool, kept clear of the centred item bar. */
-    #farm-ui #farm-build-tools { position: fixed; z-index: 20; right: var(--gap, 16px); bottom: var(--gap, 16px); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
     #farm-ui #farm-solar-status { box-sizing: border-box; width: min(680px, calc(100% - 24px)); max-height: min(250px, 30dvh); overflow: auto; margin: 6px 12px 0; padding: 8px 10px; border: 1px solid #c99a5266; border-radius: 8px; background: #2f2019f2; color: #f6e7c8; font-size: 12px; line-height: 1.4; pointer-events: auto; }
     #farm-solar-status .solar-steps { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0; }
     #farm-ui #farm-solar-status button { min-height: 36px; padding: 4px 9px; border: 1px solid #c99a5266; border-radius: 7px; background: #493420; color: #f6e7c8; font: inherit; cursor: pointer; }
@@ -95,17 +93,8 @@
     #town-overlay { position: fixed; inset: 0; z-index: 60; background: #101922; }
     #town-overlay[hidden] { display: none; }
     #town-overlay iframe { width: 100%; height: 100%; border: 0; }
-    #farm-ui #farm-build-tools button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 13px 0 10px; border: 1px solid #c99a5266; border-radius: 12px; background: #2f2019d9; color: #f6e7c8; font-size: 13px; box-shadow: none; text-shadow: none; pointer-events: auto; cursor: pointer; }
-    #farm-ui #farm-build-tools button:hover { background: #47301fe6; }
-    #farm-ui #farm-build-tools button:focus-visible { outline: 2px solid #ffe3a0; outline-offset: 2px; }
     /* The build toolbar carries all of these while something is being built or moved. */
     #farm-ui:has(#farm-builder:not([hidden]), #farm-arrange:not([hidden])) #farm-build-tools { display: none; }
-    #farm-ui #farm-build-tools button svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    #farm-ui #farm-build-tools button .when-on { display: none; }
-    #farm-ui #farm-build-tools button[aria-pressed="true"] .when-on { display: inline; }
-    #farm-ui #farm-build-tools button[aria-pressed="true"] .when-off { display: none; }
-    #farm-ui #farm-build-tools button[aria-pressed="true"] { background: #e3b366; color: #2e190c; }
-    @media (max-width: 1080px) { #farm-ui #farm-build-tools { bottom: calc(var(--gap, 16px) + var(--slot, 64px) + 42px); } }
     /* Optional frame monitor: a slim, translucent strip at top centre, out of the play area. */
     #farm-ui #farm-stats { position: fixed; z-index: 22; top: max(10px, var(--gap, 14px)); left: 50%; translate: -50% 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px 11px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 6px 10px 6px 12px; border: 1px solid #c99a5255; border-radius: 12px; background: #180f0bd9; color: #f4e7cc; box-shadow: 0 5px 18px #0007; font: 600 12px/1.2 system-ui, sans-serif; pointer-events: none; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
     #farm-ui #farm-stats[hidden] { display: none; }
@@ -123,11 +112,13 @@
     @media (max-width: 920px) { #farm-ui #farm-stats { gap: 5px 9px; padding: 5px 8px 5px 10px; } #farm-stats > kbd, #farm-stats .pair.canvas { display: none; } }
     @media (max-width: 700px) { #farm-stats .pair.low { display: none; } #farm-stats #stats-fps { font-size: 18px; } #farm-stats .unit { margin-left: 0; } #farm-ui #farm-stats { gap: 4px 6px; padding: 4px 8px; } }
   </style>
-  <link rel="stylesheet" href="assets/farm/hud.css?v=angler-2">
+  <link rel="stylesheet" href="assets/farm/hud.css?v=angler-5">
   <link rel="stylesheet" href="assets/farm/ui/workshops.css?v=individual-2">
-  <link rel="stylesheet" href="assets/farm/ui/controls.css?v=aligned-1">
-  <link rel="stylesheet" href="assets/farm/ui/store.css?v=6">
+  <link rel="stylesheet" href="assets/farm/ui/controls.css?v=aligned-8">
+  <link rel="stylesheet" href="assets/farm/ui/store.css?v=8">
   <link rel="stylesheet" href="assets/farm/ui/football.css?v=6">
+  <link rel="stylesheet" href="assets/farm/ui/opening.css?v=9">
+  <link rel="stylesheet" href="assets/farm/ui/creator.css?v=1">
   <link rel="preload" as="image" href="assets/farm/ui/farm-icons.webp" fetchpriority="low">
 </head>
 <body>
@@ -137,7 +128,23 @@
       <div id="farm-haze" data-open="false" aria-hidden="true"></div>
       <div id="farm-glow" aria-hidden="true"></div>
     </div>
-    <p id="status" role="status">Loading Blaze Valley…</p>
+    <section id="opening" data-kind="loading" aria-label="Blaze Valley">
+      <picture class="vista">
+        <source media="(max-aspect-ratio: 4/5)" srcset="assets/farm/ui/opening/vista-tall.webp">
+        <img src="assets/farm/ui/opening/vista.webp" alt="" fetchpriority="high">
+      </picture>
+      <div class="opening-page">
+        <img class="wordmark" src="assets/farm/ui/opening/wordmark.webp" width="1500" height="760" alt="Blaze Valley">
+        <div class="opening-words">
+          <h1 id="opening-title" hidden></h1>
+          <dl id="opening-tally"></dl>
+          <p id="opening-note"></p>
+          <button id="opening-go" type="button" hidden></button>
+          <p id="status" role="status">Loading</p>
+          <i class="opening-wait" aria-hidden="true"></i>
+        </div>
+      </div>
+    </section>
     <noscript>Enable JavaScript to play Blaze Valley.</noscript>
     <section id="farm-ui" aria-label="Farm controls" hidden>
       <dialog id="daily-report" aria-labelledby="report-title">
@@ -295,38 +302,46 @@
           <button type="button" id="open-settings" aria-label="Settings" aria-controls="farm-settings" title="Settings">
             <span class="hud-icon hud-icon-settings" aria-hidden="true"></span>
           </button>
+          <button type="button" id="farm-more" aria-label="More" aria-expanded="false" title="More"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+          <div id="farm-build-tools" hidden>
+            <button id="farm-build-menu" type="button" aria-expanded="false" aria-controls="farm-build-list" aria-label="Build" title="Build"></button>
+            <div id="farm-build-list" role="group" aria-label="Build and clean up">
+            <button id="farm-build-button" type="button" data-action="build-decor" aria-pressed="false" title="Build and decorate the farm grounds">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l7.5-7.5M13.5 4.5l6 6M12 6l6 6-3.5 3.5-6-6zM4 20h2v-2H4z"/></svg>
+              <span class="when-off">Build</span><span class="when-on">Done building</span>
+            </button>
+            <button id="farm-town-button" type="button" title="Move, add and delete buildings, shops, decor, boats and trees in the town">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20V10l4-3 4 3v10M13 20v-6h6v6M8 20v-4h2v4"/></svg>
+              <span>Town editor</span>
+            </button>
+            <button id="farm-remove-tool" type="button" data-action="remove-mode" aria-pressed="false" title="Temporary tool: click a decoration to remove it">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V5h6v2M7 7l1 12h8l1-12M10 11v5M14 11v5"/></svg>
+              <span class="when-off">Remove decor</span><span class="when-on">Done removing</span>
+            </button>
+            </div>
+          </div>
         </div>
         <details id="farm-radar" class="chart" hidden>
           <summary class="radar" aria-label="Radar. Open the trail map" title="Trail map">
             <svg viewBox="140 100 120 120" aria-hidden="true">
-              <defs>
-                <g id="trail-art">
-                  <path fill="#9bbdb8" d="M233-240h427v720h-428v-292q-8-20 2-47t-1-51 2-48-1-41Z"/>
-                  <path fill="#8f9a62" stroke="#b9a46a" stroke-width="7" d="M460-100a52 52 0 1 0 104 0 52 52 0 1 0-104 0M493 160a65 65 0 1 0 130 0 65 65 0 1 0-130 0M414 388a46 46 0 1 0 92 0 46 46 0 1 0-92 0"/>
-                  <path fill="none" stroke="#9a3b1f" stroke-width="2" stroke-dasharray="5 4" d="M99 180Q140 160 200 154L196 110Q158 64 135 17M196 110L204 2L233-2"/>
-                  <path fill="#b9a46a" d="M70 195h141v119H70ZM70 462h144v62H70Z"/>
-                  <path fill="none" stroke="#9a3b1f" stroke-width="2" d="M223 314v148"/>
-                  <circle fill="#528f91" cx="-99" cy="-22" r="70"/>
-                  <path fill="none" stroke="#9a3b1f" stroke-width="2" d="M195 154L201 171 189 183 180 191M189 183H117L99 178 87 127 82 74M57 36L31 37 5 25-15 4"/>
-                  <g fill="#2c2a24">
-                    <path d="M162 90l7-6 7 6v6h-14ZM210 122l6-6 6 6v7h-12ZM121 141l6-6 6 6v7h-12ZM155 144l5-5 5 5v5h-10ZM126 94l6-5 6 5v6h-12ZM93 175l6-6 6 6v7H93ZM131 4l2-22h5l2 22Z"/>
-                    <circle cx="112" cy="116" r="4"/>
-                  </g>
-                  <path stroke="#6b4a2b" stroke-width="4" d="M224-2h18"/>
-                </g>
-              </defs>
-              <g id="radar-land"><use href="#trail-art"/></g>
+              <g id="radar-land"><image href="assets/farm/ui/map/valley.webp" x="-180" y="-240" width="840" height="780"/></g>
               <circle id="radar-you" r="6" cx="200" cy="160"/>
             </svg>
             <span class="north" aria-hidden="true">N</span>
             <svg class="wind" viewBox="-24 -24 48 48" aria-hidden="true"><path id="radar-wind" d="M0-23 6-13 0-16-6-13Z"/></svg>
           </summary>
           <div class="map-panel">
+            <button type="button" id="close-map" class="hud-close" aria-label="Close map" title="Close map"></button>
             <svg viewBox="-180 -240 840 780" role="img" aria-label="Lantern Cape north of the farm, Stone Terrace west, the pond far north-west, harbour north-east">
-              <use href="#trail-art"/>
+              <image href="assets/farm/ui/map/valley.webp" x="-180" y="-240" width="840" height="780"/>
               <g class="names">
-                <text x="72" y="165">Stone Terrace</text><text x="136" y="258">Farm</text><text x="-120" y="-16">Pond</text><text x="240" y="70">Harbour</text>
-                <text x="146" y="-14">Lantern Cape</text><text x="124" y="500">South Meadow</text><text x="20" y="10">N ↑</text>
+                <text x="134" y="-32">Lantern Cape</text>
+                <text x="-98" y="-20">West Pond</text>
+                <text x="196" y="102">Farm</text>
+                <text x="48" y="160">Stone Terrace</text>
+                <text x="330" y="196">Harbour</text>
+                <text x="346" y="276">Marina</text>
+                <text x="36" y="480">Town</text>
               </g>
               <circle id="trail-player" cx="0" cy="0" r="10"/>
             </svg>
@@ -348,10 +363,13 @@
         <label>Video <button id="fullscreen-toggle" type="button">Fullscreen</button></label>
         <label>Soft surroundings <input id="soft-view" type="checkbox"></label>
         <label>See-through scenery <input id="see-through" type="checkbox"></label>
+        <details class="more">
+        <summary>Season and light</summary>
         <label>Autumn season <input id="autumn" type="checkbox"></label>
         <label>Winter season <input id="winter" type="checkbox"></label>
         <fieldset id="times"><legend>Time of day</legend></fieldset>
         <fieldset id="grades"><legend>Colours</legend></fieldset>
+        </details>
         <label>Performance monitor <input id="stats-toggle" type="checkbox"></label>
         <details class="keys">
           <summary>Keys</summary>
@@ -700,20 +718,6 @@
           </div>
         </section>
       </div>
-      <div id="farm-build-tools" role="group" aria-label="Build and clean up" hidden>
-        <button id="farm-build-button" type="button" data-action="build-decor" aria-pressed="false" title="Build and decorate the farm grounds">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l7.5-7.5M13.5 4.5l6 6M12 6l6 6-3.5 3.5-6-6zM4 20h2v-2H4z"/></svg>
-          <span class="when-off">Build</span><span class="when-on">Done building</span>
-        </button>
-        <button id="farm-town-button" type="button" title="Move, add and delete buildings, shops, decor, boats and trees in the town">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 20V10l4-3 4 3v10M13 20v-6h6v6M8 20v-4h2v4"/></svg>
-          <span>Town editor</span>
-        </button>
-        <button id="farm-remove-tool" type="button" data-action="remove-mode" aria-pressed="false" title="Temporary tool: click a decoration to remove it">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V5h6v2M7 7l1 12h8l1-12M10 11v5M14 11v5"/></svg>
-          <span class="when-off">Remove decor</span><span class="when-on">Done removing</span>
-        </button>
-      </div>
       <aside id="farm-stats" aria-label="Performance monitor" data-level="good" hidden>
         <span class="pulse" aria-hidden="true"></span>
         <b id="stats-fps">–</b><span class="unit">FPS</span>
@@ -801,6 +805,21 @@
   <script type="module">
     const overlay = document.querySelector("#town-overlay");
     const frame = document.querySelector("#town-overlay-frame");
+    const buildMenu = document.querySelector("#farm-build-menu");
+    const more = document.querySelector("#farm-more");
+    more.addEventListener("click", () => more.setAttribute("aria-expanded", String(more.getAttribute("aria-expanded") !== "true")));
+    const map = document.querySelector("#farm-radar");
+    const shutMap = () => { map.open = false; map.querySelector("summary").focus({ preventScroll: true }); };
+    document.querySelector("#close-map").addEventListener("click", shutMap);
+    map.addEventListener("keydown", (event) => { if (event.key === "Escape" && map.open) { event.stopPropagation(); shutMap(); } });
+    // A phone shows the farm first; the journal opens on a tap.
+    if (matchMedia("(max-width: 640px)").matches) document.querySelector(".journal").open = false;
+    const unfold = (open) => buildMenu.setAttribute("aria-expanded", String(open));
+    buildMenu.addEventListener("click", () => unfold(buildMenu.getAttribute("aria-expanded") !== "true"));
+    document.addEventListener("click", (event) => { if (!event.target.closest("#farm-build-menu")) unfold(false); });
+    document.querySelector("#farm-build-tools").addEventListener("keydown", (event) => {
+      if (event.key === "Escape") { unfold(false); buildMenu.focus(); }
+    });
     for (const button of document.querySelectorAll("#farm-town-button, [data-town-open]")) {
       button.addEventListener("click", () => {
         frame.src = "./workspace/?embed#town";
@@ -813,11 +832,13 @@
     });
   </script>
   <script type="module">
+    import "./assets/farm/ui/opening.js?v=2";
+    import "./assets/farm/ui/creator.js";
     import "./assets/farm/ui/chat.js";
     import "./assets/farm/ui/banter.js";
     import { setupHotbar } from "./assets/farm/ui/hotbar.js";
     import { setupSolar } from "./assets/farm/ui/solar.js";
-    import { setupStore } from "./assets/farm/ui/store.js?v=5";
+    import { setupStore } from "./assets/farm/ui/store.js?v=6";
     const canvas = document.querySelector("#yard");
     const rename = document.querySelector("#sign-rename");
     const renameInput = document.querySelector("#rename-input");
@@ -840,6 +861,7 @@
       event.stopPropagation();
       if (event.key === "Escape") { event.preventDefault(); finishRename("cancel"); }
     });
+    const opening = document.querySelector("#opening");
     const status = document.querySelector("#status");
     const controls = document.querySelector("#farm-ui");
     // The time-off wheel: hold the right button (or long press) on land, release on a choice.
@@ -1822,13 +1844,14 @@
     try {
       const renderer = await loadRenderer();
       if (!renderer) {
+        opening.dataset.kind = "failed";
         status.textContent = "WebGL 2 is unavailable. Enable graphics acceleration or try another browser.";
       } else {
         await renderer.default();
-        status.hidden = true;
       }
     } catch (error) {
       console.error(error);
+      opening.dataset.kind = "failed";
       status.textContent = "Blaze Valley could not load. Reload the page to try again.";
       document.documentElement.dataset.rendererPackage = "error";
     }

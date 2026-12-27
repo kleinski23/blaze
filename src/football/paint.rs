@@ -77,6 +77,7 @@ impl Material for Paint {
     ) -> Result<(), SpecializedMeshPipelineError> {
         let Kind(finish, hidden) = key.bind_group_data;
         descriptor.primitive.cull_mode = hidden;
+        crate::quality::lighten(descriptor);
         if let Some(fragment) = &mut descriptor.fragment {
             match finish {
                 Finish::Daubed => fragment.shader_defs.push("DAUBED".into()),

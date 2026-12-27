@@ -2,6 +2,7 @@ use bevy::prelude::*;
 
 mod animate;
 mod attack;
+pub(crate) mod creator;
 mod equipment;
 pub(crate) mod join;
 mod locomotion;
@@ -48,6 +49,7 @@ fn model(commands: &mut Commands, assets: Option<&AssetServer>, joint: Entity, n
 }
 
 #[derive(Component, Default)]
+#[require(look::Wearer)]
 pub(crate) struct Player {
     velocity: Vec3,
     pub(crate) helm: crate::farm::Helm,

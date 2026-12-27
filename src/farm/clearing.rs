@@ -243,7 +243,7 @@ pub(super) fn scatter(farm: &Farm, assets: &AssetServer, commands: &mut Commands
             match kind {
                 Tree => {
                     model(
-                        ORCHARD_MODELS[i % 2].into(),
+                        crate::world::belt_tree(i).into(),
                         whole(0.95 * super::TREE_SCALE),
                     );
                 }

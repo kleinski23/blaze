@@ -11,7 +11,9 @@ mod farm;
 mod football;
 mod grade;
 mod grain;
+mod heavens;
 mod mipmaps;
+mod optics;
 mod perf;
 mod quality;
 mod resolution;
@@ -19,6 +21,7 @@ mod shade;
 mod shafts;
 mod startup;
 mod still;
+mod surface;
 mod visual;
 mod weather;
 mod weld;
@@ -64,8 +67,10 @@ fn main() {
         farm::Undersea,
         weather::Skies,
         grade::GradePlugin,
+        optics::OpticsPlugin,
         shade::ShadePlugin,
     ))
+    .add_systems(PreStartup, surface::lay)
     .add_observer(character::join::arrive)
     .add_observer(canopy::grow)
     .add_systems(PostUpdate, (grain::paint, mipmaps::mipmap))
@@ -117,7 +122,8 @@ fn main() {
     // Last, so a rack is never taken away from under a system that is still setting it up.
     .add_systems(
         Last,
-        character::look::order.run_if(in_state(Session::Yard)),
+        character::look::order
+            .run_if(in_state(Session::Yard).or_else(in_state(Session::Character))),
     )
     .add_systems(
         PostUpdate,
@@ -125,8 +131,16 @@ fn main() {
             .chain()
             .after(character::dress)
             .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
-            .in_set(YardSystems),
+            .run_if(in_state(Session::Yard).or_else(in_state(Session::Character))),
     )
+    .add_systems(
+        PostUpdate,
+        (character::look::shape, character::look::hold_shape)
+            .chain()
+            .after(bevy::app::AnimationSystems)
+            .before(bevy::transform::TransformSystems::Propagate),
+    )
+    .add_plugins(character::creator::Creator)
     // On the farm and on the pitch alike.
     .add_systems(
         PostUpdate,
@@ -139,7 +153,13 @@ fn main() {
         (
             character::villagers::idle,
             character::villagers::settle.run_if(quality::low),
-            character::villagers::greet,
+            (
+                character::villagers::stroll.run_if(not(quality::low)),
+                character::villagers::greet,
+                character::villagers::step,
+            )
+                .chain(),
+            character::villagers::grow,
             character::villagers::ink_throws_no_shadow,
         )
             .in_set(YardSystems),
@@ -310,7 +330,7 @@ fn main() {
         (
             (world::rustle, world::flutter_tips).chain(),
             world::hour,
-            (world::street_lamps, world::fire_pits),
+            (world::street_lamps, world::fire_pits, world::fill),
             farm::float,
             farm::ride_deck,
             farm::select_boat,

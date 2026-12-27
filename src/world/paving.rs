@@ -17,6 +17,24 @@ const STONES: [[f32; 3]; 6] = [
     [0.60, 0.58, 0.57],
     [0.52, 0.52, 0.58],
 ];
+/// Full has the sky's own blue on them, so there they are cut from warmer stone.
+const WARM_STONES: [[f32; 3]; 6] = [
+    [0.60, 0.55, 0.47],
+    [0.66, 0.61, 0.52],
+    [0.54, 0.50, 0.44],
+    [0.68, 0.61, 0.50],
+    [0.57, 0.54, 0.50],
+    [0.51, 0.47, 0.41],
+];
+
+fn stones() -> &'static [[f32; 3]; 6] {
+    if crate::quality::low() {
+        &STONES
+    } else {
+        &WARM_STONES
+    }
+}
+
 const GRAVEL: [[f32; 3]; 3] = [[0.58, 0.50, 0.39], [0.44, 0.39, 0.32], [0.70, 0.62, 0.49]];
 const GRASS: [[f32; 3]; 3] = [[0.36, 0.48, 0.22], [0.47, 0.56, 0.25], [0.29, 0.41, 0.20]];
 const LEAVES: [[f32; 3]; 3] = [[0.72, 0.45, 0.15], [0.62, 0.27, 0.12], [0.78, 0.62, 0.22]];
@@ -210,7 +228,7 @@ fn course(paving: &mut Paving, at: Vec2, ahead: Vec2, key: u32) {
         let at = at
             + across * (side + (random(key, 2) - 0.5) * 0.08)
             + ahead * ((random(key, 3) - 0.5) * 0.1);
-        let color = pick(&STONES, random(key, 4), random(key, 5));
+        let color = pick(stones(), random(key, 4), random(key, 5));
         let turn = turn + (random(key, 6) - 0.5) * 0.9;
         paving.lay(at, radius, turn, high, color, key);
     };
@@ -257,7 +275,7 @@ fn course(paving: &mut Paving, at: Vec2, ahead: Vec2, key: u32) {
         let what = random(key, 2);
         if what < 0.43 {
             let radius = Vec2::new(0.07 + random(key, 3) * 0.07, 0.06 + random(key, 4) * 0.035);
-            let color = pick(&STONES, random(key, 5), random(key, 6));
+            let color = pick(stones(), random(key, 5), random(key, 6));
             paving.lay(
                 edge,
                 radius,
@@ -306,7 +324,7 @@ fn litter(paving: &mut Paving, ground: &Ground) {
             }
             // Mostly grit, with the odd flat stone among it.
             let size = 0.018 + random(key, 4).powi(3) * 0.085;
-            let color = pick(&STONES, random(key, 5), random(key, 6));
+            let color = pick(stones(), random(key, 5), random(key, 6));
             let radius = Vec2::new(size, size * (0.65 + random(key, 7) * 0.3));
             let turn = random(key, 8) * std::f32::consts::TAU;
             paving.lay(at, radius, turn, size * 0.55, color, key);
@@ -339,7 +357,7 @@ fn knot(paving: &mut Paving, at: Vec2, key: u32) {
         } else {
             1.0
         };
-        let color = pick(&STONES, random(key, 5), random(key, 6)).map(|c| c * wet);
+        let color = pick(stones(), random(key, 5), random(key, 6)).map(|c| c * wet);
         let radius = Vec2::new(size, size * (0.62 + random(key, 7) * 0.33));
         let turn = random(key, 8) * std::f32::consts::TAU;
         paving.bed(p, radius, turn, size * 0.7, color, key);
@@ -379,7 +397,7 @@ fn shingle(paving: &mut Paving, ground: &Ground) {
             // Stones are kept to the level ground.
             if !relief::steep(at) && relief::lift(at.x, at.y).abs() < 0.05 {
                 let radius = Vec2::splat(0.03 + random(key, 2).powi(2) * 0.09);
-                let color = pick(&STONES, random(key, 5), random(key, 6));
+                let color = pick(stones(), random(key, 5), random(key, 6));
                 paving.bed(at, radius, angle, radius.x * 0.7, color, key);
             }
         }

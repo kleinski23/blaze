@@ -2,6 +2,7 @@ import package::shaders::cloud::cloud_mask;
 @if(LOW_GRAPHICS) import package::shaders::plain::{flat_noise, plain_lighting};
 // A hand-painted surface grain laid over the standard material, fixed in world space so it
 // stays the same size on every prop and never crawls with the camera.
+@if(BINDLESS) import bevy_render::bindless::{bindless_samplers_filtering, bindless_textures_2d_array};
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_fragment::pbr_input_from_standard_material,
@@ -22,6 +23,8 @@ struct GrainData {
 @if(BINDLESS) {
 struct GrainIndices {
     wet: u32,
+    relief: u32,
+    relief_sampler: u32,
 }
 
 @group(3) @binding(100) var<storage> grain_indices: array<GrainIndices>;
@@ -29,6 +32,75 @@ struct GrainIndices {
 }
 @else {
 @group(3) @binding(50) var<uniform> wet_uniform: GrainData;
+@group(3) @binding(51) var relief: texture_2d_array<f32>;
+@group(3) @binding(52) var relief_sampler: sampler;
+}
+
+/// The maps of `surface.rs`, in its order.
+const EARTH: i32 = 0;
+const WOOD: i32 = 1;
+const STONE: i32 = 2;
+const PLASTER: i32 = 3;
+const LEAF: i32 = 4;
+const METAL: i32 = 5;
+const TURF: i32 = 7;
+
+@if(!LOW_GRAPHICS && BINDLESS)
+fn relief_at(slot: u32, uv: vec2<f32>, layer: i32, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
+    return textureSampleGrad(
+        bindless_textures_2d_array[grain_indices[slot].relief],
+        bindless_samplers_filtering[grain_indices[slot].relief_sampler],
+        uv, layer, dx, dy,
+    );
+}
+@if(!LOW_GRAPHICS && !BINDLESS)
+fn relief_at(slot: u32, uv: vec2<f32>, layer: i32, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
+    return textureSampleGrad(relief, relief_sampler, uv, layer, dx, dy);
+}
+
+/// What a surface is made of, going by its colour, its shine and the way it faces. Models are
+/// joined whole, so neither their names nor their materials can say.
+struct Make {
+    layer: i32,
+    /// How many metres one tile of its map covers.
+    size: f32,
+    /// How far its relief stands out, and how much its hollows darken.
+    depth: f32,
+    /// How rough it is beside what its material says.
+    rough: f32,
+}
+
+fn make_of(paint: vec3<f32>, metallic: f32, ground: bool, foliage: bool) -> Make {
+    if metallic > 0.4 {
+        return Make(METAL, 0.9, 0.55, 0.75);
+    }
+    let high = max(paint.r, max(paint.g, paint.b));
+    let sat = 1.0 - min(paint.r, min(paint.g, paint.b)) / max(high, 0.001);
+    let green = paint.g > paint.r * 1.10 && paint.g > paint.b * select(3.2, 1.25, ground);
+    if foliage || green {
+        if ground {
+            return Make(TURF, 2.2, 0.95, 1.0);
+        }
+        return Make(LEAF, 1.5, 0.95, 0.85);
+    }
+    if ground && paint.r > paint.b * 1.2 {
+        return Make(EARTH, 2.6, 1.0, 1.0);
+    }
+    if sat < 0.34 {
+        if high > 0.50 {
+            return Make(PLASTER, 2.4, 0.8, 1.0);
+        }
+        // Underfoot, cobbles are worn smooth.
+        return Make(STONE, 2.2, select(0.75, 0.5, ground), 0.9);
+    }
+    if paint.r > paint.g * 1.12 && paint.g > paint.b * 1.15 && paint.r < paint.g * 3.2 {
+        if high > 0.55 {
+            return Make(PLASTER, 2.4, 0.8, 1.0);
+        }
+        return Make(WOOD, 1.7, 0.9, 0.85);
+    }
+    // Strong colours are glazed tile, enamel or fired clay.
+    return Make(PLASTER, 1.6, 0.6, 0.55);
 }
 
 fn speck(cell: vec3<f32>) -> f32 {
@@ -55,15 +127,12 @@ fn noise(p: vec3<f32>) -> f32 {
     return mix(low, high, s.z);
 }
 
-// Broad washes, brush dabs, then fine tooth. The finest stays a few pixels wide. Last are
-// sparse flecks of darker pigment, like grit caught in the paint.
+// Broad washes and brush dabs. The maps bring everything finer.
 @if(!LOW_GRAPHICS)
 fn paint_grain(p: vec3<f32>) -> vec4<f32> {
     let wash = noise(p * 1.7) - 0.5;
     let dab = noise(p * 8.0 + vec3<f32>(noise(p * 3.0) * 2.0)) - 0.5;
-    let tooth = noise(p * 30.0) - 0.5;
-    let fleck = smoothstep(0.78, 0.92, noise(p * 19.0 + vec3<f32>(7.3)));
-    return vec4<f32>(wash, dab, tooth, fleck);
+    return vec4<f32>(wash, dab, 0.0, 0.0);
 }
 
 // Low keeps the washes and dabs, from a flat noise slid sideways with height.
@@ -73,6 +142,11 @@ fn paint_grain(p: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(flat_noise(lie * 1.7) - 0.5, flat_noise(lie * 8.0) - 0.5, 0.0, 0.0);
 }
 
+@if(LOW_GRAPHICS)
+const SNOW_HIDES: f32 = 0.92;
+@if(!LOW_GRAPHICS)
+const SNOW_HIDES: f32 = 0.985;
+
 // Interleaved gradient noise: a steady, even dither for fading a surface out pixel by pixel.
 fn dither(pixel: vec2<f32>) -> f32 {
     return fract(52.9829189 * fract(dot(pixel, vec2<f32>(0.06711056, 0.00583715))));
@@ -80,6 +154,12 @@ fn dither(pixel: vec2<f32>) -> f32 {
 
 // Gathers the light into flat steps a stop apart with soft edges, as a cel painter would,
 // keeping its colour.
+@if(!LOW_GRAPHICS)
+fn toon(lit: vec3<f32>, paint: vec3<f32>) -> vec3<f32> {
+    // Full shades as real surfaces do.
+    return lit;
+}
+@if(LOW_GRAPHICS)
 fn toon(lit: vec3<f32>, paint: vec3<f32>) -> vec3<f32> {
     let luma = vec3<f32>(0.2126, 0.7152, 0.0722);
     let light = max(dot(lit, luma), 0.00001) / max(dot(paint, luma), 0.02);
@@ -102,6 +182,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let data = wets[grain_indices[slot].wet];
     @else
     let data = wet_uniform;
+    @if(!LOW_GRAPHICS && !BINDLESS)
+    let slot = 0u;
     let wet = data.wet;
     // The farmer's place, carried along their heading since it was last written.
     let carried = clamp(globals.time - data.drift.w + 3600.0 * step(globals.time, data.drift.w), 0.0, 0.4);
@@ -119,9 +201,18 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // Only upright structures standing well above the farmer's feet hide them; ground never does.
     let upright = 1.0 - smoothstep(0.35, 0.65, abs(pbr_input.world_normal.y));
     let raised = smoothstep(0.5, 1.0, offset.y);
-    let veil = (1.0 - smoothstep(0.43, 1.15, reach)) * smoothstep(0.12, 0.52, front)
-        * max(upright, raised);
-    if dither(in.position.xy) < veil {
+    @if(LOW_GRAPHICS)
+    let hides = max(upright, raised);
+    // Small things at their feet hide nothing.
+    @if(!LOW_GRAPHICS)
+    let hides = max(upright * smoothstep(0.15, 0.45, offset.y), raised);
+    let veil = (1.0 - smoothstep(0.43, 1.15, reach)) * smoothstep(0.12, 0.52, front) * hides;
+    @if(LOW_GRAPHICS)
+    let speck = in.position.xy;
+    // The grain moves on every frame, which the smoothing of frames lays into an even fade.
+    @if(!LOW_GRAPHICS)
+    let speck = in.position.xy + 5.588238 * f32(globals.frame_count % 64u);
+    if dither(speck) < veil {
         discard;
     }
     // Lamp glass glows by itself: no grain, light or weather.
@@ -140,6 +231,42 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.base_color.rgb * shade * tint,
         pbr_input.material.base_color.a,
     );
+    @if(!LOW_GRAPHICS) {
+        let face = pbr_input.world_normal;
+        let side = abs(face);
+        let ground = face.y > 0.75 && p.y < 0.35;
+        let make = make_of(pbr_input.material.base_color.rgb, pbr_input.material.metallic, ground, data.snow.z > 0.5);
+        // One side of the box the map is wrapped on, picked pixel by pixel where two meet.
+        let fray = 0.12 * (dither(in.position.xy) - 0.5);
+        var u = vec3<f32>(1.0, 0.0, 0.0);
+        var v = vec3<f32>(0.0, 0.0, 1.0);
+        if side.y + fray < max(side.x, side.z) {
+            v = vec3<f32>(0.0, 1.0, 0.0);
+            u = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 0.0, 1.0), side.x > side.z + fray);
+        }
+        // Grain runs up trunks, posts and doors.
+        if make.layer == WOOD && u.y + v.y > 0.5 {
+            let swap = u;
+            u = v;
+            v = swap;
+        }
+        let across = dpdx(p) / make.size;
+        let down = dpdy(p) / make.size;
+        let map = relief_at(
+            slot,
+            vec2<f32>(dot(p, u), dot(p, v)) / make.size,
+            make.layer,
+            vec2<f32>(dot(across, u), dot(across, v)) * 0.7,
+            vec2<f32>(dot(down, u), dot(down, v)) * 0.7,
+        );
+        let lean = (map.xy * 2.0 - 1.0) * make.depth;
+        pbr_input.N = normalize(pbr_input.N + u * lean.x + v * lean.y);
+        pbr_input.material.perceptual_roughness = clamp(
+            pbr_input.material.perceptual_roughness * make.rough * mix(0.62, 1.25, map.z), 0.12, 1.0);
+        let hollow = mix(1.0, mix(0.62, 1.24, map.w), make.depth);
+        pbr_input.material.base_color = vec4<f32>(pbr_input.material.base_color.rgb * hollow, pbr_input.material.base_color.a);
+        pbr_input.diffuse_occlusion *= mix(1.0, smoothstep(0.0, 0.6, map.w), 0.5 * make.depth);
+    }
     var puddle = 0.0;
     // Rain darkens the ground a touch and leaves a soft sheen, with the odd damp patch.
     if wet.x > 0.0 {
@@ -157,16 +284,35 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.perceptual_roughness =
             mix(pbr_input.material.perceptual_roughness, 0.5, wet.x * (0.5 + 0.5 * damp));
         pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.12, puddle);
+        @if(!LOW_GRAPHICS)
+        pbr_input.N = normalize(mix(pbr_input.N, vec3<f32>(0.0, 1.0, 0.0), puddle));
     }
     // Snow settles on whatever faces the sky, thinner in patches so that joints, kerbs and
     // boards still show through it.
     if data.snow.x > 0.0 {
+        @if(LOW_GRAPHICS)
+        let trodden = 0.0;
+        @if(LOW_GRAPHICS)
         let sky = smoothstep(0.45, 0.85, pbr_input.world_normal.y);
+        // It lies on the crowns of trees as well, whose leaves face every way.
+        @if(!LOW_GRAPHICS)
+        let sky = smoothstep(select(0.45, -0.05, data.snow.z > 0.5), select(0.85, 0.55, data.snow.z > 0.5), pbr_input.world_normal.y);
         let patchy = 0.72 + 0.28 * smoothstep(0.3, 0.7, noise(p * 2.3 + vec3<f32>(3.1)));
+        @if(LOW_GRAPHICS)
         let cover = sky * patchy * data.snow.x;
-        let white = vec3<f32>(0.76, 0.81, 0.88) * (1.0 + dab * 0.10 + tooth * 0.08);
+        @if(!LOW_GRAPHICS)
+        let cover = sky * mix(patchy, 1.0, select(0.62, 0.0, data.snow.z > 0.5)) * data.snow.x;
+        // Lanes and yards are trodden to slush, so they still lead the eye across the white.
+        @if(!LOW_GRAPHICS)
+        let trodden = select(0.0, 0.62, p.y < 0.35 && pbr_input.world_normal.y > 0.75)
+            * smoothstep(0.08, 0.20, pbr_input.material.base_color.r - pbr_input.material.base_color.b);
+        @if(LOW_GRAPHICS)
+        let clean = vec3<f32>(0.76, 0.81, 0.88);
+        @if(!LOW_GRAPHICS)
+        let clean = vec3<f32>(0.88, 0.90, 0.93);
+        let white = clean * (1.0 + dab * 0.10 + tooth * 0.08);
         pbr_input.material.base_color = vec4<f32>(
-            mix(pbr_input.material.base_color.rgb, white, cover * 0.92),
+            mix(pbr_input.material.base_color.rgb, white, cover * SNOW_HIDES * (1.0 - trodden)),
             pbr_input.material.base_color.a,
         );
         pbr_input.material.perceptual_roughness =
@@ -179,11 +325,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     out.color = plain_lighting(pbr_input);
     out.color = vec4<f32>(toon(out.color.rgb, pbr_input.material.base_color.rgb), out.color.a);
     // A cheap sky wash, without a reflection pass or another texture lookup.
+    @if(LOW_GRAPHICS) {
     let fresnel = pow(1.0 - clamp(abs(dot(normalize(toward), pbr_input.world_normal)), 0.0, 1.0), 5.0);
     let daylight = lights.directional_lights[0].color.rgb * view.exposure;
     let sky_strength = clamp(dot(daylight, vec3<f32>(0.30, 0.55, 0.15)) / 8.0, 0.08, 1.0);
     let reflection = vec3<f32>(0.27, 0.38, 0.46) * sky_strength;
     out.color = vec4<f32>(mix(out.color.rgb, reflection, puddle * (0.12 + 0.48 * fresnel) * (1.0 - data.snow.x)), out.color.a);
+    }
     // A cloud's shadow dims the light and cools it.
     let shadow = cloud_mask(p.xz, globals.time) * data.snow.y;
     out.color = vec4<f32>(out.color.rgb * mix(vec3<f32>(1.0), vec3<f32>(0.76, 0.84, 0.97), shadow * 0.8), out.color.a);
@@ -206,5 +354,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             * light_tint * vec3<f32>(1.0, 0.88, 0.55) * glow, out.color.a);
     }
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+    // How much a level surface mirrors goes into the alpha, for `air.wesl`.
+    @if(!LOW_GRAPHICS) {
+        let level = smoothstep(0.92, 0.99, pbr_input.world_normal.y) * (1.0 - data.snow.x);
+        let polish = smoothstep(0.45, 0.15, pbr_input.material.perceptual_roughness);
+        out.color.a = 1.0 - 0.5 * level * max(puddle, polish);
+    }
     return out;
 }

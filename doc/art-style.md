@@ -10,7 +10,9 @@ A player's own house is put together from the pieces [model-house.py](../scripts
 
 ## Low poly and grain
 
-Surfaces carry a painted grain: `assets/shaders/grain.wesl` lays broad washes, brush dabs, grit and flecks over every opaque standard material, fixed in world space. Things that move (the farmer, the boat, flecks of soil) are skipped, because a world-fixed grain would slide across them. Keep models low poly and let the grain and textures carry the detail; thin slivers and dense meshes shimmer at gameplay distance. Imported textures get mipmaps at load (`src/mipmaps.rs`).
+Surfaces carry a painted grain: `assets/shaders/grain.wesl` lays broad washes and brush dabs over every opaque standard material, fixed in world space; Full graphics adds normal and roughness maps on top (see [lighting.md](lighting.md)). Things that move (the farmer, the boat, flecks of soil) are skipped, because a world-fixed grain would slide across them. Keep models low poly and let the grain and textures carry the detail; thin slivers and dense meshes shimmer at gameplay distance. Imported textures get mipmaps at load (`src/mipmaps.rs`).
+
+The pictures behind the opening pages (`assets/farm/ui/opening/vista*.webp`, `camp.webp`) are the game itself at sunset in Full, without the HUD. Take them again when the yard changes, with the camera standing still.
 
 The flowers, shrubs, grasses and toadstools around the yard come from `scripts/model-flora.py`, which writes `assets/farm/flora`; `src/world/flora.rs` places them. Trees carry leaf tufts over lumpy canopies held high enough to show the farmer, and the farmhouse carries ivy, pots, a rain barrel and firewood (`scripts/model-buildings.py`).
 

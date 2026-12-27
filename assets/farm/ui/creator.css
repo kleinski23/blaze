@@ -1,0 +1,72 @@
+/* The page where the player makes their farmer. The game draws the farmer under it, where
+   .creator-stage is, once #opening has data-lit. */
+.creator-stage, .creator, .creator-tool { display: none; }
+#opening[data-kind="character"] { background: none; }
+#opening[data-kind="character"] .vista { transition: opacity .25s ease-out; background: url("opening/camp.webp") center / cover; }
+#opening[data-kind="character"] .vista img, #opening[data-kind="character"] .vista::after, #opening[data-kind="character"] :is(.wordmark, h1, #opening-tally, #opening-note, #status) { display: none; }
+#opening[data-kind="character"] .vista { position: absolute; inset: 0; }
+#opening[data-kind="character"][data-lit] .vista { opacity: 0; }
+#opening[data-kind="character"] .opening-page {
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 468px); align-content: stretch; justify-items: stretch; gap: 0; padding: 0;
+}
+#opening[data-kind="character"] .creator-stage { display: block; grid-row: 1 / 3; margin: 3vh 0 5vh; cursor: grab; touch-action: none; border-radius: 12px; }
+.creator-stage:active { cursor: grabbing; }
+.creator-stage:focus { outline: none; }
+.creator-stage:focus-visible { outline: 2px solid #ffe3a0; outline-offset: -6px; }
+
+/* The choices: a dark walnut board, with the pictures on parchment. */
+#opening[data-kind="character"] .creator { display: flex; flex-direction: column; min-height: 0; background: #2a1b11f0; }
+.creator .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.creator-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 14px 18px 0; border-bottom: 1px solid #c99a5259; }
+.creator-tabs button { min-height: 50px; padding: 0 4px; border: 0; border-bottom: 3px solid transparent; background: none; color: #dcc59b; font: inherit; font-size: 18px; cursor: pointer; }
+.creator-tabs button:hover { color: #fff1d2; }
+.creator-tabs [aria-selected="true"] { border-color: #efb45c; color: #ffe3b0; }
+.creator-choices { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px 26px; scrollbar-color: #8a6238 transparent; scrollbar-width: thin; }
+.creator fieldset { position: relative; min-width: 0; margin: 0 0 24px; padding: 0; border: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
+.creator fieldset[hidden] { display: none; }
+.creator legend { padding: 0 0 9px; color: #f3dfb8; }
+.creator legend.unseen { padding: 0; }
+.creator fieldset[data-kind="colors"] { gap: 0 2px; grid-template-columns: repeat(auto-fill, 44px); }
+/* Colours sit close under what they colour. */
+.creator fieldset:has(+ fieldset > legend.unseen) { margin-bottom: 8px; }
+.creator label { position: relative; display: grid; cursor: pointer; }
+.creator input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.creator .face { display: grid; place-items: center; box-sizing: border-box; min-height: 76px; overflow: hidden; border: 3px solid transparent; border-radius: 9px; background: #ead9b6; color: #43291a; font-size: 15px; }
+.creator .face img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+.creator [data-kind="words"] .face { min-height: 48px; }
+.creator label:hover .face { background: #f8ebcd; }
+.creator input:checked + .face { border-color: #f0a63c; background: #fff3d8; }
+.creator input:focus-visible + .face { outline: 2px solid #fff1d2; outline-offset: 2px; }
+.creator [data-kind="colors"] label { width: 44px; height: 44px; place-items: center; }
+.creator [data-kind="colors"] .face, .creator [data-kind="colors"] label:hover .face { width: 32px; min-height: 32px; border: 1px solid #f8ecd266; border-radius: 50%; background: var(--color); }
+.creator [data-kind="colors"] input:checked + .face { background: var(--color); box-shadow: 0 0 0 3px #2a1b11, 0 0 0 6px #f0a63c; }
+.creator fieldset[data-key="skin"] { justify-content: start; grid-template-columns: repeat(5, 56px); }
+.creator [data-key="skin"] label { width: 56px; height: 56px; }
+.creator [data-key="skin"] .face, .creator [data-key="skin"] label:hover .face { width: 42px; height: 42px; }
+.creator-notice { margin: 0; padding: 0 24px; color: #ffcfa0; font-size: 15px; }
+.creator-notice:not(:empty) { padding-block: 10px; }
+
+#opening[data-kind="character"] .opening-words { grid-column: 2; position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 4px; width: auto; padding: 14px 20px 18px; background: #2a1b11f0; border-top: 1px solid #c99a5259; }
+#opening[data-kind="character"] .creator-tool { display: block; min-width: 44px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: #ffe3b0; font: inherit; cursor: pointer; }
+.creator-tool:hover:enabled { background: #ffe3b01f; }
+.creator-tool:disabled { opacity: .45; cursor: default; }
+.creator-tool:focus-visible, .creator-tabs button:focus-visible { outline: 2px solid #ffe3a0; outline-offset: -2px; border-radius: 8px; }
+#opening[data-kind="character"] #opening-go { flex: 1; min-width: 0; max-width: 250px; margin-left: auto; padding-inline: 6px; font-size: 20px; }
+/* Only shows when a change takes a while: the parts are still on their way. */
+#opening[data-kind="character"] .opening-wait { display: block; position: absolute; inset: -2px 0 auto; width: auto; opacity: 0; }
+#opening[data-kind="character"]:not([data-ready]) .opening-wait { opacity: 1; transition: opacity .2s .35s; }
+
+@media (max-aspect-ratio: 1/1) {
+  #opening[data-kind="character"] .opening-page { grid-template: minmax(0, 42fr) minmax(0, 58fr) auto / minmax(0, 1fr); }
+  #opening[data-kind="character"] .creator-stage { grid-row: 1; margin: 10px 0; }
+  #opening[data-kind="character"] .opening-words { grid-column: 1; padding: 8px 14px max(12px, env(safe-area-inset-bottom)); }
+  .creator-tabs { padding: 2px 12px 0; }
+  .creator-choices { padding: 14px 16px 18px; }
+}
+@media (max-height: 480px) and (min-aspect-ratio: 1/1) {
+  .creator-tabs { padding-top: 0; }
+  .creator-tabs button { min-height: 44px; }
+  .creator-choices { padding-top: 12px; }
+  #opening[data-kind="character"] .opening-words { padding-block: 4px 6px; }
+  #opening[data-kind="character"] #opening-go { min-height: 48px; }
+}

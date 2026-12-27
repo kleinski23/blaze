@@ -101,6 +101,12 @@ pub(crate) fn camp_covers(at: Vec2, margin: f32) -> bool {
     at.distance(campfire_at()) < 2.78 + margin || lawn.length_squared() < 1.0
 }
 
+/// About how many metres `at` lies inside the camp's open ground, less than none outside it.
+pub(crate) fn camp_depth(at: Vec2) -> f32 {
+    let lawn = (at - camp_lawn()) / CAMP_LAWN_RADII;
+    (2.78 - at.distance(campfire_at())).max((1.0 - lawn.length()) * CAMP_LAWN_RADII.min_element())
+}
+
 /// Whether `at` lies on the camping ground, old circle and southern lawn together.
 pub(crate) fn in_camp(at: Vec2) -> bool {
     camp_covers(at, 0.0)
@@ -297,6 +303,49 @@ pub(crate) fn lantern() -> (Glow, PointLight) {
     )
 }
 
+/// Light thrown back onto the farmer from the side they are seen from, so that their face reads
+/// under their hair and they do not sink into the night.
+#[derive(Component)]
+pub(crate) struct Fill;
+
+/// Full only: Low weighs every light for every pixel.
+pub(crate) fn fill(
+    mut commands: Commands,
+    farm: Res<Farm>,
+    lit: Res<Daylight>,
+    player: Query<&GlobalTransform, With<crate::character::Player>>,
+    camera: Query<&GlobalTransform, With<super::YardCamera>>,
+    mut fills: Query<(&mut Transform, &mut PointLight), With<Fill>>,
+) {
+    if crate::quality::low() {
+        return;
+    }
+    let (Ok(player), Ok(camera)) = (player.single(), camera.single()) else {
+        return;
+    };
+    let Ok((mut place, mut light)) = fills.single_mut() else {
+        commands.spawn((
+            Fill,
+            PointLight {
+                color: Color::srgb(1.0, 0.93, 0.84),
+                range: 3.2,
+                radius: 0.3,
+                shadow_maps_enabled: false,
+                ..default()
+            },
+            Transform::default(),
+        ));
+        return;
+    };
+    let toward = (camera.back().as_vec3() * Vec3::new(1.0, 0.35, 1.0)).normalize_or_zero();
+    place.translation = player.translation() + Vec3::Y * 1.15 + toward * 1.5;
+    light.intensity = if farm.is_indoors() || farm.is_diving() {
+        0.0
+    } else {
+        26_000.0 + (15_000.0 - 26_000.0) * (1.0 - lit.sun)
+    };
+}
+
 /// The materials that change with the hour and the flicker of the fire.
 #[derive(Resource)]
 pub(crate) struct Embers {
@@ -380,10 +429,23 @@ pub(crate) fn hour(
     );
     // Winter light is cooler, and the white ground throws more of it back.
     let cold = f32::from(crate::weather::winter());
-    let chill = |rgb: Vec3| rgb * Vec3::ONE.lerp(Vec3::new(0.84, 0.94, 1.14), cold);
+    // Full has the blue of the sky itself in the shadows, so there the light keeps its warmth.
+    let frost = if crate::quality::low() {
+        Vec3::new(0.84, 0.94, 1.14)
+    } else {
+        Vec3::new(0.97, 0.99, 1.04)
+    };
+    let chill = |rgb: Vec3| rgb * Vec3::ONE.lerp(frost, cold);
     let overcast =
         |rgb: Vec3| chill(rgb.lerp(Vec3::splat(rgb.element_sum() / 3.0), weather.cloud * 0.7));
 
+    // Full lights by the sky as well, which wants a stronger sun to set against it.
+    // Its moon is strong enough to find the way by.
+    let strong = if crate::quality::low() {
+        1.0
+    } else {
+        1.3 + 1.9 * late * late
+    };
     for (mut sun, mut transform) in &mut suns {
         // Indoors the light stays soft and warm, whatever the hour.
         if farm.is_indoors() {
@@ -408,8 +470,15 @@ pub(crate) fn hour(
                 .rotation;
             continue;
         }
-        sun.color = color(overcast(lit_by.sun) * copper);
-        sun.illuminance = lit_by.lux * (1.0 - 0.55 * weather.cloud) * dim;
+        // A low sun turns gold in Full, where the grass would go grey under pink.
+        let low_sun = 4.0 * lit_by.late * (1.0 - lit_by.late);
+        let gold = if crate::quality::low() {
+            Vec3::ONE
+        } else {
+            Vec3::ONE.lerp(Vec3::new(1.0, 1.14, 0.88), low_sun)
+        };
+        sun.color = color(overcast(lit_by.sun * gold) * copper);
+        sun.illuminance = lit_by.lux * (1.0 - 0.55 * weather.cloud) * dim * strong;
         transform.rotation = Quat::from_euler(EulerRot::XYZ, lit_by.angle.0, lit_by.angle.1, 0.0);
     }
     vignette.0 = if farm.is_indoors() {
@@ -421,6 +490,12 @@ pub(crate) fn hour(
     };
     ambient.color = color(chill(lit_by.ambient) * copper);
     ambient.brightness = lit_by.brightness * if dark { 0.55 } else { 1.0 };
+    if !crate::quality::low() {
+        // Snow throws a plain white light back into the shadows.
+        let white = Vec3::new(0.84, 0.88, 1.0);
+        ambient.color = color(chill(lit_by.ambient.lerp(white, cold * 0.8)) * copper);
+        ambient.brightness *= 1.0 + 1.4 * late * late;
+    }
     if farm.is_diving() {
         ambient.color = Color::srgb(0.45, 0.78, 0.95);
         ambient.brightness = 420.0;
@@ -771,8 +846,8 @@ fn lamp_post(piece: &mut impl FnMut(Piece), at: Vec2, [iron, bark, brass, stone]
         );
     }
     // A scroll tucked under the arch.
-    for i in 0..10 {
-        let k = i as f32 / 10.0;
+    for i in 0..26 {
+        let k = i as f32 / 26.0;
         let turn = FRAC_PI_2 - k * TAU * 1.15;
         let wide = 0.095 * (1.0 - k * 0.55);
         piece(Piece::new(

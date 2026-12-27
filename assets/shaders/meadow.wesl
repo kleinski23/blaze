@@ -49,12 +49,19 @@ fn vertex(in: Vertex) -> VertexOutput {
     let band = smoothstep(0.35, 1.0, sin(world.x * 0.31 + world.z * 0.19 - time * 0.9 + sin(world.z * 0.23) * 1.5));
     let sheen = 1.0 + (0.20 * band + 0.07 * gust) * give * stir.z;
     // Frost takes the tips first.
+    @if(LOW_GRAPHICS)
     let frost = snow.x * (0.55 + 0.35 * smoothstep(0.0, 0.8, give));
+    @if(!LOW_GRAPHICS)
+    let frost = snow.x * (0.90 + 0.08 * smoothstep(0.0, 0.8, give));
     let shadow = cloud_mask(world.xz, time) * snow.y;
     let cooled = mix(vec3<f32>(1.0), vec3<f32>(0.76, 0.84, 0.97), shadow * 0.8);
     // Stored as square roots, which keeps the dark greens smooth in one byte.
     let blade = in.color.rgb * in.color.rgb * sheen * cooled * (1.0 - 0.12 * stir.w);
-    out.color = vec4<f32>(mix(blade, vec3<f32>(0.74, 0.80, 0.86), frost), in.color.a);
+    @if(LOW_GRAPHICS)
+    let rime = vec3<f32>(0.74, 0.80, 0.86);
+    @if(!LOW_GRAPHICS)
+    let rime = vec3<f32>(0.86, 0.88, 0.91);
+    out.color = vec4<f32>(mix(blade, rime, frost), in.color.a);
     return out;
 }
 

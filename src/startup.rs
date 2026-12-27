@@ -207,12 +207,18 @@ fn page(
     commands: &mut Commands,
     curtain: &Curtain,
     pages: &Query<Entity, With<Page>>,
+    kind: &str,
     title: &str,
     body: &str,
     action: Option<&str>,
 ) {
     for entity in pages {
         commands.entity(entity).despawn();
+    }
+    // The browser's page draws these itself (assets/farm/ui/opening.js).
+    if cfg!(target_arch = "wasm32") {
+        turn_to(kind, title, body, action.unwrap_or_default());
+        return;
     }
 
     let ink = Color::srgb(0.98, 0.93, 0.81);
@@ -314,9 +320,10 @@ fn sign_in(
         &mut commands,
         current,
         &pages,
+        "title",
         "Blaze Valley",
         "",
-        Some("Sign in locally"),
+        Some("Play"),
     );
     if curtain.is_none() {
         // The first state enters before Startup, so its camera is created here.
@@ -364,9 +371,10 @@ fn character(mut commands: Commands, curtain: Res<Curtain>, pages: Query<Entity,
         &mut commands,
         &curtain,
         &pages,
-        "Choose your character",
+        "character",
+        "Your farmer",
         "",
-        Some("Farmer"),
+        Some("Start farming"),
     );
 }
 
@@ -403,7 +411,15 @@ struct SaveLoad(bevy::tasks::Task<LoadedYard>);
 fn begin_load(mut commands: Commands, curtain: Res<Curtain>, pages: Query<Entity, With<Page>>) {
     #[cfg(target_arch = "wasm32")]
     mark("orchard:loading-save");
-    page(&mut commands, &curtain, &pages, "Loading farm", "", None);
+    page(
+        &mut commands,
+        &curtain,
+        &pages,
+        "loading",
+        "Loading farm",
+        "",
+        None,
+    );
     #[cfg(not(target_arch = "wasm32"))]
     commands.insert_resource(SaveLoad(
         bevy::tasks::IoTaskPool::get().spawn(async { LoadedYard::read() }),
@@ -465,7 +481,15 @@ fn warm_up(
     let mut curtain = curtain.map_or_else(|| cover(&mut commands), |curtain| *curtain);
     curtain.idle_frames = 0;
     curtain.yard_started = real.elapsed_secs();
-    page(&mut commands, &curtain, &pages, "Rolling the pitch", "", None);
+    page(
+        &mut commands,
+        &curtain,
+        &pages,
+        "loading",
+        "Rolling the pitch",
+        "",
+        None,
+    );
     commands.insert_resource(curtain);
 }
 
@@ -493,6 +517,7 @@ fn show_recap(
             &mut commands,
             &curtain,
             &pages,
+            "recap",
             "Daily recap",
             &summary,
             Some("Enter farm"),
@@ -509,10 +534,13 @@ fn advance(
     pages: Query<Entity, With<Page>>,
     farm: Option<ResMut<farm::Farm>>,
 ) {
+    let answer = answer();
     let pressed = std::mem::take(&mut curtain.pressed)
+        || answer == Some(true)
         || keys.just_pressed(KeyCode::Enter)
         || keys.just_pressed(KeyCode::Space);
-    if state.get() == &Session::Character && keys.just_pressed(KeyCode::Escape) {
+    let back = answer == Some(false) || keys.just_pressed(KeyCode::Escape);
+    if state.get() == &Session::Character && back {
         next.set(Session::SignIn);
     } else if pressed {
         match state.get() {
@@ -521,12 +549,86 @@ fn advance(
             Session::Yard => {
                 if let (Some(day), Some(mut farm)) = (curtain.recap.take(), farm) {
                     farm.acknowledge_recap(day);
-                    page(&mut commands, &curtain, &pages, "Loading farm", "", None);
+                    page(
+                        &mut commands,
+                        &curtain,
+                        &pages,
+                        "loading",
+                        "Loading farm",
+                        "",
+                        None,
+                    );
                 }
             }
             Session::LoadingSave | Session::Pitch => {}
         }
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn opening() -> Option<web_sys::Element> {
+    web_sys::window()?.document()?.get_element_by_id("opening")
+}
+
+/// Puts one of the pages before the farm up in the browser. The page turns on `data-page`, so
+/// that comes last.
+#[cfg(target_arch = "wasm32")]
+fn turn_to(kind: &str, title: &str, body: &str, action: &str) {
+    let Some(page) = opening() else {
+        return;
+    };
+    let _ = page.remove_attribute("data-answer");
+    let _ = page.remove_attribute("data-gone");
+    for (name, value) in [
+        ("data-kind", kind),
+        ("data-title", title),
+        ("data-body", body),
+        ("data-action", action),
+        ("data-page", kind),
+    ] {
+        let _ = page.set_attribute(name, value);
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn turn_to(_: &str, _: &str, _: &str, _: &str) {}
+
+/// Something the browser's page wrote down for the game.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn page_says(name: &str) -> Option<String> {
+    opening()?.get_attribute(name)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn page_says(_: &str) -> Option<String> {
+    None
+}
+
+/// Marks the browser's page, or takes the mark off.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn tell_page(name: &str, on: bool) {
+    if let Some(page) = opening()
+        && page.has_attribute(name) != on
+    {
+        let _ = page.toggle_attribute_with_force(name, on);
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn tell_page(_: &str, _: bool) {}
+
+/// What the player answered on the browser's page: on, or back.
+#[cfg(target_arch = "wasm32")]
+fn answer() -> Option<bool> {
+    let page = opening()?;
+    let answer = page.get_attribute("data-answer")?;
+    let _ = page.remove_attribute("data-answer");
+    Some(answer == "go")
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn answer() -> Option<bool> {
+    None
 }
 
 /// Shows or hides a part of the page over the game.
@@ -604,7 +706,12 @@ fn reveal(
     };
     show(controls, true);
     #[cfg(target_arch = "wasm32")]
-    mark("orchard:curtain-revealed");
+    {
+        if let Some(page) = opening() {
+            let _ = page.set_attribute("data-gone", "");
+        }
+        mark("orchard:curtain-revealed");
+    }
 }
 
 #[cfg(test)]
@@ -647,7 +754,7 @@ mod tests {
         );
         assert!(!app.world().contains_resource::<farm::Farm>());
 
-        app.world_mut().insert_resource(farm::Farm::default());
+        app.world_mut().insert_resource(farm::Farm::with_eggs(3));
         app.world_mut()
             .resource_mut::<NextState<Session>>()
             .set(Session::Yard);

@@ -13,7 +13,12 @@ pub(crate) enum Tree {
     Oak,
     Apple,
     Pear,
+    /// Full only: Low keeps the modelled one.
+    Pine,
 }
+
+/// How many different crowns each kind has in Full.
+const CUTS: usize = 3;
 
 impl Tree {
     pub(crate) fn model(path: &Path) -> Option<Self> {
@@ -21,17 +26,33 @@ impl Tree {
             "oak-tree.glb" => Some(Self::Oak),
             "apple-tree.glb" => Some(Self::Apple),
             "pear-tree.glb" => Some(Self::Pear),
+            "pine-tree.glb" if !crate::quality::low() => Some(Self::Pine),
             _ => None,
         }
     }
 
-    fn build(self) -> [Geometry; 3] {
+    /// `cut` is one of the `CUTS` ways a crown has grown; Low has only the first.
+    fn build(self, cut: usize) -> [Geometry; 3] {
         let (width, height, depth) = match self {
             Self::Oak => (2.0, 3.55, 1.86),
             Self::Apple => (1.21, 2.93, 0.91),
             Self::Pear => (0.97, 3.30, 0.79),
+            Self::Pine => return Self::pine(cut),
         };
-        let scale = Vec3::new(width, height, depth);
+        // Broad and low, or drawn up tall and narrow. Fruit trees keep nearer their shape.
+        let [spread, rise] = match (self, cut) {
+            (_, 0) => [1.0, 1.0],
+            (Self::Oak, 1) => [1.20, 0.86],
+            (Self::Oak, _) => [0.78, 1.16],
+            (_, 1) => [1.12, 0.93],
+            (_, _) => [0.90, 1.09],
+        };
+        let scale = Vec3::new(width * spread, height * rise, depth * spread);
+        let leaf = [
+            Vec3::ONE,
+            Vec3::new(1.22, 1.04, 0.80),
+            Vec3::new(0.80, 0.93, 1.12),
+        ][cut];
         let mut wood = Geometry::default();
         let mut lower = Geometry::default();
         let mut upper = Geometry::default();
@@ -69,8 +90,11 @@ impl Tree {
             } else {
                 1.0
             };
-            let center = scale * Vec3::new(x * taper, y, z);
-            let extent = scale * Vec3::new(taper, 0.32, 1.0) * size;
+            // The other cuts push some boughs out and draw others in, so gaps open between.
+            let grown = cut as f32 * (i as f32 * 2.7 + cut as f32 * 1.9).sin();
+            let reach = 1.0 + 0.11 * grown;
+            let center = scale * Vec3::new(x * taper * reach, y, z * reach);
+            let extent = scale * Vec3::new(taper, 0.32, 1.0) * size * (1.0 - 0.10 * grown.abs());
             wood.branch(
                 fork.lerp(scale * Vec3::new(-0.08, 0.83, 0.04), (y - 0.5) * 1.3),
                 center,
@@ -78,11 +102,51 @@ impl Tree {
                 radius * 0.16,
             );
             let phase = i as f32 * 2.4 + width;
-            let tint = Vec3::new(0.85 + phase.sin() * 0.16, 1.0, 1.0) * (y * 1.3);
-            wood.crown(center, extent, tint, phase);
+            let tint = Vec3::new(0.85 + phase.sin() * 0.16, 1.0, 1.0) * (y * 1.3) * leaf;
             let leaves = if y < 0.7 { &mut lower } else { &mut upper };
-            leaves.sprays(center, extent, tint, phase);
+            if crate::quality::low() {
+                wood.crown(center, extent, tint, phase);
+                leaves.sprays(center, extent, tint, phase);
+            } else {
+                wood.crown(center, extent * 0.86, tint * 0.5, phase);
+                let middle = scale * Vec3::new(0.0, 0.62, 0.0);
+                leaves.boughs(center, extent, middle, scale.y, tint, phase);
+            }
         }
+        [wood, lower, upper]
+    }
+
+    /// Whorls of drooping boughs about a straight trunk, each a spray of needles.
+    fn pine(cut: usize) -> [Geometry; 3] {
+        const WHORLS: usize = 10;
+        let [spread, top] = [[1.0, 3.5], [1.16, 3.15], [0.86, 3.85]][cut];
+        let mut wood = Geometry::default();
+        let mut lower = Geometry::default();
+        let mut upper = Geometry::default();
+        wood.branch(Vec3::NEG_Y * 0.045, Vec3::Y * top * 0.94, 0.15, 0.025);
+        for whorl in 0..WHORLS {
+            let up = whorl as f32 / (WHORLS - 1) as f32;
+            let foot = Vec3::Y * top * (0.17 + 0.76 * up);
+            let reach = spread * (1.02 - 0.86 * up);
+            // A dark heart behind the needles, which is also what casts the shadow.
+            wood.crown(
+                foot,
+                Vec3::new(reach * 0.62, top * 0.075, reach * 0.62),
+                Vec3::new(0.55, 0.50, 0.75),
+                up * 9.0,
+            );
+            let boughs = 13 - (up * 7.0) as usize;
+            for bough in 0..boughs {
+                let phase = whorl as f32 * 1.7 + cut as f32;
+                let key = phase * 7.3 + bough as f32 * 3.1;
+                let turn = phase + TAU * bough as f32 / boughs as f32 + 0.16 * key.sin();
+                let out = Vec3::new(turn.cos(), 0.0, turn.sin());
+                let long = reach * (0.92 + 0.14 * (key * 1.9).sin());
+                let leaves = if up < 0.45 { &mut lower } else { &mut upper };
+                leaves.frond(foot, out, long, up);
+            }
+        }
+        upper.frond(Vec3::Y * top * 0.93, Vec3::Y, top * 0.07, 1.0);
         [wood, lower, upper]
     }
 }
@@ -185,6 +249,109 @@ impl Geometry {
         }
     }
 
+    /// One bough of a pine: pairs of needle sprays along a stem that sags toward its tip.
+    fn frond(&mut self, foot: Vec3, out: Vec3, long: f32, up: f32) {
+        const PAIRS: usize = 8;
+        let across = out.cross(Vec3::Y).try_normalize().unwrap_or(Vec3::X);
+        let sag = if out.y > 0.5 { 0.0 } else { 0.34 };
+        let stem = |t: f32| foot + out * long * t - Vec3::Y * long * sag * t * t;
+        for pair in 0..PAIRS {
+            let t = 0.24 + 0.72 * pair as f32 / (PAIRS - 1) as f32;
+            let root = stem(t);
+            let ahead = (stem(t + 0.05) - root).normalize_or(out);
+            let blade = long.max(0.35) * (0.40 - 0.22 * t);
+            for side in [-1.0, 1.0] {
+                let way = (ahead * 0.8 + across * side * 0.85 - Vec3::Y * 0.12).normalize();
+                let wide = way.cross(Vec3::Y).normalize_or(across) * blade * 0.24;
+                let normal = (Vec3::Y * 0.75 + out * 0.65 + across * side * 0.15).normalize();
+                // Dark by the trunk, fresh at the tips.
+                let color = Vec3::new(0.016, 0.066, 0.034)
+                    .lerp(Vec3::new(0.085, 0.235, 0.070), t * (0.72 + 0.28 * up));
+                let a = self.positions.len() as u32;
+                for (p, shade) in [
+                    (root, 0.75),
+                    (root + way * blade * 0.45 - wide, 0.95),
+                    (root + way * blade - Vec3::Y * blade * 0.12, 1.25),
+                    (root + way * blade * 0.45 + wide, 1.0),
+                ] {
+                    self.vertex(p, normal, color * shade);
+                }
+                self.indices.extend([a, a + 1, a + 2, a, a + 2, a + 3]);
+            }
+        }
+    }
+
+    /// Full's leaves: they gather in tufts with hollows between, lie every way and vary in size
+    /// and green, so that a crown reads as leaves and not as a ball.
+    fn boughs(
+        &mut self,
+        center: Vec3,
+        extent: Vec3,
+        middle: Vec3,
+        top: f32,
+        tint: Vec3,
+        phase: f32,
+    ) {
+        const LEAVES: usize = 330;
+        for j in 0..LEAVES {
+            let t = j as f32 * 2.399963 + phase;
+            let (s, c) = t.sin_cos();
+            let y = (j as f32 + 0.5) / (LEAVES as f32 / 2.0) - 1.0;
+            let r = (1.0 - y * y).sqrt();
+            let n = Vec3::new(c * r, y, s * r);
+            // How far this side of the bough swells out.
+            let tuft = ((n.x * 5.3 + phase).sin() * (n.y * 4.7 + phase * 1.7).sin()
+                + (n.z * 6.1 + n.x * 2.9 + phase * 2.3).sin() * 0.6)
+                / 1.6;
+            let [chance, spin, hue] = [12.9898, 78.233, 37.719]
+                .map(|k: f32| (t * k).sin().mul_add(43.7, 0.0).fract().abs());
+            let out = 0.86 + 0.17 * tuft + 0.15 * chance * chance;
+            let side = Vec3::new(-s, 0.0, c);
+            let up = side.cross(n);
+            let (sin, cos) = (spin * TAU).sin_cos();
+            let along = side * sin + up * cos;
+            let across = along.cross(n);
+            let long = 0.17 + 0.12 * hue * hue;
+            // A leaf leans off the bough and its tip hangs.
+            let tip = n * (0.30 + 0.5 * chance) + along;
+            let root = n * out;
+            let shaded = (n * 0.8
+                + (center + extent * n - middle).normalize_or(Vec3::Y) * 0.55
+                + along * 0.22 * (chance - 0.35))
+                .normalize();
+            // Dark in the hollows and beneath, sunlit on the tufts.
+            let depth = 0.66 + 0.42 * ((out - 0.70) / 0.42).clamp(0.0, 1.0);
+            let warmth = Vec3::new(0.90, 0.97, 1.06).lerp(Vec3::new(1.18, 1.04, 0.86), hue);
+            let color = Self::green(shaded) * tint * warmth * depth * 1.08;
+            let a = self.positions.len() as u32;
+            for (offset, shade) in [
+                (root, 0.80),
+                (root + tip * long * 0.5 - across * long * 0.36, 0.96),
+                (root + tip * long - Vec3::Y * 0.03, 1.12),
+                (root + tip * long * 0.5 + across * long * 0.36, 1.04),
+            ] {
+                let mut p = center + extent * offset;
+                p.y = p.y.min(top + 0.08);
+                self.vertex(p, shaded, color * shade);
+            }
+            self.indices.extend([a, a + 1, a + 2, a, a + 2, a + 3]);
+            // Every leaf has a fellow across it, or half of them would be seen edge on.
+            let b = self.positions.len() as u32;
+            let other = across * 0.8 + n * 0.55;
+            for (offset, shade) in [
+                (root, 0.80),
+                (root + other * long * 0.45 - along * long * 0.32, 0.92),
+                (root + other * long * 0.95, 1.10),
+                (root + other * long * 0.45 + along * long * 0.32, 1.02),
+            ] {
+                let mut p = center + extent * offset;
+                p.y = p.y.min(top + 0.08);
+                self.vertex(p, shaded, color * shade);
+            }
+            self.indices.extend([b, b + 1, b + 2, b, b + 2, b + 3]);
+        }
+    }
+
     fn mesh(self) -> Mesh {
         Mesh::new(
             PrimitiveTopology::TriangleList,
@@ -202,7 +369,7 @@ pub(crate) struct Tips(pub(crate) f32);
 
 #[derive(Default)]
 pub(crate) struct Grove {
-    shapes: HashMap<Tree, [Handle<Mesh>; 3]>,
+    shapes: HashMap<(Tree, usize), [Handle<Mesh>; 3]>,
     paint: Option<Handle<StandardMaterial>>,
     foliage: Option<Handle<StandardMaterial>>,
 }
@@ -210,6 +377,7 @@ pub(crate) struct Grove {
 pub(crate) fn grow(
     added: On<Add<Tree>>,
     trees: Query<&Tree>,
+    places: Query<(&Transform, Option<&ChildOf>)>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -217,6 +385,18 @@ pub(crate) fn grow(
 ) {
     let Ok(&tree) = trees.get(added.entity) else {
         return;
+    };
+    // By where it stands, so that a tree is the same one each time the game is opened.
+    let mut at = Vec3::ZERO;
+    let mut above = Some(added.entity);
+    while let Some((place, parent)) = above.and_then(|entity| places.get(entity).ok()) {
+        at += place.translation;
+        above = parent.map(ChildOf::parent);
+    }
+    let cut = if crate::quality::low() || at == Vec3::ZERO {
+        0
+    } else {
+        ((at.x * 12.9898 + at.z * 78.233).sin() * 43_758.547).to_bits() as usize / 7 % CUTS
     };
     let paint = grove
         .paint
@@ -240,8 +420,8 @@ pub(crate) fn grow(
         .clone();
     let [core, lower, upper] = grove
         .shapes
-        .entry(tree)
-        .or_insert_with(|| tree.build().map(|g| meshes.add(g.mesh())));
+        .entry((tree, cut))
+        .or_insert_with(|| tree.build(cut).map(|g| meshes.add(g.mesh())));
     commands.entity(added.entity).with_children(|parent| {
         parent.spawn((Mesh3d(core.clone()), MeshMaterial3d(paint.clone())));
         for (mesh, delay) in [(lower, 0.14), (upper, 0.0)] {
@@ -310,8 +490,18 @@ mod tests {
         app.init_resource::<Assets<Mesh>>()
             .init_resource::<Assets<StandardMaterial>>()
             .add_observer(grow);
-        for (tree, height) in [(Tree::Oak, 3.55), (Tree::Apple, 2.93), (Tree::Pear, 3.3)] {
-            let [core, lower, upper] = tree.build();
+        for (tree, height) in [
+            (Tree::Oak, 3.55),
+            (Tree::Apple, 2.93),
+            (Tree::Pear, 3.3),
+            (Tree::Pine, 3.5),
+        ] {
+            for cut in 1..CUTS {
+                let [_, _, upper] = tree.build(cut);
+                let top = upper.positions.iter().map(|p| p[1]).fold(0.0, f32::max);
+                assert!((0.8..1.25).contains(&(top / height)), "{top} of {height}");
+            }
+            let [core, lower, upper] = tree.build(0);
             assert!(core.positions.len() + lower.positions.len() + upper.positions.len() < 31872);
             let top = upper.positions.iter().map(|p| p[1]).fold(0.0, f32::max);
             assert!((top - height).abs() < 0.10);
@@ -329,7 +519,7 @@ mod tests {
                 app.world_mut().spawn(tree);
             }
         }
-        assert_eq!(app.world().resource::<Assets<Mesh>>().len(), 9);
+        assert_eq!(app.world().resource::<Assets<Mesh>>().len(), 12);
         assert_eq!(app.world().resource::<Assets<StandardMaterial>>().len(), 2);
         let mut bark = std::collections::HashSet::new();
         let mut foliage = std::collections::HashSet::new();
@@ -351,7 +541,7 @@ mod tests {
                 .query::<(&Tips, &NotShadowCaster)>()
                 .iter(app.world())
                 .count(),
-            12
+            16
         );
     }
 }

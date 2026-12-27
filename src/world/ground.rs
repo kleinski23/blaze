@@ -76,7 +76,37 @@ impl Ground {
 
     /// Whether `at` lies on a swept yard or apron.
     pub(super) fn apron_at(&self, at: Vec2) -> bool {
-        self.apron(cell(at))
+        if crate::quality::low() {
+            self.apron(cell(at))
+        } else {
+            self.swept(at) > 0.5
+        }
+    }
+
+    /// How bare the swept ground is at `at`, from grass (0) to earth (1). It wanders about its
+    /// outline instead of keeping to the hexes.
+    pub(super) fn swept(&self, at: Vec2) -> f32 {
+        if past_coast(at.x, at.y) >= -0.45 {
+            return 0.0;
+        }
+        // Metres inside a rounded outline, near enough at its edge.
+        let oval = |from: Vec2, radii: Vec2| (1.0 - (from / radii).length()) * radii.min_element();
+        let inside = self
+            .aprons
+            .iter()
+            .map(|(site, size)| size - at.distance(*site))
+            .chain([
+                oval(at - Vec2::new(-0.3, -0.9), Vec2::new(2.7, 1.5)),
+                super::camp_depth(at),
+            ])
+            .fold(f32::MIN, f32::max);
+        if inside < -0.6 {
+            return 0.0;
+        }
+        let wander = (mottle(at.x * 1.3 + 7.0, at.y * 1.3) - 0.5) * 0.55
+            + (mottle(at.x * 4.1, at.y * 4.1 + 3.0) - 0.5) * 0.22;
+        let t = ((inside + wander + 0.2) / 0.4).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
     }
 
     fn apron(&self, cell: IVec2) -> bool {
@@ -101,6 +131,9 @@ impl Ground {
 
     /// One tile for each bare hex, with a soft rim on the sides that meet grass.
     pub(super) fn tiles(&self) -> Mesh {
+        if !crate::quality::low() {
+            return self.earthen();
+        }
         let (mut positions, mut colors, mut indices) = (Vec::new(), Vec::new(), Vec::new());
         let mut vertex = |at: Vec2, lift: f32, worn: f32, tone: f32| {
             positions.push([at.x, height(at.x, at.y) + lift, at.y]);
@@ -143,6 +176,38 @@ impl Ground {
                         indices.extend([inner[i + 1], outer[i + 1], outer[i]]);
                     }
                 }
+            }
+        }
+        land_mesh(positions, colors, indices)
+    }
+
+    /// Full's bare earth: one fine sheet that fades into the meadow along `swept`'s outline.
+    fn earthen(&self) -> Mesh {
+        const STEP: f32 = 0.2;
+        const LOW: Vec2 = Vec2::new(-31.0, -30.0);
+        const SIDE: (usize, usize) = (196, 301);
+        let at = |x: usize, z: usize| LOW + Vec2::new(x as f32, z as f32) * STEP;
+        let bare: Vec<f32> = (0..SIDE.0 * SIDE.1)
+            .map(|i| self.swept(at(i % SIDE.0, i / SIDE.0)))
+            .collect();
+        let (mut positions, mut colors, mut indices) = (Vec::new(), Vec::new(), Vec::new());
+        let mut laid = HashMap::new();
+        for z in 0..SIDE.1 - 1 {
+            for x in 0..SIDE.0 - 1 {
+                let corners = [(x, z), (x, z + 1), (x + 1, z), (x + 1, z + 1)];
+                if corners.iter().all(|&(x, z)| bare[z * SIDE.0 + x] <= 0.0) {
+                    continue;
+                }
+                let [a, b, c, d] = corners.map(|(x, z)| {
+                    *laid.entry((x, z)).or_insert_with(|| {
+                        let (at, worn) = (at(x, z), bare[z * SIDE.0 + x]);
+                        positions.push([at.x, height(at.x, at.y) + 0.004 + 0.003 * worn, at.y]);
+                        let worn = worn.max(paths::wear(at, &self.spurs));
+                        colors.push(earth(at.x, at.y, worn, 0.0));
+                        positions.len() as u32 - 1
+                    })
+                });
+                indices.extend([a, b, c, c, b, d]);
             }
         }
         land_mesh(positions, colors, indices)

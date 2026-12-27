@@ -142,7 +142,7 @@ pub(crate) use ripples::{Ripples, ripple};
 use route::{THICKET, built};
 pub(crate) use save::{FarmSave, autosave, cheat, load, outfit_json};
 pub(crate) use scenery::{beckon, present, ride_deck, select_bed, select_boat, spawn, sprinklers};
-pub(crate) use shore::{Water, coast, float};
+pub(crate) use shore::{Water, WATER_LEVEL as SEA_LEVEL, coast, float};
 pub(crate) use undersea::Undersea;
 #[cfg(target_arch = "wasm32")]
 pub(crate) use angler::angler_hud;
@@ -611,6 +611,8 @@ impl Plot {
 
 #[derive(Resource)]
 pub(crate) struct Farm {
+    /// Where the villagers are just now. They are walked round.
+    pub(crate) folk: Vec<Vec2>,
     plots: [Plot; BEDS],
     /// Raised beds bought beside the garden.
     planters: u8,
@@ -757,6 +759,7 @@ pub(crate) struct Farm {
 impl Default for Farm {
     fn default() -> Self {
         Self {
+            folk: Vec::new(),
             plots: new_plots(),
             planters: 0,
             planters_gone: 0,
@@ -857,6 +860,13 @@ impl Default for Farm {
 }
 
 impl Farm {
+    #[cfg(test)]
+    pub(crate) fn with_eggs(eggs: u32) -> Self {
+        let mut farm = Self::default();
+        farm.coop.nest = eggs;
+        farm
+    }
+
     /// Uses what is in hand on the target bed.
     #[cfg(test)]
     fn use_plot(&mut self) {
@@ -1230,6 +1240,10 @@ impl Farm {
             return None;
         }
         let ready = self.plots.iter().filter(|plot| plot.ready()).count();
+        // Nothing to pick up and nothing wrong: there is no news to stop for.
+        if ready == 0 && self.coop.nest == 0 && self.save_problem.is_empty() {
+            return None;
+        }
         Some(format!(
             "Farm day {}\nBeds ready to harvest: {}\nEggs in the coop: {}",
             self.day, ready, self.coop.nest
@@ -1292,6 +1306,9 @@ impl Farm {
             let walls = walls.filter(|i| self.plots[*i].blocks()).map(plot_center);
             let free = |at: &Vec3| {
                 !solid::LAND.stops(horizontal(from), horizontal(*at))
+                    && !self.folk.iter().any(|villager| {
+                        gets_in(|d| d.length(), *villager, route::ELBOW_ROOM, *at)
+                    })
                     && (!crate::world::relief::steep(horizontal(*at))
                         || crate::world::relief::steep(horizontal(from)))
                     && !self.sites.stops(horizontal(from), horizontal(*at))

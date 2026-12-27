@@ -2,8 +2,9 @@
 // everything for sale is in assets/farm/store/catalog.json.
 import { capsuleMachine } from './capsule-machine.js?v=2';
 import { restFarm, wakeFarm } from './farm-rest.js';
+import { dressWith, isMade, showLook } from './farmer.js';
 import { dyedPictures } from './store-dyes.js?v=2';
-import { RARITIES, Refusal, buy, byId, chance, colorsOf, design, designOf, dye, look, newState, print, printsOf, pull, pullPrice, readState, topUp, upgrade, wear } from './store-rules.js?v=4';
+import { RARITIES, Refusal, buy, byId, chance, colorsOf, design, designOf, dye, look, newState, print, printsOf, pull, pullPrice, readState, topUp, upgrade, wear } from './store-rules.js?v=5';
 
 const ART = 'assets/farm/store/';
 const TABS = [['capsules', 'Capsules'], ['shop', 'Shop'], ['wardrobe', 'Wardrobe'], ['topup', 'Top up']];
@@ -107,10 +108,9 @@ export async function setupStore(controls, canvas) {
     }
   }
 
-  // The game reads this and dresses the farmer: see src/character/look.rs.
-  function showLook() {
-    const worn = look(state, catalog);
-    document.documentElement.dataset.look = Object.keys(worn.wear).length ? JSON.stringify(worn) : '';
+  function dressed(made) {
+    const worn = look(state, catalog, made);
+    return Object.keys(worn.wear).length ? worn : null;
   }
 
   const badge = rarity => el('span', { className: 'rarity', data: { rarity } }, rarities[rarity].name);
@@ -386,7 +386,8 @@ export async function setupStore(controls, canvas) {
     if (item && vat?.id === item.id) return paintVat(item);
     if (!item) {
       return el('aside', { className: 'store-detail' },
-        el('span', { className: 'halo' }, el('img', { src: `${ART}farmer.webp`, alt: '', width: 240, height: 240 })),
+        // The picture is of the first farmer.
+        isMade() ? null : el('span', { className: 'halo' }, el('img', { src: `${ART}farmer.webp`, alt: '', width: 240, height: 240 })),
         el('p', {}, tab === 'shop' ? 'Choose something to see it closer.' : 'Choose something to wear.'));
     }
     const owned = state.owned.includes(item.id);
@@ -523,7 +524,7 @@ export async function setupStore(controls, canvas) {
   });
   function refresh() {
     try { state = read(); } catch { say('Browser storage is blocked, so the store cannot keep anything.'); }
-    showLook();
+    dressWith(dressed);
   }
   // Another tab bought or wore something.
   addEventListener('storage', event => {

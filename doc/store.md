@@ -87,7 +87,7 @@ The save keeps prints under `prints` and upgrades under `designs`; saves from be
 
 ## How the farmer is dressed
 
-The panel writes what to hide and what to wear, as JSON, to `data-look` on the page. The game loads `wardrobe.glb` out of sight, moves the wanted parts to the farmer, ties them to the farmer's bones by name and removes the rest. Both models have the same 65 bones in the same rest pose, so nothing has to be made twice. It does not work with `?farmer=old` or natively.
+The panel writes what to hide and what to wear, as JSON, to `data-look` on the page, over the [farmer the player made](characters.md#the-players-own-farmer). The game loads `wardrobe.glb` out of sight, moves the wanted parts to the farmer, ties them to the farmer's bones by name and removes the rest. Both models have the same 65 bones in the same rest pose, so nothing has to be made twice. It does not work with `?farmer=old` or natively.
 
 ## Before taking real money
 

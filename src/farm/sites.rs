@@ -269,7 +269,7 @@ impl Farm {
                 && point.y >= LAND_MIN.z + 0.5
                 && point.y <= 28.0
                 && !in_field(point)
-                && !solid::LAND.covers(point)
+                && !solid::taken(point)
                 && !crate::world::relief::rugged(point)
                 && crate::world::path_distance(point) > 0.4;
             (home || open) && !others.covers_ground(point, 0.0) && !self.yard.blocks(point)
@@ -280,7 +280,7 @@ impl Farm {
             && fixed_doors()
                 .iter()
                 .all(|(spot, size)| !inside(*spot, *size * 0.5))
-            && !solid::LAND.covers(door)
+            && !solid::taken(door)
             && !others.covers(door)
     }
 
