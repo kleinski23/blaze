@@ -14,50 +14,14 @@ fn billow(p: vec2<f32>) -> f32 {
         + flat_noise(p * 9.3 + vec2<f32>(1.1, 5.3)) * 0.08;
 }
 
-/// Hills folding toward the village, one behind the other: each a pasture with trees along its
-/// brow and copses down its side, clearer the nearer it lies.
-@if(!LOW_GRAPHICS)
+/// Ridgelines behind the houses, with sunlit crowns above cooler undergrowth.
 fn land(round: f32, up: f32) -> vec3<f32> {
-    var color = vec3<f32>(0.22, 0.38, 0.32);
-    for (var i = 0; i < 5; i++) {
-        let near = f32(i) / 4.0;
-        let spread = mix(7.0, 3.4, near);
-        let roll = flat_noise(vec2<f32>(round * spread + f32(i) * 5.7, 3.0 + f32(i)));
-        let brow = mix(0.012, -0.110, near * near * 0.6 + near * 0.4) + (roll - 0.5) * mix(0.030, 0.062, near);
-        // Round crowns against the hill behind, in groups with open brow between them.
-        let across = round * mix(150.0, 62.0, near) + f32(i) * 3.1;
-        let crown = sqrt(max(0.0, 1.0 - pow(fract(across) * 2.0 - 1.0, 2.0)));
-        let grown = smoothstep(0.42, 0.56, flat_noise(vec2<f32>(round * 17.0 + f32(i) * 9.0, 5.0)));
-        let size = mix(0.45, 1.0, fract(sin(floor(across) * 12.99) * 437.5));
-        let trees = crown * size * grown * mix(0.006, 0.017, near);
-        let down = brow - up;
-        let haze = vec3<f32>(0.30, 0.50, 0.55);
-        let slope = flat_noise(vec2<f32>(round * spread * 2.0 + down * 14.0, down * 30.0 + f32(i) * 4.0));
-        let grass = mix(vec3<f32>(0.17, 0.33, 0.09), vec3<f32>(0.40, 0.50, 0.15), slope)
-            * mix(0.80, 1.10, smoothstep(0.05, 0.0, down));
-        let copse = smoothstep(0.62, 0.70, flat_noise(vec2<f32>(round * 34.0 + f32(i) * 2.0, down * 60.0 + f32(i))));
-        let leaf = mix(vec3<f32>(0.07, 0.17, 0.06), vec3<f32>(0.17, 0.31, 0.09), flat_noise(vec2<f32>(across * 3.0, up * 420.0)));
-        let side = mix(mix(grass, leaf, copse), haze, mix(0.52, 0.10, near));
-        let brows = mix(leaf, haze, mix(0.48, 0.08, near));
-        color = mix(color, brows, smoothstep(0.0016, 0.0, up - brow - trees));
-        color = mix(color, side, smoothstep(0.0016, 0.0, up - brow));
-    }
-    return color;
-}
-
-/// Fields and hedgerows as far as the hills, paler the further off.
-@if(LOW_GRAPHICS)
-fn land(round: f32, up: f32) -> vec3<f32> {
-    // Distance squeezes them together toward the horizon.
-    let away = 1.0 / max(0.012 - up, 0.004);
-    let plot = floor(vec2<f32>(round * 9.0 + floor(away * 0.13) * 0.37, away * 0.13));
-    let crop = fract(sin(dot(plot, vec2<f32>(12.99, 78.23))) * 437.5);
-    let field = mix(vec3<f32>(0.19, 0.36, 0.08), vec3<f32>(0.42, 0.46, 0.13), crop);
-    let edge = fract(away * 0.13);
-    let hedge = smoothstep(0.80, 0.90, edge + 0.12 * flat_noise(vec2<f32>(round * 90.0, plot.y)));
-    let ground = mix(field, vec3<f32>(0.08, 0.20, 0.07), hedge);
-    let wood = mix(vec3<f32>(0.08, 0.21, 0.08), vec3<f32>(0.15, 0.32, 0.12), flat_noise(vec2<f32>(round * 80.0, up * 260.0)));
-    return mix(mix(ground, wood, smoothstep(-0.004, 0.0, up)), vec3<f32>(0.24, 0.50, 0.50), 0.22);
+    let p = vec2<f32>(round, up);
+    let crowns = flat_noise(p * 46.0) * 0.65 + flat_noise(p * 185.0) * 0.35;
+    let ridge = flat_noise(vec2<f32>(round * 11.0, 2.0)) * 0.05 + crowns * 0.04 - 0.066;
+    let leaves = mix(vec3<f32>(0.035, 0.13, 0.09), vec3<f32>(0.34, 0.47, 0.12), crowns);
+    let hills = mix(vec3<f32>(0.09, 0.28, 0.18), vec3<f32>(0.23, 0.44, 0.31), crowns);
+    return mix(leaves, hills, smoothstep(ridge, ridge + 0.003, up));
 }
 
 @fragment

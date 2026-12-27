@@ -540,7 +540,8 @@ mod tests {
         assert!(!farm.walkable(ROOT + Vec2::new(5.0, 1.2)));
         assert!(super::super::solid::hull_stops(
             end + Vec2::X * 2.5,
-            end + Vec2::X * 2.0
+            end + Vec2::X * 2.0,
+            None,
         ));
     }
 

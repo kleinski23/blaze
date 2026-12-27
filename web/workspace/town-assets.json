@@ -5,6 +5,11 @@
   "group": "Farm"
  },
  {
+  "id": "bike",
+  "name": "Bike",
+  "group": "Farm"
+ },
+ {
   "id": "camp/bedroll",
   "name": "Bedroll",
   "group": "Farm"
@@ -117,6 +122,11 @@
  {
   "id": "coop-wood",
   "name": "Coop wood",
+  "group": "Farm"
+ },
+ {
+  "id": "cruiser",
+  "name": "Cruiser",
   "group": "Farm"
  },
  {
@@ -1510,6 +1520,11 @@
   "group": "Farm"
  },
  {
+  "id": "mamachari",
+  "name": "Mamachari",
+  "group": "Farm"
+ },
+ {
   "id": "oak-tree",
   "name": "Oak tree",
   "group": "Farm"
@@ -2480,6 +2495,11 @@
   "group": "Structures"
  },
  {
+  "id": "wicker",
+  "name": "Wicker",
+  "group": "Farm"
+ },
+ {
   "id": "wild/ember-marigold",
   "name": "Ember marigold",
   "group": "Farm"
@@ -2532,6 +2552,11 @@
  {
   "id": "wild/teal-lantern",
   "name": "Teal lantern",
+  "group": "Farm"
+ },
+ {
+  "id": "wire",
+  "name": "Wire",
   "group": "Farm"
  },
  {

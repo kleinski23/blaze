@@ -267,27 +267,35 @@ impl Helm {
 
 #[derive(Component)]
 pub(crate) enum Rigging {
-    Yard,
+    Yard(f32),
     Pennant,
 }
 
 pub(crate) fn identify_rigging(
     mut commands: Commands,
-    names: Query<(Entity, &Name), Added<Name>>,
+    mut names: Query<(Entity, &Name, &mut Transform), Added<Name>>,
     parents: Query<&ChildOf>,
     hulls: Query<(), With<super::scenery::Hull>>,
+    tied: Query<(), With<super::marina::Tied>>,
 ) {
-    for (entity, name) in &names {
+    for (entity, name, mut transform) in &mut names {
         let part = match name.as_str().split('.').next() {
-            Some("Yard") => Rigging::Yard,
+            Some("Yard") => Rigging::Yard(transform.translation.y),
             Some("Pennant") => Rigging::Pennant,
             _ => continue,
         };
         if parents.iter_ancestors(entity).any(|e| hulls.contains(e)) {
             commands.entity(entity).insert(part);
+        } else if matches!(part, Rigging::Yard(_))
+            && parents.iter_ancestors(entity).any(|e| tied.contains(e))
+        {
+            // Furled boats leave the next berth visible and need no cloth simulation.
+            transform.scale.y = FURLED;
         }
     }
 }
+
+const FURLED: f32 = 0.065;
 
 pub(crate) fn trim_sails(
     farm: Res<Farm>,
@@ -354,16 +362,17 @@ pub(crate) fn trim_sails(
                 };
                 (-across).atan2(-along) + flap
             }
-            Rigging::Yard => {
+            Rigging::Yard(height) => {
                 let lift = if farm.sailing {
-                    player.helm.canvas().max(0.065)
+                    player.helm.canvas().max(FURLED)
                 } else {
                     1.0
                 };
                 let scale = transform.scale.y;
                 transform.scale.y += (lift - scale) * blend;
-                // Lift the boom clear of the seated rider as the yard comes down.
-                transform.translation.y = 1.04 + 0.54 * (1.0 - transform.scale.y);
+                // Low booms lift above the rider. High booms stay clear of the cabin.
+                transform.translation.y =
+                    height + (1.58 - height).max(0.0) * (1.0 - transform.scale.y);
                 if farm.sailing {
                     (-0.32 * across).clamp(-0.32, 0.19)
                 } else {
@@ -410,7 +419,7 @@ pub(crate) fn rig_cloth(
     drawn: Query<&Mesh3d>,
 ) {
     'yards: for (yard, part, children) in &yards {
-        if !matches!(part, Rigging::Yard) {
+        if !matches!(part, Rigging::Yard(_)) {
             continue;
         }
         let mut found = Vec::new();

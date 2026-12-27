@@ -175,7 +175,7 @@ mod tests {
 
     #[test]
     fn the_autopilot_brings_the_boat_in_from_anywhere() {
-        let mut starts: Vec<Vec2> = (0..3).map(marina::berth).collect();
+        let mut starts: Vec<Vec2> = (0..marina::SLIP_COUNT).map(marina::berth).collect();
         starts.extend([
             // Between the marina and the pier.
             Vec2::new(20.0, 6.3),
@@ -187,6 +187,9 @@ mod tests {
         for start in starts {
             let mut farm = Farm::default();
             farm.sailing = true;
+            if let Some(slip) = marina::slip_near(start, marina::berth) {
+                farm.take_slip(slip);
+            }
             let mut helm = super::super::sailing::Helm::piloted();
             let mut at = moored().with_x(start.x).with_z(start.y);
             let mut rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);

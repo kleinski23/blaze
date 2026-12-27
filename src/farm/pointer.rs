@@ -23,7 +23,7 @@ pub(super) enum Place {
     Terrace,
     Cape,
     Boat,
-    /// A boat in the marina, by its slip.
+    /// A boat at either waterfront, by its slip.
     Slip(usize),
     Fire,
     /// Whoever gets a football match going.
@@ -31,7 +31,7 @@ pub(super) enum Place {
 }
 
 impl Place {
-    const ALL: [Self; 17] = [
+    const ALL: [Self; 14 + marina::SLIP_COUNT] = [
         Self::Tree(0),
         Self::Tree(1),
         Self::Shop,
@@ -47,6 +47,9 @@ impl Place {
         Self::Slip(0),
         Self::Slip(1),
         Self::Slip(2),
+        Self::Slip(3),
+        Self::Slip(4),
+        Self::Slip(5),
         Self::Fire,
         Self::Captain,
     ];
@@ -513,12 +516,18 @@ mod tests {
     }
 
     #[test]
-    fn a_click_on_a_marina_boat_leads_to_where_it_is_boarded() {
+    fn a_click_on_each_boat_leads_to_its_boarding_point() {
         let farm = Farm::default();
         let ashore = marina::boarding(1) - Vec2::X * 9.0;
-        for slip in 0..3 {
-            let to = Place::Slip(slip).approaches(&farm, ashore)[0];
-            assert!(farm.route(ashore, to).is_some());
+        for slip in 0..marina::SLIP_COUNT {
+            let place = Place::Slip(slip);
+            assert_eq!(
+                pick(&farm, down(marina::berth(slip)), none()),
+                Some(Pick::Place(place))
+            );
+            let to = place.approaches(&farm, ashore)[0];
+            assert!(farm.walkable(to), "blocked boarding point for slip {slip}");
+            assert!(farm.route(ashore, to).is_some(), "unreachable slip {slip}");
             assert_eq!(marina::slip_near(to, marina::boarding), Some(slip));
         }
     }

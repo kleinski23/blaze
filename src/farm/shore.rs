@@ -271,9 +271,6 @@ fn surface() -> Mesh {
     mesh
 }
 
-/// The harbour's own boats: hull number, then where each floats from `dock_at()`.
-pub(super) const BERTHS: [(u8, f32, f32); 3] = [(3, 2.2, -4.85), (9, 2.3, 3.85), (4, 2.3, 7.2)];
-
 pub(super) fn boulders() -> impl Iterator<Item = (Vec2, f32)> {
     [
         (-14.7, 1.65),

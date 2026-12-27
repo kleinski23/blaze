@@ -301,7 +301,10 @@ fn main() {
     // Once the hand has moved, so the rod never trails it by a frame.
     .add_systems(
         PostUpdate,
-        character::strike_pose
+        (
+            character::strike_pose,
+            (character::ride::identify, character::ride::spin).chain(),
+        )
             .after(bevy::app::AnimationSystems)
             .before(bevy::transform::TransformSystems::Propagate)
             .in_set(YardSystems),
@@ -332,7 +335,12 @@ fn main() {
             world::hour,
             (world::street_lamps, world::fire_pits, world::fill),
             farm::float,
-            farm::ride_deck,
+            (
+                farm::ride_deck,
+                farm::identify_enamel,
+                farm::paint_bike,
+                farm::show_bike,
+            ),
             farm::select_boat,
             (
                 farm::identify_rigging,

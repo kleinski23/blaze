@@ -12,7 +12,7 @@ use bevy::{
 };
 
 /// How much of the sun is gone in the shade of a tree.
-const SHADE: f32 = 0.86;
+const SHADE: f32 = 0.96;
 
 /// The sky over the pitch, painted by its shader alone.
 #[derive(Asset, TypePath, AsBindGroup, Clone, Default)]
@@ -55,7 +55,7 @@ pub(crate) struct Turf {
 impl Default for Turf {
     fn default() -> Self {
         Self {
-            look: Vec4::new(0.30, 1.0, 1.0, SHADE),
+            look: Vec4::new(0.72, 0.82, 1.35, SHADE),
         }
     }
 }

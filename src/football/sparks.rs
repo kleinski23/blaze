@@ -23,7 +23,7 @@ use crate::{quality, startup::Session, world::YardCamera};
 /// The most there are at once.
 const MOST: usize = 760;
 
-/// What one looks like. The first six are the pictures in [`pictures`], in that order.
+/// What one looks like. The first eight are the pictures in [`pictures`], in that order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Look {
     Dot,
@@ -33,13 +33,15 @@ enum Look {
     Heart,
     Snore,
     Note,
+    Impact,
+    Sweep,
     /// Drawn out along the way it flies.
     Streak,
     /// A scrap of paper, which turns over as it falls.
     Paper,
 }
 
-const PICTURES: u32 = 6;
+const PICTURES: u32 = 8;
 
 #[derive(Clone, Copy)]
 struct Spark {
@@ -119,11 +121,53 @@ impl Sparks {
         self.burst(count, at, like, speed);
     }
 
-    /// The foot meets the ball.
+    // Two offset cuts of the same silhouette leave a dark edge against sunlit grass.
+    fn impact(&mut self, at: Vec3, size: f32, color: Vec4) {
+        for (scale, tint) in [
+            (1.09, Vec4::new(0.03, 0.025, 0.06, 0.95)),
+            (1.0, color),
+            (0.72, PALE),
+        ] {
+            self.add(Spark {
+                at,
+                weight: 0.0,
+                look: Look::Impact,
+                ..soft(tint, size * scale, 0.21)
+            });
+        }
+    }
+
+    fn sweep(&mut self, body: &Body, color: Vec4) {
+        let way = Vec3::new(body.heading.x, 0.0, body.heading.y);
+        let boot = Vec3::new(body.at.x, 0.14, body.at.y) + way * 0.42;
+        for (size, tint) in [(1.18, color), (0.95, PALE)] {
+            self.add(Spark {
+                at: boot,
+                velocity: way * 5.4,
+                weight: 0.0,
+                look: Look::Sweep,
+                facing: way,
+                ..soft(tint, size, 0.32)
+            });
+        }
+    }
+
+    /// Contact with the ball.
     fn struck(&mut self, ball: Vec3, shot: play::Shot, timing: Timing) {
         let color = tint(shot);
         let clean = timing == Timing::Gold || shot.fire;
-        let air = matches!(shot.style, Style::Volley | Style::Bicycle);
+        let header = shot.style == Style::Header;
+        let air = header || matches!(shot.style, Style::Volley | Style::Bicycle);
+        if header {
+            self.ring(ball, Vec3::ZERO, ICE, 1.42, 0.34);
+            self.impact(ball, 1.08, WATER);
+        } else {
+            self.impact(
+                ball,
+                if clean || air { 1.38 } else { 0.92 },
+                if clean { FLAME } else { color },
+            );
+        }
         let big = if clean || air { 1.0 } else { 0.55 };
         let still = Spark {
             at: ball,
@@ -132,7 +176,9 @@ impl Sparks {
         };
         self.add(still);
         let ground = ball.with_y(0.05);
-        self.ring(ground, Vec3::Y, color, 1.7 * big, 0.42);
+        if !header {
+            self.ring(ground, Vec3::Y, color, 1.7 * big, 0.42);
+        }
         self.flash(if clean || air { 22 } else { 8 }, ball, color, 9.0 * big);
         if clean || air {
             self.ring(ball, Vec3::ZERO, PALE, 1.1, 0.24);
@@ -153,6 +199,22 @@ impl Sparks {
         for &event in &game.happened {
             match event {
                 Event::Shot(timing) => self.struck(ball, play.shot, timing),
+                Event::Pass => {
+                    self.ring(ball, play.ball.velocity, PALE, 0.52, 0.17);
+                    self.burst(4, ball.with_y(0.05), clod(), 1.2);
+                }
+                Event::Slide(who) => {
+                    let color = if play::side(who) == HOME {
+                        FLAME
+                    } else {
+                        WATER
+                    };
+                    self.sweep(&play.bodies[who], color);
+                }
+                Event::SlideHit => {
+                    self.impact(ball.with_y(0.36), 0.94, GOLD);
+                    self.flash(10, ball, PALE, 6.0);
+                }
                 Event::Dash(who) => {
                     let body = &play.bodies[who];
                     let back = Vec3::new(-body.heading.x, 0.25, -body.heading.y);
@@ -269,6 +331,19 @@ impl Sparks {
         for (who, body) in play.bodies.iter().enumerate() {
             let side = play::side(who);
             let foot = Vec3::new(body.at.x, 0.06, body.at.y);
+            let previous = game.before.bodies[who];
+            if body.act == Act::Move
+                && previous.velocity.length_squared() > 12.0
+                && (body.velocity - previous.velocity).length_squared() > 0.14
+                && self.roll() < 0.32
+            {
+                let skid = previous.velocity * 0.45;
+                self.add(Spark {
+                    at: foot,
+                    velocity: Vec3::new(skid.x, 1.1, skid.y),
+                    ..clod()
+                });
+            }
             if body.act == Act::Slide && body.velocity.length() > 2.0 {
                 let ahead = body.heading * 0.5;
                 let at = foot + Vec3::new(ahead.x, 0.0, ahead.y);
@@ -395,7 +470,7 @@ impl Sparks {
                 let way = self.any();
                 self.add(Spark {
                     at: foot + Vec3::Y * (0.75 + 0.65 * way.y) + way.with_y(0.0) * 0.26,
-                    velocity: ahead * 7.0,
+                    velocity: -ahead * 5.0,
                     look: Look::Streak,
                     weight: 0.0,
                     ..soft(PALE, 0.045, 0.3)
@@ -590,7 +665,7 @@ pub(crate) fn lay(
     ));
 }
 
-/// The six pictures side by side, white, for each to be given its colour.
+/// The pictures side by side, white, for each to be given its colour.
 fn pictures() -> Image {
     const ACROSS: u32 = 48;
     let wide = ACROSS * PICTURES;
@@ -646,6 +721,18 @@ fn drawn(which: u32, at: Vec2) -> f32 {
             line(corner(-1.0, 1.0), corner(1.0, 1.0), 0.17)
                 .max(line(corner(1.0, 1.0), corner(-1.0, -1.0), 0.17))
                 .max(line(corner(-1.0, -1.0), corner(1.0, -1.0), 0.17))
+        }
+        6 => {
+            // Alternating long and short points around an open centre.
+            let angle = at.y.atan2(at.x);
+            let tooth = (angle * 12.0).cos().max(0.0);
+            let reach = 0.52 + tooth * (0.34 + 0.12 * (angle * 6.0).cos());
+            (reach - far).min(far - 0.31) * EDGE
+        }
+        7 => {
+            // The offset inner edge tapers to a point on either side of the boot.
+            let inside = (at + Vec2::Y * 0.46).length();
+            (0.97 - far).min(inside - 0.96) * EDGE
         }
         _ => {
             let head = (at - Vec2::new(-0.24, -0.56)) * Vec2::new(0.8, 1.05);
@@ -715,6 +802,18 @@ pub(crate) fn show(
                 (wide, high) = (wide * open, high * open);
                 color.w *= left;
             }
+            Look::Impact => {
+                let radius = 1.0 - 0.62 * left.powi(3);
+                wide *= radius;
+                high *= radius;
+                color.w *= (left * 2.5).min(1.0);
+            }
+            Look::Sweep => {
+                let across = spark.facing.cross(Vec3::Y);
+                wide = across * spark.size * (1.0 - 0.55 * left * left);
+                high = spark.facing * spark.size * (0.38 + left * 0.23);
+                color.w *= (left * 2.0).min(1.0);
+            }
             Look::Streak => {
                 let along = spark.velocity.normalize_or(up);
                 let aside = along.cross(camera.back().as_vec3()).normalize_or(right);
@@ -767,6 +866,42 @@ pub(crate) fn show(
 mod tests {
     use super::*;
     use crate::football::play::{Input, Level, STEP};
+
+    #[test]
+    fn impacts_leave_the_ball_clear_and_slides_follow_the_boot() {
+        let mut game = Kickabout::new(4, Level::Normal);
+        let mut sparks = Sparks {
+            live: Vec::new(),
+            dice: 3,
+            owed: 0.0,
+        };
+        assert!(drawn(Look::Impact as u32, Vec2::ZERO) <= 0.0);
+        for style in [Style::Curl, Style::Header] {
+            sparks.live.clear();
+            game.now.shot.style = style;
+            game.happened = vec![Event::Shot(Timing::Good)];
+            sparks.hear(&game);
+            assert!(sparks.live.iter().any(|s| s.look == Look::Impact));
+            assert_eq!(
+                sparks
+                    .live
+                    .iter()
+                    .any(|s| s.look == Look::Ring && s.color == ICE),
+                style == Style::Header
+            );
+        }
+        sparks.live.clear();
+        game.happened = vec![Event::Slide(0)];
+        sparks.hear(&game);
+        let sweep = sparks.live.iter().find(|s| s.look == Look::Sweep).unwrap();
+        assert!(sweep.velocity.x > 0.0 && sweep.at.y < 0.2);
+        assert!(!sparks.live.iter().any(|s| s.look == Look::Impact));
+        game.happened = vec![Event::SlideHit];
+        sparks.hear(&game);
+        assert!(sparks.live.iter().any(|s| s.look == Look::Impact));
+        sparks.fly(0.6);
+        assert!(sparks.live.is_empty());
+    }
 
     #[test]
     fn whatever_flies_about_is_soon_gone_and_never_too_much() {

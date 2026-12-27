@@ -32,9 +32,10 @@ test('each upgrade has a preview and a model the Library can open', async () => 
     if (id.startsWith('upgrades/boat-')) {
       const parts = new Set(inventory.materials.map(material => material.name));
       assert.ok(parts.has('Hull') && parts.has('Boat trim'), id);
-      assert.equal(parts.has('Boat sail'), /boat-a[258]$/.test(id), id);
+      assert.ok(parts.has('Boat sail'), id);
     }
-    assert.ok(inventory.materials.some(mat => mat.normalTexture), id);
+    // The boats are painted like the game's own models, without normal maps.
+    if (!id.startsWith('upgrades/boat-')) assert.ok(inventory.materials.some(mat => mat.normalTexture), id);
     assert.ok(inventory.images.every(image => Number.isInteger(image.bufferView)), id);
     if (id.startsWith('upgrades/decor-neon-')) {
       assert.ok(inventory.materials.some(mat => mat.emissiveFactor?.some(value => value > 0)), id);

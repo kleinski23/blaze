@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use bevy::{platform::collections::HashMap, prelude::*};
 
-use super::{BUILDING_SCALE, coop, dock_at, farmhouse_at, shop, shore, stand_at, tower_at};
+use super::{BUILDING_SCALE, coop, dock_at, farmhouse_at, marina, shop, shore, stand_at, tower_at};
 use crate::{
     character::villagers,
     world::{campfire_at, relief},
@@ -99,17 +99,27 @@ impl Solids {
     }
 }
 
+static MOORED: LazyLock<[Shape; marina::SLIP_COUNT]> = LazyLock::new(|| {
+    std::array::from_fn(|i| {
+        Shape::Slab(marina::berth(i) + Vec2::X * 0.1, Vec2::new(1.75, 0.75)).grown(BEAM)
+    })
+});
+
 /// Whether the boat can make this step, judged at its middle and at both ends of its run.
-pub(super) fn hull_stops(from: Vec2, to: Vec2) -> bool {
+pub(super) fn hull_stops(from: Vec2, to: Vec2, vacant: Option<usize>) -> bool {
     // The stern can overhang the landing, but the hull centre stays off the quay.
     let face = quay(-0.54, 0.0, 0.9, 6.0).grown(BEAM);
     if face.gap(to) < 0.0 && face.gap(to) < face.gap(from) {
         return true;
     }
     let ahead = (to - from).normalize_or_zero();
-    [0.0, 1.1, -0.9]
-        .into_iter()
-        .any(|along| SEA.stops(from + ahead * along, to + ahead * along))
+    [0.0, 1.1, -0.9].into_iter().any(|along| {
+        let (a, b) = (from + ahead * along, to + ahead * along);
+        SEA.stops(a, b)
+            || MOORED.iter().enumerate().any(|(i, boat)| {
+                Some(i) != vacant && boat.gap(b) < 0.0 && boat.gap(b) < boat.gap(a)
+            })
+    })
 }
 
 /// Whether the middle of a hull cannot be at `at`.
@@ -239,7 +249,7 @@ pub(super) fn taken(at: Vec2) -> bool {
     LAND.covers(at) || HOMES.covers(at)
 }
 
-/// Jetties, the harbour's moored boats and the islands.
+/// Fixed jetties, rocks and islands.
 pub(super) static SEA: LazyLock<Solids> = LazyLock::new(|| {
     let pier = super::port::slabs()
         .chain(super::marina::slabs())
@@ -250,13 +260,9 @@ pub(super) static SEA: LazyLock<Solids> = LazyLock::new(|| {
         quay(1.83, 2.05, 1.47, 0.45),
         quay(1.53, 5.52, 1.17, 0.43),
     ];
-    let boats = shore::BERTHS.map(|(_, x, z)| quay(x + 0.1, z, 1.75, 0.75));
     let rocks = super::port::rocks().map(|(at, size)| Shape::Round(at, size * 0.45));
     let islands = (0..relief::ISLANDS.len()).map(|index| Shape::Isle(index, 0.0));
-    Solids::new(
-        pier.chain(jetties).chain(boats).chain(rocks).chain(islands),
-        BEAM,
-    )
+    Solids::new(pier.chain(jetties).chain(rocks).chain(islands), BEAM)
 });
 
 #[cfg(test)]
@@ -356,7 +362,11 @@ mod tests {
         }
         let edge = Vec3::new(dock_at().x + 0.1, 0.0, dock_at().y);
         assert_eq!(farm.keep_ashore(edge, edge + Vec3::X * 0.1, 0.0), edge);
-        assert!(hull_stops(dock_at() + Vec2::X, dock_at() + Vec2::X * 0.85));
+        assert!(hull_stops(
+            dock_at() + Vec2::X,
+            dock_at() + Vec2::X * 0.85,
+            None
+        ));
         assert!(relief::footing(dock_at()) - super::shore::WATER_LEVEL > 0.6);
     }
 
@@ -397,6 +407,27 @@ mod tests {
     }
 
     #[test]
+    fn every_slip_opens_only_for_its_own_boat() {
+        for slip in 0..marina::SLIP_COUNT {
+            let start = marina::berth(slip);
+            for i in 0..60 {
+                let a = start + Vec2::X * (i as f32 * 0.1);
+                let b = a + Vec2::X * 0.1;
+                assert!(
+                    !hull_stops(a, b, Some(slip)),
+                    "cannot leave slip {slip} at {a}"
+                );
+                assert!(
+                    !hull_stops(b, a, Some(slip)),
+                    "cannot return to slip {slip} at {b}"
+                );
+            }
+            let approach = start + Vec2::X * 3.55;
+            assert!(hull_stops(approach, approach - Vec2::X * 0.2, None));
+        }
+    }
+
+    #[test]
     fn a_hull_stops_at_jetties_and_boats_but_reaches_its_berth() {
         // Bow first into the near jetty and into a moored boat.
         for (from, to) in [(Vec2::new(2.0, 0.3), Vec2::new(2.0, 1.2))]
@@ -408,6 +439,7 @@ mod tests {
                 (0..steps).any(|i| hull_stops(
                     dock_at() + from.lerp(to, i as f32 / steps as f32),
                     dock_at() + from.lerp(to, (i + 1) as f32 / steps as f32),
+                    None,
                 )),
                 "sailed through to {to}"
             );
@@ -415,7 +447,7 @@ mod tests {
         let berth = horizontal(moored());
         for i in 0..60 {
             let at = berth + Vec2::X * (6.0 - i as f32 * 0.1);
-            assert!(!hull_stops(at, at - Vec2::X * 0.1), "blocked at {at}");
+            assert!(!hull_stops(at, at - Vec2::X * 0.1, None), "blocked at {at}");
         }
     }
 }

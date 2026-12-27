@@ -8,6 +8,7 @@ pub(crate) mod join;
 mod locomotion;
 pub(crate) mod look;
 mod outfit;
+pub(crate) mod ride;
 pub(crate) mod villagers;
 pub(crate) use animate::{CAST_RELEASE, animate, strike_pose};
 use animate::rig;
@@ -64,6 +65,7 @@ pub(crate) struct Player {
     /// each held as the extra over one.
     endurance: f32,
     haste: f32,
+    pub(crate) bike: Option<f32>,
     sitting: bool,
     sit_blend: f32,
     /// How high what is being sat on stands.
@@ -414,6 +416,17 @@ pub(crate) fn move_player(
         (Vec3::new(-3.1, 0.0, -2.45), Vec3::new(3.1, 0.0, 2.45))
     };
     for (mut transform, mut player) in &mut players {
+        if sailing
+            || diving
+            || player.ladder.is_some()
+            || player.sitting
+            || player.crawling
+            || farm
+                .as_deref()
+                .is_none_or(|f| f.is_indoors() || f.is_working())
+        {
+            player.bike = None;
+        }
         if let Some(up) = player.ladder {
             let up = keys.pressed(KeyCode::KeyW) || (up && !keys.pressed(KeyCode::KeyS));
             climb(&mut transform, &mut player, up, dt);
@@ -450,6 +463,7 @@ pub(crate) fn move_player(
         let down = f32::from(player.sitting);
         player.sit_blend += (down - player.sit_blend) * (1.0 - (-9.0 * dt).exp());
         let running = ashore
+            && player.bike.is_none()
             && direction != Vec3::ZERO
             && !player.winded
             && !player.crawling
@@ -461,7 +475,9 @@ pub(crate) fn move_player(
         let speed = if diving {
             1.78
         } else if ashore {
-            let pace = if player.crawling {
+            let pace = if let (Some(_), Some(farm)) = (player.bike, farm.as_deref()) {
+                farm.bike_speed()
+            } else if player.crawling {
                 CRAWL_SPEED
             } else if running {
                 RUN_SPEED
@@ -528,7 +544,10 @@ pub(crate) fn move_player(
             } else {
                 movement / dt
             };
-            let speed_ratio = if sailing && !diving {
+            if let Some(angle) = &mut player.bike {
+                *angle = ride::advance(*angle, movement.xz().length());
+            }
+            let speed_ratio = if player.bike.is_some() || sailing && !diving {
                 0.0
             } else {
                 (player.velocity.length() / WALK_SPEED).min(1.0)

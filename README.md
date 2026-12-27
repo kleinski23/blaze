@@ -14,6 +14,7 @@ The farm is bordered by higher and lower ground: hills and hollows to the west, 
 | 1–5 while sitting | Listen to music, lie back, or smoke a joint, bong or gravity bong (a rolled joint or cured plants first; refills stamina) |
 | Backpack weed or joint | Roll a joint from the weed, or smoke a joint |
 | X | Climb the water tower ladder, or head back down (W and S also steer) |
+| / or Bike | Ride or dismount outdoors. Use the controls beside Bike to change frame, paint and basket. While riding, press `\` for the next frame, comma for paint or period for a basket. Shift + `\` buys the next gear upgrade for all bikes (3-speed for 10 coins, then 7-speed for 25). Rebuild the bikes with `blender -b --factory-startup -P scripts/model-bike.py` |
 | R | Switch between the default 3.15× wider view and the original close view |
 | Arrow keys | Select a garden bed |
 | Click or tap | Walk to the marked tile. On a bed, use what you hold; a farming tool with nothing to do there does the bed's next chore instead (clear, till, water or pick). On a tree, shop, tower, beacon or boat, walk over and use it. The hex is green when a click will work and red when it will not |
@@ -26,7 +27,7 @@ The farm is bordered by higher and lower ground: hills and hollows to the west, 
 | = | Hold an irrigator bought at the stand |
 | Y / J | Hold wildflowers / a hedge bought at the stand |
 | F at the farmhouse door | Go inside, or back outside |
-| E or L at the work table | Open or close the workshop catalogue |
+| E or L indoors | Open or close the workshop catalogue |
 | [ and ] in the workshop | Take the previous or next room piece |
 | , and . in the workshop | Take the previous or next farm piece to carry outside |
 | G, H in the workshop | Change the floor or the walls |
@@ -35,7 +36,7 @@ The farm is bordered by higher and lower ground: hills and hollows to the west, 
 | N | End the day by the farmhouse door |
 | F | Pick fruit near its tree. On the boat, beside the sea or at the pond, hold to cast, press to hook, hold to reel |
 | F at the campfire | Cook a fish from the basket: E grills it, Q makes soup (uses one water). Tap Flip or Stir, then Serve, or press Space at each prompt. Missed steps finish automatically at lower quality. Cooked dishes sell for more; a good one fills stamina, and you sit down to eat it (walk off to stop) |
-| B | Board or moor the boat at the east dock |
+| B | Board or moor at Lantern Harbour or the southern marina |
 | U | Cycle A1–A9 while ashore at the dock. New farms start with A2. |
 | L | Decorate the moored boat. ↑/↓ choose a category, ←/→ preview, Delete resets the category, Enter applies all changes and Esc cancels. |
 | V | Dive from the boat or the water's edge, or climb back up near the ladder |
@@ -53,7 +54,7 @@ The farm is bordered by higher and lower ground: hills and hollows to the west, 
 
 **Getting high.** Smoking fills the highness meter, which wears off over up to five minutes (a joint is two, a gravity bong three and a half) and resets overnight. Each strain lends a perk until you are sober, and different perks stack: Acapulco Gold, OG Kush and Cedar Haze make stamina last longer; Sour Diesel and Strawberry Cough quicken your feet; Blue Dream, Purple Haze and Hang Krarok widen how far you see. On foot, the farm beyond your sight is soft and slightly pale; turn that off with Soft surroundings in Settings.
 
-The farmhouse is a large, square-tiled workshop with one work table. Stand at it and press **E**, **L** or click it to open the catalogue: floor and wall finishes, furniture for the room, and a tab of pieces for the farm grounds. A room piece covers whole tiles and turns a quarter at a time, so beds, cabinets and tables line up with the floor instead of straddling hexes. Small things can stand on tables, dressers, counters and chests. Choosing an outdoor piece leaves it in your hands: take it outside and set it on the lawn, in the orchard or along the shore. Press **L** outside to arrange what is already standing, **R** to turn it, **X** to put it back and **Delete** to put it away. Outside, decorations stand on the same hexes as the ground and turn a sixth at a time. Picket fences and cedar fences join every neighbouring fence of their own kind. Decorations block the farmer, so keep the paths and doorways clear.
+The farmhouse is a large, square-tiled workshop with an open floor. Click to walk, scroll to zoom and drag with the middle mouse button while zoomed in to pan. Choose **Build mode** or press **E** or **L** anywhere inside to open the catalogue: floor and wall finishes, furniture for the room, and a tab of pieces for the farm grounds. A room piece covers whole tiles and turns a quarter at a time, so beds, cabinets and tables line up with the floor instead of straddling hexes. Small things can stand on tables, dressers, counters and chests. Choosing an outdoor piece leaves it in your hands: take it outside and set it on the lawn, in the orchard or along the shore. Press **L** outside to arrange what is already standing, **R** to turn it, **X** to put it back and **Delete** to put it away. Outside, decorations stand on the same hexes as the ground and turn a sixth at a time. Picket fences and cedar fences join every neighbouring fence of their own kind. Decorations block the farmer, so keep the paths and doorways clear.
 
 Each day starts in golden afternoon light, then slides into dusk after a few minutes, when the campfire and path lanterns light the way. Dirt paths lead from the yard to the house, stand, greenhouse, drying station, water tower, dock and both landings. **Time of day** in Settings holds the sky at sunrise, morning, noon, afternoon, sunset, evening, night or midnight; **Auto** lets the day run. Natively, set `ORCHARD_TIME` to 1–8.
 
@@ -87,7 +88,7 @@ In the **House** tab, build upwards with the up and down arrow buttons (or **+**
 
 Build mode also offers a farm gate, iron gate, moon gate, stone arch, vine pergola, hedge arch, garden arch, garden door and clipped hedge ball. The gates and arches are walked through between their posts; the garden door is solid. The **Farm** tab also places hay bales, a beehive, compost bin, rain barrel, tool rack, milk churns, firewood, a pumpkin patch, windmill, produce cart, water trough and birdhouse; **Garden** adds a fountain, koi pond, flower bed, lavender, rose obelisk, tulip tub, toadstools and gazebo. These and the remade garden pieces come from `scripts/model-garden.py`, built by the same command. Rebuild these and the cedar fence, solar lantern, solar battery and LED bar with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-fixtures.py`.
 
-The work table’s Outdoors catalogue includes hedges in 1×1, 1×2, 1×3 and 1×5 sizes, plus oak, pine and young-tree variants. Rotate and place them on the farm or in town; the full hedge length must fit. Existing saved trees stay as planted. Original town trees stay protected; trees you plant in town can be moved or removed. New towns mix oak, pine and orchard trees. Pond banks have taller, broader grass, with softer patches of longer grass in town.
+The workshop’s Outdoors catalogue includes hedges in 1×1, 1×2, 1×3 and 1×5 sizes, plus oak, pine and young-tree variants. Rotate and place them on the farm or in town; the full hedge length must fit. Existing saved trees stay as planted. Original town trees stay protected; trees you plant in town can be moved or removed. New towns mix oak, pine and orchard trees. Pond banks have taller, broader grass, with softer patches of longer grass in town.
 
 Rebuild the town foliage from the two original downloads in `../BevyHorde-archive/glb` (kept outside the game assets so they stay out of the build) with these commands from the project root. The first two commands write intermediate meshes to the Cargo target directory.
 
@@ -109,7 +110,7 @@ Rebuild the regional crop models with `blender -b --factory-startup --python-exi
 
 Inspect the [Lantern sailboat](http://127.0.0.1:8037/workspace/?model=lantern-outrigger#library) in the workspace. Rebuild the farmhouse, Thyme shop, greenhouse, water tower, lighthouse, terrace, coop and sailboat with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-buildings.py`; append `-- farmhouse lighthouse` to rebuild only some.
 
-Board at the east dock with **B**. Tap **W** or **S** to step between reverse, stop, rowing, half sail and full sail. The setting holds until you change it. Hold **A/D**, or drag the wheel, to steer and press **Space** (the anchor) to stop; press it again once nearly stopped to drop anchor. The boat has weight: she gathers way slowly, swings on after you ease the helm, drifts through turns and glides before she stops. Seas are calm in the harbour and roll higher offshore. A2, A5 and A8 carry sails. The wind indicator points where the air is going. Row or tack when facing into the wind. The browser also has helm buttons.
+Click any boat at Lantern Harbour or the southern marina to walk over and board, or press **B** beside its berth. Borrowed boats return to their own berths when moored. Tap **W** or **S** to step between reverse, stop, rowing, half sail and full sail. The setting holds until you change it. Hold **A/D**, or drag the wheel, to steer and press **Space** (the anchor) to stop; press it again once nearly stopped to drop anchor. The boat has weight: she gathers way slowly, swings on after you ease the helm, drifts through turns and glides before she stops. Seas are calm in the harbour and roll higher offshore. All nine boats carry wind-driven sails. Use **L** at the main dock to change the sailcloth. The wind indicator points where the air is going. Row or tack when facing into the wind. The browser also has helm buttons.
 
 Hold **F** to wind up a throw and let go to cast; a longer hold reaches farther and favours rarer fish. The float dips twice before the true bite. Click or press **F** to hook, then hold the mouse or **F** to reel and let go before the line snaps: the ring turns red when the fish pulls. Point at the water while winding up to choose where the float lands.
 
@@ -119,7 +120,7 @@ Press **V** to dive from the boat or from the water's edge. Use WASD to swim, or
 
 The shop beside the farmhouse sells joints, packs and jars. Growing supplies and seed purchases are at the west greenhouse. At the shop, pack one plant in a zip-lock for 1 extra coin or two of the same strain in a jar for 3 extra coins. Packing is optional. Bags and jars save with the farm. Selling the basket pays for packed and loose crops, fruit, fish and eggs.
 
-**Shop display** previews 30 storefronts and 50 decorations at five fixed positions. Thyme is free. Other storefronts cost 18 coins. Flowers cost 4, pots 3, posters 5, neon signs 8 and accents 6. Owned items are free to reinstall. Each occupied decoration slot adds 10% to the basket, rounded down after combining bonuses. Meet the daily customer's request for 3 extra coins on the first qualifying sale that day. The greenhouse shares the same shop, wallet and customer. The work table's catalogue is separate: it decorates the farmhouse and the farm grounds for free.
+**Shop display** previews 30 storefronts and 50 decorations at five fixed positions. Thyme is free. Other storefronts cost 18 coins. Flowers cost 4, pots 3, posters 5, neon signs 8 and accents 6. Owned items are free to reinstall. Each occupied decoration slot adds 10% to the basket, rounded down after combining bonuses. Meet the daily customer's request for 3 extra coins on the first qualifying sale that day. The greenhouse shares the same shop, wallet and customer. The workshop catalogue is separate: it decorates the farmhouse and the farm grounds for free.
 
 Save version 22 remembers the room and the decorations standing on the farm, and the selected boat with each hull’s paint, trim, sailcloth, bow ornament and garland. Keep the palette and decoration order in `src/farm/boats.rs` and the shop and decoration arrays in `web/workspace/shop-catalog.json` stable because save IDs use their positions. Rebuild both game targets after changing the catalog. A save from before version 21 keeps its farm, shop, boat and chests, and starts the new square-tiled farmhouse and the grounds empty. Grounds saved on the old square grid move to the nearest free hexes.
 
@@ -148,6 +149,8 @@ Upgrade the hoe, watering can, basket and rod on the Skills tab: Wooden, Copper,
 The flame button in the web game opens a store of outfits, hats and other clothes, for looks only: open capsules with published odds, buy items outright, and wear them. Coins cannot be bought with real money yet. See [the store](doc/store.md).
 
 ### Kickabout
+
+Blaze Valley is set in 1998. Goal replays play on a pocket video player. Master controls match sounds including footsteps, tackles, kicks and cheers. Music controls the soundtrack separately.
 
 Rafi, the football captain, stands by the small court on the shore road, at the east end of town. Press **F** beside them, or click them, to play five a side on the village pitch against a town team. The farm waits while you play, though its clock runs on, and leaving brings you back to the court. The first to three goals wins, or whoever leads after a minute and a half. After each goal comes a slow replay, which **Enter** skips. Choose Easy, Normal, Hard or Legend before kick-off, or change it from the pause card (**Esc**), which is also where you leave.
 

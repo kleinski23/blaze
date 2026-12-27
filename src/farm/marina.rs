@@ -1,7 +1,6 @@
-//! The boat marina south of the fishing port: a walkway out to a broad landing stage, finger
-//! pontoons making three slips, and the farmer's own boat tied up in the middle one.
+//! Borrowable boats at the southern marina and Lantern Harbour.
 
-use std::f32::consts::FRAC_PI_2;
+use std::{f32::consts::FRAC_PI_2, sync::LazyLock};
 
 use bevy::prelude::*;
 
@@ -19,14 +18,34 @@ const WALK: (Vec2, Vec2) = (Vec2::new(2.6, 0.0), Vec2::new(2.6, 0.9));
 const STAGE: (Vec2, Vec2) = (Vec2::new(6.0, 0.0), Vec2::new(0.9, 4.6));
 const FINGERS: [f32; 4] = [-4.2, -1.4, 1.4, 4.2];
 const FINGER: (f32, Vec2) = (8.55, Vec2::new(1.65, 0.36));
-/// The middle of each slip, out from the root.
-const SLIPS: [Vec2; 3] = [
-    Vec2::new(8.7, -2.8),
-    Vec2::new(8.7, 0.0),
-    Vec2::new(8.7, 2.8),
-];
-/// The hull lying in each slip, as the fleet numbers them.
-const HULLS: [usize; 3] = [2, 0, 3];
+struct Slip {
+    hull: usize,
+    berth: Vec2,
+    boarding: Vec2,
+}
+
+pub(super) const SLIP_COUNT: usize = 6;
+static SLIPS: LazyLock<[Slip; SLIP_COUNT]> = LazyLock::new(|| {
+    let marina = |hull, z| Slip {
+        hull,
+        berth: ROOT + Vec2::new(8.7, z),
+        boarding: ROOT + Vec2::new(STAGE.0.x + 0.4, z),
+    };
+    // Stand behind the cargo and crane on the walkable strip of the quay.
+    let harbour = |hull, x, z, landing| Slip {
+        hull,
+        berth: super::dock_at() + Vec2::new(x, z),
+        boarding: super::dock_at() + Vec2::new(-1.0, landing),
+    };
+    [
+        marina(2, -2.8),
+        marina(0, 0.0),
+        marina(3, 2.8),
+        harbour(2, 2.2, -4.85, -4.85),
+        harbour(8, 2.3, 3.85, 3.8),
+        harbour(3, 2.3, 7.2, 5.65),
+    ]
+});
 const LAMPS: [Vec2; 3] = [
     Vec2::new(2.6, -0.62),
     Vec2::new(5.45, -4.3),
@@ -61,12 +80,12 @@ pub(super) fn on_deck(at: Vec2) -> bool {
 
 /// Where a boat floats in slip `slip`.
 pub(super) fn berth(slip: usize) -> Vec2 {
-    ROOT + SLIPS[slip]
+    SLIPS[slip].berth
 }
 
 /// Where the farmer stands to board it, and steps off onto.
 pub(super) fn boarding(slip: usize) -> Vec2 {
-    ROOT + Vec2::new(STAGE.0.x + 0.4, SLIPS[slip].y)
+    SLIPS[slip].boarding
 }
 
 /// The slip whose spot, as `spot` gives it, is nearest within reach of `at`.
@@ -80,7 +99,7 @@ impl super::Farm {
     /// Takes the boat in `slip` out, remembering which one the dock held.
     pub(super) fn take_slip(&mut self, slip: usize) {
         self.slip = Some((slip, self.fleet.selected));
-        self.fleet.selected = HULLS[slip];
+        self.fleet.selected = SLIPS[slip].hull;
     }
 
     /// Puts a slip boat back and gives the dock its own again.
@@ -172,17 +191,17 @@ pub(super) fn dress(art: &mut Visuals, commands: &mut Commands, assets: &AssetSe
         commands.spawn((lantern(), Transform::from_translation(at)));
     }
 
-    for (i, slip) in SLIPS.into_iter().enumerate() {
-        let hull = format!("farm/upgrades/boat-a{}.glb#Scene0", HULLS[i] + 1);
-        let at = ROOT + slip;
+    for (i, slip) in SLIPS.iter().enumerate() {
+        let hull = format!("farm/upgrades/boat-a{}.glb#Scene0", slip.hull + 1);
+        let at = slip.berth;
         let float = commands
             .spawn((
+                Tied(i),
                 shore::Floating,
                 Transform::from_xyz(at.x, 0.0, at.y),
                 Visibility::Inherited,
             ))
             .id();
-        commands.entity(float).insert(Tied(i));
         visual::scene(
             commands,
             assets,
@@ -280,7 +299,7 @@ mod tests {
         let mut at = berth(1);
         for _ in 0..40 {
             assert!(
-                !super::super::solid::hull_stops(at, at + Vec2::X * 0.2),
+                !super::super::solid::hull_stops(at, at + Vec2::X * 0.2, Some(1)),
                 "{at}"
             );
             at += Vec2::X * 0.2;

@@ -105,6 +105,8 @@ pub(super) struct Snapshot {
     shop: super::shop::Shop,
     #[serde(default)]
     fleet: super::boats::Fleet,
+    #[serde(default)]
+    bikes: super::bikes::Bikes,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     waters: Option<Waters>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -200,6 +202,7 @@ impl Snapshot {
             market: Some(farm.market),
             shop: farm.shop,
             fleet: farm.home_fleet(),
+            bikes: farm.bikes,
             waters: Some(farm.waters),
             finds: Some(farm.finds),
             wild: farm.wild,
@@ -270,6 +273,7 @@ impl Snapshot {
         farm.market = self.market.unwrap_or_default();
         farm.shop = self.shop;
         farm.fleet = self.fleet;
+        farm.bikes = self.bikes;
         farm.waters = self.waters.unwrap_or_default();
         farm.finds = self.finds.unwrap_or_default();
         farm.wild = self.wild;
@@ -342,6 +346,7 @@ impl Snapshot {
         let valid = snapshot.day > 0
             && snapshot.shop.valid(snapshot.day)
             && snapshot.fleet.valid()
+            && snapshot.bikes.valid()
             && snapshot.planters <= PLANTERS
             && snapshot.plots.iter().enumerate().all(|(i, p)| {
                 (p.fixture.is_none() || !super::raised(i))
@@ -1097,6 +1102,23 @@ mod tests {
         assert_eq!(loaded.market.unwrap().seeds, [2, 0, 8, 0, 0, 0, 0, 0]);
         assert_eq!(loaded.plots[0].count(), 1);
         assert_eq!(loaded.planters, 0);
+    }
+
+    #[test]
+    fn bicycles_round_trip_and_old_saves_start_with_the_roadster() {
+        let mut farm = Farm::default();
+        farm.customize(crate::farm::bikes::Change::Frame);
+        farm.customize(crate::farm::bikes::Change::Paint);
+        farm.customize(crate::farm::bikes::Change::Upgrade);
+        let mut value = serde_json::to_value(Snapshot::capture(&farm)).unwrap();
+        let mut restored = Farm::default();
+        Snapshot::decode(&value.to_string()).unwrap().restore(&mut restored);
+        assert_eq!(restored.bikes, farm.bikes);
+        value["bikes"]["paint"][1] = 99.into();
+        assert!(Snapshot::decode(&value.to_string()).is_none());
+        value.as_object_mut().unwrap().remove("bikes");
+        let old = Snapshot::decode(&value.to_string()).unwrap();
+        assert_eq!(old.bikes, Default::default());
     }
 
     #[test]

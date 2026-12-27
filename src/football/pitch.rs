@@ -134,7 +134,7 @@ pub(crate) fn growth(at: Vec2) -> f32 {
     let patch = mottle(at.x * 0.7 + 4.0, at.y * 0.7);
     if out < -0.15 {
         let trodden = bare(at) > 0.1 || lined(at);
-        return if trodden { 0.0 } else { 0.055 + 0.055 * patch };
+        return if trodden { 0.0 } else { 0.095 + 0.095 * patch };
     }
     if out < 0.75 {
         // Less of it where the camera looks over.
@@ -155,7 +155,7 @@ fn lined(at: Vec2) -> bool {
     };
     let spot = Vec2::new(4.0 - x, at.y);
     at.x.abs() < BY
-        || (at.length() - 2.3).abs() < BY
+        || (at.length() - 3.2).abs() < BY
         || (y - (HALF.y - INSET)).abs() < BY
         || boxed(BOX)
         || boxed(SMALL)
@@ -193,7 +193,7 @@ fn turf(at: Vec2) -> Vec3 {
 fn lawn(at: Vec2) -> Vec3 {
     let drift = mottle(at.x * 0.31 + 3.0, at.y * 0.31);
     let fine = mottle(at.x * 2.9 + 11.0, at.y * 2.9) - 0.5;
-    paint(0.32, 0.57, 0.18).lerp(paint(0.47, 0.66, 0.22), drift) * (1.0 + fine * 0.12)
+    paint(0.25, 0.54, 0.22).lerp(paint(0.51, 0.71, 0.26), drift) * (1.0 + fine * 0.12)
 }
 
 /// The green of one strip, with what drifts over it at `at`.
@@ -308,7 +308,7 @@ pub(crate) fn grass() -> Mesh {
         chalk(straight(outline[index], outline[(index + 1) % 8]));
     }
     chalk(straight(Vec2::new(0.0, -side), Vec2::new(0.0, side)));
-    chalk(arc(Vec2::ZERO, 2.3, -180.0, 180.0));
+    chalk(arc(Vec2::ZERO, 3.2, -180.0, 180.0));
     for end in [1.0, -1.0] {
         let mut chalk = |path: Vec<Vec2>| chalk(path.into_iter().map(|at| at * end).collect());
         for reach in [BOX, SMALL] {
@@ -867,20 +867,15 @@ pub(crate) fn emblem(power: Power) -> Mesh {
 /// An arrowhead pointing down, to hang over someone.
 pub(crate) fn pointer() -> Mesh {
     let mut work = Work::default();
-    // Four slim sides, so it shows from anywhere.
-    let tip = Vec3::ZERO;
-    let (wide, high) = (0.13, 0.17);
-    let top: Vec<Vec3> = (0..4)
-        .map(|index| {
-            let way = Vec2::from_angle(index as f32 * std::f32::consts::FRAC_PI_2) * wide;
-            Vec3::new(way.x, high, way.y)
-        })
-        .collect();
-    for index in 0..4 {
-        let (a, b) = (top[index], top[(index + 1) % 4]);
-        work.face([tip, a, b, b], Vec3::ONE);
+    for (width, bottom, height, depth, color) in [
+        (0.21, 0.0, 0.34, 0.0, Vec3::splat(0.015)),
+        (0.145, 0.07, 0.30, 0.01, Vec3::ONE),
+    ] {
+        let tip = Vec3::new(0.0, bottom, depth);
+        let left = Vec3::new(-width, height, depth);
+        let right = Vec3::new(width, height, depth);
+        work.face([tip, right, left, left], color);
     }
-    work.face([top[3], top[2], top[1], top[0]], Vec3::splat(1.0));
     work.mesh()
 }
 

@@ -51,7 +51,7 @@ pub(crate) struct Facing;
 #[derive(Component)]
 pub(crate) struct Streak;
 
-const GOLD: Color = Color::srgb(1.0, 0.82, 0.24);
+const GOLD: Color = Color::linear_rgb(3.0, 1.95, 0.05);
 
 pub(crate) fn lay(
     mut commands: Commands,
@@ -61,7 +61,7 @@ pub(crate) fn lay(
     let marks = [
         (
             Mark::Ring,
-            pitch::ring(0.40, 0.075, 0),
+            pitch::ring(0.45, 0.10, 0),
             GOLD.with_alpha(0.95),
         ),
         (Mark::Arrow, pitch::pointer(), GOLD),
@@ -103,7 +103,7 @@ pub(crate) fn lay(
             Transform::default(),
             Visibility::Hidden,
         ));
-        if matches!(mark, Mark::Star | Mark::Closing) {
+        if matches!(mark, Mark::Arrow | Mark::Star | Mark::Closing) {
             laid.insert(Facing);
         }
     }
@@ -232,8 +232,7 @@ pub(crate) fn show(
             }),
             Mark::Arrow => playing.then(|| {
                 let bob = 0.05 * (beat * 4.4).sin();
-                Transform::from_xyz(lead.at.x, 1.60 + bob, lead.at.y)
-                    .with_rotation(Quat::from_rotation_y(beat * 1.6))
+                Transform::from_xyz(lead.at.x, 1.64 + bob, lead.at.y)
             }),
             Mark::Mate => {
                 let useful = play.holder == Holder::Feet(play.lead);
@@ -330,7 +329,8 @@ pub(crate) fn streak(
         .skip(1)
         .take_while(|pair| (9.0..60.0).contains(&speed(pair)))
         .count();
-    let fast = flown >= 2 && game.now.is_shot_or_goal();
+    let pass = game.now.bound.is_some() && !game.now.is_shot_or_goal();
+    let fast = flown >= 2 && (game.now.is_shot_or_goal() || pass);
     shown.set_if_neq(if fast {
         Visibility::Inherited
     } else {
@@ -344,12 +344,14 @@ pub(crate) fn streak(
     };
     let shot = &game.now.shot;
     let ([red, green, blue], strength) = match shot.style {
+        _ if pass => ([0.96, 0.98, 1.0], 0.36),
         _ if shot.fire => ([1.0, 0.30, 0.05], 0.85),
         Style::Knuckle => ([0.72, 0.90, 1.0], 0.70),
         Style::Bicycle => ([1.0, 0.72, 0.18], 0.80),
         _ => ([1.0, 0.86, 0.52], 0.55),
     };
-    let first = places.len().saturating_sub(flown + 2);
+    let length = if pass { flown.min(5) } else { flown };
+    let first = places.len().saturating_sub(length + 2);
     let (mut positions, mut colors) = (Vec::new(), Vec::new());
     for index in 0..TRAIL {
         // What has not been flown is folded up at the tail.
@@ -362,10 +364,11 @@ pub(crate) fn streak(
             .cross(camera.translation - at)
             .normalize_or_zero()
             * RADIUS
-            * (0.15 + 0.75 * share);
+            * (0.15 + 0.75 * share)
+            * if pass { 0.55 } else { 1.0 };
         let glow = share * share * strength;
         // A bicycle kick leaves a rainbow.
-        let [red, green, blue] = if shot.style == Style::Bicycle && !shot.fire {
+        let [red, green, blue] = if !pass && shot.style == Style::Bicycle && !shot.fire {
             sparks::rainbow(share).truncate().to_array()
         } else {
             [red, green, blue]

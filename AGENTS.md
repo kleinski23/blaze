@@ -16,7 +16,7 @@ A cozy farming game in Rust with Bevy 0.20.1, for the browser (WebGL 2) and the 
 - Do not commit, push or deploy unless asked. Never push `backup/main-before-sync-2026-12-26`.
 - Other worktrees under `.claude/worktrees` hold unfinished work. Leave them alone, and never use a bare `git stash`.
 - Never format the whole repository. Use `rustfmt --edition 2024` on the files you changed.
-- Background music only, no sound effects. Nothing Filipino in names, story or art.
+- The game is set in 1998. Sound effects are limited to football. Nothing Filipino in names, story or art.
 - List new hand-drawn SVGs in [doc/art-to-replace.md](doc/art-to-replace.md).
 
 ## Before saying it is done

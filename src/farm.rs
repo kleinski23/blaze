@@ -90,6 +90,7 @@ use market::{Market, Package, Packs};
 mod clearing;
 mod scenery;
 use clearing::{Obstacle, new_plots};
+mod bikes;
 mod boats;
 mod course;
 mod sailing;
@@ -107,6 +108,7 @@ mod shop;
 mod sites;
 mod smoke;
 mod yard_water;
+pub(crate) use bikes::{identify_enamel, paint_bike, show_bike};
 pub(crate) use boats::{decorate_boat, identify_finishes, paint_boat};
 pub(crate) use lounge::{REACH as LOUNGE_REACH, build_lounge, middle as lounge_at};
 pub(crate) use nursery::{build_nursery, dress_nursery, identify_nursery};
@@ -745,8 +747,9 @@ pub(crate) struct Farm {
     /// What a click asked to be done once the walk ends.
     errand: Option<Command>,
     sailing: bool,
+    bikes: bikes::Bikes,
     fleet: boats::Fleet,
-    /// The marina slip the boat in use came from, and the dock's own hull.
+    /// The slip the boat in use came from, and the dock's own hull.
     slip: Option<(usize, usize)>,
     boat_preview: Option<boats::Preview>,
     dive: Option<Dive>,
@@ -848,6 +851,7 @@ impl Default for Farm {
             path: Vec::new(),
             errand: None,
             sailing: false,
+            bikes: default(),
             fleet: default(),
             slip: None,
             boat_preview: None,
@@ -1277,7 +1281,7 @@ impl Farm {
         }
         let to = if self.sailing {
             let free = |at: &Vec3| {
-                !solid::hull_stops(horizontal(from), horizontal(*at))
+                !solid::hull_stops(horizontal(from), horizontal(*at), self.slip.map(|(i, _)| i))
                     && !(self.low_tide && tideflat::grounds(horizontal(from), horizontal(*at)))
                     && !(sculpt::rock(horizontal(*at)) && !sculpt::rock(horizontal(from)))
             };
@@ -1536,6 +1540,8 @@ enum Command {
     Pack(Package),
     Sell,
     SellProducts,
+    Bike,
+    Customize(bikes::Change),
     Sit,
     Chill(Leisure),
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
@@ -1638,6 +1644,11 @@ fn web_command() -> Option<Command> {
             .parse()
             .ok()
             .map(|species| Command::Cook(cooking::Order::Pick(species))),
+        "bike" => Some(Command::Bike),
+        "bike-frame" => Some(Command::Customize(bikes::Change::Frame)),
+        "bike-paint" => Some(Command::Customize(bikes::Change::Paint)),
+        "bike-basket" => Some(Command::Customize(bikes::Change::Basket)),
+        "bike-upgrade" => Some(Command::Customize(bikes::Change::Upgrade)),
         "sit" => Some(Command::Sit),
         name if name.starts_with("roll-") => strain(&name[5..]).map(Command::Roll),
         name if name.starts_with("eat-") => name[4..].parse().ok().map(Command::Eat),
@@ -2488,6 +2499,20 @@ pub(crate) fn interact(
             Some(Command::Sleep)
         } else if keys.just_pressed(KeyCode::KeyF) {
             Some(Command::Forage)
+        } else if player.bike.is_some() && keys.just_pressed(KeyCode::Backslash) {
+            Some(Command::Customize(
+                if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) {
+                    bikes::Change::Upgrade
+                } else {
+                    bikes::Change::Frame
+                },
+            ))
+        } else if player.bike.is_some() && keys.just_pressed(KeyCode::Comma) {
+            Some(Command::Customize(bikes::Change::Paint))
+        } else if player.bike.is_some() && keys.just_pressed(KeyCode::Period) {
+            Some(Command::Customize(bikes::Change::Basket))
+        } else if keys.just_pressed(KeyCode::Slash) {
+            Some(Command::Bike)
         } else if keys.just_pressed(KeyCode::KeyT) {
             Some(Command::Sit)
         } else if keys.just_pressed(KeyCode::KeyZ) {
@@ -2540,6 +2565,27 @@ pub(crate) fn interact(
             return;
         }
     }
+    if matches!(command, Command::Bike | Command::Customize(_)) {
+        if !farm.sailing && !farm.is_diving() && !farm.is_indoors() && !farm.is_working() {
+            player.leave_seat(&mut transform.translation);
+            player.sit(false);
+            player.crawl(false);
+            farm.leisure = None;
+            if let Command::Customize(change) = command {
+                farm.customize(change);
+                player.bike.get_or_insert(0.0);
+            } else {
+                player.bike = player.bike.is_none().then_some(0.0);
+            }
+        }
+        return;
+    }
+    if !matches!(
+        command,
+        Command::Walk(_) | Command::Approach(_) | Command::Camera | Command::Tool(_)
+    ) {
+        player.bike = None;
+    }
     // Clicking the bench already sat on changes nothing.
     if let Command::Bench(at, front) = command
         && player.seated()
@@ -2585,6 +2631,8 @@ pub(crate) fn interact(
         | Command::RemoveMode
         | Command::Choose(_)
         | Command::Sit
+        | Command::Bike
+        | Command::Customize(_)
         | Command::Crawl
         | Command::Roll(_) => (),
         Command::Eat(code) => {
@@ -2984,6 +3032,33 @@ mod tests {
     }
 
     #[test]
+    fn bike_toggles_and_sitting_dismounts() {
+        let mut app = farm_at(Vec2::ZERO);
+        for (key, riding) in [
+            (KeyCode::Slash, true),
+            (KeyCode::Slash, false),
+            (KeyCode::Slash, true),
+            (KeyCode::KeyT, false),
+        ] {
+            app.world_mut()
+                .resource_mut::<ButtonInput<KeyCode>>()
+                .press(key);
+            app.update();
+            let world = app.world_mut();
+            assert_eq!(
+                world
+                    .query::<&Player>()
+                    .single(world)
+                    .unwrap()
+                    .bike
+                    .is_some(),
+                riding
+            );
+            world.resource_mut::<ButtonInput<KeyCode>>().reset_all();
+        }
+    }
+
+    #[test]
     fn t_sits_on_a_bench_indoors_or_out_and_gets_up_where_the_farmer_stood() {
         for indoors in [false, true] {
             let mut app = farm_at(house_at());
@@ -3077,6 +3152,8 @@ mod tests {
         press(KeyU);
         assert_eq!(press(KeyL).1, Some(("Hull", "Original")));
         press(ArrowDown);
+        assert_eq!(press(ArrowDown).1, Some(("Sailcloth", "Original")));
+        assert_eq!(press(ArrowRight).1, Some(("Sailcloth", "Lagoon")));
         assert_eq!(press(ArrowDown).1, Some(("Bow", "None")));
         press(Escape);
         for _ in 0..8 {
@@ -3085,6 +3162,22 @@ mod tests {
         assert_eq!(press(KeyL).1, Some(("Hull", "Lagoon")));
         assert_eq!(press(Delete).1, Some(("Hull", "Original")));
         assert_eq!(press(Escape), (applied, None));
+    }
+
+    #[test]
+    fn all_nine_hulls_can_raise_and_repaint_their_sails() {
+        let mut farm = Farm::default();
+        for hull in 0..9 {
+            farm.fleet.selected = hull;
+            farm.edit_boat(shop::Action::Toggle);
+            farm.edit_boat(shop::Action::Category(1));
+            farm.edit_boat(shop::Action::Category(1));
+            assert_eq!(farm.boat_preview.unwrap().category(), "Sailcloth");
+            farm.edit_boat(shop::Action::Toggle);
+            farm.sailing = true;
+            assert!(farm.under_sail(), "no sail on A{}", hull + 1);
+            farm.sailing = false;
+        }
     }
 
     #[test]
@@ -3107,8 +3200,8 @@ mod tests {
     }
 
     #[test]
-    fn each_marina_boat_can_be_taken_out_and_brought_back() {
-        for (slip, hull) in [2, 0, 3].into_iter().enumerate() {
+    fn each_borrowed_boat_can_be_taken_out_and_brought_back() {
+        for (slip, hull) in [2, 0, 3, 2, 8, 3].into_iter().enumerate() {
             let mut app = farm_at(marina::boarding(slip));
             let mut press = || {
                 let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();

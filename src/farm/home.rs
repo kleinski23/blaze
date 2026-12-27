@@ -1,9 +1,4 @@
 //! The farmhouse workshop.
-//!
-//! The room is a square-tiled workshop, much larger than the old hex room, with one
-//! work table in the middle. Walking up to it opens the catalogue; everything else in
-//! the room is chosen there. Square tiles mean a bed or a cabinet covers whole tiles
-//! instead of spilling across hexes.
 
 use bevy::{prelude::*, window::PrimaryWindow};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -28,8 +23,6 @@ const ROOM_FOR: usize = 96;
 const WALL: f32 = 2.1;
 /// How near the door, indoors or out, the farmer has to be to pass through it.
 const AT_DOOR: f32 = 2.3;
-/// How near the work table the farmer has to stand to use it.
-const AT_BENCH: f32 = 1.9;
 
 /// An entry of the catalogue, saved by its key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -109,7 +102,7 @@ pub(super) struct Layout {
     pub(super) origin: Vec2,
     pub(super) columns: i32,
     pub(super) rows: i32,
-    /// A greenhouse: glass walls, no work table, and a nursery to tend.
+    /// A greenhouse: glass walls, and a nursery to tend.
     pub(super) glass: bool,
     /// How many nursery tables the room has space for.
     pub(super) tables: usize,
@@ -153,22 +146,6 @@ impl Layout {
     fn doorway(self, cell: IVec2) -> bool {
         let door = self.door();
         cell == door || cell == door + IVec2::X
-    }
-
-    /// The first tile of the work table, two wide, in the middle of the workshop.
-    fn bench(self) -> Option<IVec2> {
-        (!self.glass).then(|| IVec2::new(self.columns / 2 - 1, self.rows / 2 - 1))
-    }
-
-    fn on_bench(self, cell: IVec2) -> bool {
-        self.bench()
-            .is_some_and(|bench| cell == bench || cell == bench + IVec2::X)
-    }
-
-    /// The middle of the work table.
-    fn bench_site(self) -> Vec2 {
-        let bench = self.bench().unwrap_or_default();
-        self.origin + Vec2::new(bench.x as f32 + 1.0, bench.y as f32 + 0.5) * TILE
     }
 
     /// The middle of the room, for the camera and its light.
@@ -344,7 +321,6 @@ impl Piece {
 #[serde(into = "Vec<Piece>")]
 pub(super) struct Home([Option<Piece>; ROOM_FOR]);
 
-/// The room may be empty: the work table is part of the workshop, not furniture.
 impl Default for Home {
     fn default() -> Self {
         Self([None; ROOM_FOR])
@@ -456,11 +432,9 @@ impl Home {
             .find_map(|layer| self.on(cell, layer))
     }
 
-    fn blocked(&self, room: Layout, cell: IVec2) -> bool {
-        room.on_bench(cell)
-            || self
-                .pieces()
-                .any(|piece| piece.solid() && piece.cells().any(|c| c == cell))
+    fn blocked(&self, cell: IVec2) -> bool {
+        self.pieces()
+            .any(|piece| piece.solid() && piece.cells().any(|c| c == cell))
     }
 
     pub(super) fn fits(&self, room: Layout, piece: Piece) -> bool {
@@ -481,7 +455,6 @@ impl Home {
         }
         cells.iter().all(|cell| {
             room.floor(*cell)
-                && !room.on_bench(*cell)
                 && (layer == Layer::Rug || !room.doorway(*cell))
                 && self.on(*cell, layer).is_none()
                 && match layer {
@@ -633,7 +606,7 @@ pub(super) struct Indoors {
     /// Where the farmer stood outside.
     anchor: Option<Transform>,
     pub(super) room: Room,
-    /// Whether the catalogue is open over the work table.
+    /// Whether the catalogue is open.
     pub(super) workshop: bool,
     held: Option<Held>,
 }
@@ -740,12 +713,6 @@ impl Farm {
         !self.is_indoors() && !self.sailing && position.distance(house_at()) < AT_DOOR
     }
 
-    /// Whether the work table is within reach.
-    pub(super) fn at_bench(&self, position: Vec2) -> bool {
-        let room = self.layout();
-        self.is_indoors() && (room.glass || position.distance(room.bench_site()) < AT_BENCH)
-    }
-
     /// The home as it should be saved: a piece being moved still counts where it was.
     pub(super) fn kept_home(&self) -> Home {
         let mut home = self.home;
@@ -802,24 +769,22 @@ impl Farm {
             } else if room.glass {
                 "F at a table to sow. L to decorate."
             } else {
-                "Stand at the work table to decorate."
+                ""
             };
         }
         true
     }
 
-    /// Opens or closes the catalogue at the work table.
-    fn toggle_workshop(&mut self, farmer: Vec2) {
+    /// Opens or closes the catalogue indoors.
+    fn toggle_workshop(&mut self) {
         if self.indoors.workshop {
             self.stop_decorating();
             self.message = "";
-        } else if self.at_bench(farmer) {
+        } else {
             self.halt();
             self.cancel_yard();
             self.indoors.workshop = true;
             self.message = "";
-        } else {
-            self.message = "Stand at the work table to open the catalogue.";
         }
     }
 
@@ -948,7 +913,7 @@ impl Farm {
 
     fn walkable_floor(&self, cell: IVec2) -> bool {
         let room = self.layout();
-        room.floor(cell) && !self.room_home().blocked(room, cell)
+        room.floor(cell) && !self.room_home().blocked(cell)
     }
 
     /// Keeps the farmer on the floor and out of the furniture, sliding along either.
@@ -1009,22 +974,6 @@ impl Farm {
         Some(path)
     }
 
-    /// Whether the pointer is on the work table itself.
-    pub(super) fn on_workbench(&self, ray: Ray3d) -> bool {
-        let room = self.layout();
-        if room.glass {
-            return false;
-        }
-        let site = room.bench_site();
-        let low = Vec3::new(site.x - TILE, 0.0, site.y - TILE / 2.0);
-        let high = Vec3::new(site.x + TILE, 1.05, site.y + TILE / 2.0);
-        let inverse = ray.direction.as_vec3().recip();
-        let a = (low - ray.origin) * inverse;
-        let b = (high - ray.origin) * inverse;
-        let near = a.min(b).max_element();
-        near <= a.max(b).min_element() && near > 0.0
-    }
-
     /// Everything that can be done indoors. `pointed` is a press on the room this frame,
     /// and whether a finger made it.
     pub(super) fn indoor_input(
@@ -1043,8 +992,7 @@ impl Farm {
                     player.stop();
                 }
             }
-            Some(Command::Decorate) => self.toggle_workshop(at),
-            Some(Command::Work) => self.toggle_workshop(at),
+            Some(Command::Decorate | Command::Work) => self.toggle_workshop(),
             Some(Command::PickYard(item)) if self.decorating() => self.carry_yard(item),
             Some(Command::Rotate) => self.rotate(),
             Some(Command::PutAway) if self.indoors.held.is_some() => self.put_away(),
@@ -1079,10 +1027,6 @@ impl Farm {
             if self.carrying_yard().is_none() {
                 self.point_at(ray, tapped, at);
             }
-            return;
-        }
-        if self.on_workbench(ray) {
-            self.toggle_workshop(at);
             return;
         }
         if let Some(piece) = self.table_under(ray) {
@@ -1175,10 +1119,6 @@ impl Farm {
 #[derive(Component)]
 pub(crate) struct Furnishing;
 
-/// The work table in the middle of the room.
-#[derive(Component)]
-pub(crate) struct Workbench;
-
 /// The walls and lights of the greenhouse room the farmer is in.
 #[derive(Component)]
 pub(crate) struct GlassRoom;
@@ -1195,7 +1135,6 @@ pub(crate) struct Ghost(Option<(bool, u8)>);
 #[derive(Default)]
 pub(crate) struct Shown {
     room: bool,
-    bench: bool,
     /// The greenhouse room standing, and the plot it is on.
     glass: Option<(Layout, usize)>,
     finish: Option<[u8; 2]>,
@@ -1216,7 +1155,6 @@ pub(crate) fn furnish(
     players: Query<&Transform, (With<Player>, Without<Ghost>)>,
     furniture: Query<Entity, With<Furnishing>>,
     surfaces: Query<Entity, With<Surfacing>>,
-    benches: Query<(), With<Workbench>>,
     glass_rooms: Query<Entity, With<GlassRoom>>,
     mut ghosts: Query<(Entity, &Ghost, &mut Transform, &mut Visibility)>,
     mut shown: Local<Shown>,
@@ -1257,7 +1195,7 @@ pub(crate) fn furnish(
     if !shown.room {
         shown.room = true;
         model(&mut commands, "farm/home/room.glb#Scene0".into(), room);
-        let centre = FARM.bench_site();
+        let centre = FARM.centre();
         commands.spawn((
             PointLight {
                 color: Color::srgb(1.0, 0.8, 0.55),
@@ -1266,25 +1204,6 @@ pub(crate) fn furnish(
                 ..default()
             },
             Transform::from_xyz(centre.x, 3.2, centre.y),
-        ));
-    }
-    if !shown.bench && benches.is_empty() {
-        shown.bench = true;
-        let site = FARM.bench_site();
-        let entity = model(
-            &mut commands,
-            "farm/home/craft-table.glb#Scene0".into(),
-            Transform::from_xyz(site.x, 0.0, site.y),
-        );
-        commands.entity(entity).insert(Workbench);
-        commands.spawn((
-            PointLight {
-                color: Color::srgb(1.0, 0.72, 0.42),
-                intensity: 24_000.0,
-                range: 4.2,
-                ..default()
-            },
-            Transform::from_xyz(site.x, 1.5, site.y),
         ));
     }
     if shown.finish != Some(farm.finish) {
@@ -1438,7 +1357,7 @@ mod tests {
     use super::*;
 
     const DOOR: IVec2 = IVec2::new(COLUMNS / 2 - 1, ROWS - 1);
-    const BENCH: IVec2 = IVec2::new(COLUMNS / 2 - 1, ROWS / 2 - 1);
+    const CENTRE: IVec2 = IVec2::new(COLUMNS / 2 - 1, ROWS / 2 - 1);
 
     fn middle(cell: IVec2) -> Vec2 {
         FARM.middle(cell)
@@ -1513,7 +1432,6 @@ mod tests {
             check_icon(&format!("home-{name}"));
             assert!(std::path::Path::new(&format!("assets/farm/home/{name}.glb")).is_file());
         }
-        assert!(std::path::Path::new("assets/farm/home/craft-table.glb").is_file());
     }
 
     #[test]
@@ -1670,13 +1588,15 @@ mod tests {
     }
 
     #[test]
-    fn the_work_table_and_doorway_stay_clear_but_the_door_takes_a_rug() {
+    fn build_from_the_door_and_furnish_the_centre_but_keep_the_exit_clear() {
         let (mut farm, _) = inside();
-        farm.indoors.workshop = true;
+        farm.toggle_workshop();
+        assert!(farm.decorating());
         let away = middle(IVec2::new(1, 8));
         farm.pick(item("plant"));
-        farm.set_down((BENCH, 0), away);
-        assert_eq!(top_of(&farm, BENCH), None);
+        farm.set_down((CENTRE, 0), away);
+        assert_eq!(top_of(&farm, CENTRE), Some("plant"));
+        farm.pick(item("plant"));
         farm.set_down((DOOR, 0), away);
         assert_eq!(top_of(&farm, DOOR), None);
         farm.pick(item("rug"));
@@ -1704,12 +1624,14 @@ mod tests {
 
     #[test]
     fn walking_goes_round_the_furniture() {
-        let (farm, farmer) = inside();
+        let (mut farm, farmer) = inside();
+        assert!(farm.walkable_floor(CENTRE));
+        assert!(farm.home.add(FARM, Piece::new(item("plant"), CENTRE, 0)));
         let at = horizontal(farmer.translation);
         let path = farm.floor_route(at, IVec2::new(DOOR.x, 0)).unwrap();
         assert!(path.iter().all(|step| farm.walkable_floor(cell_of(*step))));
         assert_eq!(cell_of(path[0]), IVec2::new(DOOR.x, 0));
-        assert!(farm.floor_route(at, BENCH).is_none());
+        assert!(farm.floor_route(at, CENTRE).is_none());
         let wall = Vec3::new(ORIGIN.x - 0.8, 0.0, ORIGIN.y);
         let beside = Vec3::new(ORIGIN.x + 0.2, 0.0, ORIGIN.y + 0.5);
         assert_ne!(farm.keep_indoors(beside, wall), wall);

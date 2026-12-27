@@ -14,6 +14,7 @@ mod paint;
 mod pitch;
 mod play;
 mod replay;
+mod sound;
 mod sparks;
 mod squad;
 mod stage;
@@ -208,6 +209,8 @@ impl Kickabout {
             let jolt: f32 = match event {
                 Event::Shot(_) if self.now.shot.fire => 0.9,
                 Event::Shot(Timing::Gold) => 0.4,
+                Event::Shot(_) if self.now.shot.style == play::Style::Header => 0.32,
+                Event::SlideHit => 0.28,
                 Event::Goal(_) => 0.8,
                 Event::Post => 0.5,
                 Event::Caught(_) => 0.45,
@@ -279,6 +282,7 @@ impl Plugin for Football {
                     squad::enter,
                     marks::lay,
                     sparks::lay,
+                    sound::load,
                 ),
             )
                 .chain(),
@@ -291,6 +295,7 @@ impl Plugin for Football {
                     controls::read,
                     choose.run_if(startup::playing),
                     run.run_if(startup::playing),
+                    sound::play.run_if(startup::playing),
                     (squad::place, stage::follow, stage::billow, stage::hush),
                     (squad::animate, marks::show, marks::streak, sparks::show),
                     hud::show,
@@ -456,6 +461,7 @@ fn choose(
 fn pack_up(mut commands: Commands) {
     hud::hide();
     commands.remove_resource::<Kickabout>();
+    commands.remove_resource::<sound::Sounds>();
     commands.remove_resource::<Controls>();
     commands.remove_resource::<hud::Board>();
 }

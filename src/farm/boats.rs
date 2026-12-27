@@ -56,10 +56,6 @@ impl Fleet {
     pub(super) fn next(&mut self) {
         self.selected = (self.selected + 1) % self.styles.len();
     }
-
-    fn has_sail(&self) -> bool {
-        matches!(self.selected, 1 | 4 | 7)
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -90,11 +86,11 @@ impl Preview {
 
 impl Farm {
     pub(crate) fn under_sail(&self) -> bool {
-        self.sailing && !self.is_diving() && self.fleet.has_sail()
+        self.sailing && !self.is_diving()
     }
 
-    pub(crate) fn boat_camera(&self) -> Option<(Vec3, bool)> {
-        self.boat_preview.map(|_| (moored(), self.fleet.has_sail()))
+    pub(crate) fn boat_camera(&self) -> Option<Vec3> {
+        self.boat_preview.map(|_| moored())
     }
 
     fn boat_style(&self) -> Style {
@@ -118,12 +114,7 @@ impl Farm {
                 self.boat_preview = None;
             }
             Action::Category(delta) => {
-                loop {
-                    p.slot = (p.slot as i8 + delta).rem_euclid(NAMES.len() as i8) as usize;
-                    if p.slot != 2 || self.fleet.has_sail() {
-                        break;
-                    }
-                }
+                p.slot = (p.slot as i8 + delta).rem_euclid(NAMES.len() as i8) as usize;
                 self.boat_preview = Some(p);
             }
             Action::Item(delta) => {

@@ -108,15 +108,20 @@
 #farm-ui #farm-build-menu:focus-visible { outline: 2px solid #ffe5a7; outline-offset: 2px; }
 #farm-build-list { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; display: none; width: max-content; padding: 5px; border: 2px solid #c08a42; border-radius: 10px; background: #3a2417; box-shadow: 0 8px 20px rgb(20 12 6 / .4); }
 #farm-build-menu[aria-expanded="true"] + #farm-build-list, #farm-build-list:has([aria-pressed="true"]) { display: grid; }
-#farm-ui #farm-build-list button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px 0 10px; border: 0; border-radius: 6px; background: none; color: #f6e7c8; font-size: 15px; box-shadow: none; text-shadow: none; text-align: left; cursor: pointer; }
-#farm-ui #farm-build-list button:hover { background: #57382a; }
-#farm-ui #farm-build-list button:focus-visible { outline: 2px solid #ffe5a7; outline-offset: -2px; }
+#farm-ui #farm-build-list :is(button, summary) { box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px 0 10px; border: 0; border-radius: 6px; background: none; color: #f6e7c8; font-size: 15px; box-shadow: none; text-shadow: none; text-align: left; cursor: pointer; }
+#farm-ui #farm-build-list :is(button, summary):hover { background: #57382a; }
+#farm-ui #farm-build-list :is(button, summary):focus-visible { outline: 2px solid #ffe5a7; outline-offset: -2px; }
 #farm-build-list svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #farm-build-list .when-on, #farm-build-list [aria-pressed="true"] .when-off { display: none; }
 #farm-build-list [aria-pressed="true"] .when-on { display: inline; }
 #farm-ui #farm-build-list button[aria-pressed="true"] { background: #e3b366; color: #2e190c; }
+#bike-options summary { list-style: none; }
+#bike-options summary::-webkit-details-marker { display: none; }
+#farm-ui #bike-options button { justify-content: space-between; padding-left: 42px; }
+#farm-ui #bike-options button:disabled { opacity: .6; cursor: default; }
+#bike-options b { color: #ffe3a0; }
 /* While one is on, only its way out shows. */
-#farm-build-list:has([aria-pressed="true"]) button:not([aria-pressed="true"]) { display: none; }
+#farm-build-list:has([aria-pressed="true"]) :is(button:not([aria-pressed="true"]), details) { display: none; }
 
 /* Settings: a fixed heading, rows on one rule, and controls cut from the same wood and paper. */
 #farm-ui #farm-settings {

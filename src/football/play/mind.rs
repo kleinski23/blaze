@@ -35,24 +35,24 @@ impl Level {
     pub(super) fn skill(self) -> Skill {
         match self {
             Self::Easy => Skill {
-                pace: 0.86,
+                pace: 0.84,
                 think: 0.70,
-                steal: 0.9,
-                eager: 0.35,
+                steal: 0.55,
+                eager: 0.25,
                 slide: 0.0,
                 gold: 0.05,
                 good: 0.42,
                 astray: 1.5,
                 range: 7.0,
                 flair: 0.0,
-                keeper: -0.15,
+                keeper: -0.35,
             },
             Self::Normal => Skill {
                 pace: 0.93,
                 think: 0.45,
-                steal: 1.5,
-                eager: 0.55,
-                slide: 0.12,
+                steal: 1.15,
+                eager: 0.46,
+                slide: 0.08,
                 gold: 0.12,
                 good: 0.60,
                 astray: 0.7,
@@ -63,7 +63,7 @@ impl Level {
             Self::Hard => Skill {
                 pace: 0.98,
                 think: 0.32,
-                steal: 2.0,
+                steal: 1.8,
                 eager: 0.75,
                 slide: 0.25,
                 gold: 0.20,
@@ -100,7 +100,7 @@ pub(super) struct Skill {
     /// How often in a second beside the ball they win it, and how eagerly they slide for it.
     pub(super) steal: f32,
     /// How much of the time they step in for it, and do not hang off.
-    eager: f32,
+    pub(super) eager: f32,
     slide: f32,
     /// How many of their shots are perfect, and how many at least good.
     gold: f32,
@@ -166,9 +166,44 @@ impl Play {
             .fold(9.0, f32::min)
     }
 
+    /// Closest approach while the ball travels. Extrapolate only the first few
+    /// strides, since a defender can change direction once the pass is played.
+    fn passing_room(&self, other: usize, from: Vec2, to: Vec2) -> f32 {
+        let path = to - from;
+        let speed = super::ball::roll_speed(path.length(), super::ARRIVAL).min(15.0);
+        let travel = path.length() * 2.0 / (speed + super::ARRIVAL);
+        outfield(other)
+            .map(|who| {
+                let marker = &self.bodies[who];
+                let gap = marker.at - from;
+                let horizon = (0.48 / travel.max(0.01)).min(1.0);
+                let separation = |delta: Vec2, motion: Vec2, start: f32, end: f32| {
+                    let t =
+                        (delta.dot(motion) / motion.length_squared().max(0.01)).clamp(start, end);
+                    (delta - motion * t).length()
+                };
+                let step = marker.velocity * travel;
+                let moving = separation(gap, path - step, 0.0, horizon);
+                moving.min(separation(gap + step * horizon, path, horizon, 1.0))
+            })
+            .fold(9.0, f32::min)
+    }
+
+    fn run_in_behind(&self, who: usize, mate: usize) -> bool {
+        let runner = &self.bodies[mate];
+        let from = self.ball.spot();
+        let target = super::through_target(runner);
+        let other = 1 - side(who);
+        runner.velocity.x > 1.6
+            && runner.at.x > from.x
+            && target.x > runner.at.x + 2.0
+            && self.passing_room(other, from, target) > 1.1
+            && self.room(other, target) > runner.at.distance(target) + 0.5
+    }
+
     /// Who on each side goes to the ball. They change only for someone clearly nearer.
     pub(super) fn send_pressers(&mut self) {
-        let ball = self.ball.spot();
+        let ball = self.ball.spot() + (self.ball.velocity.xz() * 0.22).clamp_length_max(2.0);
         for side in [HOME, AWAY] {
             let now = self.presser[side];
             let far = |who: usize| {
@@ -216,12 +251,12 @@ impl Play {
         }
         // The best of the others, by how far on they are and how much room they have.
         let worth = |mate: usize| {
-            let spot = self.bodies[mate].at;
+            let spot = self.lead_pass(self.ball.spot(), &self.bodies[mate]);
             let on = (at.distance(field::goal()) - spot.distance(field::goal())).clamp(-4.0, 8.0);
             let room = self.room(other, spot).min(4.0);
-            let clear = self.lane(other, at, spot).min(1.5);
+            let clear = self.passing_room(other, self.ball.spot(), spot).min(1.5);
             let near = if at.distance(spot) < 2.5 { 3.0 } else { 0.0 };
-            on * 0.3 + room * 0.5 + clear * 1.4 - near
+            on * 0.3 + room * 0.5 + clear * 1.4 - near - if clear < 0.65 { 2.6 } else { 0.0 }
         };
         let best = outfield(mine)
             .filter(|&mate| mate != who)
@@ -249,8 +284,11 @@ impl Play {
         }
         // Over the top to someone in front of goal, for them to meet in the air.
         let ahead = spot.distance(field::goal()) < 8.0 && at.distance(spot) > 4.5;
-        let lob = ahead && self.roll() < skill.flair;
-        let what = if lob {
+        let through = self.run_in_behind(who, best);
+        let lob = !through && ahead && self.roll() < skill.flair;
+        let what = if through {
+            What::Through(best)
+        } else if lob {
             What::Lob(best)
         } else {
             What::Pass(best)
@@ -361,7 +399,23 @@ impl Play {
                 spot += gap.normalize_or(Vec2::Y) * (2.2 - far);
             }
         }
-        let spot = spot.clamp(Vec2::new(-10.0, -7.6), Vec2::new(HALF.x - 3.2, 7.6));
+        let inside = |p: Vec2| p.clamp(Vec2::new(-10.0, -7.6), Vec2::new(HALF.x - 3.2, 7.6));
+        let mut spot = inside(spot);
+        // Step out of a marker's shadow while keeping the assigned wing.
+        let other = 1 - side(who);
+        if self.lane(other, ball, spot) < 0.95 && !matches!(self.holder, Holder::Hands(_)) {
+            let across = (spot - ball).normalize_or_zero().perp() * 1.8;
+            let score =
+                |p: Vec2| self.lane(other, ball, p).min(1.5) + self.room(other, p).min(2.2) * 0.5;
+            let mut best = score(spot) + 0.35;
+            for candidate in [inside(spot + across), inside(spot - across)] {
+                let value = score(candidate);
+                if value > best {
+                    best = value;
+                    spot = candidate;
+                }
+            }
+        }
         let pace = if spot.distance(self.bodies[who].at) > 3.5 {
             SPRINT
         } else {
@@ -402,7 +456,11 @@ impl Play {
             marked = opposite(presser);
         }
         let off = if held { 3.4 } else { 1.9 };
-        let spot = goalside(self.bodies[marked].at, off);
+        let runner = &self.bodies[marked];
+        // Track a run toward goal without being pulled out by a retreating attacker.
+        let closing = runner.velocity.dot((own - runner.at).normalize_or_zero());
+        let movement = runner.velocity * (closing * 0.06).clamp(0.0, 0.30);
+        let spot = goalside(runner.at + movement, off);
         // The last of them stays home.
         let spot = if who % 5 == 3 {
             let cover = goalside(ball, ball.distance(own) * 0.45);
@@ -460,14 +518,46 @@ impl Play {
         let way = way.try_normalize().unwrap_or(self.bodies[who].heading);
         let worth = |mate: usize| {
             let gap = self.bodies[mate].at - from;
-            let clear = self
-                .lane(1 - side(who), from, self.bodies[mate].at)
-                .min(1.0);
+            let to = self.lead_pass(from, &self.bodies[mate]);
+            let clear = self.passing_room(1 - side(who), from, to).min(1.0);
             gap.normalize_or_zero().dot(way) * 3.0 + clear * 0.7 - gap.length() * 0.05
         };
         outfield(side(who))
             .filter(|&mate| mate != who)
             .max_by(|&a, &b| worth(a).total_cmp(&worth(b)))
             .unwrap_or(who)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_crossing_defender_closes_a_pass_before_arriving() {
+        let mut play = Play::new(4, Level::Normal);
+        for who in outfield(AWAY) {
+            play.bodies[who].at = Vec2::new(12.0, 7.0);
+        }
+        let from = play.ball.spot();
+        let to = from + Vec2::X * 9.0;
+        play.bodies[5].at = from + Vec2::new(5.0, 1.8);
+        assert!(play.passing_room(AWAY, from, to) > 1.5);
+        play.bodies[5].velocity = -Vec2::Y * 4.0;
+        assert!(play.passing_room(AWAY, from, to) < 0.65);
+    }
+
+    #[test]
+    fn a_through_ball_needs_a_runner_and_space_to_win_it() {
+        let mut play = Play::new(4, Level::Normal);
+        for who in outfield(AWAY) {
+            play.bodies[who].at = Vec2::new(12.0, 7.0);
+        }
+        play.bodies[1].at = Vec2::new(2.0, -2.0);
+        assert!(!play.run_in_behind(0, 1));
+        play.bodies[1].velocity = Vec2::X * 4.0;
+        assert!(play.run_in_behind(0, 1));
+        play.bodies[5].at = super::super::through_target(&play.bodies[1]);
+        assert!(!play.run_in_behind(0, 1));
     }
 }

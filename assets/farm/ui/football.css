@@ -1,7 +1,8 @@
-/* Football. Torn paper, a flip calendar for the score and comic lettering for whatever is called
-   out. After a goal the pitch is seen on the screen of a camcorder. src/football/hud.rs fills it. */
+/* Football. Torn paper, a sideline scoreboard for the score and comic lettering for whatever is called
+   out. After a goal the pitch is seen on the screen of a pocket video player. src/football/hud.rs fills it. */
 #football-ui {
   --ink: #26241f;
+  --pitch: #153c36;
   --paper: #f6efdd;
   --rule: #d8cdb2;
   --ours: #e2622b;
@@ -42,12 +43,12 @@
 #football-ui button:active { translate: 0 1px; }
 #football-ui button:focus-visible { outline: 3px solid var(--theirs); outline-offset: -5px; }
 #football-ui kbd {
-  --chip: #6b6455;
+  --chip: #393830;
   display: inline-block;
   box-sizing: border-box;
-  min-width: 25px;
-  padding: 5px 7px;
-  border-radius: 6px;
+  min-width: 21px;
+  padding: 3px 5px;
+  border-radius: 3px;
   background: var(--chip);
   color: #fff;
   font: 700 13px/1.15 system-ui, sans-serif;
@@ -56,7 +57,7 @@
 #football-ui .fb-paper { background: var(--paper); clip-path: var(--torn); }
 #football-ui button.fb-paper:hover { background: #fffaf0; }
 
-/* The score, two leaves of a flip calendar, and a stopwatch. */
+/* Hinged team score tiles. */
 .fb-score {
   position: absolute;
   top: var(--gap);
@@ -64,57 +65,47 @@
   display: grid;
   grid-template-columns: auto auto 1fr;
   align-items: center;
-  gap: 8px;
+  gap: 5px 3px;
 }
 .fb-flip {
   position: relative;
-  width: clamp(62px, 5.6vw, 84px);
-  border-radius: 7px;
-  background: linear-gradient(#0000 calc(50% - 1px), #0003 0 calc(50% + 1px), #0000 0) 0 1.4em / 100% calc(100% - 1.4em) no-repeat, var(--paper);
-  box-shadow: 0 4px 0 #cfc3a6, 0 7px 14px #0005;
+  min-width: clamp(48px, 4.4vw, 68px);
+  padding: 6px 2px 3px;
+  color: #fffaf0;
   text-align: center;
+  background: linear-gradient(165deg, var(--team) 65%, var(--deep) 66%);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: 0 3px var(--ink);
+  transform: skew(-4deg);
 }
-.fb-flip::before {
+.fb-flip.fb-ours { --team: #b73e14; --deep: var(--ours-deep); }
+.fb-flip.fb-theirs { --team: #235d95; --deep: var(--theirs-deep); }
+.fb-flip::before, .fb-flip::after {
   content: "";
   position: absolute;
-  inset: -6px 18% auto;
-  height: 11px;
-  background: radial-gradient(circle at 50% 50%, #0000 2px, #555 2.5px 4.5px, #0000 5px) 0 0 / 50% 100%;
+  top: -7px;
+  left: 17%;
+  width: 3px;
+  height: 9px;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
 }
-.fb-flip span {
-  display: block;
-  padding: 5px 0 2px;
-  border-radius: 7px 7px 0 0;
-  background: var(--ours);
-  color: #fff;
-  font: 700 13px/1.2 var(--shout);
-  letter-spacing: .06em;
-  text-transform: uppercase;
-}
-.fb-flip.fb-ours span { background: #b8461a; }
-.fb-flip.fb-theirs span { background: var(--theirs); }
-.fb-flip b { display: block; font: 400 clamp(38px, 3.6vw, 54px)/1.16 var(--shout); }
+.fb-flip::after { left: auto; right: 17%; }
+.fb-flip span { display: block; font: 400 12px/1.2 var(--shout); letter-spacing: .08em; text-transform: uppercase; }
+.fb-flip b { display: block; font: 400 clamp(29px, 3vw, 46px)/1 var(--shout); }
 #fb-clock {
-  position: relative;
   justify-self: start;
-  margin-left: 6px;
-  padding: 6px 14px;
-  border: 3px solid var(--ink);
+  margin-left: 5px;
+  padding: 5px 11px;
+  border: 2px solid var(--ink);
   border-radius: 99px;
   background: var(--paper);
-  font: 700 19px/1.1 system-ui, sans-serif;
+  box-shadow: 0 2px var(--ink);
+  font: 800 16px/1.1 system-ui, sans-serif;
 }
-#fb-clock::before {
-  content: "";
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  width: 13px;
-  height: 7px;
-  translate: -50% 0;
-  border-radius: 3px 3px 0 0;
-  background: var(--ink);
-}
+#fb-clock[data-urgent="true"] { background: var(--red); color: white; }
 .fb-powers { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 /* What is left of it runs out along the foot. */
 .fb-powers li {
@@ -154,21 +145,28 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 4px 18px;
+  gap: 4px 12px;
   box-sizing: border-box;
   width: max-content;
   max-width: calc(100% - 2 * var(--gap));
   translate: -50% 0;
 }
-#football-ui .fb-keys { padding: 11px 28px; }
+#football-ui .fb-keys {
+  padding: 8px 16px;
+  border: 2px solid var(--pitch);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--pitch);
+  font-size: clamp(13px, 1.2vw, 16px);
+}
 .fb-keys li { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
 .fb-keys span { display: flex; gap: 2px; }
-#football-ui [data-key="pass"] kbd { --chip: #2f7d43; }
-#football-ui [data-key="through"] kbd { --chip: #2768a6; }
-#football-ui [data-key="shoot"] kbd { --chip: var(--red); }
-#football-ui [data-key="lob"] kbd { --chip: #74489b; }
-#football-ui [data-key="trick"] kbd { --chip: #a3551a; }
-#football-ui [data-key="dash"] kbd { --chip: #8a6a00; }
+#football-ui .fb-keys kbd { --chip: var(--pitch); color: var(--paper); }
+#football-ui .fb-keys [data-key="shoot"]:is(.fb-with-ball, .fb-crossing, .fb-aiming) kbd {
+  --chip: var(--gold);
+  color: var(--ink);
+  box-shadow: 0 2px #ad7921;
+}
 #football-ui:not([data-dash="ready"]) .fb-dash { opacity: .5; }
 #football-ui[data-hands="arrows"] .fb-letters, #football-ui[data-hands="letters"] .fb-arrows { display: none; }
 #football-ui:not([data-doing="ball"]) .fb-with-ball,
@@ -179,19 +177,8 @@
 #football-ui:is([data-doing="goal"], [data-doing="replay"]) .fb-keys,
 #football-ui[data-doing="replay"] :is(.fb-score, .fb-corner),
 #football-ui:has(#fb-banner:not([hidden])) :is(.fb-score, .fb-corner),
-#football-ui:has(#fb-card:not([hidden])) :is(.fb-keys, .fb-corner, .fb-note, .fb-score, #fb-meter, #fb-call, #fb-pass, #fb-skip, #fb-banner),
+#football-ui:has(#fb-card:not([hidden])) :is(.fb-keys, .fb-corner, .fb-score, #fb-meter, #fb-call, #fb-pass, #fb-skip, #fb-banner),
 #football-ui:is([data-doing="cross"], [data-doing="goal"], [data-doing="scored"], [data-doing="aim"]) .fb-running { display: none; }
-
-#football-ui .fb-note {
-  position: absolute;
-  top: var(--gap);
-  left: 50%;
-  padding: 13px 28px;
-  translate: -50% 0;
-  font-size: 19px;
-  white-space: nowrap;
-}
-#football-ui mark { padding: 0 4px; background: linear-gradient(#0000 45%, var(--gold) 0); color: inherit; }
 
 /* A speech bubble over whoever a pass would reach. */
 #fb-pass {
@@ -219,26 +206,47 @@
   background: #fff;
 }
 
-/* The bar over the shooter: good from the middle on, best in the gold. */
-#fb-meter { position: absolute; width: clamp(104px, 9vw, 150px); translate: -50% -100%; }
+/* The moving needle and the visible target share the simulation's timing boundaries. */
+#fb-meter {
+  --width: clamp(116px, 13vw, 176px);
+  --edge: calc(var(--width) / 2 + 8px);
+  position: absolute;
+  left: clamp(var(--edge), var(--x), 100% - var(--edge));
+  width: var(--width);
+  translate: -50% -100%;
+}
 .fb-bar {
   position: relative;
   display: block;
-  height: 15px;
-  overflow: hidden;
+  height: 12px;
   border: 3px solid var(--ink);
-  border-radius: 9px;
-  background: linear-gradient(90deg, #b9ad95 44%, #7fae4a 44% 66%, var(--gold) 66% 84%, #7fae4a 84%);
-  transform: skewX(-12deg);
+  border-radius: 4px;
+  background: linear-gradient(90deg,
+    #817b70 var(--good), #388478 var(--good) var(--gold-start),
+    var(--gold) var(--gold-start) var(--gold-end), #388478 var(--gold-end));
+  box-shadow: 0 1px 0 1px #fff9;
 }
-/* What is still to fill lies in the dark. */
+.fb-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(100% - var(--gold-end)) 0 var(--gold-start);
+  border-inline: 2px solid var(--ink);
+  background: repeating-linear-gradient(-55deg, transparent 0 5px, #fff6 5px 7px);
+}
 .fb-bar i {
   position: absolute;
-  inset: 0 0 0 calc(var(--fill, 0) * (100% - 4px));
-  border-left: 4px solid #fff;
-  background: #1d140eb8;
+  left: var(--fill);
+  top: -7px;
+  bottom: -7px;
+  translate: -50% 0;
+  width: 5px;
+  background: white;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
 }
 #fb-meter[data-zone="gold"] .fb-bar { box-shadow: 0 0 0 3px var(--gold); }
+#fb-meter[data-said="true"] .fb-bar { visibility: hidden; }
+#fb-meter[data-said="true"] #fb-word { bottom: 0; }
 
 #fb-word, #fb-call, #fb-banner strong, #fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) h2 {
   color: #fff;
@@ -307,50 +315,136 @@
 .fb-strip span.fb-theirs { background: var(--theirs); }
 .fb-strip b + b { border-left: 3px solid var(--ink); }
 
-/* The camcorder: its screen is a hole the pitch shows through. */
+/* The live replay shows through the centre of a pocket video player. */
 #fb-cam {
-  --left: 5%;
-  --right: 26%;
-  --top: 8%;
-  --foot: 11%;
+  --grip: clamp(76px, 11vw, 172px);
+  --rail: clamp(46px, 10vh, 94px);
+  --plastic: #e1dece;
+  --rim: #202732;
+  --key: #cc4526;
+  --unit: calc(var(--grip) * .58);
   position: absolute;
   inset: 0;
   z-index: 2;
-  color: #fff;
-  font: 700 clamp(15px, 1.7vw, 26px)/1 ui-monospace, Consolas, "Cascadia Mono", monospace;
-  text-shadow: 0 0 6px #000a, 2px 2px 0 #0008;
+  overflow: hidden;
+  font: 700 clamp(13px, 1.6vw, 24px)/1 Consolas, monospace;
+  color: #fff7d9;
+  animation: fb-insert .22s ease-out;
 }
-#fb-cam::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: #1b2416b0;
-  backdrop-filter: blur(16px);
-  clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--left) var(--top), calc(100% - var(--right)) var(--top), calc(100% - var(--right)) calc(100% - var(--foot)), var(--left) calc(100% - var(--foot)), var(--left) var(--top));
-}
+@keyframes fb-insert { from { opacity: 0; transform: translateY(6%); } }
 .fb-screen {
   position: absolute;
-  inset: var(--top) var(--right) var(--foot) var(--left);
-  border-radius: 10px;
-  /* The rim of the screen, then the edge of its lid. */
-  box-shadow: 0 0 0 14px #17181b, 0 0 0 30px #3a3c41, 0 0 0 33px #5d6067, 0 22px 50px 30px #0009;
-  animation: fb-rise .32s cubic-bezier(.2, .9, .3, 1);
+  inset: var(--rail) var(--grip);
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: 0 0 0 3px #10131b, 0 0 0 11px var(--rim), 0 0 0 13px #535964,
+    0 2px 0 15px #fff9e7, 0 0 0 100vmax var(--plastic);
+  text-shadow: 2px 2px #171a24;
 }
 .fb-screen::before {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: 10px;
-  background: repeating-linear-gradient(#0000 0 2px, #0000001c 2px 4px), radial-gradient(#0000 62%, #0007);
-  box-shadow: inset 0 0 0 2px #000;
+  background: repeating-linear-gradient(transparent 0 2px, #101b3326 2px 3px),
+    linear-gradient(115deg, #efffff18 24%, transparent 24.2%), radial-gradient(transparent 63%, #08131980);
+  box-shadow: inset 0 4px 16px #0009;
 }
 .fb-screen > :is(b, span) { position: absolute; }
-.fb-screen > b { top: 5%; left: 4%; }
-#fb-cam-pace { top: 5%; right: 4%; }
-#fb-cam-time { bottom: 6%; left: 4%; }
-#fb-cam-bar { right: 4%; bottom: 7%; width: 48%; height: 6px; background: #fff5; }
-#fb-cam-bar::after { content: ""; position: absolute; inset: 0; background: #fff; scale: var(--shown, 0) 1; transform-origin: left; }
+.fb-screen > b { top: 4%; left: 3%; color: #ffde76; }
+#fb-cam-pace { top: 4%; right: 3%; }
+#fb-cam-time { bottom: 5%; left: 3%; }
+.fb-stamp { bottom: 5%; right: 3%; color: #ffde76; }
+#fb-cam-bar { left: 32%; bottom: 6%; width: 44%; height: 6px; background: #111828aa; }
+#fb-cam-bar::after { content: ""; position: absolute; inset: 0; background: #ffde76; scale: var(--shown, 0) 1; transform-origin: left; }
 #fb-cam[data-tape="rewind"] :is(.fb-tape-play, #fb-cam-pace), #fb-cam[data-tape="play"] .fb-tape-rewind { display: none; }
+.fb-deck {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 4vmin;
+  box-shadow: inset 0 3px 3px #fffef3, inset 0 -6px 5px #888675, 0 0 0 5vmin #202732;
+  color: var(--rim);
+}
+.fb-deck strong {
+  position: absolute;
+  left: var(--grip);
+  top: calc((var(--rail) - 12px) / 2);
+  translate: 0 -50%;
+  font: italic 400 clamp(15px, 2.8vh, 28px)/1 var(--shout);
+  letter-spacing: .1em;
+}
+.fb-deck strong i { color: #a6371d; }
+.fb-deck strong::after {
+  content: "";
+  display: inline-block;
+  margin-left: 12px;
+  width: .48em;
+  height: .48em;
+  background: #ff4e24;
+  border: 2px solid #7d341e;
+  border-radius: 50%;
+}
+.fb-pad, .fb-rocker {
+  position: absolute;
+  width: var(--unit);
+  aspect-ratio: 1;
+  top: 48%;
+  translate: -50% -50%;
+}
+.fb-pad {
+  left: calc(var(--grip) * .45);
+  background: #c6c2b0;
+  border-radius: 50%;
+  box-shadow: inset 1px 3px 4px #706d60, 1px 2px 1px #fff;
+}
+.fb-pad::before {
+  content: "";
+  position: absolute;
+  inset: 9%;
+  background: radial-gradient(circle, #191d25 12%, #393e48 18%, #262933 65%);
+  clip-path: polygon(33% 0,67% 0,67% 33%,100% 33%,100% 67%,67% 67%,67% 100%,33% 100%,33% 67%,0 67%,0 33%,33% 33%);
+}
+.fb-rocker {
+  left: calc(100% - var(--grip) * .45);
+  rotate: -32deg;
+}
+.fb-rocker::before, .fb-rocker::after {
+  content: "";
+  position: absolute;
+  top: 30%;
+  width: 40%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(#e45a32, var(--key));
+  box-shadow: inset 0 2px 1px #ffac78, 0 3px #822814, 0 2px 0 4px #aaa695;
+}
+.fb-rocker::after { right: 0; }
+.fb-speaker {
+  position: absolute;
+  top: 77%;
+  right: calc(var(--grip) * .2);
+  width: calc(var(--unit) * .82);
+  height: 10%;
+  background: radial-gradient(#3a3b36 1.6px, #fff9 2px, transparent 2.8px) 0 0 / 8px 8px;
+}
+#football-ui[data-doing="replay"] #fb-skip {
+  right: var(--gap);
+  bottom: 4px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 24px;
+  clip-path: none;
+  background: var(--ink);
+  color: var(--paper);
+  font: 700 15px/1 system-ui, sans-serif;
+  box-shadow: 0 3px #8e8b80;
+}
+@media (max-width: 620px) {
+  #fb-cam { --grip: 22px; --rail: 72px; }
+  .fb-pad, .fb-rocker { display: none; }
+  .fb-speaker { top: 12px; right: 24px; width: 60px; height: 30px; }
+  #fb-cam-bar { left: 4%; bottom: 2%; width: 92%; }
+}
 /* The tape tears while it runs back. */
 #fb-cam[data-tape="rewind"] .fb-screen::after {
   content: "";
@@ -362,71 +456,120 @@
   animation: fb-tape .34s linear infinite;
 }
 @keyframes fb-tape { to { background-position: 0 -60vh, 37px 0; } }
-/* The rest of the camera, beside its screen. */
-.fb-cam-body {
-  position: absolute;
-  top: 20%;
-  right: -5%;
-  bottom: -6%;
-  width: calc(var(--right) + 1%);
-  border-radius: 26px 90px 0 18px;
-  background: linear-gradient(100deg, #24262a, #4a4d53 22%, #34363b 55%, #1d1e21);
-  box-shadow: inset 0 3px 0 #757982, 0 0 50px #000a;
-  animation: fb-rise .32s cubic-bezier(.2, .9, .3, 1);
-}
-.fb-cam-body i { position: absolute; left: 22%; width: 34%; height: 5%; border-radius: 99px; background: #17181b; box-shadow: 0 2px 0 #666a72; }
-.fb-cam-body i:nth-child(1) { top: 12%; width: 11%; height: auto; aspect-ratio: 1; background: var(--red); }
-.fb-cam-body i:nth-child(2) { top: 27%; }
-.fb-cam-body i:nth-child(3) { top: 37%; }
-@keyframes fb-rise { from { translate: 0 110%; } }
-
-/* Before kick-off and while paused: a page out of a notebook. */
+/* Match sheet and formation board. */
 #fb-card {
   position: absolute;
   z-index: 4;
   top: 50%;
   left: 50%;
   box-sizing: border-box;
-  width: min(430px, 100% - 2 * var(--gap));
+  width: min(466px, 100% - 2 * var(--gap));
   max-height: calc(100% - 2 * var(--gap));
-  padding: 34px 30px 20px 66px;
+  padding: 0 0 10px;
   translate: -50% -50%;
   overflow: auto;
-  background:
-    radial-gradient(circle, #3c4a2c 7px, #cbbf9f 7.5px 9px, #0000 9.5px) 14px 14px / 34px 44px repeat-y,
-    linear-gradient(90deg, #0000 53px, #e08a7d 53px 55px, #0000 55px),
-    repeating-linear-gradient(#0000 0 31px, var(--rule) 31px 32px),
-    var(--paper);
-  box-shadow: 0 16px 40px #0007;
+  background: repeating-linear-gradient(transparent 0 31px, #d8cdb265 31px 32px), var(--paper);
+  box-shadow: 0 10px 28px #151e2380;
   pointer-events: auto;
 }
-#football-ui:has(#fb-card:not([hidden]))::before { content: ""; position: absolute; inset: 0; background: #1722107a; }
-#fb-card:is([data-card="start"], [data-card="paused"])::before {
-  z-index: auto;
-  inset: 0 auto auto 50%;
-  width: 116px;
-  height: 24px;
-  translate: -50% 0;
-  background: #9fd3bdd9;
-  clip-path: polygon(0 0, 100% 4%, 98% 30%, 100% 60%, 98% 100%, 1% 96%, 3% 62%, 0 35%);
+#football-ui:has(#fb-card:not([hidden]))::before { content: ""; position: absolute; inset: 0; background: #10272180; }
+#fb-card:is([data-card="start"], [data-card="paused"])::before { content: none; }
+#fb-card h2 {
+  margin: 0;
+  padding: 20px 20px 22px;
+  background: var(--pitch);
+  color: var(--paper);
+  font: italic 400 clamp(27px, 5vw, 39px)/1.15 var(--shout);
+  text-transform: uppercase;
+  letter-spacing: .025em;
 }
-#fb-card h2 { width: fit-content; margin: 0 0 12px; border-bottom: 5px solid var(--red); border-radius: 0 0 50% 8px; font: 700 34px/1.25 var(--hand); }
-.fb-sheet { display: grid; gap: 10px; }
-.fb-levels { display: grid; }
-#football-ui .fb-levels button { display: flex; align-items: center; justify-content: space-between; padding: 0 8px; font-size: 19px; }
-.fb-levels i { color: #8d8167; font: 400 19px/1 system-ui, sans-serif; letter-spacing: 1px; }
-#football-ui .fb-levels button:hover { background: #0000000f; }
-#football-ui .fb-levels [aria-checked="true"] { background: linear-gradient(177deg, #0000 16%, var(--gold) 17% 84%, #0000 85%); }
+#fb-card:is([data-card="start"], [data-card="paused"]) {
+  border-radius: 5px;
+  animation: fb-sheet-in .18s ease-out;
+}
+@keyframes fb-sheet-in { from { opacity: 0; transform: translateY(12px); } }
+#fb-card:is([data-card="start"], [data-card="paused"]) h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 5px solid var(--gold);
+}
+#fb-card[data-card="start"] h2 {
+  justify-content: space-evenly;
+  gap: 10px;
+  padding: 26px 12px;
+  white-space: nowrap;
+  background: repeating-linear-gradient(110deg, transparent 0 24px, #ffffff08 24px 48px), var(--pitch);
+}
+#fb-card[data-card="start"] h2::before, #fb-card[data-card="start"] h2::after {
+  content: "";
+  width: clamp(40px, 12vw, 66px);
+  aspect-ratio: 1.08;
+  rotate: -9deg;
+  clip-path: polygon(0 24%, 24% 3%, 38% 0, 50% 9%, 62% 0, 76% 3%, 100% 24%, 88% 46%, 78% 39%, 79% 100%, 21% 100%, 22% 39%, 12% 46%);
+  background:
+    radial-gradient(circle at 65% 33%, var(--paper) 5%, transparent 6%),
+    radial-gradient(ellipse 16% 22% at 50% -4%, var(--pitch) 75%, var(--paper) 78% 98%, transparent 100%),
+    linear-gradient(90deg, var(--paper) 13%, transparent 13% 87%, var(--paper) 87%),
+    repeating-linear-gradient(90deg, transparent 0 10%, #fff2 10% 20%), var(--ours);
+}
+#fb-card[data-card="start"] h2::after { rotate: 9deg; --ours: var(--theirs); }
+#fb-card[data-card="paused"] h2::after {
+  content: "";
+  width: 88px;
+  height: 50px;
+  border: 1px solid #f6efddaa;
+  rotate: -5deg;
+  background:
+    radial-gradient(circle at 8% 50%, var(--ours) 3px, transparent 4px),
+    radial-gradient(circle at 24% 50%, var(--ours) 3px, transparent 4px),
+    radial-gradient(circle at 35% 20%, var(--ours) 3px, transparent 4px),
+    radial-gradient(circle at 35% 80%, var(--ours) 3px, transparent 4px),
+    radial-gradient(circle at 45% 50%, var(--ours) 3px, transparent 4px),
+    radial-gradient(circle at 92% 50%, #72c3ff 3px, transparent 4px),
+    radial-gradient(circle at 76% 50%, #72c3ff 3px, transparent 4px),
+    radial-gradient(circle at 65% 20%, #72c3ff 3px, transparent 4px),
+    radial-gradient(circle at 65% 80%, #72c3ff 3px, transparent 4px),
+    radial-gradient(circle at 60% 50%, #72c3ff 3px, transparent 4px),
+    radial-gradient(circle, transparent 10px, #f6efddaa 10px 11px, transparent 11px),
+    linear-gradient(90deg, transparent 49%, #f6efddaa 49% 51%, transparent 51%);
+}
+#fb-card[data-card="paused"] #fb-card-score { padding: 18px 20px 0; rotate: none; }
+#fb-card[data-card="paused"] .fb-strip span { flex: 1; text-align: center; }
+@media (max-width: 360px) {
+  #fb-card[data-card="paused"] .fb-strip > * { padding: 0 .3em; }
+  #fb-card[data-card="paused"] h2::after { display: none; }
+  #fb-card[data-card="start"] h2 { font-size: 23px; }
+}
+.fb-sheet { display: grid; gap: 6px; padding: 18px clamp(10px, 3vw, 22px) 0; }
+.fb-levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; margin-bottom: 10px; }
+#football-ui .fb-levels button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 0;
+  color: var(--pitch);
+  font-size: clamp(14px, 3.8vw, 17px);
+  border-radius: 4px;
+}
+.fb-levels i { color: #766c54; font: 400 12px/1 system-ui, sans-serif; letter-spacing: 1px; }
+#football-ui .fb-levels button:not([aria-checked="true"]):hover { background: #0000000f; }
+#football-ui .fb-levels [aria-checked="true"] { background: var(--gold); box-shadow: inset 0 -3px #b57c18; }
 .fb-levels [aria-checked="true"] i { color: var(--ink); }
 #football-ui #fb-go {
   min-height: 58px;
   background: #b8461a;
-  clip-path: var(--torn);
+  border-radius: 4px;
+  box-shadow: inset 0 -4px var(--ours-deep);
   color: #fff;
-  font-size: 23px;
+  font: italic 400 25px/1 var(--shout);
+  letter-spacing: .04em;
+  text-transform: uppercase;
 }
 #football-ui #fb-go:hover { background: #9f3a13; }
-#football-ui #fb-go kbd { --chip: #fff3; }
+#football-ui #fb-go kbd { --chip: var(--ours-deep); margin-left: 8px; vertical-align: 3px; }
 #football-ui #fb-leave:hover { text-decoration: underline; }
 
 /* The result: the banner again, and what to do about it on a strip of paper. */
@@ -446,7 +589,7 @@
 }
 #fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"])::before { content: none; }
 #fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) h2::before { inset: -.42em auto -.5em 50%; width: 112vw; margin-left: -56vw; }
-#fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) h2 { position: relative; margin: 0; border: 0; rotate: -4deg; font-size: clamp(52px, 11vw, 168px); }
+#fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) h2 { position: relative; margin: 0; padding: 0; background: none; border: 0; rotate: -4deg; font-size: clamp(52px, 11vw, 168px); }
 #fb-card-score { rotate: -4deg; }
 #fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) .fb-sheet {
   box-sizing: border-box;
@@ -457,16 +600,13 @@
   clip-path: var(--torn);
 }
 #fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) .fb-sheet #fb-go { order: -1; }
-#fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) .fb-levels { grid-template-columns: repeat(4, 1fr); }
 #football-ui #fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) .fb-levels button { justify-content: center; padding: 0 2px; font-size: 16px; }
 #fb-card:is([data-card="won"], [data-card="lost"], [data-card="drawn"]) .fb-levels i { display: none; }
 
 @media (max-width: 720px) {
   #football-ui { font-size: 13px; }
-  #football-ui .fb-keys { gap: 4px 10px; padding: 12px 16px; }
-  #football-ui .fb-note { top: calc(var(--gap) + 104px); font-size: 16px; }
+  #football-ui .fb-keys { gap: 4px 10px; padding: 8px 12px; }
   .fb-corner kbd, #fb-skip kbd { display: none; }
-  #fb-cam { --right: 12%; }
 }
 @media (prefers-reduced-motion: reduce) {
   #football-ui *, #football-ui *::before, #football-ui *::after { animation: none !important; }

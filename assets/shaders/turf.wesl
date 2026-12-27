@@ -21,10 +21,7 @@ struct Turf {
 fn leaves(p: vec2<f32>) -> f32 {
     let crowns = flat_noise(p * vec2<f32>(0.17, 0.26) + 7.0) * 0.62 + flat_noise(p * 0.47) * 0.38;
     let twigs = flat_noise(p * 2.3 + 3.0) - 0.5;
-    // Shade from high crowns has soft edges.
-    @if(!LOW_GRAPHICS)
-    return smoothstep(0.47, 0.72, crowns + twigs * 0.16) * 0.72;
-    let shade = smoothstep(0.50, 0.58, crowns + twigs * 0.26);
+    let shade = smoothstep(0.48, 0.56, crowns + twigs * 0.34 + smoothstep(2.0, 7.0, p.y) * 0.16);
     return shade * (1.0 - 0.85 * smoothstep(0.66, 0.78, flat_noise(p * 1.5 + 21.0)));
 }
 
@@ -39,25 +36,20 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     ), in.world_position);
     // The washes and dabs that lie on everything else, then blades. Those run away from the
     // camera, so they stand up in the picture, and are lost in the distance.
-    let blades = (flat_noise(p * vec2<f32>(31.0, 8.0)) - 0.5) * smoothstep(-42.0, -14.0, depth);
+    let blades = (flat_noise(vec2<f32>(p.x * 38.0 + p.y * 9.0, p.y * 6.0)) - 0.5) * smoothstep(-42.0, -14.0, depth);
     let washes = (flat_noise(p * 1.7) - 0.5) * 0.24 + (flat_noise(p * 8.0) - 0.5) * 0.18;
     let shade = 1.0 + washes * turf.look.z + blades * turf.look.x;
     // Darker grain leans warm, like pigment settling into paper.
     let tint = mix(vec3<f32>(1.04, 0.99, 0.94), vec3<f32>(1.0), clamp(shade, 0.0, 1.0));
-    @if(LOW_GRAPHICS)
-    let paint = in.color.rgb * shade * tint;
-    // The greens of the farm's own meadow, worn and lush in turns.
-    @if(!LOW_GRAPHICS)
-    let green = in.color.rgb * mix(vec3<f32>(0.84, 0.80, 1.05), vec3<f32>(1.02, 0.90, 1.0), flat_noise(p * 0.55 + 31.0));
-    @if(!LOW_GRAPHICS)
-    let paint = mix(vec3<f32>(dot(green, vec3<f32>(0.2126, 0.7152, 0.0722))), green, 0.90) * shade * tint;
+    let cool = leaves(p);
+    let paint = in.color.rgb * shade * tint * mix(vec3<f32>(1.38, 1.07, 0.92), vec3<f32>(0.46, 0.88, 1.75), cool);
 
     let sun = &lights.directional_lights[0];
     var lit = max((*sun).direction_to_light.y, 0.0);
     if ((*sun).flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
         lit *= fetch_directional_shadow(0u, in.world_position, vec3<f32>(0.0, 1.0, 0.0), depth, in.position.xy);
     }
-    lit *= 1.0 - leaves(p) * turf.look.w;
+    lit *= 1.0 - cool * turf.look.w;
     let light = (*sun).color.rgb * lit * 0.31831 + sky_light(vec3<f32>(0.0, 1.0, 0.0)) * turf.look.y;
     var out: FragmentOutput;
     out.color = vec4<f32>(paint * light * view.exposure, 1.0);
