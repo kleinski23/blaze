@@ -137,7 +137,7 @@ def floor_tiles(k):
             box(k, (q + 0.5, -0.03, r + 0.5), (0.94, 0.06, 0.94), tone, 0.018)
             if border:
                 box(k, (q + 0.5, -0.004, r + 0.5), (0.86, 0.012, 0.86), k.cream, 0.01)
-    # A teal inlay runs from the doorway to the work table.
+    # A teal inlay runs from the doorway to the centre.
     for z in range(5, ROWS):
         for x in (6, 7):
             box(k, (x + 0.5, -0.002, z + 0.5), (0.9, 0.012, 0.9), k.teal[1], 0.01)
@@ -184,19 +184,20 @@ def wall(k, skin, panelled):
             box(k, at(0, 0.87, 0.02), (0.96, 0.05, 0.03), k.timber, 0.006, yaw=yaw)
         if glazed:
             def trim(u, y, d, width, height, depth, finish):
+                if d + depth / 2 > 0.0351:
+                    raise ValueError('Window trim projects past the wall panelling')
                 box(k, at(u, y, d), (width, height, depth), finish, 0.006, yaw=yaw)
 
             for sign in (-1, 1):
-                trim(sign * 0.39, 1.47, 0, 0.08, 1.08, 0.18, k.timber)
-                trim(sign * 0.335, 1.46, 0.02, 0.03, 0.96, 0.08, k.plank[1])
+                trim(sign * 0.39, 1.47, -0.04, 0.08, 1.08, 0.14, k.timber)
+                trim(sign * 0.335, 1.46, -0.01, 0.03, 0.96, 0.06, k.plank[1])
                 trim(sign * 0.17, 1.69, -0.045, 0.34, 0.48, 0.025, sky)
                 trim(sign * 0.17, 1.21, -0.045, 0.34, 0.48, 0.025, haze)
-                trim(sign * 0.28, 0.84, 0.1, 0.09, 0.17, 0.16, k.timber)
-            trim(0, 1.97, 0, 0.86, 0.1, 0.24, k.timber)
-            trim(0, 1.45, 0, 0.045, 0.96, 0.09, k.timber)
-            trim(0, 1.45, 0, 0.66, 0.045, 0.08, k.timber)
-            trim(0, 1.45, 0.052, 0.07, 0.07, 0.03, k.brass)
-            trim(0, 0.93, 0.055, 0.87, 0.09, 0.36, k.plank[1])
+            trim(0, 1.97, -0.04, 0.86, 0.1, 0.14, k.timber)
+            trim(0, 1.45, -0.01, 0.045, 0.96, 0.06, k.timber)
+            trim(0, 1.45, -0.01, 0.66, 0.045, 0.06, k.timber)
+            trim(0, 1.45, 0.015, 0.07, 0.07, 0.03, k.brass)
+            trim(0, 0.93, -0.035, 0.87, 0.09, 0.14, k.plank[1])
 
 
 def walls_plaster(k):

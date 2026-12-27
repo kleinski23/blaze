@@ -1189,7 +1189,7 @@ fn update_web(
             } else if farm.arranging_yard() {
                 "Done"
             } else if farm.is_indoors() {
-                if farm.layout().glass { "Decorate" } else { "Workshop" }
+                "Build mode"
             } else {
                 "Arrange"
             },
@@ -1399,9 +1399,7 @@ fn update_web(
         ("farm-sleep", !farm.at_home_door(position)),
         (
             "farm-decorate",
-            (farm.is_indoors() && !farm.at_bench(position))
-                // Outdoors it only ends arranging: L starts it.
-                || (!farm.is_indoors() && !farm.arranging_yard())
+            (!farm.is_indoors() && !farm.arranging_yard())
                 || farm.sailing
                 || farm.is_diving()
                 || farm.shopping,

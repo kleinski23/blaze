@@ -884,6 +884,19 @@ const STAND_HEIGHT: f32 = 0.95;
 
 type FollowCamera = (With<YardCamera>, Without<Player>);
 
+#[derive(Default)]
+pub(crate) struct RoomView {
+    zoom: f32,
+    pan: Vec2,
+}
+
+impl RoomView {
+    fn scale(&self, aspect: f32) -> f32 {
+        // Fit the projected room continuously across portrait and landscape screens.
+        12.8_f32.max(18.6 / aspect) / 5.9_f32.max(3.5 / aspect) / (1.0 + self.zoom)
+    }
+}
+
 pub(crate) fn follow_player(
     farm: Res<crate::farm::Farm>,
     time: Option<Res<Time>>,
@@ -895,6 +908,11 @@ pub(crate) fn follow_player(
     mut glide: Local<Option<Vec3>>,
     shake: Option<ResMut<crate::farm::Shake>>,
     mut jolt: Local<f32>,
+    mut view: Local<RoomView>,
+    camera_size: Query<&Window, With<bevy::window::PrimaryWindow>>,
+    wheel: Option<Res<bevy::input::mouse::AccumulatedMouseScroll>>,
+    motion: Option<Res<bevy::input::mouse::AccumulatedMouseMotion>>,
+    buttons: Option<Res<ButtonInput<MouseButton>>>,
 ) {
     if let (Ok((player, farmer)), Ok((mut camera, projection))) =
         (player.single(), cameras.single_mut())
@@ -917,10 +935,18 @@ pub(crate) fn follow_player(
         // The view draws back as she gathers way.
         let pace = (way.length() / 3.5).min(1.0);
         let room = farm.room();
+        if room.is_none() {
+            *view = RoomView::default();
+        }
         let scale = if room.is_some() {
-            // The workshop room is large; a tall screen stands much further back so the
-            // whole floor stays in view.
-            if aspect < 1.0 { 4.4 } else { 2.1 }
+            if let Some(scroll) = wheel {
+                let step = match scroll.unit {
+                    bevy::input::mouse::MouseScrollUnit::Line => 0.15,
+                    bevy::input::mouse::MouseScrollUnit::Pixel => 0.0015,
+                };
+                view.zoom = (view.zoom + scroll.delta.y * step).clamp(0.0, 2.0);
+            }
+            view.scale(aspect)
         } else if farm.is_diving() {
             if farm.close_view { 0.85 } else { 1.25 }
         } else if farm.boat_camera().is_some() {
@@ -958,14 +984,27 @@ pub(crate) fn follow_player(
         let lens = scale + (close - scale) * chill;
         let boat_view = farm.boat_camera().filter(|_| !farm.is_diving());
         let (target, offset) = if let Some(room) = room {
-            // The catalogue covers the foot of the screen, so look a little past the room,
-            // straight down the screen. A tall screen has further to go.
-            let down = if farm.decorating() { scale * 0.86 } else { 0.0 };
-            let toward = Vec3::new(CAMERA_OFFSET.x, 0.0, CAMERA_OFFSET.z).normalize() * down;
-            (
-                Vec3::new(room.x, 0.5, room.y + 0.2) + toward,
-                CAMERA_OFFSET - CAMERA_TARGET,
-            )
+            let offset = Vec3::new(3.0, 7.0, 8.0);
+            let forward = offset.xz().normalize();
+            let right = Vec2::new(forward.y, -forward.x);
+            let focus = room.lerp(player.translation.xz(), view.zoom.min(1.0));
+            if view.zoom == 0.0 {
+                view.pan = Vec2::ZERO;
+            } else if buttons.is_some_and(|b| b.pressed(MouseButton::Middle))
+                && let Some(motion) = motion
+                && let Ok(size) = camera_size.single()
+            {
+                let delta = motion.delta
+                    * stand_off(scale, aspect)
+                    * (2.0 * (FOV / 2.0).tan() / size.height());
+                view.pan -= right * delta.x + forward * delta.y / offset.normalize().y;
+            }
+            let limit = Vec2::new(7.0, 5.0);
+            let centre = (focus + view.pan).clamp(room - limit, room + limit);
+            view.pan = centre - focus;
+            let shift = if farm.decorating() { scale * 1.05 } else { 0.0 };
+            let at = centre + forward * shift;
+            (Vec3::new(at.x, 0.55, at.y), offset)
         } else if let Some(boat) = boat_view {
             (
                 boat + Vec3::new(0.18, 1.06, -0.31),
@@ -1030,6 +1069,18 @@ pub(crate) fn follow_player(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn room_fits_across_screen_shapes_and_zooms_in() {
+        for aspect in [0.45, 0.9, 1.0, 1.78] {
+            let mut view = RoomView::default();
+            let height = stand_off(view.scale(aspect), aspect) * 2.0 * (FOV / 2.0).tan();
+            assert!(height >= 12.79 && height * aspect >= 18.59);
+            let overview = view.scale(aspect);
+            view.zoom = 1.0;
+            assert_eq!(view.scale(aspect), overview / 2.0);
+        }
+    }
 
     #[test]
     fn every_lamp_fits_in_every_browser_cluster() {
