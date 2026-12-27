@@ -71,7 +71,10 @@ def drivetrain(style):
             k.rod(hub, (0, 0.3 + 0.23 * math.cos(angle),
                         z + 0.23 * math.sin(angle)), 0.008, rim, 5)
         moving_part("BikeWheel" + label, position)
-        moving[-1].data.transform(Matrix.Translation(base["P"](0, -.3, 0)))
+        wheel = moving[-1].data
+        wheel.transform(Matrix.Translation(base["P"](0, -.3, 0)))
+        height = [v.co.z for v in wheel.vertices]
+        assert abs(max(height) + min(height)) < .001, f"{style} {label} wheel is off axis"
 
     k = base["Kit"](23)
     for side in (-1, 1):
@@ -163,3 +166,6 @@ for name in ("bike", "cruiser", "mamachari", "wicker", "wire"):
         part.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(base["assets"] / (name + ".glb")),
                               use_selection=True, export_format="GLB")
+    # The next frame uses the same node names for its own drivetrain.
+    for part in moving:
+        bpy.data.objects.remove(part, do_unlink=True)
