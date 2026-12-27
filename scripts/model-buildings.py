@@ -456,12 +456,14 @@ def farmhouse(k):
 
 
 def greenhouse(k):
-    """A brick-footed glasshouse with a ridge vent; its door faces +z."""
+    """A brick-footed glasshouse with a glazed lantern along its ridge; its door faces +z."""
     pane = material("Greenhouse glass", "BFE0D4", 0.15)
     pane.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.28
     pane.surface_render_method = "BLENDED"
     brick = [material(f"Brick {i}", c) for i, c in enumerate(("B0603F", "9E5236", "BD7049"))]
-    hw, hd, sill, wall, ridge, door = 1.85, 1.35, 0.62, 2.3, 3.45, 0.62
+    hw, hd, sill, wall, ridge, door = 1.85, 1.35, 0.62, 2.3, 3.45, 0.5
+    # The glazing bar all round lines up with the door's head.
+    head = 1.68
     k.block((0, 0.04, 0), (hw * 2 + 0.1, 0.08, hd * 2 + 0.1), k.stone[2], 0.02)
 
     # Brick courses under the glass, broken at the doorway.
@@ -490,13 +492,13 @@ def greenhouse(k):
     # Glazing bars, a transom and the glass itself.
     high = wall - sill
     for z in (-hd, hd):
-        for i in range(7):
-            x = -hw + i * hw / 3
-            if z < 0 or abs(x) > door:
-                k.block((x, sill + high / 2, z), (0.07, high, 0.07), k.cream, 0.018)
+        side = (hw - door) / 3
+        for x in ([-hw + i * hw / 3 for i in range(7)] if z < 0 else
+                  [s * (door + i * side) for s in (-1, 1) for i in (1, 2)]):
+            k.block((x, sill + high / 2, z), (0.07, high, 0.07), k.cream, 0.018)
         for a, b in ((-hw, hw),) if z < 0 else ((-hw, -door), (door, hw)):
             k.block(((a + b) / 2, sill + high / 2, z), (b - a, high, 0.02), pane, 0.005)
-            k.block(((a + b) / 2, 1.82, z), (b - a, 0.05, 0.06), k.cream, 0.012)
+            k.block(((a + b) / 2, head, z), (b - a, 0.05, 0.06), k.cream, 0.012)
         k.gable_wall(0, hw, wall, ridge - 0.05, z, pane, 0.02)
         for side in (-1, 1):
             lean = math.atan2(ridge - wall, hw)
@@ -513,7 +515,7 @@ def greenhouse(k):
             z = -hd + i * hd / 2
             k.block((x, sill + high / 2, z), (0.07, high, 0.07), k.cream, 0.018)
         k.block((x, sill + high / 2, 0), (0.02, high, hd * 2), pane, 0.005)
-        k.block((x, 1.82, 0), (0.06, 0.05, hd * 2), k.cream, 0.012)
+        k.block((x, head, 0), (0.06, 0.05, hd * 2), k.cream, 0.012)
         k.block((x, wall, 0), (0.14, 0.13, hd * 2 + 0.12), k.teal, 0.03)
     for x in (-hw, hw):
         for z in (-hd, hd):
@@ -521,37 +523,69 @@ def greenhouse(k):
 
     lean = math.atan2(ridge - wall, hw)
     run = math.hypot(hw, ridge - wall)
+    # The lantern: half its width, half its length, and where it meets the slopes.
+    vent, long = 0.4, hd - 0.14
+    curb = ridge - vent * (ridge - wall) / hw
     for side in (-1, 1):
         k.block((side * hw / 2, (wall + ridge) / 2 + 0.02, 0), (run, 0.02, hd * 2), pane, 0.005,
                 roll=-side * lean)
         for i in range(7):
             z = -hd + 0.2 + i * (hd * 2 - 0.4) / 6
-            k.block((side * hw / 2, (wall + ridge) / 2 + 0.045, z), (run, 0.05, 0.045), k.cream,
-                    0.012, roll=-side * lean)
-    # The vent along the ridge, with its own little roof.
-    vent = hd * 0.68
-    k.block((0, ridge + 0.02, 0), (0.62, 0.1, vent * 2 + 0.1), k.teal, 0.025)
-    for x in (-0.27, 0.27):
-        k.block((x, ridge + 0.2, 0), (0.02, 0.28, vent * 2), pane, 0.005)
-        for i in range(5):
-            k.block((x, ridge + 0.2, -vent + i * vent / 2), (0.05, 0.3, 0.05), k.cream, 0.012)
-    k.gable_roof(0, ridge + 0.34, ridge + 0.62, 0.42, -vent - 0.1, vent + 0.1, k.teal, 2, 0.2)
-    for z in (-hd - 0.1, hd + 0.1):
-        k.block((0, ridge + 0.04, z), (0.16, 0.16, 0.2), k.teal, 0.04)
-        k.rod((0, ridge + 0.1, z), (0, ridge + 0.42, z), 0.022, k.iron)
-        k.blob((0, ridge + 0.45, z), (0.075, 0.09, 0.075), k.brass)
-
-    # Double doors under a lintel, with a stone step.
-    for x in (-door, 0.0, door):
-        k.block((x, 1.12, hd + 0.02), (0.09, 2.16, 0.1), k.teal, 0.022)
-    for y in (0.14, 0.72, 2.2):
-        k.block((0, y, hd + 0.02), (door * 2 + 0.09, 0.11, 0.09), k.teal, 0.022)
+            k.block((side * (hw + vent) / 2, (wall + curb) / 2 + 0.045, z),
+                    (run * (1 - vent / hw), 0.05, 0.045), k.cream, 0.012, roll=-side * lean)
+    # It runs almost the whole ridge, glazed and pitched like the roof below.
+    eave, over = curb + 0.32, vent + 0.1
+    top = eave + vent * (ridge - wall) / hw
+    slope = math.hypot(over, over * (ridge - wall) / hw)
+    middle = top - over * (ridge - wall) / hw / 2
     for side in (-1, 1):
-        k.block((side * door / 2, 0.43, hd + 0.01), (door - 0.1, 0.5, 0.05), k.plank, 0.015)
-        k.block((side * door / 2, 1.46, hd), (door - 0.08, 1.4, 0.02), pane, 0.005)
-        k.block((side * door / 2, 1.5, hd + 0.02), (0.035, 1.34, 0.04), k.cream, 0.008)
-        k.blob((side * 0.1, 1.1, hd + 0.1), (0.045, 0.045, 0.045), k.brass)
-    k.block((0, 0.05, hd + 0.34), (door * 2 + 0.5, 0.11, 0.42), k.stone, 0.04)
+        x = side * vent
+        k.block((x, curb + 0.05, 0), (0.1, 0.12, long * 2 + 0.1), k.teal, 0.025)
+        k.block((x, (curb + eave) / 2 + 0.04, 0), (0.02, eave - curb, long * 2), pane, 0.005)
+        k.block((x, eave, 0), (0.08, 0.07, long * 2 + 0.08), k.teal, 0.02)
+        for i in range(7):
+            z = -long + i * long / 3
+            k.block((x, (curb + eave) / 2 + 0.04, z), (0.055, eave - curb, 0.055), k.cream, 0.012)
+        k.block((side * over / 2, middle + 0.04, 0), (slope, 0.02, long * 2 + 0.16), pane, 0.005,
+                roll=-side * lean)
+        for i in range(1, 6):
+            k.block((side * over / 2, middle + 0.065, -long + i * long / 3), (slope, 0.045, 0.045),
+                    k.cream, 0.012, roll=-side * lean)
+        for z in (-long - 0.08, long + 0.08):
+            k.block((side * over / 2, middle + 0.05, z), (slope + 0.05, 0.1, 0.1), k.teal, 0.025,
+                    roll=-side * lean)
+    for z in (-long, long):
+        k.gable_wall(0, vent, eave, top, z, pane, 0.02)
+        k.block((0, (curb + eave) / 2 + 0.04, z), (vent * 2, eave - curb, 0.02), pane, 0.005)
+        k.block((0, eave, z), (vent * 2, 0.07, 0.07), k.teal, 0.02)
+    k.block((0, top + 0.07, 0), (0.15, 0.1, long * 2 + 0.26), k.teal, 0.03)
+    k.block((0, ridge + 0.03, 0), (0.15, 0.12, hd * 2 + 0.14), k.teal, 0.03)
+    for z in (-long - 0.06, long + 0.06):
+        k.rod((0, top + 0.1, z), (0, top + 0.24, z), 0.022, k.iron)
+        k.blob((0, top + 0.28, z), (0.06, 0.075, 0.06), k.brass)
+
+    # Double doors at the farmer's scale, with a fixed light over them and a stone step.
+    front = hd + 0.02
+    for x in (-door, door):
+        k.block((x, wall / 2, front), (0.1, wall, 0.12), k.teal, 0.022)
+    k.block((0, head, front), (door * 2 + 0.1, 0.1, 0.13), k.teal, 0.022)
+    k.block((0, (head + wall) / 2, hd), (door * 2 - 0.1, wall - head, 0.02), pane, 0.005)
+    k.block((0, (head + wall) / 2, front), (0.05, wall - head, 0.05), k.cream, 0.012)
+    foot, crown, leaf = 0.12, head - 0.06, door - 0.06
+    for side in (-1, 1):
+        x = side * (leaf / 2 + 0.008)
+        for u in (-1, 1):
+            k.block((x + u * (leaf / 2 - 0.035), (foot + crown) / 2, front), (0.07, crown - foot, 0.07),
+                    k.teal[2], 0.015)
+        for y, tall in ((foot + 0.05, 0.1), (sill, 0.09), (crown - 0.04, 0.08)):
+            k.block((x, y, front), (leaf - 0.1, tall, 0.065), k.teal[2], 0.015)
+        k.block((x, (foot + sill) / 2 + 0.02, hd + 0.01), (leaf - 0.1, sill - foot - 0.1, 0.04),
+                k.teal[1], 0.012)
+        k.block((x, (sill + crown) / 2, hd), (leaf - 0.1, crown - sill, 0.02), pane, 0.005)
+        k.block((x, (sill + crown) / 2, front), (leaf - 0.1, 0.035, 0.04), k.cream, 0.008)
+        k.rod((side * 0.045, 0.78, hd + 0.09), (side * 0.045, 1.0, hd + 0.09), 0.02, k.brass)
+    k.block((0, (foot + crown) / 2, front + 0.03), (0.045, crown - foot, 0.03), k.teal[1], 0.01)
+    k.block((0, 0.05, hd + 0.3), (door * 2 + 0.36, 0.11, 0.4), k.stone, 0.04)
 
     # Staging with seedlings, vines heavy with fruit, and a little lemon tree.
     fruit = material("Ripe tomato", "D2452F", 0.45)
