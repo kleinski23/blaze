@@ -141,26 +141,18 @@ fn harbour() -> Vec<Shape> {
     let building = |x, z, w, d| Shape::Slab(super::bank_at() + Vec2::new(x, z), Vec2::new(w, d));
     let post = |x, z, r| Shape::Round(super::bank_at() + Vec2::new(x, z), r);
     vec![
-        // Cargo along the water's edge.
+        // Cargo, at the far corner and by the crane.
         peg(0.08, -5.62, 0.22),
         peg(-0.33, -5.5, 0.19),
         quay(0.02, -4.4, 0.23, 0.23),
-        quay(-0.55, -4.15, 0.18, 0.18),
-        quay(0.06, -3.9, 0.17, 0.17),
-        peg(0.06, -3.12, 0.21),
         peg(0.06, 2.0, 0.22),
         peg(-0.34, 2.14, 0.19),
         quay(0.02, 4.12, 0.21, 0.21),
         quay(-0.4, 3.86, 0.18, 0.18),
-        peg(-0.3, 4.62, 0.22),
-        quay(-0.2, 5.2, 0.25, 0.45),
-        quay(-0.1, 1.27, 0.24, 0.3),
-        // The crane and its wheel, the anchor and the oar rack.
+        // The crane and its wheel, and the anchor.
         quay(0.0, 3.0, 0.27, 0.27),
         quay(-0.2, 3.0, 0.08, 0.52),
         quay(-0.05, -2.05, 0.25, 0.12),
-        quay(-0.52, -5.0, 0.18, 0.37),
-        peg(0.1, 5.6, 0.07),
         // The three buildings and the market stall.
         building(-2.75, -4.4, 1.22, 0.95),
         building(-7.55, -4.6, 1.55, 1.15),
@@ -432,7 +424,7 @@ mod tests {
         // Bow first into the near jetty and into a moored boat.
         for (from, to) in [(Vec2::new(2.0, 0.3), Vec2::new(2.0, 1.2))]
             .into_iter()
-            .chain([(Vec2::new(6.5, 3.85), Vec2::new(4.3, 3.85))])
+            .chain([(Vec2::new(6.5, 7.2), Vec2::new(4.3, 7.2))])
         {
             let steps = 40;
             assert!(

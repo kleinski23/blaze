@@ -389,7 +389,7 @@ pub(super) fn island_meshes() -> impl Iterator<Item = (Vec<[f32; 3]>, Vec<[f32; 
                         [0.36, 0.39, 0.33]
                     };
                     let color = Color::srgb(r + speck, g + speck, b + speck).to_linear();
-                    colors.push([color.red, color.green, color.blue, 1.0]);
+                    colors.push([color.red, color.green, color.blue, super::LAND]);
                     if ring + 1 < RINGS.len() {
                         let here = ring as u32 * AROUND + step;
                         let next = ring as u32 * AROUND + (step + 1) % AROUND;

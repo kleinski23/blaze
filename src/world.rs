@@ -1,3 +1,4 @@
+mod bank;
 mod countryside;
 mod fire;
 pub(crate) mod flora;
@@ -21,7 +22,7 @@ pub(crate) use grass::{
 pub(crate) use life::{Sway, flutter, flutter_tips, hop, rustle, wildlife};
 pub(crate) use light::{
     Daylight, FirePit, GRILL_AT, Glow, POT_AT, StreetLamp, camp_covers, camp_depth, camp_oak,
-    campfire_at, fill, fire_pits, hour, in_camp, lantern, minutes, street_lamps,
+    campfire_at, fill, fire_pits, hour, in_camp, lantern, minutes, small_lantern, street_lamps,
 };
 pub(crate) use light::{Embers, halo};
 pub(crate) use strings::string_lights;
@@ -233,6 +234,12 @@ pub(crate) fn spawn(
             NotShadowCaster,
         ));
     }
+    commands.spawn((
+        Land,
+        Earth(BANK),
+        Mesh3d(meshes.add(bank::mesh())),
+        MeshMaterial3d(soil.clone()),
+    ));
     for (positions, colors, indices) in relief::island_meshes() {
         commands.spawn((
             Land,
@@ -484,7 +491,7 @@ fn earth(x: f32, z: f32, worn: f32, tone: f32) -> [f32; 4] {
         .max(bank)
         .max(shore)
         .max(beach)
-        .max(((out + 1.05 + patches * 0.10) * 1.55).clamp(0.0, 1.0));
+        .max(((out + 0.62 + patches * 0.10) * 1.55).clamp(0.0, 1.0));
     let damp = (1.0 - 0.14 * ((out + 0.16) * 5.0).clamp(0.0, 1.0))
         * (1.0 - 0.22 * ((wet - 0.14) * 7.0).clamp(0.0, 1.0));
     // The shaded lip where the turf has been cut back.
@@ -547,6 +554,12 @@ fn land_mesh(positions: Vec<[f32; 3]>, colors: Vec<[f32; 4]>, indices: Vec<u32>)
 /// The ground meshes, redrawn when a building moves.
 #[derive(Component)]
 pub(crate) struct Earth(usize);
+
+/// The `Earth` of the bank down to the sea.
+const BANK: usize = 4;
+
+/// The alpha that tells `grain.wesl` it is painting land, not something built of wood.
+const LAND: f32 = 0.5;
 
 /// Whether paving, shaped ground or a building has taken the place of what grew at `at`.
 pub(crate) fn covered(farm: &crate::farm::Farm, at: Vec2) -> bool {
@@ -620,6 +633,11 @@ pub(crate) fn reshape_ground(
                 }
                 continue;
             }
+        } else if earth.0 == BANK {
+            if !shaped {
+                continue;
+            }
+            bank::mesh()
         } else if !restone {
             continue;
         } else if earth.0 == 1 {
@@ -690,7 +708,8 @@ pub(crate) fn reshape_ground(
 
 /// `legs` are the paths that come near, from `paths::chunk_legs`.
 fn terrain_color(at: Vec2, legs: &[[(f32, f32); 2]]) -> [f32; 4] {
-    earth(at.x, at.y, paths::chunk_wear(at, legs), 0.0)
+    let [r, g, b, _] = earth(at.x, at.y, paths::chunk_wear(at, legs), 0.0);
+    [r, g, b, LAND]
 }
 
 fn recolor_moved_paths(mesh: &mut Mesh, old: &Sites, new: &Sites) -> bool {

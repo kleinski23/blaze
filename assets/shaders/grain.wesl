@@ -83,7 +83,7 @@ fn make_of(paint: vec3<f32>, metallic: f32, ground: bool, foliage: bool) -> Make
     }
     if green {
         if ground {
-            return Make(TURF, 2.2, 0.95, 1.0);
+            return Make(TURF, 2.2, 0.4, 1.0);
         }
         return Make(LEAF, 1.5, 0.95, 0.85);
     }
@@ -175,6 +175,9 @@ fn toon(lit: vec3<f32>, paint: vec3<f32>) -> vec3<f32> {
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
+    // `LAND` in `world.rs`.
+    @if(!LOW_GRAPHICS)
+    let land = pbr_input.material.base_color.a < 0.75;
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags,
         pbr_input.material.alpha_cutoff,
@@ -239,7 +242,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let face = pbr_input.world_normal;
         let side = abs(face);
         let ground = face.y > 0.75 && p.y < 0.35;
-        let make = make_of(pbr_input.material.base_color.rgb, pbr_input.material.metallic, ground, data.snow.z > 0.5);
+        var make = make_of(pbr_input.material.base_color.rgb, pbr_input.material.metallic, ground, data.snow.z > 0.5);
+        // A bank or a cliff is rock and soil, however brown.
+        if land && (make.layer == LEAF || make.layer == TURF) {
+            make = Make(TURF, 2.2, 0.3, 1.0);
+        } else if land && face.y > 0.75 {
+            make = Make(EARTH, 2.6, 1.0, 1.0);
+        } else if land {
+            make = Make(STONE, 1.5, 1.0, 1.0);
+        }
         // One side of the box the map is wrapped on, picked pixel by pixel where two meet.
         let fray = 0.12 * (dither(in.position.xy) - 0.5);
         var u = vec3<f32>(1.0, 0.0, 0.0);

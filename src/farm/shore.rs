@@ -127,8 +127,8 @@ pub(crate) fn coast(z: f32) -> f32 {
     bank(z) + wander * (((z - dock_at().y).abs() - 0.6) / 1.4).clamp(0.0, 1.0)
 }
 
-/// The pier's lamps and the marina's. Matches `water.wesl`.
-const LAMPS: usize = 6;
+/// The pier's lamps, the marina's and those on the harbour's jetties. Matches `water.wesl`.
+const LAMPS: usize = 9;
 
 /// Where each lantern over the sea hangs.
 fn sea_lamps() -> [Vec4; LAMPS] {

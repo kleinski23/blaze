@@ -271,6 +271,8 @@ pub(crate) struct Sun;
 pub(crate) struct Glow {
     lumens: f32,
     fire: bool,
+    /// Lays a pool of light on the ground once it is night.
+    pool: bool,
     /// Throws shadows once the sun no longer drowns them.
     shadows: bool,
 }
@@ -281,9 +283,30 @@ impl Glow {
         Self {
             lumens,
             fire: false,
+            pool: false,
             shadows: false,
         }
     }
+}
+
+/// How many times brighter a lantern's pool is at night than its glow at dusk, and how far it
+/// reaches at each. It has the moon to outshine, which is weaker in Low, where reach also costs more.
+const POOL: f32 = 5.0;
+const POOL_LOW: f32 = 4.2;
+const DUSK_REACH: f32 = 5.5;
+const POOL_REACH: f32 = 7.0;
+
+/// How far a lantern has gone from its glow at dusk to its pool at night.
+fn pooled(late: f32) -> f32 {
+    let share = ((late - 0.5) / 0.4).clamp(0.0, 1.0);
+    share * share * (3.0 - 2.0 * share)
+}
+
+/// The harbour's lanterns, which hang closer together.
+pub(crate) fn small_lantern() -> (Glow, PointLight) {
+    let (glow, light) = lantern();
+    let lumens = glow.lumens * 0.4;
+    (Glow { lumens, ..glow }, light)
 }
 
 /// The light of a lantern post: warm, wide and bright enough to lay a pool of light on
@@ -294,11 +317,12 @@ pub(crate) fn lantern() -> (Glow, PointLight) {
         Glow {
             lumens: 70_000.0,
             fire: false,
+            pool: true,
             shadows: false,
         },
         PointLight {
             color: Color::srgb(1.0, 0.66, 0.33),
-            range: 5.5,
+            range: DUSK_REACH,
             radius: 0.18,
             ..default()
         },
@@ -501,7 +525,7 @@ pub(crate) fn hour(
         // Snow throws a plain white light back into the shadows.
         let white = Vec3::new(0.84, 0.88, 1.0);
         ambient.color = color(chill(lit_by.ambient.lerp(white, cold * 0.8)) * copper);
-        ambient.brightness *= 1.0 + 1.4 * late * late;
+        ambient.brightness *= 1.0 + 1.3 * late * late;
     }
     if farm.is_diving() {
         ambient.color = Color::srgb(0.45, 0.78, 0.95);
@@ -561,6 +585,17 @@ pub(crate) fn hour(
             transform.translation = heart() + fire::lean(now) * unrest;
         } else {
             light.intensity = glow.lumens * (0.15 * faint + 0.85 * late);
+            if glow.pool {
+                let (bright, reach) = if crate::quality::low() {
+                    (POOL_LOW, DUSK_REACH)
+                } else {
+                    (POOL, POOL_REACH)
+                };
+                // Snow shows far more of it than grass does.
+                let bright = bright * (1.0 - 0.55 * cold);
+                light.intensity *= 1.0 + (bright - 1.0) * pooled(late);
+                light.range = DUSK_REACH + (reach - DUSK_REACH) * pooled(late);
+            }
             if crate::quality::low() {
                 // Even a dark lamp is weighed for every pixel in its reach. Hidden ones are not.
                 shown.set_if_neq(if light.intensity > 0.0 {
@@ -623,9 +658,17 @@ const FIRE_PLAIN: f32 = 90_000.0;
 /// comes up on the other, so night has shadows of its own. They change over while both are faint.
 fn moonrise(late: f32, sun: (f32, f32)) -> ((f32, f32), f32) {
     const CHANGE: f32 = 0.82;
-    const MOON: (f32, f32) = (-0.86, 0.95);
+    // High, so that a shadow stays by whatever throws it: low and across the farm, the dock's sign
+    // left a black patch on the grass far from its posts. This side meets that sign nearly edge on.
+    const MOON: (f32, f32) = (-1.0, -0.35);
+    // It lights the ground more squarely from there, and is not to drown the lamps.
+    const MOONLIGHT: f32 = 0.42;
     let share = ((late - CHANGE).abs() / 0.14).clamp(0.0, 1.0);
-    (if late > CHANGE { MOON } else { sun }, share)
+    if late > CHANGE {
+        (MOON, share * MOONLIGHT)
+    } else {
+        (sun, share)
+    }
 }
 
 /// How much of `FIRE_SHADED` throws shadows. By day the sun drowns them, and their six maps cost
@@ -686,6 +729,7 @@ pub(super) fn fires(
             Glow {
                 lumens,
                 fire: true,
+                pool: false,
                 shadows: shadow_maps_enabled,
             },
             PointLight {
@@ -1264,7 +1308,25 @@ mod tests {
         let (glow, light) = lantern();
         assert_eq!(glow.lumens, 70_000.0);
         assert_eq!(light.range, 5.5);
-        assert!(!glow.fire);
+        assert!(!glow.fire && glow.pool);
+    }
+
+    #[test]
+    fn lantern_pools_come_only_after_sunset() {
+        for (name, _, sky) in times() {
+            let night = ["Night", "Midnight"].contains(&name);
+            if name == "Evening" {
+                continue;
+            }
+            assert_eq!(pooled(sky.late), if night { 1.0 } else { 0.0 }, "{name}");
+        }
+    }
+
+    #[test]
+    fn the_moon_stands_high_enough_to_keep_shadows_by_their_casters() {
+        let ((height, side), _) = moonrise(1.0, (0.0, 0.0));
+        let way = Quat::from_euler(EulerRot::XYZ, height, side, 0.0) * Vec3::NEG_Z;
+        assert!(way.xz().length() < 1.1 * -way.y, "{way}");
     }
 
     #[test]

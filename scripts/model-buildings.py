@@ -865,8 +865,6 @@ def pier(k):
     gull, beak = material("Gull white", "F1EEE4"), material("Gull beak", "E0A43C")
     wing = material("Gull grey", "8E99A0")
     ginger = material("Ginger cat", "C9772F")
-    green_lamp = glow("Starboard lamp", "7CE08A", 1.6)
-    red_lamp = glow("Port lamp", "FF6A55", 1.6)
 
     def piling(x, z, high=0.46):
         k.rod((x, -0.85, z), (x, high, z), 0.158, pile, 9, 0.14)
@@ -897,15 +895,10 @@ def pier(k):
             k.path([(x0, y, z0), ((x0 + x1) / 2, y - 0.11, (z0 + z1) / 2), (x1, y, z1)],
                    [0.018, 0.018, 0.018], rope, 6)
 
-    def lamp(x, z, glass=None):
+    def lamp(x, z):
         k.rod((x, 0.0, z), (x, 1.75, z), 0.095, k.timber, 8, 0.075)
         k.rod((x, 1.7, z), (x, 1.7, z + 0.28), 0.022, k.iron)
-        if glass:
-            k.block((x, 1.5, z + 0.3), (0.19, 0.22, 0.19), glass, 0.04)
-            for dy in (-0.13, 0.13):
-                k.block((x, 1.5 + dy, z + 0.3), (0.23, 0.05, 0.23), k.iron, 0.015)
-        else:
-            k.lantern(x, 1.48, z + 0.3)
+        k.lantern(x, 1.48, z + 0.3)
 
     def crate(x, y, z, size, turn, fill=None):
         """Slatted sides between corner posts; open ones show their load."""
@@ -1002,14 +995,6 @@ def pier(k):
         for i in range(turns):
             k.lathe((x, y + i * 0.032, z), [(0, 0.1), (0.016, 0.119), (0.032, 0.1)], rope, 12)
 
-    def hank(x, y, z, r=0.13):
-        """A coil hung from a peg, facing out to sea."""
-        for loop in range(4):
-            points = [(x + loop * 0.012, y - r + math.sin(a) * r * 1.15, z + math.cos(a) * r * (0.82 + loop * 0.05))
-                      for a in (math.tau * i / 14 for i in range(15))]
-            k.path(points, [0.015] * 15, rope, 4)
-        k.rod((x - 0.04, y, z), (x + 0.08, y, z), 0.022, k.iron, 6)
-
     def fender(x, z):
         k.lathe((x, -0.2, z), [(0, 0.045), (0.05, 0.085), (0.24, 0.085), (0.29, 0.045)], rope, 10)
         for h in (0.07, 0.2):
@@ -1023,18 +1008,6 @@ def pier(k):
         for i in range(5):
             y = 0.1 - i * 0.14
             k.rod((x + 0.07, y, z - 0.15), (x + 0.07, y, z + 0.15), 0.018, k.plank, 5)
-
-    def floats(x, y, z):
-        """Glass net floats bunched on a cord."""
-        glass = material("Sea glass", "5FA39A", 0.2)
-        for dx, dy, dz, r in ((0, 0, 0, 0.11), (0.02, -0.16, 0.1, 0.09), (0.03, -0.19, -0.08, 0.08),
-                              (0.05, -0.31, 0.01, 0.075)):
-            k.blob((x + dx, y + dy, z + dz), (r,) * 3, glass, 2, 0.0)
-            for i in range(10):
-                a, b = math.tau * i / 10, math.tau * (i + 1) / 10
-                k.rod((x + dx + math.cos(a) * r, y + dy, z + dz + math.sin(a) * r),
-                      (x + dx + math.cos(b) * r, y + dy, z + dz + math.sin(b) * r), 0.009, rope, 4)
-            k.rod((x, y + 0.14, z), (x + dx, y + dy + r, z + dz), 0.009, rope, 4)
 
     def net_heap(x, z, r=0.34):
         net = material("Tarred net", "5E6B52")
@@ -1050,15 +1023,6 @@ def pier(k):
         for i in range(7):
             a = i * math.tau / 7
             k.blob((x + math.cos(a) * r, 0.19, z + math.sin(a) * r), (0.045,) * 3, k.red if i % 2 else k.cream, 1)
-
-    def oars(x, z):
-        for dz in (-0.3, 0.3):
-            k.rod((x, 0.15, z + dz), (x, 0.8, z + dz), 0.035, k.timber)
-        k.rod((x, 0.75, z - 0.34), (x, 0.75, z + 0.34), 0.026, k.timber)
-        for i, paint in enumerate((k.red[0], k.teal[0], k.cream)):
-            w = z - 0.19 + i * 0.19
-            k.rod((x + 0.16, 0.17, w), (x + 0.02, 1.18, w), 0.02, k.plank, 6)
-            k.block((x - 0.005, 1.36, w), (0.035, 0.36, 0.12), paint, 0.014, roll=-0.14)
 
     def ring(x, y, z, r, thick, mats, across=False, sides=12):
         for i in range(sides):
@@ -1120,24 +1084,19 @@ def pier(k):
 
     # ---- Mooring lines to the harbour's boats, which the game floats in the side berths ----
     for a, b in (((0.36, 0.42, -5.0), (0.68, 0.78, -4.95)), ((0.36, 0.42, -3.8), (0.7, 0.78, -4.6)),
-                 ((3.65, 0.62, -3.9), (3.85, 1.02, -4.7)), ((0.36, 0.42, 3.7), (0.78, 0.78, 3.85)),
-                 ((3.3, 0.62, 2.5), (3.75, 0.92, 3.5)), ((2.7, 0.42, 5.1), (3.75, 0.92, 4.2)),
+                 ((3.65, 0.62, -3.9), (3.85, 1.02, -4.7)),
                  ((0.36, 0.42, 5.95), (0.82, 0.8, 7.1)), ((2.7, 0.42, 5.95), (3.8, 0.95, 6.95))):
         line(a, (b[0], b[1] - 0.3, b[2]))
-    for x, z in ((0.36, -5.0), (0.36, -3.8), (0.36, 3.7), (2.7, 5.1), (0.36, 5.95), (2.7, 5.95)):
+    for x, z in ((0.36, -5.0), (0.36, -3.8), (0.36, 5.95), (2.7, 5.95)):
         wrap(x, 0.29, z)
-    for x, z in ((3.65, -3.9), (3.3, 2.5)):
-        wrap(x, 0.5, z)
+    wrap(3.65, 0.5, -3.9)
 
     # ---- Harbour lights, lamps and colours ----
-    lamp(3.45, -3.75, red_lamp)
-    lamp(3.15, 1.75, green_lamp)
+    # Lit by `marina::harbour_lamps`.
+    for x, z in ((3.45, -3.75), (3.15, 1.75), (2.55, 5.2)):
+        lamp(x, z)
     for x, z in ((-1.1, -1.05), (-1.1, 1.05), (-1.1, -3.4), (-1.1, 4.6)):
         lamp(x - extension, z)
-    k.rod((0.1, 0.1, 5.6), (0.1, 3.4, 5.6), 0.055, k.timber, 8, 0.03)
-    k.block((0.48, 3.12, 5.6), (0.72, 0.44, 0.025), k.red[0], 0.006)
-    k.block((0.48, 3.12, 5.617), (0.72, 0.11, 0.012), sail, 0.003)
-    k.blob((0.1, 3.45, 5.6), (0.07, 0.07, 0.07), k.brass)
     seagull(3.65, 0.83, -2.6, -1)
     seagull(3.3, 0.83, 2.5)
     seagull(0.36, 0.55, -5.0, -1)
@@ -1157,47 +1116,22 @@ def pier(k):
         k.rod((-0.2, 0.92, 3.0), (-0.2, 0.92 + math.sin(a) * 0.5, 3.0 + math.cos(a) * 0.5), 0.022,
               k.timber, 5)
 
-    # ---- Cargo along the water's edge ----
-    for x, z, size, load in ((0.08, -5.62, 0.95, None), (-0.33, -5.5, 0.8, None), (0.06, -3.12, 0.9, k.red[0]),
-                             (0.06, 2.0, 0.95, None), (-0.34, 2.14, 0.82, "fish"), (-0.3, 4.62, 0.95, None),
-                             (3.33, -3.02, 0.82, "fish")):
+    # ---- Cargo in two groups, at the far corner and by the crane, so that the boats show ----
+    for x, z, size, load in ((0.08, -5.62, 0.95, None), (-0.33, -5.5, 0.8, None),
+                             (0.06, 2.0, 0.95, None), (-0.34, 2.14, 0.82, "fish")):
         barrel(x, 0.155, z, size, fill=load)
-    # Casks on their sides, chocked and ready to roll aboard.
-    for x, y, z in ((-0.2, 0.155, 4.98), (-0.2, 0.155, 5.42), (-0.2, 0.5, 5.2)):
-        barrel(x, y, z, 0.86, lying=True)
-    for dz in (4.78, 5.62):
-        k.block((-0.2, 0.2, dz), (0.34, 0.09, 0.09), k.timber, 0.02)
     for x, y, z, size, turn, load in (
-            (0.0, 0.155, -4.4, 0.44, 0.2, None), (0.06, 0.155, -3.9, 0.32, -0.3, k.leaf[1]),
-            (-0.01, 0.595, -4.4, 0.3, -0.15, None), (0.02, 0.155, 4.12, 0.4, 0.3, None),
-            (-0.4, 0.155, 3.86, 0.34, -0.2, k.bloom[3]), (3.05, 0.155, -3.58, 0.36, 0.4, "fish"),
-            (-0.55, 0.155, -4.15, 0.34, 0.1, k.red[2])):
+            (0.0, 0.155, -4.4, 0.44, 0.2, None), (-0.01, 0.595, -4.4, 0.3, -0.15, None),
+            (0.02, 0.155, 4.12, 0.4, 0.3, None), (-0.4, 0.155, 3.86, 0.34, -0.2, k.bloom[3])):
         crate(x, y, z, size, turn, load)
-    sack(-0.02, 0.155, 1.12)
-    sack(0.0, 0.155, 1.4, 0.85)
-    sack(-0.26, 0.155, 1.25, 0.75)
-    for x, z, r in ((0.02, 0.86, 0.17), (0.0, -0.95, 0.19), (2.0, -1.86, 0.2), (3.0, 2.2, 0.2),
-                    (2.3, 5.52, 0.21), (3.05, -2.75, 0.17)):
+    for x, z, r in ((0.0, -0.95, 0.19), (2.0, -1.86, 0.2), (1.5, 5.52, 0.21)):
         coil(x, 0.155, z, r)
-    hank(0.47, 0.42, -2.5)
-    hank(0.47, 0.42, 1.55)
-    hank(1.46, 0.42, 5.95, 0.11)
     for x, z in ((0.42, -3.2), (0.42, -5.45), (3.71, -3.25), (3.0, -1.5), (0.8, 1.55), (2.85, 2.56),
                  (0.42, 3.1), (0.42, 4.45), (1.9, 6.01)):
         fender(x, z)
     ladder(3.65, -2.95)
     ladder(2.72, 5.5)
-    floats(3.42, 0.5, -1.52)
-    floats(0.45, 0.42, 5.1)
     net_heap(1.85, 2.08)
-    oars(-0.62, -5.0)
-    # A bait bucket, and two rods set out over the end of the near jetty.
-    k.lathe((3.02, 0.155, 1.78), [(0, 0.09), (0.19, 0.115)], k.teal, 10)
-    k.lathe((3.02, 0.33, 1.78), [(0, 0.118), (0.025, 0.118)], k.iron, 10)
-    for z, tip in ((1.95, 0.1), (2.32, -0.08)):
-        k.rod((2.95, 0.15, z), (2.95, 0.36, z), 0.022, k.iron, 6)
-        k.rod((2.75, 0.19, z), (4.15, 1.05, z + tip), 0.018, k.plank, 6, 0.006)
-        k.rod((4.15, 1.05, z + tip), (4.3, -0.62, z + tip), 0.003, k.cream, 3)
     # Braces between the piles, and a kerb timber along the water's edge.
     for z0, z1 in ((-6.0, -5.0), (-5.0, -3.8), (-3.8, -2.5), (2.5, 3.7), (3.7, 5.1)):
         k.rod((0.39, -0.35, z0), (0.39, 0.0, z1), 0.035, pile, 5)
@@ -1213,15 +1147,6 @@ def pier(k):
            k.iron)
     k.rod((-0.24, 0.8, -2.05), (0.08, 0.88, -2.05), 0.025, k.iron, 6)
     ring(-0.12, 1.04, -2.05, 0.09, 0.02, k.iron, sides=9)
-    # Lobster pots, stacked.
-    for x, y, z in ((3.15, 0.155, -2.15), (3.15, 0.155, -2.55), (3.17, 0.42, -2.35),
-                    (1.2, 0.155, 5.4)):
-        for dz in (-0.14, 0.14):
-            ring(x, y + 0.11, z + dz, 0.11, 0.012, rope, sides=8)
-        for i in range(8):
-            a = math.tau * i / 8
-            u, v = x + math.cos(a) * 0.11, y + 0.11 + math.sin(a) * 0.11
-            k.rod((u, v, z - 0.14), (u, v, z + 0.14), 0.009, k.timber, 4)
 
     # ---- The harbour master's house, on the bank ----
     bank_start = len(k.c.points)

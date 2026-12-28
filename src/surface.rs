@@ -81,6 +81,34 @@ fn cells(u: f32, v: f32, count: i32, seed: i32) -> (f32, f32) {
     (near, next)
 }
 
+/// How high the topmost of the scattered blades stands at `u`, `v`. Each is short, straight and
+/// pointed, and lies its own way: noise drawn out into blades joins up into worms.
+fn blades(u: f32, v: f32, count: i32, seed: i32) -> f32 {
+    let spot = Vec2::new(u, v) * count as f32;
+    let cell = spot.floor().as_ivec2();
+    let mut top = 0.0_f32;
+    for cy in cell.y - 1..=cell.y + 1 {
+        for cx in cell.x - 1..=cell.x + 1 {
+            let (tx, ty) = (cx.rem_euclid(count), cy.rem_euclid(count));
+            for blade in 0..3 {
+                let roll = |salt: i32| speck(tx, ty, seed + blade * 7 + salt);
+                let root = Vec2::new(cx as f32 + roll(0), cy as f32 + roll(1));
+                let way = Vec2::from_angle((roll(2) - 0.5) * 2.4 + TAU * 0.25);
+                let out = spot - root;
+                let along = out.dot(way) / (0.6 + 0.35 * roll(3));
+                if (0.0..1.0).contains(&along) {
+                    let half = 0.13 * (1.0 - along * along);
+                    let across = out.perp_dot(way).abs() / half.max(0.001);
+                    top = top.max(
+                        (1.0 - across * across) * (0.45 + 0.55 * roll(4)) * step(0.0, 0.2, along),
+                    );
+                }
+            }
+        }
+    }
+    top
+}
+
 fn step(from: f32, to: f32, at: f32) -> f32 {
     let t = ((at - from) / (to - from)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
@@ -150,18 +178,17 @@ fn relief(layer: usize, u: f32, v: f32) -> (f32, f32) {
             };
             (over * 0.7 + rough(u, v, 8, 71) * 0.3, 0.75 + 0.2 * over)
         }
-        // Turf: tufts, and the short strokes of the blades in them.
+        // Turf: tufts, and the short separate blades lying over one another in them.
         _ => {
-            let lean = noise(u, v, 5, 5, 81) * 0.10;
-            let blades = noise(u + lean, v, 90, 22, 83);
+            let blades = blades(u, v, 24, 83);
             let tufts = rough(u, v, 9, 85);
-            (blades * 0.45 + tufts * 0.55, 0.62 + 0.3 * (1.0 - blades))
+            (blades * 0.40 + tufts * 0.60, 0.92 - 0.2 * blades)
         }
     }
 }
 
 /// How steep each layer is made.
-const STEEP: [f32; LAYERS] = [6.0, 4.0, 6.0, 4.0, 8.0, 2.2, 3.0, 8.0];
+const STEEP: [f32; LAYERS] = [6.0, 4.0, 6.0, 4.0, 8.0, 2.2, 3.0, 4.0];
 
 /// Red and green: which way the surface leans. Blue: how rough. Alpha: how high it stands.
 fn maps(full: usize) -> Image {

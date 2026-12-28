@@ -27,7 +27,8 @@ use bevy::{
 };
 
 use super::{
-    Land, ground::Ground, height, mottle, past_coast, paths, relief, sculpt, sculpt::Sculpt, town,
+    Land, bank, ground::Ground, height, mottle, past_coast, paths, relief, sculpt, sculpt::Sculpt,
+    town,
 };
 use crate::{
     character::Player,
@@ -186,7 +187,10 @@ impl<'a> Field<'a> {
         if tile.is_some_and(|tile| !tile.is_turf() && !verge)
             || worn >= 1.0
             // A ragged edge where the turf gives way to the beach.
-            || past_coast(at.x, at.y) - 6.0 * sculpt::dry(at) > -0.95 + (mottle(at.x * 2.3, at.y * 2.3) - 0.5) * 0.5
+            || bank::turf(at).is_none()
+                && past_coast(at.x, at.y) - 6.0 * sculpt::dry(at) > -0.08 + (mottle(at.x * 2.3, at.y * 2.3) - 0.5) * 0.24
+            // Between the planks of the quay.
+            || farm::on_quay(at)
             || farm::pond::within(at) > -0.12
             || self.cleared.ponds.iter().any(|pond| at.distance(*pond) < POND_RIM)
             // Bare sand on a dug shore and on a new beach.
@@ -375,8 +379,11 @@ struct Tuft {
 impl Tuft {
     fn new(at: Vec2, tall: f32, worn: f32, fullness: f32, random: impl Fn(f32) -> f32) -> Self {
         // The root takes the ground's own colour, so the field has no visible edge.
-        let soil = super::earth(at.x, at.y, worn, 0.0);
-        Self::on(soil, height(at.x, at.y), at, tall, fullness, random)
+        // On the turf over the bank that is the meadow's, not the shore's beneath it.
+        let turf = bank::turf(at);
+        let from = turf.map_or(at.x, |_| farm::coast(at.y) - 0.6);
+        let soil = super::earth(from, at.y, worn, 0.0);
+        Self::on(soil, turf.unwrap_or_else(|| height(at.x, at.y)), at, tall, fullness, random)
     }
 
     /// One on ground of this colour and height.
@@ -452,7 +459,7 @@ impl Blades {
 
     /// How high the ground lies at `at`.
     fn ground(&self, at: Vec2) -> f32 {
-        if self.level { 0.0 } else { height(at.x, at.y) }
+        if self.level { 0.0 } else { bank::turf(at).unwrap_or_else(|| height(at.x, at.y)) }
     }
 
     fn point(&mut self, at: Vec3, color: [f32; 4], give: f32, phase: f32) -> u32 {

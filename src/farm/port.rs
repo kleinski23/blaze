@@ -10,7 +10,7 @@ use crate::visual::{self, Piece, Shape, Visuals};
 use crate::world::{lantern, relief};
 
 /// Where the boardwalk leaves the land. Lengths run east from here, widths from the middle.
-const ROOT: Vec2 = Vec2::new(4.0 + GAIN, 2.5);
+pub(super) const ROOT: Vec2 = Vec2::new(4.0 + GAIN, 2.5);
 /// Each stretch of deck from the root out: where it ends and its half width.
 const DECKS: [(f32, f32); 3] = [(7.0, 0.8), (11.0, 1.7), (16.0, 2.6)];
 /// How far inside the deck's edge a walker is kept, clear of its posts.

@@ -9,7 +9,7 @@ use super::{
     shore::{self, GAIN, WATER_LEVEL},
 };
 use crate::visual::{self, Piece, Shape, Visuals};
-use crate::world::lantern;
+use crate::world::{lantern, small_lantern};
 
 /// Where the walkway leaves the land. Lengths run east from here, widths from the middle.
 pub(super) const ROOT: Vec2 = Vec2::new(5.0 + GAIN, 12.0);
@@ -20,30 +20,42 @@ const FINGERS: [f32; 4] = [-4.2, -1.4, 1.4, 4.2];
 const FINGER: (f32, Vec2) = (8.55, Vec2::new(1.65, 0.36));
 struct Slip {
     hull: usize,
+    paint: Paint,
     berth: Vec2,
     boarding: Vec2,
 }
 
+/// A boat's hull, trim and sail, as `boats::COLORS` counts them.
+pub(super) type Paint = [u8; 3];
+
 pub(super) const SLIP_COUNT: usize = 6;
 static SLIPS: LazyLock<[Slip; SLIP_COUNT]> = LazyLock::new(|| {
-    let marina = |hull, z| Slip {
+    let marina = |hull, paint, z| Slip {
         hull,
+        paint,
         berth: ROOT + Vec2::new(8.7, z),
         boarding: ROOT + Vec2::new(STAGE.0.x + 0.4, z),
     };
     // Stand behind the cargo and crane on the walkable strip of the quay.
-    let harbour = |hull, x, z, landing| Slip {
+    let harbour = |hull, paint, x, z, landing| Slip {
         hull,
+        paint,
         berth: super::dock_at() + Vec2::new(x, z),
         boarding: super::dock_at() + Vec2::new(-1.0, landing),
     };
     [
-        marina(2, -2.8),
-        marina(0, 0.0),
-        marina(3, 2.8),
-        harbour(2, 2.2, -4.85, -4.85),
-        harbour(8, 2.3, 3.85, 3.8),
-        harbour(3, 2.3, 7.2, 5.65),
+        marina(2, [3, 1, 3], -2.8),
+        marina(0, [3, 2, 6], 0.0),
+        marina(3, [1, 6, 2], 2.8),
+        harbour(2, [2, 3, 3], 2.2, -4.85, -4.85),
+        // Alone along the far side of the long pier, clear of the harbour's masts.
+        Slip {
+            hull: 8,
+            paint: [1, 2, 1],
+            berth: port::ROOT + Vec2::new(13.4, -3.75),
+            boarding: port::ROOT + Vec2::new(12.4, -1.9),
+        },
+        harbour(3, [3, 5, 5], 2.3, 7.2, 5.65),
     ]
 });
 const LAMPS: [Vec2; 3] = [
@@ -81,6 +93,11 @@ pub(super) fn on_deck(at: Vec2) -> bool {
 /// Where a boat floats in slip `slip`.
 pub(super) fn berth(slip: usize) -> Vec2 {
     SLIPS[slip].berth
+}
+
+/// How the boat in slip `slip` is painted.
+pub(super) fn paint(slip: usize) -> Paint {
+    SLIPS[slip].paint
 }
 
 /// Where the farmer stands to board it, and steps off onto.
@@ -131,13 +148,40 @@ fn post_lamp(at: Vec2) -> Vec3 {
     Vec3::new(ROOT.x + at.x, 1.91, ROOT.y + at.y + 0.36)
 }
 
+/// The harbour's lanterns, from the walkway at `dock_at()`: three at the jetties' ends, then the
+/// posts along the quay. Keep in step with `lamp` in `pier` of `model-buildings.py`.
+fn harbour_lamps() -> impl Iterator<Item = Vec3> {
+    let dock = super::dock_at();
+    [
+        (3.45, -3.75),
+        (3.15, 1.75),
+        (2.55, 5.2),
+        (-2.9, -3.4),
+        (-2.9, -1.05),
+        (-2.9, 1.05),
+        (-2.9, 4.6),
+    ]
+    .into_iter()
+    .map(move |(x, z)| Vec3::new(dock.x + x, 1.48, dock.y + z + 0.3))
+}
+
+/// Those over the sea come first, for the water to mirror.
 pub(super) fn lamp_heads() -> impl Iterator<Item = (Vec3, f32)> {
-    LAMPS.map(|at| (post_lamp(at), 1.8)).into_iter()
+    LAMPS
+        .map(|at| (post_lamp(at), 1.8))
+        .into_iter()
+        .chain(harbour_lamps().map(|at| (at, 1.5)))
 }
 
 /// A boat lying in its slip, put away while the farmer is out in it.
 #[derive(Component)]
 pub(crate) struct Tied(usize);
+
+impl Tied {
+    pub(super) fn slip(&self) -> usize {
+        self.0
+    }
+}
 
 pub(crate) fn untie(farm: Res<super::Farm>, mut tied: Query<(&Tied, &mut Visibility)>) {
     for (tied, mut visibility) in &mut tied {
@@ -187,8 +231,13 @@ pub(super) fn dress(art: &mut Visuals, commands: &mut Commands, assets: &AssetSe
     for at in LAMPS {
         model(commands, "farm/yard/lamp-post.glb#Scene0", at, 1.0, 0.0);
     }
-    for (at, _) in lamp_heads() {
-        commands.spawn((lantern(), Transform::from_translation(at)));
+    for at in LAMPS {
+        commands.spawn((lantern(), Transform::from_translation(post_lamp(at))));
+    }
+    for at in harbour_lamps() {
+        // Clear of its post, which it would bleach.
+        let at = at + Vec3::new(0.0, 0.1, 0.25);
+        commands.spawn((small_lantern(), Transform::from_translation(at)));
     }
 
     for (i, slip) in SLIPS.iter().enumerate() {

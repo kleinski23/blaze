@@ -1,5 +1,11 @@
 //! Per-hull finishes. Only the applied fleet is serialized.
-use super::{Farm, moored, scenery::Boat, shop::Action};
+use super::{
+    Farm,
+    marina::{self, Tied},
+    moored,
+    scenery::Boat,
+    shop::Action,
+};
 use crate::visual;
 use bevy::{gltf::GltfMaterialName, prelude::*};
 use serde::{Deserialize, Serialize};
@@ -135,6 +141,8 @@ impl Farm {
 #[derive(Component)]
 pub(crate) struct Finish {
     slot: usize,
+    /// The slip this boat lies in, unless it is the farmer's own.
+    slip: Option<usize>,
     original: Handle<StandardMaterial>,
     shown: u8,
 }
@@ -147,6 +155,7 @@ pub(crate) fn identify_finishes(
     >,
     parents: Query<&ChildOf>,
     hulls: Query<(), With<super::scenery::Hull>>,
+    tied: Query<&Tied>,
 ) {
     for (entity, name, material) in &parts {
         let slot = match name.0.as_str() {
@@ -155,9 +164,14 @@ pub(crate) fn identify_finishes(
             "Boat sail" => 2,
             _ => continue,
         };
-        if parents.iter_ancestors(entity).any(|e| hulls.contains(e)) {
+        let slip = parents
+            .iter_ancestors(entity)
+            .find_map(|e| tied.get(e).ok())
+            .map(Tied::slip);
+        if slip.is_some() || parents.iter_ancestors(entity).any(|e| hulls.contains(e)) {
             commands.entity(entity).insert(Finish {
                 slot,
+                slip,
                 original: material.0.clone(),
                 shown: 0,
             });
@@ -172,7 +186,9 @@ pub(crate) fn paint_boat(
 ) {
     let style = farm.boat_style();
     for (mut finish, mut material) in &mut parts {
-        let choice = style[finish.slot];
+        // A borrowed boat keeps its colours out at sea.
+        let slip = finish.slip.or(farm.slip.map(|(slip, _)| slip));
+        let choice = slip.map_or(style[finish.slot], |slip| marina::paint(slip)[finish.slot]);
         if finish.shown == choice {
             continue;
         }

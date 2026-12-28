@@ -17,7 +17,7 @@ import bevy_pbr::render::{
 // Posts and lamps share a binding: the browser allows only so many per shader.
 struct Fixed {
     posts: array<vec4<f32>, 32>,
-    lamps: array<vec4<f32>, 6>,
+    lamps: array<vec4<f32>, 9>,
 }
 @group(3) @binding(5) var<uniform> fixed_things: Fixed;
 
@@ -218,7 +218,7 @@ fn lamplight(p: vec2<f32>, level: f32, slope: vec2<f32>, eye: vec3<f32>) -> vec3
     let toward = normalize(eye.xz);
     let across = vec2<f32>(-toward.y, toward.x);
     var light = 0.0;
-    for (var i = 0; i < 6; i += 1) {
+    for (var i = 0; i < 9; i += 1) {
         let lamp = fixed_things.lamps[i];
         let out = p - lamp.xz;
         if lamp.w > 0.0 && dot(out, out) < 36.0 {
@@ -227,12 +227,13 @@ fn lamplight(p: vec2<f32>, level: f32, slope: vec2<f32>, eye: vec3<f32>) -> vec3
             let image = out - eye.xz * ((lamp.y - level) / max(eye.y, 0.2)) + slope * 1.6;
             let along = dot(image, toward);
             let wide = dot(image, across);
-            let streak = max(1.0 - abs(wide) / 0.45, 0.0) * max(1.0 - abs(along) / 2.4, 0.0);
-            let torn = 0.3 + 0.7 * smoothstep(0.35, 0.65, noise(vec2<f32>(along * 4.0 - globals.time * 0.9, wide * 2.0 + f32(i) * 9.0)));
-            light += pool * pool * 0.24 + streak * torn * 0.8;
+            let streak = exp(-wide * wide * 9.0 - along * along * 0.42);
+            // Broken into short bars that lie across it, as ripples do.
+            let torn = smoothstep(0.42, 0.62, noise(vec2<f32>(along * 6.5 - globals.time * 0.9, wide * 1.4 + f32(i) * 9.0)));
+            light += pool * pool * 0.10 + streak * (0.12 + 0.88 * torn) * 0.42;
         }
     }
-    return vec3<f32>(1.0, 0.50, 0.14) * light;
+    return vec3<f32>(1.0, 0.36, 0.05) * light;
 }
 
 @fragment
@@ -263,9 +264,9 @@ fn fragment(in: Water) -> @location(0) vec4<f32> {
     let lean = dot(normal.xz, normalize(eye.xz));
 
     // Turquoise over the sand, easing through a wide shelf into deep blue-green.
-    let depth = 1.0 - exp(-max(d, 0.0) * 0.34);
-    var color = mix(vec3<f32>(0.060, 0.345, 0.285), vec3<f32>(0.006, 0.152, 0.200), smoothstep(0.0, 0.55, depth));
-    color = mix(color, vec3<f32>(0.002, 0.058, 0.120), smoothstep(0.45, 1.0, depth));
+    let depth = 1.0 - exp(-max(d, 0.0) * 0.20);
+    var color = mix(vec3<f32>(0.090, 0.420, 0.335), vec3<f32>(0.012, 0.215, 0.245), smoothstep(0.0, 0.60, depth));
+    color = mix(color, vec3<f32>(0.004, 0.092, 0.150), smoothstep(0.50, 1.0, depth));
     color *= 0.96 + 0.08 * noise(p * 0.16 - vec2<f32>(t * 0.03, 0.0));
     // Pale sand shelves ring the islands.
     let isle = off_island(p);
@@ -282,7 +283,7 @@ fn fragment(in: Water) -> @location(0) vec4<f32> {
     // Cloud shadows cross the open water.
     let shade = noise(p * 0.085 - vec2<f32>(t * 0.055, t * 0.018)) * 0.7 + noise(p * 0.23 - vec2<f32>(t * 0.11, 0.0)) * 0.3;
     color *= 1.0 - 0.10 * smoothstep(0.48, 0.72, shade) * smoothstep(0.8, 3.0, d);
-    color *= 1.0 - 0.20 * smoothstep(-0.05, 0.4, lean);
+    color *= 1.0 - 0.10 * smoothstep(-0.05, 0.4, lean);
     // The long swell reads by its light crests and darker troughs.
     color *= 1.0 + clamp(in.lift * 2.2, -0.12, 0.22);
 
@@ -299,9 +300,9 @@ fn fragment(in: Water) -> @location(0) vec4<f32> {
     let shine = max(dot(normal, normalize(sun + eye)), 0.0);
     color += vec3<f32>(0.80, 0.88, 0.85) * pow(shine, 600.0) * 0.07 * gust * (1.0 - weather.z);
     // Soft strokes of light along the crests, drifting in to shore in loose patches.
-    let stroke = noise(vec2<f32>(q.x * 2.1 + t * 0.55, q.y * 0.55));
-    let patchy = smoothstep(0.40, 0.75, noise(p * 0.3 + vec2<f32>(t * 0.05, -t * 0.03)));
-    color += vec3<f32>(0.020, 0.085, 0.105) * smoothstep(0.68, 0.90, stroke) * patchy * smoothstep(0.9, 2.8, d);
+    let stroke = noise(vec2<f32>(q.x * 5.2 + q.y * 0.8 + t * 0.9, q.y * 1.25)) * 0.8 + noise(q * 9.0) * 0.2;
+    let patchy = smoothstep(0.30, 0.65, noise(p * 0.3 + vec2<f32>(t * 0.05, -t * 0.03)));
+    color += vec3<f32>(0.045, 0.130, 0.135) * smoothstep(0.66, 0.80, stroke) * patchy * smoothstep(0.9, 2.8, d);
     // Overcast flattens the sea to slate.
     color = mix(color, vec3<f32>(dot(color, vec3<f32>(0.30, 0.55, 0.15))) * vec3<f32>(0.85, 1.0, 1.15), weather.z * 0.5);
 
@@ -332,13 +333,22 @@ fn fragment(in: Water) -> @location(0) vec4<f32> {
     // The wake is whatever the simulation has stirred up.
     let stir = smoothstep(0.008, 0.035, abs(touch));
     var foam = 0.0;
-    if d < 1.7 || stir + ring + around > 0.0 {
+    if d < 3.4 || stir + ring + around > 0.0 {
         let torn = lace(p * 3.2 + vec2<f32>(t * 0.12, -t * 0.08));
         let ragged = noise(vec2<f32>(p.y * 2.6, t * 0.45)) * 0.16;
-        let edge = 1.0 - smoothstep(0.02, 0.09, d - ragged * (0.7 + 0.3 * sin(t * 1.3 + p.y * 0.75)));
-        let roll = sin(d * 5.5 + t * 1.5 + noise(p * 0.9) * 3.5);
-        let surf = smoothstep(0.72, 1.0, roll) * (1.0 - smoothstep(0.3, 1.7, d)) * torn;
-        foam = edge + surf * 0.75 + stir * (0.15 + 0.30 * torn) + ring * torn * 0.5 + around * (0.25 + 0.75 * torn);
+        // The stones of the bank stand this far out into it.
+        let off = d - 0.30;
+        let wash = 0.10 + ragged * 1.5 + 0.06 * sin(t * 1.3 + p.y * 0.75);
+        let edge = (1.0 - smoothstep(wash * 0.35, wash + 0.05, off)) * (0.55 + 0.45 * torn);
+        let fizz = (1.0 - smoothstep(wash, wash + 0.42, off)) * torn;
+        // One line after another runs in, breaks up and is gone.
+        let beat = t * 0.11 + noise(vec2<f32>(p.y * 0.21, 3.0)) * 1.4;
+        let phase = fract(beat);
+        let line = off - mix(2.7, 0.15, phase) - (noise(vec2<f32>(p.y * 0.8, floor(beat) * 7.0)) - 0.5) * 0.7;
+        let surf = (1.0 - smoothstep(0.03, 0.12 + 0.12 * phase, abs(line))) * smoothstep(0.0, 0.35, phase)
+            * (1.0 - smoothstep(0.85, 1.0, phase)) * smoothstep(0.35, 0.6, noise(vec2<f32>(p.y * 0.55 + floor(beat) * 3.0, 11.0)))
+            * (0.45 + 0.55 * torn);
+        foam = edge + fizz * 0.7 + surf * 0.8 + stir * (0.15 + 0.30 * torn) + ring * torn * 0.5 + around * (0.25 + 0.75 * torn);
     }
     // In a wind the steep tops of the tall sets break and leave streaks behind them.
     let steep = smoothstep(0.16, 0.32, in.lift) * smoothstep(1.15, 1.5, weather.x);
@@ -358,20 +368,23 @@ fn fragment(in: Water) -> @location(0) vec4<f32> {
     // Lantern light comes up as the day goes.
     let dusk = 1.0 - smoothstep(0.34, 0.75, strength);
     var lit = color * mix(vec3<f32>(1.0), tint, 0.14) * strength;
-    if dusk > 0.0 {
-        lit += lamplight(p, in.world.y, slope, eye) * dusk * (1.0 - foam * 0.5);
-    }
     // The painted sky, and the sun's own glint, mirrored as strongly as real water would.
     @if(!LOW_GRAPHICS) {
         let to = normalize(view.world_position - in.world);
         let facet = normalize(vec3<f32>(-slope.x * 1.3, 1.0, -slope.y * 1.3));
+        // The sky lies in broad, calm sheets: mirrored by every ripple it breaks into dark smears.
+        let calm = normalize(vec3<f32>(-slope.x * 0.45, 1.0, -slope.y * 0.45));
         let bare = (1.0 - foam) * smoothstep(0.05, 1.2, d);
-        let bounce = 0.02 + 0.98 * pow(1.0 - max(dot(facet, to), 0.0), 5.0);
+        let bounce = 0.02 + 0.98 * pow(1.0 - max(dot(calm, to), 0.0), 5.0);
         // The film curve leans blue toward violet, and this sea is teal.
         lit *= mix(vec3<f32>(1.0), vec3<f32>(0.55, 1.18, 0.98), bare);
-        lit = mix(lit, sky_mirror(reflect(-to, facet), 0.12) * vec3<f32>(0.66, 0.98, 0.94), clamp(bounce * 1.5 + 0.08, 0.0, 1.0) * bare);
+        lit = mix(lit, sky_mirror(reflect(-to, calm), 0.30) * vec3<f32>(0.66, 0.98, 0.94), clamp(bounce * 1.5 + 0.08, 0.0, 1.0) * bare);
         let half_way = max(dot(facet, normalize(sun + to)), 0.0);
         lit += day * (pow(half_way, 900.0) * 1.6 + pow(half_way, 120.0) * 0.035) * bare * (1.0 - weather.z);
+    }
+    // After the teal above, which would turn it khaki.
+    if dusk > 0.0 {
+        lit += lamplight(p, in.world.y, slope, eye) * dusk * (1.0 - foam * 0.5);
     }
     return vec4<f32>(lit, alpha);
 }

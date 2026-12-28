@@ -37,6 +37,12 @@ What WebGL 2 forced: no compute, so Bevy's SSAO, SSR and sky filtering cannot ru
 
 Alpha in the HDR picture says what a surface is: 1 for most, less the more it mirrors, 0 for open water, 2 for the painted sky.
 
+## Lamps at night
+
+A lantern (`lantern()` in `world/light.rs`: path lamps, the port, the marina and yard lanterns) lays a pool of light only once the sun is down: `POOL` and `POOL_LOW` say how much brighter it gets than at dusk, less over snow. In Low it reaches no further than by day, because Low weighs every lamp for each pixel in its reach.
+
+The moon in Full stands high (`moonrise`). When it was low, the board of the dock's sign threw a black patch on the grass six metres from its posts, which looked like a mistake. Turn it only after looking at that sign's shadow.
+
 ## Before shipping a lighting change
 
 Open the browser console at night, zoomed both in and out. There should be no
