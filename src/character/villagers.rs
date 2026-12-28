@@ -1,7 +1,13 @@
 //! The townsfolk. Each is the shared wardrobe in `villagers.glb` with their own parts and
 //! colours from `assets/farm/people/cast.json`, standing about until the farmer comes by.
 
-use std::{borrow::Cow, collections::HashMap, sync::LazyLock, time::Duration};
+use std::{
+    borrow::Cow,
+    collections::HashMap,
+    f32::consts::TAU,
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
 
 use bevy::{
     asset::RenderAssetUsages,
@@ -14,14 +20,18 @@ use serde::Deserialize;
 use super::{Player, look::Head};
 
 pub(crate) const WARDROBE: &str = "farm/people/villagers.glb";
-/// How they stand about, the wave and the walk.
+/// How they stand about, what they do with their hands and how they walk.
 const STANCES: &str = "farm/people/stances.glb";
 const WAVE: &str = "wave";
-const STROLL: &str = "stroll";
-/// Moving between a stance and the wave.
+const TALK: &str = "talk";
+/// What suits a chat, of the moves someone has.
+const CHATTY: [&str; 3] = ["laugh", "shrug", "hop"];
+/// Standing with the arms loose, which goes with whatever they carry.
+const EASY: &str = "easy";
+/// Moving from one clip to another.
 const EASE: Duration = Duration::from_millis(300);
-/// How fast the stroll in `scripts/stances.py` covers the ground, so planted feet do not slide.
-const PACE: f32 = 0.42 / (0.6 * 1.2) * super::SIZE;
+/// How far both steps of any walk in `scripts/stances.py` take someone, so planted feet do not slide.
+const STRIDE: f32 = 0.42 / 0.6 * super::SIZE;
 /// How far from home they stroll, and the least that is worth getting up for.
 const ROAM: f32 = 4.5;
 const OUTING: f32 = 1.5;
@@ -33,6 +43,14 @@ const LEGS: f32 = 0.84 * super::SIZE;
 const BODY: [&str; 2] = ["body.head", "body.arms"];
 /// How near the farmer is when a villager turns to them, and when they speak.
 const NOTICE: f32 = 3.0;
+/// How near the farmer is when heads turn after them, and how near another villager.
+const WATCH: f32 = 7.0;
+const GLANCE: f32 = 2.6;
+/// How far round and how far up or down a head turns.
+const TURN: f32 = 1.05;
+const TIP: f32 = 0.35;
+/// How much of that the neck does.
+const NECK: f32 = 0.35;
 pub(crate) const GREET: f32 = 1.6;
 /// Room a villager takes up.
 pub(crate) const GIRTH: f32 = 0.28 * super::SIZE;
@@ -56,6 +74,9 @@ struct Outfit {
 #[derive(Deserialize)]
 struct Build {
     size: f32,
+    /// The clips in [`STANCES`] they walk in, and what they do now and then as they stand.
+    walk: String,
+    moves: Vec<String>,
     /// Bones that are longer or thicker than drawn; what hangs from one grows with it.
     #[serde(default)]
     bones: HashMap<String, Vec3>,
@@ -77,6 +98,9 @@ struct Look {
     /// The clip in [`STANCES`] they stand about in.
     #[serde(default)]
     stance: String,
+    /// What they do instead of what their build does, with their hands full or under a wide hat.
+    #[serde(default)]
+    moves: Vec<String>,
     parts: Vec<String>,
     colors: HashMap<String, String>,
     /// Where they stand, as x and z.
@@ -95,6 +119,14 @@ struct Look {
 impl Look {
     fn wears(&self, part: &str) -> bool {
         BODY.contains(&part) || self.parts.iter().any(|worn| worn == part)
+    }
+
+    fn moves(&self) -> &[String] {
+        if self.moves.is_empty() {
+            &CAST.builds[&self.build].moves
+        } else {
+            &self.moves
+        }
     }
 }
 
@@ -131,17 +163,52 @@ pub(crate) fn captain() -> Vec2 {
 pub(crate) struct Villager {
     who: usize,
     greeted: bool,
-    /// Whether they are about to wave.
-    waving: bool,
+    hailed: bool,
+    /// What they are about to do, one after the other.
+    cues: Vec<&'static str>,
     line: usize,
     /// Where they are walking to.
     goal: Option<Vec2>,
     /// Seconds until they next set off, and how many times they have looked for somewhere to go.
     rest: f32,
     outings: u32,
+    /// Seconds until they next fidget, and how often they have.
+    fidget: f32,
+    fidgets: u32,
+    /// How fast they walk, in metres a second at full size.
+    pace: f32,
 }
 
 impl Villager {
+    fn new(who: usize) -> Self {
+        let mut villager = Self {
+            who,
+            greeted: false,
+            hailed: false,
+            cues: Vec::new(),
+            line: 0,
+            goal: None,
+            rest: 2.0 + who as f32 * 5.3 % 14.0,
+            outings: 0,
+            fidget: 0.0,
+            fidgets: 0,
+            pace: 0.0,
+        };
+        villager.fidget = 1.0 + 9.0 * villager.whim(5);
+        villager
+    }
+
+    /// How quick they are in all they do, so that no two keep time.
+    fn tempo(&self) -> f32 {
+        0.9 + 0.2 * (self.who as f32 * 0.618).fract()
+    }
+
+    /// One of `these`, a different one each time they fidget.
+    fn pick(&self, these: &[&'static str]) -> Option<&'static str> {
+        let nth = self.who + self.fidgets as usize;
+        (!these.is_empty()).then(|| these[nth % these.len()])
+    }
+
     /// A number from 0 to 1 that differs for each of them and each outing.
     fn whim(&self, salt: u32) -> f32 {
         let seed = (self.who as u32 * 977 + self.outings * 131 + salt).wrapping_mul(2_654_435_761);
@@ -153,9 +220,14 @@ impl Villager {
 #[derive(Component)]
 pub(crate) struct Stance {
     villager: Entity,
+    clips: Arc<HashMap<String, AnimationNodeIndex>>,
+    /// How they stand for now, and what they are doing on top of that.
     rest: AnimationNodeIndex,
-    wave: AnimationNodeIndex,
-    stroll: AnimationNodeIndex,
+    doing: Option<AnimationNodeIndex>,
+    neck: Entity,
+    head: Entity,
+    /// How far round and up they are looking.
+    gaze: Vec2,
 }
 
 /// Someone who keeps only their own parts of the wardrobe they arrive with, in their own colours.
@@ -203,15 +275,7 @@ pub(crate) fn spawn(
         let build = &CAST.builds[&look.build];
         commands.spawn((
             Name::new(look.name.clone()),
-            Villager {
-                who,
-                greeted: false,
-                waving: false,
-                line: 0,
-                goal: None,
-                rest: 2.0 + who as f32 * 5.3 % 14.0,
-                outings: 0,
-            },
+            Villager::new(who),
             Costume(Cow::Borrowed(look)),
             Transform::from_xyz(at.x, crate::world::relief::footing(at) + build.lift(), at.y)
                 .with_rotation(Quat::from_rotation_y(look.face.to_radians()))
@@ -351,9 +415,18 @@ pub(crate) fn idle(
     files: Res<Assets<Gltf>>,
     mut graphs: ResMut<Assets<AnimationGraph>>,
     mut file: Local<Option<Handle<Gltf>>>,
-    mut clips: Local<Option<(Handle<AnimationGraph>, HashMap<String, AnimationNodeIndex>)>>,
-    villagers: Query<(Entity, &Villager)>,
+    mut clips: Local<
+        Option<(
+            Handle<AnimationGraph>,
+            Arc<HashMap<String, AnimationNodeIndex>>,
+            HashMap<String, f32>,
+        )>,
+    >,
+    sequences: Res<Assets<AnimationClip>>,
+    mut villagers: Query<(Entity, &mut Villager)>,
     parents: Query<&ChildOf>,
+    children: Query<&Children>,
+    names: Query<&Name>,
     mut rigs: Query<(Entity, &mut AnimationPlayer), Without<AnimationGraphHandle>>,
 ) {
     if villagers.is_empty() {
@@ -373,32 +446,54 @@ pub(crate) fn idle(
                 (name.to_string(), node)
             })
             .collect();
-        *clips = Some((graphs.add(graph), nodes));
+        let lengths = gltf
+            .named_animations
+            .iter()
+            .filter_map(|(name, clip)| Some((name.to_string(), sequences.get(clip)?.duration())))
+            .collect();
+        *clips = Some((graphs.add(graph), Arc::new(nodes), lengths));
     }
-    let Some((graph, nodes)) = clips.as_ref() else {
+    let Some((graph, nodes, lengths)) = clips.as_ref() else {
         return;
     };
     for (entity, mut rig) in &mut rigs {
-        let Some((villager, Villager { who, .. })) = parents
+        let Some(owner) = parents
             .iter_ancestors(entity)
-            .find_map(|up| villagers.get(up).ok())
+            .find(|up| villagers.contains(*up))
         else {
             continue;
         };
-        let rest = nodes[&CAST.villagers[*who].stance];
+        let bone = |wanted: &str| {
+            children
+                .iter_descendants(entity)
+                .find(|bone| names.get(*bone).is_ok_and(|name| name.as_str() == wanted))
+        };
+        let (Some(neck), Some(head)) = (bone("mixamorig:Neck"), bone("mixamorig:Head")) else {
+            continue;
+        };
+        let Ok((villager, mut who)) = villagers.get_mut(owner) else {
+            continue;
+        };
+        let look = &CAST.villagers[who.who];
+        who.pace = STRIDE / lengths[&CAST.builds[&look.build].walk] * who.tempo();
+        let rest = nodes[&look.stance];
         let mut moves = AnimationTransitions::new();
         moves
             .play(&mut rig, rest, Duration::ZERO)
             .repeat()
-            .set_seek_time(*who as f32 * 0.9 % 1.8);
+            .set_speed(who.tempo())
+            .set_seek_time(who.who as f32 * 0.9 % 1.8);
         commands.entity(entity).insert((
             AnimationGraphHandle(graph.clone()),
             moves,
             Stance {
                 villager,
+                clips: nodes.clone(),
                 rest,
-                wave: nodes[WAVE],
-                stroll: nodes[STROLL],
+                doing: None,
+                neck,
+                head,
+                gaze: Vec2::ZERO,
             },
         ));
     }
@@ -443,7 +538,7 @@ pub(crate) fn stroll(
             // Only as they come to face it, so that nobody slides sideways.
             let facing = (pose.rotation * Vec3::Z).xz().dot(way).max(0.0).powi(3);
             let build = &CAST.builds[&look.build];
-            let step = PACE * build.size * facing * time.delta_secs();
+            let step = villager.pace * build.size * facing * time.delta_secs();
             let to = at + way * step.min(left.length());
             pose.translation =
                 Vec3::new(to.x, crate::world::relief::footing(to) + build.lift(), to.y);
@@ -460,9 +555,7 @@ pub(crate) fn stroll(
         let goal = if at.distance(home) > OUTING && villager.whim(2) < 0.5 {
             home
         } else {
-            home + Vec2::from_angle(villager.whim(3) * std::f32::consts::TAU)
-                * ROAM
-                * villager.whim(4).sqrt()
+            home + Vec2::from_angle(villager.whim(3) * TAU) * ROAM * villager.whim(4).sqrt()
         };
         let way = goal - at;
         let crossed = others.clone().any(|(_, other, bound)| {
@@ -480,12 +573,13 @@ pub(crate) fn stroll(
     }
 }
 
-/// Moves each villager between standing, walking and waving, and lets the farm know where they are.
+/// Moves each villager between standing, walking and whatever else they do, and lets the farm know where they are.
 pub(crate) fn step(
+    time: Res<Time>,
     farm: Option<ResMut<crate::farm::Farm>>,
     farmers: Query<&Transform, (With<Player>, Without<Villager>)>,
     mut villagers: Query<(&mut Villager, &Transform)>,
-    mut rigs: Query<(&Stance, &mut AnimationPlayer, &mut AnimationTransitions)>,
+    mut rigs: Query<(&mut Stance, &mut AnimationPlayer, &mut AnimationTransitions)>,
 ) {
     if let Some(mut farm) = farm {
         // Not a change to the farm: nothing on it is drawn or saved again for this.
@@ -494,31 +588,130 @@ pub(crate) fn step(
         folk.extend(villagers.iter().map(|(_, pose)| pose.translation.xz()));
     }
     let farmer = farmers.single().ok().map(|farmer| farmer.translation.xz());
-    for (stance, mut rig, mut moves) in &mut rigs {
+    for (mut stance, mut rig, mut moves) in &mut rigs {
         let Ok((mut villager, pose)) = villagers.get_mut(stance.villager) else {
             continue;
         };
-        let now = moves.get_main_animation();
-        let waving = now == Some(stance.wave);
-        let stopped = farmer.is_some_and(|farmer| pose.translation.xz().distance(farmer) < NOTICE);
-        let base = if villager.goal.is_some() && !stopped {
-            stance.stroll
+        let look = &CAST.villagers[villager.who];
+        let away = farmer.map_or(f32::MAX, |farmer| pose.translation.xz().distance(farmer));
+        let walking = villager.goal.is_some() && away >= NOTICE;
+        let doing = stance.doing.filter(|doing| {
+            !walking
+                && rig
+                    .animation(*doing)
+                    .is_some_and(|clip| !clip.is_finished())
+        });
+        if stance.doing.is_some() && doing.is_none() {
+            // Back to standing, not always the same way.
+            let own = matches!(&*look.stance, "sway" | "bounce") || villager.whim(6) < 0.65;
+            stance.rest = stance.clips[if own { &*look.stance } else { EASY }];
+        }
+        stance.doing = doing;
+        if walking {
+            villager.cues.clear();
+        } else if doing.is_none() && villager.cues.is_empty() && away > GREET {
+            villager.fidget -= time.delta_secs();
+            if villager.fidget < 0.0 {
+                villager.fidgets += 1;
+                villager.fidget = 6.0 + 12.0 * villager.whim(villager.fidgets * 7);
+                let mine: Vec<_> = look.moves().iter().map(String::as_str).collect();
+                let next = villager.pick(&mine);
+                villager.cues.extend(next);
+            }
+        }
+        // A wave does not wait for a scratch to be over.
+        let next = villager
+            .cues
+            .first()
+            .is_some_and(|cue| doing.is_none() || *cue == WAVE)
+            .then(|| stance.clips[villager.cues.remove(0)]);
+        if let Some(next) = next {
+            if doing != Some(next) {
+                moves.play(&mut rig, next, EASE);
+                stance.doing = Some(next);
+            }
+            continue;
+        }
+        let base = if walking {
+            stance.clips[&CAST.builds[&look.build].walk]
         } else {
             stance.rest
         };
-        if villager.waving {
-            villager.waving = false;
-            if !waving {
-                moves.play(&mut rig, stance.wave, EASE);
+        if doing.is_none() && moves.get_main_animation() != Some(base) {
+            moves
+                .play(&mut rig, base, EASE)
+                .repeat()
+                .set_speed(villager.tempo());
+        }
+    }
+}
+
+/// How far round and up someone facing `yaw` turns their head to see something `way` from them.
+/// Nobody looks over their shoulder.
+fn glance(yaw: f32, way: Vec3) -> Vec2 {
+    let round = (way.x.atan2(way.z) - yaw + TAU * 1.5).rem_euclid(TAU) - TAU / 2.0;
+    if round.abs() > TURN * 1.9 {
+        return Vec2::ZERO;
+    }
+    let up = way.y.atan2(way.xz().length().max(0.3));
+    Vec2::new(round.clamp(-TURN, TURN), up.clamp(-TIP, TIP))
+}
+
+/// Turns heads to the farmer as they pass, or else now and then to whoever is standing near.
+///
+/// Runs over the clips, which set every bone again each frame.
+pub(crate) fn gaze(
+    time: Res<Time>,
+    farmers: Query<&Transform, (With<Player>, Without<Villager>)>,
+    villagers: Query<(&Villager, &Transform)>,
+    parents: Query<&ChildOf>,
+    mut rigs: Query<&mut Stance, With<AnimationPlayer>>,
+    mut bones: Query<&mut Transform, (Without<Player>, Without<Villager>)>,
+) {
+    let eyes = |pose: &Transform| pose.translation + Vec3::Y * 1.6 * pose.scale.y;
+    let farmer = farmers.single().ok().map(eyes);
+    let folk: Vec<_> = villagers
+        .iter()
+        .map(|(villager, pose)| (villager.who, eyes(pose)))
+        .collect();
+    for mut stance in &mut rigs {
+        let Ok((villager, pose)) = villagers.get(stance.villager) else {
+            continue;
+        };
+        let me = eyes(pose);
+        let near = |spot: &Vec3, reach: f32| spot.xz().distance_squared(me.xz()) < reach * reach;
+        let sociable = (time.elapsed_secs() * 0.45 + villager.who as f32 * 2.4).sin() > 0.1;
+        let seen = farmer.filter(|spot| near(spot, WATCH)).or_else(|| {
+            folk.iter()
+                .filter(|(who, spot)| sociable && *who != villager.who && near(spot, GLANCE))
+                .map(|(_, spot)| *spot)
+                .min_by(|a, b| a.distance_squared(me).total_cmp(&b.distance_squared(me)))
+        });
+        let facing = pose.rotation * Vec3::Z;
+        let wanted = seen.map_or(Vec2::ZERO, |spot| {
+            glance(facing.x.atan2(facing.z), spot - me)
+        });
+        let eased = 1.0 - (-6.0 * time.delta_secs()).exp();
+        let gaze = stance.gaze.lerp(wanted, eased);
+        if gaze.length_squared() < 1e-5 {
+            if stance.gaze != Vec2::ZERO {
+                stance.gaze = Vec2::ZERO;
             }
-        } else if now != Some(base)
-            && (!waving
-                || base == stance.stroll
-                || rig
-                    .animation(stance.wave)
-                    .is_none_or(|wave| wave.is_finished()))
-        {
-            moves.play(&mut rig, base, EASE).repeat();
+            continue;
+        }
+        stance.gaze = gaze;
+        for (bone, share) in [(stance.neck, NECK), (stance.head, 1.0 - NECK)] {
+            // The turn is about the way they stand, whatever their back is doing.
+            let under = parents
+                .iter_ancestors(bone)
+                .take_while(|up| *up != stance.villager)
+                .filter_map(|up| bones.get(up).ok())
+                .fold(Quat::IDENTITY, |turn, up| up.rotation * turn);
+            let turn =
+                Quat::from_rotation_y(gaze.x * share) * Quat::from_rotation_x(-gaze.y * share);
+            if let Ok(mut bone) = bones.get_mut(bone) {
+                bone.rotation = (under.inverse() * turn * under * bone.rotation).normalize();
+            }
         }
     }
 }
@@ -544,7 +737,7 @@ pub(crate) fn settle(
     }
 }
 
-/// Turns a villager to the farmer as they come near, and has them say something.
+/// Has a villager wave and turn to the farmer as they come near, and tell them something.
 pub(crate) fn greet(
     time: Res<Time>,
     farmers: Query<&Transform, (With<Player>, Without<Villager>)>,
@@ -573,9 +766,22 @@ pub(crate) fn greet(
                 .rotation
                 .slerp(turn, (time.delta_secs() * 5.0).min(1.0));
         }
+        if near < NOTICE && !villager.hailed {
+            villager.hailed = true;
+            villager.cues = vec![WAVE];
+        } else if near > WATCH {
+            villager.hailed = false;
+        }
         if near < GREET && !villager.greeted {
             villager.greeted = true;
-            villager.waving = true;
+            villager.fidgets += 1;
+            let mine: Vec<_> = CHATTY
+                .into_iter()
+                .filter(|chatty| look.moves().iter().any(|own| own == chatty))
+                .collect();
+            villager.cues.push(TALK);
+            let next = villager.pick(&mine);
+            villager.cues.extend(next);
             let line = &look.lines[villager.line % look.lines.len()];
             villager.line += 1;
             crate::farm::say(&format!("{}: {line}", look.name));
@@ -611,11 +817,14 @@ mod tests {
         let stances = glb("assets/farm/people/stances.glb");
         let (bones, clips) = (names(&stances, "nodes"), names(&stances, "animations"));
         assert!(
-            [WAVE, STROLL]
+            [WAVE, TALK, EASY]
                 .iter()
                 .all(|move_| clips.iter().any(|clip| clip == move_))
         );
+        let known = |clip: &String| assert!(clips.contains(clip), "no clip {clip}");
         for build in CAST.builds.values() {
+            assert!(!build.moves.is_empty());
+            build.moves.iter().chain([&build.walk]).for_each(known);
             for bone in build.bones.keys() {
                 assert!(
                     bones.contains(&format!("mixamorig:{bone}")),
@@ -637,7 +846,81 @@ mod tests {
                 look.name,
                 look.stance
             );
+            look.moves.iter().for_each(known);
             holds(look, &nodes, &materials);
+        }
+    }
+
+    #[test]
+    fn heads_turn_to_what_passes_but_never_right_round() {
+        let ahead = Vec3::new(0.0, 0.0, 3.0);
+        assert!(glance(0.0, ahead).length() < 1e-5);
+        // To the left of someone facing south is east, across the seam in the angles too.
+        assert!(glance(0.0, Vec3::new(3.0, 0.0, 3.0)).x > 0.7);
+        assert!(glance(3.0, Vec3::new(-0.3, 0.0, -3.0)).x.abs() < 0.4);
+        assert_eq!(glance(0.0, Vec3::new(3.0, 0.0, 0.0)).x, TURN);
+        assert_eq!(glance(0.0, -ahead), Vec2::ZERO);
+        assert!(glance(0.0, Vec3::new(0.0, 0.5, 1.0)).y > 0.0);
+    }
+
+    #[test]
+    fn a_head_ends_up_facing_the_farmer_however_the_back_is_bent() {
+        let mut app = App::new();
+        app.init_resource::<Time>().add_systems(Update, gaze);
+        let world = app.world_mut();
+        let farmer = world
+            .spawn((Player::default(), Transform::from_xyz(2.0, 0.0, 3.0)))
+            .id();
+        let body = Transform::from_rotation(Quat::from_rotation_y(0.2));
+        let villager = world.spawn((Villager::new(0), body)).id();
+        let bent = Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, -1.5, 0.3, 0.2));
+        let spine = world.spawn((bent, ChildOf(villager))).id();
+        let neck = world.spawn((Transform::IDENTITY, ChildOf(spine))).id();
+        // Drawn upright, looking the way the body faces.
+        let upright = Transform::from_rotation(bent.rotation.inverse());
+        let head = world.spawn((upright, ChildOf(neck))).id();
+        let rest = AnimationNodeIndex::new(0);
+        let rig = world
+            .spawn((
+                AnimationPlayer::default(),
+                Stance {
+                    villager,
+                    clips: Arc::default(),
+                    rest,
+                    doing: None,
+                    neck,
+                    head,
+                    gaze: Vec2::ZERO,
+                },
+            ))
+            .id();
+        for _ in 0..200 {
+            // The clip that plays sets them again each frame.
+            world_pose(&mut app, neck, Transform::IDENTITY);
+            world_pose(&mut app, head, upright);
+            app.world_mut()
+                .resource_mut::<Time>()
+                .advance_by(Duration::from_millis(16));
+            app.update();
+        }
+        let world = app.world();
+        let turn = |bone| world.get::<Transform>(bone).unwrap().rotation;
+        let looks = body.rotation * bent.rotation * turn(neck) * turn(head) * Vec3::Z;
+        let toward = world.get::<Transform>(farmer).unwrap().translation;
+        assert!(looks.xz().angle_to(toward.xz()).abs() < 0.05, "{looks}");
+        assert!(world.get::<Stance>(rig).unwrap().gaze.x > 0.3);
+    }
+
+    fn world_pose(app: &mut App, bone: Entity, pose: Transform) {
+        *app.world_mut().get_mut::<Transform>(bone).unwrap() = pose;
+    }
+
+    #[test]
+    fn everyone_has_something_of_their_own_to_do_with_their_hands() {
+        for (who, look) in CAST.villagers.iter().enumerate() {
+            let villager = Villager::new(who);
+            assert!(villager.fidget > 0.0 && (0.9..=1.1).contains(&villager.tempo()));
+            assert!(!look.moves().is_empty(), "{} only stands", look.name);
         }
     }
 
@@ -700,15 +983,7 @@ mod tests {
         let mut app = App::new();
         app.init_resource::<Assets<StandardMaterial>>()
             .add_systems(Update, dress);
-        let who = Villager {
-            who: 0,
-            greeted: false,
-            waving: false,
-            line: 0,
-            goal: None,
-            rest: 0.0,
-            outings: 0,
-        };
+        let who = Villager::new(0);
         let world = app.world_mut();
         let body = world
             .spawn((who, Costume(Cow::Borrowed(&CAST.villagers[0]))))

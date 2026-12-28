@@ -140,6 +140,14 @@ fn main() {
             .after(bevy::app::AnimationSystems)
             .before(bevy::transform::TransformSystems::Propagate),
     )
+    .add_systems(
+        PostUpdate,
+        character::villagers::gaze
+            .after(bevy::app::AnimationSystems)
+            .before(bevy::transform::TransformSystems::Propagate)
+            .in_set(YardSystems)
+            .run_if(not(quality::low)),
+    )
     .add_plugins(character::creator::Creator)
     // On the farm and on the pitch alike.
     .add_systems(

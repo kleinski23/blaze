@@ -31,7 +31,7 @@ One body and one rig, dressed from a wardrobe of swappable parts: a cel-shaded c
 | `assets/farm/people/cast.json` | Who wears what, colours, position, facing, lines |
 | `assets/farm/people/player.glb` | New farmer: the parts they wear, tools, 25 clips |
 | `assets/farm/people/villagers.glb` | Every part some villager wears, `idle` and `walk` only, no tools. `--villagers` rebuilds only this |
-| `assets/farm/people/stances.glb` | How villagers stand, wave and stroll: bone turns only, no meshes. `--stances` rebuilds only this, from `scripts/stances.py` |
+| `assets/farm/people/stances.glb` | How villagers stand, fidget, wave, talk and walk: bone turns only, no meshes. `--stances` rebuilds only this, from `scripts/stances.py` |
 | `assets/farm/store/wardrobe.glb` | Every part the store sells: see [store.md](store.md). `--store` rebuilds only this |
 | `assets/farm/people/creator.json` | What a player can choose for their farmer: builds, skins, colours, and the parts of every choice |
 | `assets/farm/people/creator/` | A picture of each choice, 176 px. `--creator` renders them again |
@@ -79,9 +79,11 @@ A character needs one each of `head`, `nose`, `eyes`, `brows`, `mouth` (a beard 
 
 ## Builds and stances
 
-Each villager in `cast.json` names a `build` and a `stance`. `builds`, at the top of the file, says how big each is and which bones are longer or thicker; a bone's children grow with it, so `Foot` and `Neck` undo what they should not take on. `grow` in `villagers.rs` applies it, and `Build::lift` keeps the feet on the ground. Stances are posed in `scripts/stances.py`. Villagers wave as they greet the farmer. In Low graphics they hold their stance still, and neither wave nor walk.
+Each villager in `cast.json` names a `build` and a `stance`. `builds`, at the top of the file, says how big each is and which bones are longer or thicker; a bone's children grow with it, so `Foot` and `Neck` undo what they should not take on. `grow` in `villagers.rs` applies it, and `Build::lift` keeps the feet on the ground. Stances are posed in `scripts/stances.py`. Each build also names a `walk` and the `moves` its people do now and then as they stand; a villager with full hands or a wide hat has `moves` of their own. All of them are clips in `scripts/stances.py` (`WALKS`, `MOVES`).
 
-Now and then each takes a short walk in a straight line, within `ROAM` of their spot in `cast.json`, and stops when the farmer comes near. The football captain stays by the pitch. `PACE` in `villagers.rs` must match `STROLL`, `STEP` and `GROUNDED` in `stances.py`, or feet slide.
+Villagers wave as the farmer comes near, then talk with their hands as they speak. `gaze` turns their heads to a farmer within `WATCH`, or at times to a neighbour. In Low graphics they hold their stance still, and do none of this.
+
+Now and then each takes a short walk in a straight line, within `ROAM` of their spot in `cast.json`, and stops when the farmer comes near. The football captain stays by the pitch. `STRIDE` in `villagers.rs` must match `STEP` and `GROUNDED` in `stances.py`, or feet slide. How long a walk takes is read from its clip.
 
 `--only-preview` shows both.
 

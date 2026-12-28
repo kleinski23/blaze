@@ -5,15 +5,15 @@
     "hat": "#d9ae5f", "band": "#a8503c", "accent": "#5f8c6e"
   },
   "builds": {
-    "plain": { "size": 1 },
-    "tall": { "size": 1.02, "bones": { "LeftUpLeg": [1, 1.13, 1], "RightUpLeg": [1, 1.13, 1], "LeftFoot": [1, 1, 0.88], "RightFoot": [1, 1, 0.88], "Spine1": [1, 1.05, 1], "Neck": [0.96, 0.92, 0.96] } },
-    "lanky": { "size": 1.03, "bones": { "LeftUpLeg": [1, 1.18, 1], "RightUpLeg": [1, 1.18, 1], "LeftFoot": [1, 1, 0.85], "RightFoot": [1, 1, 0.85], "Hips": [0.94, 1, 0.94], "Spine1": [1, 1.1, 1], "Neck": [0.98, 0.86, 0.98] } },
-    "broad": { "size": 1, "bones": { "LeftUpLeg": [1, 1.04, 1], "RightUpLeg": [1, 1.04, 1], "LeftFoot": [1, 1, 0.96], "RightFoot": [1, 1, 0.96], "Spine2": [1.2, 1.02, 1.12], "Neck": [0.82, 0.95, 0.88] } },
-    "stout": { "size": 0.95, "bones": { "Hips": [1.12, 1, 1.12], "LeftUpLeg": [1, 0.94, 1], "RightUpLeg": [1, 0.94, 1], "Neck": [0.92, 1, 0.92] } },
-    "round": { "size": 0.97, "bones": { "Hips": [1.24, 1, 1.24], "Spine1": [1.05, 1, 1.08], "LeftUpLeg": [1, 0.88, 1], "RightUpLeg": [1, 0.88, 1], "LeftShoulder": [0.86, 0.86, 0.86], "RightShoulder": [0.86, 0.86, 0.86], "Neck": [0.8, 1.02, 0.78] } },
-    "young": { "size": 0.9, "bones": { "Head": [1.05, 1.05, 1.05] } },
-    "child": { "size": 0.74, "bones": { "Head": [1.16, 1.16, 1.16] } },
-    "old": { "size": 0.9 }
+    "plain": { "size": 1, "walk": "stroll", "moves": ["stretch", "scratch", "shade", "laugh", "shrug"] },
+    "tall": { "size": 1.02, "walk": "lope", "moves": ["stretch", "scratch", "shade", "shrug"], "bones": { "LeftUpLeg": [1, 1.13, 1], "RightUpLeg": [1, 1.13, 1], "LeftFoot": [1, 1, 0.88], "RightFoot": [1, 1, 0.88], "Spine1": [1, 1.05, 1], "Neck": [0.96, 0.92, 0.96] } },
+    "lanky": { "size": 1.03, "walk": "lope", "moves": ["stretch", "scratch", "shrug", "laugh"], "bones": { "LeftUpLeg": [1, 1.18, 1], "RightUpLeg": [1, 1.18, 1], "LeftFoot": [1, 1, 0.85], "RightFoot": [1, 1, 0.85], "Hips": [0.94, 1, 0.94], "Spine1": [1, 1.1, 1], "Neck": [0.98, 0.86, 0.98] } },
+    "broad": { "size": 1, "walk": "swagger", "moves": ["stretch", "shade", "laugh"], "bones": { "LeftUpLeg": [1, 1.04, 1], "RightUpLeg": [1, 1.04, 1], "LeftFoot": [1, 1, 0.96], "RightFoot": [1, 1, 0.96], "Spine2": [1.2, 1.02, 1.12], "Neck": [0.82, 0.95, 0.88] } },
+    "stout": { "size": 0.95, "walk": "waddle", "moves": ["laugh", "shade", "scratch", "shrug"], "bones": { "Hips": [1.12, 1, 1.12], "LeftUpLeg": [1, 0.94, 1], "RightUpLeg": [1, 0.94, 1], "Neck": [0.92, 1, 0.92] } },
+    "round": { "size": 0.97, "walk": "waddle", "moves": ["laugh", "scratch", "shrug"], "bones": { "Hips": [1.24, 1, 1.24], "Spine1": [1.05, 1, 1.08], "LeftUpLeg": [1, 0.88, 1], "RightUpLeg": [1, 0.88, 1], "LeftShoulder": [0.86, 0.86, 0.86], "RightShoulder": [0.86, 0.86, 0.86], "Neck": [0.8, 1.02, 0.78] } },
+    "young": { "size": 0.9, "walk": "stroll", "moves": ["stretch", "shade", "laugh", "shrug"], "bones": { "Head": [1.05, 1.05, 1.05] } },
+    "child": { "size": 0.74, "walk": "skip", "moves": ["hop", "scratch", "laugh", "stretch"], "bones": { "Head": [1.16, 1.16, 1.16] } },
+    "old": { "size": 0.9, "walk": "shuffle", "moves": ["scratch", "laugh", "shrug"] }
   },
   "player": {
     "parts": ["head.soft", "hair.swept", "eyes.round", "nose.button", "brows.bold", "mouth.smile", "cheeks.blush", "top.shirt", "top.vest", "bottom.trousers", "shoes.boots", "extra.satchel"],
@@ -80,7 +80,7 @@
       "lines": ["Water early. Seeds remember who was kind to them.", "The soil by the old burn is coming back. Slowly."]
     },
     {
-      "id": "bram", "name": "Bram", "build": "broad", "stance": "right_hip", "role": "Fisher",
+      "id": "bram", "name": "Bram", "build": "broad", "stance": "right_hip", "moves": ["shade", "shrug"], "role": "Fisher",
       "parts": ["head.square", "hair.cropped", "eyes.keen", "nose.round", "brows.bushy", "hat.beanie", "face.beard", "face.walrus", "top.shirt", "top.vest", "bottom.trousers", "shoes.boots", "extra.lantern"],
       "colors": { "skin": "#e2a47e", "hair": "#f4efe6", "top": "#5c7f99", "accent": "#c8642f", "bottom": "#3d3f46", "hat": "#2f5d66", "band": "#e3d3a8" },
       "at": [4.4, -21.0], "face": 90,
@@ -108,7 +108,7 @@
       "lines": ["The town remembers the Big Burn. Give it time.", "A shop that opens on time earns trust."]
     },
     {
-      "id": "sol", "name": "Sol", "build": "broad", "stance": "right_hip", "role": "Hemp grower",
+      "id": "sol", "name": "Sol", "build": "broad", "stance": "right_hip", "moves": ["scratch", "shade"], "role": "Hemp grower",
       "parts": ["head.square", "hair.lowbun", "eyes.gentle", "nose.broad", "brows.bushy", "mouth.smile", "cheeks.blush", "face.longbeard", "face.moustache", "hat.leafcrown", "top.leaftee", "bottom.overalls", "shoes.hikers", "extra.basket"],
       "colors": { "skin": "#a86f4a", "hair": "#8d8178", "top": "#efe3c4", "trim": "#4f8a3f", "bottom": "#5a6f7d", "shoes": "#8a6a44", "band": "#c8963e", "accent": "#d9763c" },
       "at": [-10.2, 2.7], "face": 0,
@@ -122,35 +122,35 @@
       "lines": ["Cross two good parents and you get a hundred strangers. I label them all.", "Purple stems, that one. Something in the soil since the fire."]
     },
     {
-      "id": "otis", "name": "Otis", "build": "stout", "stance": "sway", "role": "Dispensary keeper",
+      "id": "otis", "name": "Otis", "build": "stout", "stance": "sway", "moves": ["stretch"], "role": "Dispensary keeper",
       "parts": ["head.round", "hair.cropped", "eyes.happy", "nose.round", "brows.flat", "mouth.laugh", "face.shortbeard", "face.chevron", "hat.leafbucket", "top.flannel", "bottom.cargo", "shoes.slides", "extra.budjar", "extra.leafchain"],
       "colors": { "skin": "#7d4e36", "hair": "#2f2628", "top": "#d9b45c", "trim": "#7d3f34", "bottom": "#5c5a48", "shoes": "#38423c", "hat": "#efe3c4", "band": "#d9b45c", "accent": "#4f8a3f" },
       "at": [-33.0, 44.0], "face": 0,
       "lines": ["Grown-ups only, friend. Everyone else gets lemonade.", "Dried slow, cured slower. Smell that? That's patience."]
     },
     {
-      "id": "wren", "name": "Wren", "build": "tall", "stance": "sway", "role": "Busker",
+      "id": "wren", "name": "Wren", "build": "tall", "stance": "sway", "moves": ["scratch", "shrug"], "role": "Busker",
       "parts": ["head.soft", "hair.wavy", "eyes.sleepy", "nose.small", "brows.soft", "mouth.smile", "cheeks.freckles", "face.rounds", "hat.headband", "top.poncho", "top.tank", "bottom.bells", "shoes.sandals", "extra.guitar"],
       "colors": { "skin": "#e8b48c", "hair": "#b4703c", "top": "#f1e6cc", "accent": "#3f7f7a", "band": "#d9763c", "trim": "#8a3f4a", "bottom": "#5f78a8", "shoes": "#7a4a30" },
       "at": [-27.6, 44.0], "face": 0,
       "lines": ["This one's about the sea pulling out. It's mostly rests.", "The pub pays me in soup. It's very good soup."]
     },
     {
-      "id": "kenji", "name": "Kenji", "build": "old", "stance": "stoop", "role": "Garden master",
+      "id": "kenji", "name": "Kenji", "build": "old", "stance": "stoop", "moves": ["stretch"], "role": "Garden master",
       "parts": ["head.sharp", "hair.tucked", "eyes.narrow", "nose.long", "brows.thin", "mouth.flat", "face.shortbeard", "face.pencil", "hat.kasa", "top.kimono", "bottom.wide", "shoes.geta", "extra.can"],
       "colors": { "skin": "#ecbf96", "hair": "#d8d3cc", "top": "#3f5878", "trim": "#26334a", "bottom": "#5b5f6b", "band": "#b8493c", "hat": "#d8b670", "accent": "#5f8c6e" },
       "at": [-16.2, 2.5], "face": 20,
       "lines": ["Water the root, not the leaf.", "A straight row is a kindness to whoever weeds it."]
     },
     {
-      "id": "dusty", "name": "Dusty", "build": "lanky", "stance": "hips", "role": "Rancher",
+      "id": "dusty", "name": "Dusty", "build": "lanky", "stance": "hips", "moves": ["stretch", "laugh", "shrug"], "role": "Rancher",
       "parts": ["head.square", "hair.cropped", "eyes.keen", "nose.broad", "brows.stern", "mouth.smirk", "face.horseshoe", "hat.cowboy", "top.shirt", "top.vest", "bottom.jeans", "shoes.cowboy", "extra.toolbelt"],
       "colors": { "skin": "#cf9068", "hair": "#5a3a28", "top": "#c9574a", "accent": "#7a5638", "trim": "#e2c48a", "bottom": "#3f5f94", "shoes": "#8a4f2e", "hat": "#a87848", "band": "#4a2f22" },
       "at": [1.5, -11.5], "face": -60,
       "lines": ["Hens lay better when nobody shouts. Same goes for me.", "Fence is only as good as its worst post."]
     },
     {
-      "id": "odette", "name": "Odette", "build": "old", "stance": "behind", "role": "Herbalist",
+      "id": "odette", "name": "Odette", "build": "old", "stance": "behind", "moves": ["laugh", "shrug"], "role": "Herbalist",
       "parts": ["head.heart", "hair.long", "eyes.cat", "nose.pointed", "brows.thin", "mouth.cat", "cheeks.rosy", "hat.witch", "top.sweater", "bottom.longskirt", "shoes.tallboots", "extra.tote"],
       "colors": { "skin": "#f1cdb4", "hair": "#c9c2d8", "top": "#6b4f86", "bottom": "#3a3350", "trim": "#a884b8", "hat": "#3a3350", "band": "#8a5fa8", "shoes": "#3f2f38", "accent": "#5f8c6e" },
       "at": [-31.2, -21.7], "face": 30,
@@ -171,14 +171,14 @@
       "lines": ["Tide's honest. Tells you exactly when it's leaving.", "Rope's never too long. Only too short."]
     },
     {
-      "id": "percy", "name": "Percy", "build": "lanky", "stance": "chin", "role": "Museum keeper",
+      "id": "percy", "name": "Percy", "build": "lanky", "stance": "chin", "moves": ["stretch", "shrug", "laugh"], "role": "Museum keeper",
       "parts": ["head.sharp", "hair.cropped", "eyes.rest", "nose.long", "brows.flat", "mouth.flat", "face.monocle", "face.chops", "face.moustache", "hat.tophat", "top.blouse", "top.coat", "bottom.jeans", "shoes.maryjanes", "extra.tie"],
       "colors": { "skin": "#efc6a4", "hair": "#b9b2ac", "top": "#f4efe2", "accent": "#5a3448", "trim": "#c8a24c", "bottom": "#35323f", "hat": "#35303f", "band": "#7d3f58", "shoes": "#2c2830" },
       "at": [-49.0, 44.0], "face": 0,
       "lines": ["Please don't touch the meteorite. It dislikes it.", "Everything in here was somebody's Tuesday."]
     },
     {
-      "id": "maeve", "name": "Maeve", "build": "child", "stance": "clasped", "role": "Forager",
+      "id": "maeve", "name": "Maeve", "build": "child", "stance": "clasped", "moves": ["hop", "scratch"], "role": "Forager",
       "parts": ["head.round", "hair.braids", "eyes.round", "nose.small", "brows.soft", "mouth.smile", "cheeks.freckles", "hat.slouch", "top.raincoat", "bottom.leggings", "shoes.wellies", "extra.planter"],
       "colors": { "skin": "#f4cfae", "hair": "#c4612f", "accent": "#e2b03c", "trim": "#4f7a5c", "band": "#c4553f", "hat": "#3f6f5c", "bottom": "#4a4a5c", "shoes": "#3f6f5c" },
       "at": [-21.0, 27.0], "face": 0,
@@ -227,7 +227,7 @@
       "lines": ["Every square was somebody's favourite shirt once.", "I'm stitching the whole valley. You're a green bit, near the edge."]
     },
     {
-      "id": "indigo", "name": "Indigo", "build": "tall", "stance": "left_hip", "role": "Weaver",
+      "id": "indigo", "name": "Indigo", "build": "tall", "stance": "left_hip", "moves": ["stretch", "shrug"], "role": "Weaver",
       "parts": ["head.sharp", "hair.long", "eyes.cat", "nose.pointed", "brows.bold", "mouth.smirk", "hat.floppy", "face.bigshades", "top.fringevest", "bottom.patchbells", "shoes.platforms", "extra.fringebag"],
       "colors": { "skin": "#a9683f", "hair": "#2f2a35", "top": "#f4e3c4", "accent": "#9a5f36", "trim": "#5f3a24", "bottom": "#4a5f9a", "hat": "#7a3f58", "band": "#efb23a", "shoes": "#c4553f" },
       "at": [-15.6, 27.1], "face": 0,
@@ -248,7 +248,7 @@
       "lines": ["Somebody has to keep time around here. The sun's been sloppy.", "Knock on anything hollow. If it answers, it's an instrument."]
     },
     {
-      "id": "sunny", "name": "Sunny", "build": "stout", "stance": "left_hip", "role": "Beekeeper",
+      "id": "sunny", "name": "Sunny", "build": "stout", "stance": "left_hip", "moves": ["laugh", "shrug"], "role": "Beekeeper",
       "parts": ["head.round", "hair.lowbun", "eyes.round", "nose.button", "brows.soft", "mouth.grin", "cheeks.rosy", "hat.sunhat", "top.sunmaxi", "shoes.fringeboots", "extra.choker"],
       "colors": { "skin": "#e8b48c", "hair": "#c9803a", "top": "#f6e2a0", "trim": "#5f8c4a", "hat": "#e3bf78", "band": "#d9763c", "shoes": "#a8763f" },
       "at": [4.7, 38.0], "face": -90,
@@ -262,7 +262,7 @@
       "lines": ["Sit. It begins with a boat, and it ends with you, I think.", "The water tower hums when it's full. It only knows the one tune."]
     },
     {
-      "id": "desmond", "name": "Desmond", "build": "old", "stance": "easy", "role": "Drum maker",
+      "id": "desmond", "name": "Desmond", "build": "old", "stance": "easy", "moves": ["scratch", "shrug"], "role": "Drum maker",
       "parts": ["head.square", "hair.dreads", "eyes.gentle", "nose.broad", "brows.bushy", "mouth.smile", "face.longbeard", "hat.tam", "top.dashiki", "bottom.trousers", "shoes.sandals", "extra.drum"],
       "colors": { "skin": "#7a4a32", "hair": "#8d8580", "hat": "#2f7a45", "top": "#f0e6cf", "trim": "#8a6a3a", "bottom": "#8a7452", "shoes": "#6b4a30", "band": "#b8352c", "accent": "#2f7a45" },
       "at": [-24.0, 48.0], "face": -40,
