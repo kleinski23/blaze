@@ -108,6 +108,14 @@ impl Stand {
         // The farmer is about three quarters as wide as tall, with their arms.
         (tall / self.size.y).max(tall * 0.75 / (self.size.x * aspect))
     }
+
+    /// How tall the backdrop is and how far up its middle sits, in heights of the window. It ends
+    /// just under their feet, so that they stand on its ground above the choices on a phone too.
+    fn backdrop(&self, aspect: f32) -> (f32, f32) {
+        let end = (self.middle.y + self.size.y / 2.0 + 0.05).min(1.0);
+        let tall = end.max(aspect / BACKDROP_SHAPE);
+        (tall, 0.5 - end + tall / 2.0)
+    }
 }
 
 fn enter(
@@ -150,15 +158,15 @@ fn enter(
         })),
         Transform::from_xyz(0.0, 0.004, 0.0),
     ));
-    // Daylight from the front and one side, so that a face has a light and a dark half, and the
-    // fire behind them along the other edge: a lamp, for a browser has room for one sun. Nothing
+    // The last of the day from the front and one side, so that a face has a light and a dark half,
+    // and the fire and lantern behind them along the other edge: a lamp, for a browser has room for one sun. Nothing
     // maps the tones here, so all of it together has to stay below white, and then skin and cloth
     // are the colours that were picked.
     commands.spawn((
         here.clone(),
         DirectionalLight {
-            illuminance: 2_500.0,
-            color: Color::srgb(1.0, 0.97, 0.91),
+            illuminance: 2_400.0,
+            color: Color::srgb(1.0, 0.94, 0.85),
             ..default()
         },
         Transform::from_xyz(-1.9, 2.7, 4.6).looking_at(Vec3::Y, Vec3::Y),
@@ -166,12 +174,12 @@ fn enter(
     commands.spawn((
         here.clone(),
         PointLight {
-            intensity: 260_000.0,
-            color: Color::srgb(1.0, 0.62, 0.30),
+            intensity: 620_000.0,
+            color: Color::srgb(1.0, 0.64, 0.34),
             range: 8.0,
             ..default()
         },
-        Transform::from_xyz(1.7, 1.8, -1.5),
+        Transform::from_xyz(1.6, 1.3, -1.7),
     ));
     commands
         .spawn((
@@ -185,8 +193,8 @@ fn enter(
                 ..default()
             },
             AmbientLight {
-                color: Color::srgb(1.0, 0.95, 0.92),
-                brightness: 520.0,
+                color: Color::srgb(1.0, 0.92, 0.92),
+                brightness: 460.0,
                 ..default()
             },
             Projection::Perspective(PerspectiveProjection {
@@ -211,16 +219,15 @@ fn leave(mut time: ResMut<Time<Virtual>>) {
     time.pause();
 }
 
-/// The soft shade they stand on: close about the feet, and away from the light. The ground in the
-/// backdrop is seen from higher up than they are, so it reaches a long way back and forth.
+/// The soft shade they stand on: close about the feet, and away from the fire.
 fn shade() -> Mesh {
     const ROUND: u32 = 40;
     let mut places = Vec::new();
     let mut colors = Vec::new();
     let mut corners = Vec::new();
     for (middle, reach, dark) in [
-        (Vec2::new(0.30, -1.2), Vec2::new(0.80, 2.4), 0.55),
-        (Vec2::new(0.02, 0.1), Vec2::new(0.48, 1.7), 0.92),
+        (Vec2::new(-0.26, 0.42), Vec2::new(0.72, 0.95), 0.50),
+        (Vec2::new(0.0, 0.04), Vec2::new(0.42, 0.42), 0.90),
     ] {
         let first = places.len() as u32;
         places.push([middle.x, 0.0, middle.y]);
@@ -335,8 +342,9 @@ fn frame(
     for mut backdrop in &mut backdrops {
         let behind = away + 4.0;
         let high = 2.0 * behind * (LENS / 2.0).tan();
-        backdrop.translation.z = -behind;
-        backdrop.scale = Vec3::splat(high * (aspect / BACKDROP_SHAPE).max(1.0));
+        let (scale, up) = stand.backdrop(aspect);
+        backdrop.translation = Vec3::new(0.0, high * up, -behind);
+        backdrop.scale = Vec3::splat(high * scale);
     }
 }
 
@@ -375,5 +383,21 @@ mod tests {
         assert_eq!(wide.window(2.0, 2.0), 2.0);
         let narrow = Stand::read("0 0 0.5 1 0 0").unwrap();
         assert_eq!(narrow.window(2.0, 1.0), 3.0);
+    }
+
+    #[test]
+    fn the_backdrop_fills_the_view_down_to_their_feet() {
+        for (at, aspect) in [
+            ("0 0.03 0.63 0.92 0 0", 16.0 / 9.0),
+            ("0 0.03 0.45 0.92 0 0", 2.4),
+            ("0 0.01 1 0.36 0 0", 0.46),
+        ] {
+            let stand = Stand::read(at).unwrap();
+            let (tall, up) = stand.backdrop(aspect);
+            let feet = 0.5 - (stand.middle.y + stand.size.y / 2.0);
+            assert!(up + tall / 2.0 >= 0.499);
+            assert!(up - tall / 2.0 <= feet && up - tall / 2.0 >= feet - 0.051);
+            assert!(tall * BACKDROP_SHAPE >= aspect * 0.999);
+        }
     }
 }

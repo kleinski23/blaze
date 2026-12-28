@@ -12,7 +12,13 @@ A player's own house is put together from the pieces [model-house.py](../scripts
 
 Surfaces carry a painted grain: `assets/shaders/grain.wesl` lays broad washes and brush dabs over every opaque standard material, fixed in world space; Full graphics adds normal and roughness maps on top (see [lighting.md](lighting.md)). Things that move (the farmer, the boat, flecks of soil) are skipped, because a world-fixed grain would slide across them. Keep models low poly and let the grain and textures carry the detail; thin slivers and dense meshes shimmer at gameplay distance. Imported textures get mipmaps at load (`src/mipmaps.rs`).
 
-The pictures behind the opening pages (`assets/farm/ui/opening/vista*.webp`, `camp.webp`) are the game itself at sunset in Full, without the HUD. Take them again when the yard changes, with the camera standing still.
+The pictures behind the opening pages (`assets/farm/ui/opening/vista*.webp`, `camp.webp`) are the game itself at sunset in Full, without the HUD. Take them again when the yard changes: `git apply scripts/title-pictures.patch` on a throwaway build lets `data-eye` on `#opening` place the camera (its place, what it looks at and the angle of its lens) and paints the evening sky that the farm itself never shows. Without the HUD, take
+
+- the title at time 5, 2560 × 1440, from `12 7.5 17 -11.5 5 -6 33`
+- the title for phones at time 5, 810 × 1440, from `9 8 18 -7 7 -8 46`
+- the camp at time 6, 2560 × 1440, from `-1.6 0.95 2.4 -4.6 1.0 -5.7 22`
+
+and finish them with `scripts/dress-title.py`.
 
 The flowers, shrubs, grasses and toadstools around the yard come from `scripts/model-flora.py`, which writes `assets/farm/flora`; `src/world/flora.rs` places them. Trees follow [their own reference](#trees), and the farmhouse carries ivy, pots, a rain barrel and firewood (`scripts/model-buildings.py`).
 

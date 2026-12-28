@@ -1,0 +1,73 @@
+diff --git a/assets/shaders/air.wesl b/assets/shaders/air.wesl
+index 595f6cf..ce4169b 100644
+--- a/assets/shaders/air.wesl
++++ b/assets/shaders/air.wesl
+@@ -184,5 +184,24 @@ fn fragment(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+     let toward = pow(max(dot(way / max(far, 0.001), optics.sun.xyz), 0.0), 3.0);
+     let haze = mix(optics.air.rgb, optics.glow.rgb, 0.08 + 0.72 * toward);
+     color = mix(color, haze, clamp(thick * 0.85 + mist * 0.3, 0.0, 0.85));
++    if d <= 0.0 {
++        let size = vec2<f32>(textureDimensions(depth));
++        let t = clamp(1.0 - in.uv.y / 0.47, 0.0, 1.0);
++        var sky = mix(vec3<f32>(1.35, 0.76, 0.36), vec3<f32>(1.05, 0.44, 0.22), smoothstep(0.0, 0.18, t));
++        sky = mix(sky, vec3<f32>(0.64, 0.27, 0.20), smoothstep(0.12, 0.42, t));
++        sky = mix(sky, vec3<f32>(0.27, 0.155, 0.20), smoothstep(0.36, 0.70, t));
++        sky = mix(sky, vec3<f32>(0.105, 0.10, 0.165), smoothstep(0.62, 1.0, t));
++        let q = vec2<f32>(in.uv.x * size.x / size.y * 4.2, in.uv.y * 24.0) + vec2<f32>(3.7, 1.3);
++        let w = vec2<f32>(noise(q * 0.5 + 5.0), noise(q * 0.5 + 21.0)) * 1.6;
++        let puff = noise(q + w) * 0.5 + noise(q * 2.1 + w) * 0.27 + noise(q * 4.3 + w) * 0.15 + noise(q * 9.0) * 0.08;
++        let q2 = q + vec2<f32>(0.0, 0.35);
++        let below = noise(q2 + w) * 0.5 + noise(q2 * 2.1 + w) * 0.27 + noise(q2 * 4.3 + w) * 0.23;
++        let bank = smoothstep(0.50, 0.70, puff) * smoothstep(0.0, 0.2, t) * (1.0 - 0.45 * t);
++        let under = clamp((puff - below) * 5.0 + 0.45, 0.0, 1.0);
++        let cloud = mix(sky * 0.85 + vec3<f32>(0.05, 0.02, 0.035), sky * 0.7 + vec3<f32>(0.62, 0.28, 0.17), under);
++        sky = mix(sky, cloud, bank * 0.85);
++        let extra = source.rgb - optics.air.rgb / 0.92;
++        color = mix(sky + extra, color, smoothstep(0.012, 0.06, length(extra)));
++    }
+     return vec4<f32>(color, 1.0);
+ }
+diff --git a/src/world.rs b/src/world.rs
+index 70a6dac..76ade7a 100644
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -920,7 +920,7 @@ pub(crate) fn follow_player(
+     farm: Res<crate::farm::Farm>,
+     time: Option<Res<Time>>,
+     player: Query<(&Transform, &Player)>,
+-    mut cameras: Query<(&mut Transform, &Projection), FollowCamera>,
++    mut cameras: Query<(&mut Transform, &mut Projection), FollowCamera>,
+     // How far the view looks ahead of the boat, and how far it has eased into sailing.
+     mut voyage: Local<(Vec3, f32)>,
+     // Where the view is centred while the farmer walks: it trails them a little.
+@@ -933,10 +933,10 @@ pub(crate) fn follow_player(
+     motion: Option<Res<bevy::input::mouse::AccumulatedMouseMotion>>,
+     buttons: Option<Res<ButtonInput<MouseButton>>>,
+ ) {
+-    if let (Ok((player, farmer)), Ok((mut camera, projection))) =
++    if let (Ok((player, farmer)), Ok((mut camera, mut projection))) =
+         (player.single(), cameras.single_mut())
+     {
+-        let aspect = match projection {
++        let aspect = match &*projection {
+             Projection::Perspective(view) => view.aspect_ratio,
+             _ => 1.0,
+         };
+@@ -1082,6 +1082,17 @@ pub(crate) fn follow_player(
+             _ => Vec3::ZERO,
+         };
+         *camera = Transform::from_translation(target + offset + shaken).looking_at(target, Vec3::Y);
++        // TEMPORARY-POSE
++        if let Some(text) = crate::startup::page_says("data-eye") {
++            let n: Vec<f32> = text.split(' ').filter_map(|n| n.parse().ok()).collect();
++            if n.len() == 7 {
++                *camera = Transform::from_xyz(n[0], n[1], n[2])
++                    .looking_at(Vec3::new(n[3], n[4], n[5]), Vec3::Y);
++                if let Projection::Perspective(view) = &mut *projection {
++                    view.fov = n[6].to_radians();
++                }
++            }
++        }
+     }
+ }
+ 

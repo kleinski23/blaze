@@ -164,9 +164,9 @@
 #farm-ui:has(#farm-radar[open]) :is(.bar, .quick, .status, .journal, .radar, .farm-chat, #farm-log, #farm-high),
 #farm-ui:has(#farm-settings:not([hidden])) :is(.bar, .quick, .status, .journal, .radar, .farm-chat, #farm-log, #farm-high) { visibility: hidden; }
 #farm-ui .map-panel, #farm-ui #farm-settings { box-shadow: 0 10px 28px rgb(20 12 6 / .45), 0 0 0 200vmax rgb(20 14 8 / .5); }
-#farm-ui .map-panel { top: 50%; width: min(1240px, 150dvh, 100vw - 2 * var(--gap)); }
+#farm-ui .map-panel { top: 50%; width: min(1240px, 86dvh * var(--shape, 1.22) + 20px, 100vw - 2 * var(--gap)); }
 #farm-ui .map-panel > svg { max-height: 86dvh; }
-@media (max-width: 700px), (max-height: 480px) { #farm-ui .map-panel text { font-size: 42px; stroke-width: 9px; } }
+@media (max-width: 700px), (max-height: 480px) { #farm-ui .map-panel text { font-size: 36px; stroke-width: 8px; } }
 #farm-ui #farm-settings { top: 50%; max-height: calc(100dvh - 4 * var(--gap)); }
 #farm-ui .map-panel > #close-map { position: absolute; z-index: 1; top: 16px; right: 16px; }
 
@@ -182,6 +182,14 @@
   #farm-ui .corner .quick { grid-template-columns: repeat(4, 44px); }
   #farm-ui .quick > #farm-build-tools { order: 4; }
   #farm-ui .quick:has(#farm-more[aria-expanded="false"]) > #farm-build-tools { display: none; }
+  /* One slim row for the time and the purse, one for the shortcuts and the journal. */
+  .corner { --status-width: calc(100vw - 2 * var(--gap)); gap: 6px; }
+  .status { --badge: 52px; display: flex; align-items: center; justify-content: space-between; }
+  .emblem { width: 146px; padding-right: 16px; font-size: 12px; line-height: 1.15; background-size: 82% 88%; }
+  .purse { flex: none; min-height: 34px; padding: 0 16px; gap: 6px; justify-content: center; }
+  #farm-ui .journal { top: calc(var(--gap) + 58px); }
+  #farm-ui[data-dev] .status::after { position: absolute; top: 108px; left: 0; }
+  #farm-ui #seeds .count { right: 2px; bottom: 2px; padding: 0 3px; border-radius: 5px; background: #24140be0; color: #fff2d0; font-size: 13px; line-height: 1.2; text-shadow: none; }
   #farm-ui .journal:not([open]) { width: auto; padding-bottom: 3px; }
   #farm-ui .journal:not([open]) > summary { padding: 0 14px; gap: 10px; }
   #farm-ui .bar { flex-wrap: nowrap; gap: 6px; }

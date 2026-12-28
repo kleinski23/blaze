@@ -2,7 +2,7 @@
    .creator-stage is, once #opening has data-lit. */
 .creator-stage, .creator, .creator-tool { display: none; }
 #opening[data-kind="character"] { background: none; }
-#opening[data-kind="character"] .vista { transition: opacity .25s ease-out; background: url("opening/camp.webp") center / cover; }
+#opening[data-kind="character"] .vista { transition: opacity .25s ease-out; background: url("opening/camp.webp") bottom / cover; }
 #opening[data-kind="character"] .vista img, #opening[data-kind="character"] .vista::after, #opening[data-kind="character"] :is(.wordmark, h1, #opening-tally, #opening-note, #status) { display: none; }
 #opening[data-kind="character"] .vista { position: absolute; inset: 0; }
 #opening[data-kind="character"][data-lit] .vista { opacity: 0; }
@@ -58,6 +58,7 @@
 
 @media (max-aspect-ratio: 1/1) {
   #opening[data-kind="character"] .opening-page { grid-template: minmax(0, 42fr) minmax(0, 58fr) auto / minmax(0, 1fr); }
+  #opening[data-kind="character"] .vista { background-position: top; background-size: auto max(44vh, 56.25vw); }
   #opening[data-kind="character"] .creator-stage { grid-row: 1; margin: 10px 0; }
   #opening[data-kind="character"] .opening-words { grid-column: 1; padding: 8px 14px max(12px, env(safe-area-inset-bottom)); }
   .creator-tabs { padding: 2px 12px 0; }

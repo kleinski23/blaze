@@ -42,6 +42,13 @@ export function standing(town) {
   return all.sort((a, b) => a.y - b.y);
 }
 
+// How far west anything is built or any road goes. Trees grow all over the empty meadow.
+export function westernmost(town) {
+  const built = [...town.buildings.map(({ at }) => at), town.fountain.at, ...Object.values(town.structures ?? {})];
+  const roads = (town.paths ?? []).flatMap((path) => path.points ?? path);
+  return Math.min(...[...built, ...roads].map((point) => place(point)[0]));
+}
+
 // Where the town's name goes: over the middle of its buildings, above the northernmost.
 export function townName({ buildings }) {
   const [xs, zs] = [0, 1].map((k) => buildings.map(({ at }) => at[k]));
