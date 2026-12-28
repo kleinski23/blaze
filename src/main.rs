@@ -56,6 +56,7 @@ fn main() {
         audio::GameAudio,
         MaterialPlugin::<farm::Water>::default(),
         MaterialPlugin::<grain::Painted>::default(),
+        MaterialPlugin::<character::fill::Filled>::default(),
         MaterialPlugin::<world::Meadow>::default(),
         MaterialPlugin::<world::SnowCover>::default(),
         MaterialPlugin::<world::Fire>::default(),
@@ -73,7 +74,10 @@ fn main() {
     .add_systems(PreStartup, surface::lay)
     .add_observer(character::join::arrive)
     .add_observer(canopy::grow)
-    .add_systems(PostUpdate, (grain::paint, mipmaps::mipmap))
+    .add_systems(
+        PostUpdate,
+        (grain::paint, mipmaps::mipmap, character::fill::fill),
+    )
     .add_systems(Update, perf::monitor)
     .add_systems(Update, resolution::sharpen)
     .add_systems(

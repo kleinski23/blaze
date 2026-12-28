@@ -180,7 +180,7 @@ pub(crate) struct Villager {
 }
 
 impl Villager {
-    fn new(who: usize) -> Self {
+    pub(super) fn new(who: usize) -> Self {
         let mut villager = Self {
             who,
             greeted: false,
