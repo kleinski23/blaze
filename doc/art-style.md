@@ -51,9 +51,7 @@ BevyHorde pairs the warm, rounded materials and inviting paths of a modern 3D fa
 
 ## Trees
 
-[The reel they follow](https://www.facebook.com/reel/1169652118984673): a tall broadleaf tree of a few rounded puffs, light on top and deep green beneath.
-
-The owner's reference for every broadleaf tree is [this reel](https://www.facebook.com/reel/1169652118984673). Check any change to `src/canopy.rs` beside it.
+The owner's reference for every broadleaf tree is [this reel](https://www.facebook.com/reel/1169652118984673). Its tree is tall, of a few rounded puffs, light on top and deep green beneath. Check any change to `src/canopy.rs` beside it.
 
 - A crown is a few big rounded puffs, wider than they are tall, that stand apart and overhang one another. Not one ball, and not many small clumps.
 - A puff is shaded as one smooth shape: fresh green on top, deep green beneath. Single leaves hardly show on its face.
