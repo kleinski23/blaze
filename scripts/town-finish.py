@@ -72,6 +72,61 @@ def texture(k, name):
             paint.data[index].color = (*(min(1, c*shade) for c in color[:3]), 1)
 
 
+# The mark `grain.wesl` reads off a board or log laid along a wall, whose grain runs with it.
+LYING = 0.875
+
+
+def finer(k, most=0.42):
+    """Cuts broad walls into small squares, so that the shade `shade` gives each corner stays by it."""
+    c = k.c
+    faces, slots = [], []
+    for face, slot in zip(c.faces, c.slots):
+        corners = [Vector(c.points[i]) for i in face]
+        across = down = 1
+        if len(corners) == 4 and c.mats[slot]["matte"]:
+            across = math.ceil(min((corners[1]-corners[0]).length, (corners[2]-corners[3]).length) / most)
+            down = math.ceil(min((corners[3]-corners[0]).length, (corners[2]-corners[1]).length) / most)
+        # Only walls: a long thin board has its ends to go by.
+        if min(across, down) < 2:
+            faces.append(face)
+            slots.append(slot)
+            continue
+        at = lambda u, v: corners[0].lerp(corners[1], u).lerp(corners[3].lerp(corners[2], u), v)
+        for i in range(across):
+            for j in range(down):
+                start = len(c.points)
+                c.points += [tuple(at(u / across, v / down)) for u, v in ((i, j), (i+1, j), (i+1, j+1), (i, j+1))]
+                faces.append(range(start, start + 4))
+                slots.append(slot)
+    c.faces, c.slots = faces, slots
+
+
+def shade(k, name):
+    """Darkens corners and feet, and marks the wood whose grain runs level. The game brings the grain."""
+    mesh = bpy.data.objects[name].data
+    paint = mesh.color_attributes["Color"]
+    tree = BVHTree.FromPolygons(k.c.points, k.c.faces)
+    directions = [Vector((math.cos(i*math.pi/4), math.sin(i*math.pi/4), 0.85)).normalized() for i in range(8)]
+    wooden = [*k.timber, *k.plank, *getattr(k, "bark", [])]
+    for poly, slot in zip(mesh.polygons, k.c.slots):
+        mat = k.c.mats[slot]
+        if not mat["matte"]:
+            continue
+        normal = poly.normal
+        points = [mesh.vertices[i].co for i in poly.vertices]
+        lie = max(math.hypot(a.x-b.x, a.y-b.y) for a in points for b in points)
+        rise = max(p.z for p in points) - min(p.z for p in points)
+        level = LYING if mat in wooden and lie > rise * 1.6 else 1
+        rays = [d for d in directions if d.dot(normal) > 0.05]
+        for index in poly.loop_indices:
+            p = mesh.vertices[mesh.loops[index].vertex_index].co
+            origin = p + normal*0.016
+            blocked = sum(tree.ray_cast(origin, d, 0.36)[0] is not None for d in rays)
+            dark = 1.10 - 0.36*blocked/max(1, len(rays)) - 0.16*max(0, 1-p.z*3)
+            color = paint.data[index].color
+            paint.data[index].color = (*(min(1, c*dark) for c in color[:3]), level)
+
+
 def flowers(k, x, z, y, hue, width=0.5):
     rng = k.rng
     if y == 0:

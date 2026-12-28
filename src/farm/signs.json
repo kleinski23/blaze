@@ -125,7 +125,7 @@
   "shop-wisteria": ["WISTERIA", 0, 2.68, 2.74, 2.3, 0.45, "cream"],
   "shop-wisteria-emblem": ["", -1.38, 2.78, 1.755, 0.34, 0.34, "emblem"],
   "shop-wisteria-emblem-2": ["", -1.38, 2.62, 1.805, 0.459, 0.459, "emblem"],
-  "tool-house": ["Tool House", -0.68, 2.52, 1.37, 1.75, 0.36, "wood"],
+  "tool-house": ["Tool House", -0.68, 2.47, 1.37, 1.47, 0.36, "wood"],
   "town-gate": ["Welcome", 0, 3.0, 0.165, 2.1, 0.4, "cream"],
   "town-gate-back": ["Welcome", 0, 3.0, -0.165, 2.1, 0.4, "cream"],
   "townhouse": ["Townhouse", 0, 2.12, 1.84, 1.98, 0.36, "wood"]

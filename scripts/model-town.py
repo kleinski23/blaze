@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import bpy
+from mathutils import Vector
 
 base = runpy.run_path(str(Path(__file__).with_name("model-buildings.py")))
 Kit, material, assets = (base[key] for key in ("Kit", "material", "assets"))
@@ -55,13 +56,24 @@ def railing(k, x, y, width):
     k.block((x, y + 0.53, 1.69), (width + 0.09, 0.07, 0.08), k.timber)
 
 
+def log(k, a, b):
+    """A round log with its sawn ends showing, paler than its bark."""
+    k.rod(a, b, 0.092 + k.rng.uniform(-0.006, 0.006), k.bark, 12)
+    a, b = Vector(a), Vector(b)
+    along = (b - a).normalized() * 0.012
+    for end, way in ((a, -along), (b, along)):
+        k.rod(end, end + way, 0.079, k.plank, 12)
+        k.rod(end + way, end + way * 1.6, 0.045, k.timber[2], 10)
+
+
 def cabin(k):
+    k.bark = [material(f"Log bark {i}", c) for i, c in enumerate(("8A5836", "7C4D2F", "96633F"))]
     shell(k, 3.1, 1.96, k.timber[1])
     for i in range(11):
         y = 0.26 + i * 0.157
         tip = 1.65 + (i % 2) * 0.09
-        k.rod((-tip, y, 1.13), (tip, y, 1.13), 0.09, k.timber, 9)
-        k.rod((1.55, y, -1.24), (1.55, y, 1.35 - (i % 2) * 0.13), 0.09, k.timber, 9)
+        log(k, (-tip, y, 1.13), (tip, y, 1.13))
+        log(k, (1.55, y, -1.24), (1.55, y, 1.35 - (i % 2) * 0.13))
     roof(k, 3.1, 1.96, 1.26, k.tile)
     stack(k, -1.12, 2.37)
     k.door(-0.58, 1.27, 0.73, 1.62, k.red, 0.18)
@@ -188,15 +200,24 @@ def hip(k, height, tiles, half=2.16, depth=1.38, clip=0.14):
         c = clip * (1 - t)
         return [base["P"](x, height + t, z) for x, z in
                 [(-w+0.1,d), (w-c,d), (w,d-c), (w,-d+0.1), (w-0.1,-d), (-w+0.1,-d), (-w,-d+0.1), (-w,d-0.1)]]
-    for i in range(6):
-        low, high = ring(i / 6), ring((i + 1) / 6)
+    rows = 9
+    for i in range(rows):
+        low, high = ring(i / rows), ring((i + 1) / rows + 0.02)
         for j in range(8):
             a, b, c, d = low[j-1], low[j], high[j-1], high[j]
-            count = max(1, round((a-b).length / 0.32))
-            for n in range(count):
-                u, v = n / count, (n + 1) / count
-                top = [a.lerp(b,u), a.lerp(b,v), c.lerp(d,v), c.lerp(d,u)]
-                bottom = [p - base["P"](0, 0.09, 0) for p in top]
+            count = max(1, round((a-b).length / 0.27))
+            # The lower edge of each stands proud of the course below it.
+            out = (b - a).cross(c - a).normalized()
+            out *= math.copysign(1, out.z)
+            cuts = [n / count for n in range(count + 1)]
+            if i % 2 and count > 1:
+                cuts = [0, *((n + 0.5) / count for n in range(count)), 1]
+            for u, v in zip(cuts, cuts[1:]):
+                gap = min(0.006 / max((a-b).length, 0.01), (v - u) * 0.2)
+                proud = k.rng.uniform(0.045, 0.068) if (a-b).length > 0.5 else 0.055
+                top = [a.lerp(b,u+gap) + out*proud, a.lerp(b,v-gap) + out*proud,
+                       c.lerp(d,v-gap) + out*0.012, c.lerp(d,u+gap) + out*0.012]
+                bottom = [p - base["P"](0, 0.11, 0) for p in top]
                 k.solid([top, bottom] + [[top[q-1], top[q], bottom[q], bottom[q-1]]
                                         for q in range(4)], k.pick(tiles))
     k.block((0, height + 0.96, 0), (2*half-1.93, 0.14, 2*depth-1.93), tiles)
@@ -413,9 +434,11 @@ def produce(k,x,bread=False):
     k.block((x,0.27,1.48),(0.61,0.54,0.48),k.plank)
     for y in (0.08,0.48):
         k.block((x,y,1.72),(0.64,0.08,0.04),k.timber)
-    for i in range(9):
-        k.blob((x+0.18*(i%3-1),0.56+k.rng.random()*0.07,1.31+i//3*0.15),
-               (0.08,0.09,0.17 if bread else 0.08),k.plank if bread else [k.red[0],k.leaf[1],k.bloom[3]],1)
+    kind = k.pick([k.red[0], k.leaf[1], k.bloom[3]])
+    for i in range(9 if bread else 16):
+        across = 3 if bread else 4
+        k.blob((x+(0.18 if bread else 0.135)*(i%across-(across-1)/2),0.56+k.rng.random()*0.06,1.31+i//across*(0.15 if bread else 0.115)),
+               (0.08,0.09,0.17) if bread else (0.069,0.067,0.069),k.plank if bread else kind,2,0.05)
 
 
 def store(k):
@@ -424,7 +447,7 @@ def store(k):
     for lower, upper, paint in [(0,0.26,k.stone[1]),(0.26,2.19,ochre),(2.19,2.31,k.timber[0]),(2.31,2.5,ochre)]:
         low, high = [[base["P"](x,y,z) for x,z in footprint] for y in (lower,upper)]
         k.solid([low,high]+[[low[i-1],low[i],high[i],high[i-1]] for i in range(5)],paint)
-    hip(k,2.47,k.red,2.15,1.41,1.59)
+    hip(k,2.55,k.red,2.15,1.41,1.59)
     stack(k,-1.39,2.87)
     start = len(k.c.points)
     entry(k,0,k.red)
@@ -617,10 +640,10 @@ if __name__ == "__main__":
         bpy.ops.wm.read_factory_settings(use_empty=True)
         kit = Kit(seed)
         build(kit)
-        detailed = name not in {"cabin", "cottage", "townhouse", "boathouse", "hall", "fountain"}
-        if detailed:
+        if name not in {"cabin", "cottage", "townhouse", "boathouse", "hall", "fountain"}:
             finish["garden"](kit, name)
+        finish["finer"](kit)
         kit.c.build(name)
-        if detailed:
-            finish["texture"](kit, name)
-        bpy.ops.export_scene.gltf(filepath=str(assets / "town" / (name + ".glb")), export_format="GLB")
+        finish["shade"](kit, name)
+        bpy.ops.export_scene.gltf(filepath=str(assets / "town" / (name + ".glb")), export_format="GLB",
+                                  export_vertex_color="ACTIVE")
