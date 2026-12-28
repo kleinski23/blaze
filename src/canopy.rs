@@ -48,17 +48,15 @@ impl Tree {
             (_, _) => [0.90, 1.09],
         };
         let scale = Vec3::new(width * spread, height * rise, depth * spread);
-        let leaf = [
-            Vec3::ONE,
-            Vec3::new(1.22, 1.04, 0.80),
-            Vec3::new(0.80, 0.93, 1.12),
-        ][cut];
         let mut wood = Geometry::default();
         let mut lower = Geometry::default();
         let mut upper = Geometry::default();
         let fork = scale * Vec3::new(0.045, 0.36, -0.04);
         let radius = width * 0.095;
-        wood.branch(Vec3::NEG_Y * 0.045, fork, radius * 1.35, radius * 0.85);
+        // The foot of the trunk flares.
+        let knee = fork * 0.36;
+        wood.branch(Vec3::NEG_Y * 0.045, knee, radius * 2.3, radius * 1.15);
+        wood.branch(knee, fork, radius * 1.15, radius * 0.85);
         wood.branch(
             fork,
             scale * Vec3::new(-0.08, 0.83, 0.04),
@@ -66,35 +64,46 @@ impl Tree {
             radius * 0.25,
         );
 
-        // Stagger the shoulders around the central leader. Keep the front clear of fruit.
-        for (i, (x, y, z, size)) in [
-            (0.02, 0.57, 0.54, 0.35),
-            (-0.53, 0.54, -0.22, 0.40),
-            (0.56, 0.56, -0.18, 0.41),
-            (0.10, 0.62, -0.54, 0.44),
-            (-0.39, 0.63, 0.39, 0.47),
-            (0.36, 0.66, 0.32, 0.48),
-            (-0.49, 0.73, -0.05, 0.44),
-            (0.35, 0.78, -0.17, 0.47),
-            (-0.03, 0.78, 0.43, 0.39),
-            (-0.11, 0.86, -0.04, 0.45),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            if i == 0 && self == Self::Oak {
-                continue;
-            }
+        // A few big puffs that stand apart and overhang one another, so that each is a shape of its
+        // own and throws its shade on the one below. The front is kept clear of fruit.
+        let puffs: &[[f32; 4]] = match self {
+            Self::Oak => &[
+                [-0.02, 0.84, -0.04, 0.40],
+                [-0.44, 0.72, 0.12, 0.42],
+                [0.46, 0.70, -0.12, 0.44],
+                [0.08, 0.65, 0.50, 0.42],
+                [0.00, 0.67, -0.52, 0.42],
+                [-0.58, 0.53, -0.20, 0.36],
+                [0.58, 0.50, 0.26, 0.33],
+                [-0.30, 0.50, 0.50, 0.30],
+            ],
+            _ => &[
+                [-0.04, 0.84, -0.04, 0.48],
+                [-0.46, 0.70, 0.02, 0.52],
+                [0.48, 0.65, -0.10, 0.54],
+                [0.02, 0.68, 0.42, 0.48],
+                [-0.06, 0.60, -0.46, 0.50],
+                [-0.12, 0.52, 0.40, 0.42],
+            ],
+        };
+        // Wider than they are tall.
+        let flat = if self == Self::Oak { 0.40 } else { 0.31 };
+        for (i, &[x, y, z, size]) in puffs.iter().enumerate() {
             let taper = if self == Self::Pear {
                 1.4 - y * 0.8
             } else {
                 1.0
             };
-            // The other cuts push some boughs out and draw others in, so gaps open between.
+            // The other cuts push some puffs out and draw others in, and turn the lot about.
             let grown = cut as f32 * (i as f32 * 2.7 + cut as f32 * 1.9).sin();
-            let reach = 1.0 + 0.11 * grown;
-            let center = scale * Vec3::new(x * taper * reach, y, z * reach);
-            let extent = scale * Vec3::new(taper, 0.32, 1.0) * size * (1.0 - 0.10 * grown.abs());
+            let turn = if self == Self::Oak {
+                cut as f32 * 2.1
+            } else {
+                0.0
+            };
+            let out = Vec2::from_angle(turn).rotate(Vec2::new(x, z)) * (1.0 + 0.09 * grown);
+            let center = scale * Vec3::new(out.x * taper, y, out.y);
+            let extent = scale * Vec3::new(taper, flat, 1.0) * size * (1.0 - 0.08 * grown.abs());
             wood.branch(
                 fork.lerp(scale * Vec3::new(-0.08, 0.83, 0.04), (y - 0.5) * 1.3),
                 center,
@@ -102,16 +111,13 @@ impl Tree {
                 radius * 0.16,
             );
             let phase = i as f32 * 2.4 + width;
-            let tint = Vec3::new(0.85 + phase.sin() * 0.16, 1.0, 1.0) * (y * 1.3) * leaf;
-            let leaves = if y < 0.7 { &mut lower } else { &mut upper };
-            if crate::quality::low() {
-                wood.crown(center, extent, tint, phase);
-                leaves.sprays(center, extent, tint, phase);
-            } else {
-                wood.crown(center, extent * 0.86, tint * 0.5, phase);
-                let middle = scale * Vec3::new(0.0, 0.62, 0.0);
-                leaves.boughs(center, extent, middle, scale.y, tint, phase);
-            }
+            // Each a little yellower or bluer than the next.
+            let tint = Vec3::new(1.0 + 0.12 * phase.sin(), 1.0, 1.0 - 0.10 * phase.sin());
+            // Only the wood throws a shadow, so there is a smaller puff within to do it.
+            wood.crown(center, extent * 0.92, tint * 0.8, phase);
+            let leaves = if y < 0.66 { &mut lower } else { &mut upper };
+            leaves.crown(center, extent, tint, phase);
+            leaves.puff(center, extent, scale.y, tint, phase);
         }
         [wood, lower, upper]
     }
@@ -193,9 +199,10 @@ impl Geometry {
         self.ring(7);
     }
 
+    /// Fresh and yellow where it faces the sky, deep green beneath, and even in between.
     fn green(n: Vec3) -> Vec3 {
-        Vec3::new(0.019, 0.085, 0.033)
-            .lerp(Vec3::new(0.21, 0.51, 0.06), (0.46 + 0.54 * n.y).powi(2))
+        let up = smooth(0.27 + 0.70 * n.y);
+        Vec3::new(0.016, 0.074, 0.018).lerp(Vec3::new(0.082, 0.290, 0.030), up)
     }
 
     fn crown(&mut self, center: Vec3, extent: Vec3, tint: Vec3, phase: f32) {
@@ -205,46 +212,10 @@ impl Geometry {
                 let (s, c) = (phase + TAU * j as f32 / 12.0).sin_cos();
                 let n = Vec3::new(c * r, y, s * r);
                 let p = center + extent * n * (0.91 + 0.045 * (s * 5.0 + y * 4.0).sin());
-                self.vertex(p, n, Self::green(n) * tint * 0.72);
+                self.vertex(p, n, Self::green(n) * tint * 0.94);
             }
             if row > 0 {
                 self.ring(12);
-            }
-        }
-    }
-
-    fn sprays(&mut self, center: Vec3, extent: Vec3, tint: Vec3, phase: f32) {
-        // Equal-area spiral. Each pair shares a root and the crown's rounded lighting.
-        for j in 0..260 {
-            let t = j as f32 * 2.399963 + phase;
-            let (s, c) = t.sin_cos();
-            let y = (j as f32 + 0.5) / 130.0 - 1.0;
-            let r = (1.0 - y * y).sqrt();
-            let n = Vec3::new(c * r, y, s * r);
-            let side = Vec3::new(-s, 0.0, c);
-            let up = side.cross(n);
-            let (spin, turn) = (t * 3.71).sin_cos();
-            let across = side * spin + up * turn;
-            let along = across.cross(n);
-            let variation = (t * 1.37).sin();
-            let root = n * (0.885 + variation * 0.065);
-            let width = 0.072 + 0.019 * turn;
-            for sign in [-1.0, 1.0] {
-                let mid = root
-                    + n * (0.077 + 0.025 * spin)
-                    + along * (0.078 + 0.028 * variation)
-                    + across * sign * width;
-                let color = Self::green(n) * tint * (1.03 + spin * 0.24 + sign * 0.09);
-                let a = self.positions.len() as u32;
-                for offset in [
-                    root,
-                    mid - across * width,
-                    mid * 2.0 - root - Vec3::Y * 0.045,
-                    mid + across * width,
-                ] {
-                    self.vertex(center + extent * offset, n, color);
-                }
-                self.indices.extend([a, a + 1, a + 2, a, a + 2, a + 3]);
             }
         }
     }
@@ -281,74 +252,47 @@ impl Geometry {
         }
     }
 
-    /// Full's leaves: they gather in tufts with hollows between, lie every way and vary in size
-    /// and green, so that a crown reads as leaves and not as a ball.
-    fn boughs(
-        &mut self,
-        center: Vec3,
-        extent: Vec3,
-        middle: Vec3,
-        top: f32,
-        tint: Vec3,
-        phase: f32,
-    ) {
-        const LEAVES: usize = 330;
-        for j in 0..LEAVES {
+    /// The leaves of one puff. They take its light and colour, so that its face is smooth and they
+    /// show one by one only along its edge.
+    fn puff(&mut self, center: Vec3, extent: Vec3, top: f32, tint: Vec3, phase: f32) {
+        let count = if crate::quality::low() { 260 } else { 560 };
+        for j in 0..count {
             let t = j as f32 * 2.399963 + phase;
             let (s, c) = t.sin_cos();
-            let y = (j as f32 + 0.5) / (LEAVES as f32 / 2.0) - 1.0;
+            let y = 1.0 - (j as f32 + 0.5) / count as f32 * 2.0;
             let r = (1.0 - y * y).sqrt();
             let n = Vec3::new(c * r, y, s * r);
-            // How far this side of the bough swells out.
-            let tuft = ((n.x * 5.3 + phase).sin() * (n.y * 4.7 + phase * 1.7).sin()
-                + (n.z * 6.1 + n.x * 2.9 + phase * 2.3).sin() * 0.6)
-                / 1.6;
-            let [chance, spin, hue] = [12.9898, 78.233, 37.719]
-                .map(|k: f32| (t * k).sin().mul_add(43.7, 0.0).fract().abs());
-            let out = 0.86 + 0.17 * tuft + 0.15 * chance * chance;
+            let [spin, lift, hue] =
+                [12.9898, 78.233, 37.719].map(|k: f32| ((t * k).sin() * 43.7).fract().abs());
             let side = Vec3::new(-s, 0.0, c);
             let up = side.cross(n);
             let (sin, cos) = (spin * TAU).sin_cos();
-            let along = side * sin + up * cos;
-            let across = along.cross(n);
-            let long = 0.17 + 0.12 * hue * hue;
-            // A leaf leans off the bough and its tip hangs.
-            let tip = n * (0.30 + 0.5 * chance) + along;
-            let root = n * out;
-            let shaded = (n * 0.8
-                + (center + extent * n - middle).normalize_or(Vec3::Y) * 0.55
-                + along * 0.22 * (chance - 0.35))
-                .normalize();
-            // Dark in the hollows and beneath, sunlit on the tufts.
-            let depth = 0.66 + 0.42 * ((out - 0.70) / 0.42).clamp(0.0, 1.0);
-            let warmth = Vec3::new(0.90, 0.97, 1.06).lerp(Vec3::new(1.18, 1.04, 0.86), hue);
-            let color = Self::green(shaded) * tint * warmth * depth * 1.08;
+            // Half lie on the puff and half stand up from it, to be seen from the side.
+            let along = (side * cos + up * sin + n * (0.15 + 0.95 * lift)).normalize();
+            let across = along.cross(n).normalize_or(side);
+            let long = 0.19 + 0.07 * hue;
+            let wide = long * 0.36;
+            let root = n * (0.87 + 0.05 * hue);
+            // Where light turns to shade it does so leaf by leaf.
+            let color = Self::green(n + Vec3::Y * 0.42 * (spin - 0.5)) * tint * (0.90 + 0.22 * hue);
             let a = self.positions.len() as u32;
-            for (offset, shade) in [
-                (root, 0.80),
-                (root + tip * long * 0.5 - across * long * 0.36, 0.96),
-                (root + tip * long - Vec3::Y * 0.03, 1.12),
-                (root + tip * long * 0.5 + across * long * 0.36, 1.04),
+            // Round at the tip and narrow at the stalk.
+            for (far, out) in [
+                (0.0, 0.0),
+                (0.45, -0.85),
+                (0.82, -0.80),
+                (1.0, 0.0),
+                (0.82, 0.80),
+                (0.45, 0.85),
             ] {
+                let offset = root + along * long * far + across * wide * out;
                 let mut p = center + extent * offset;
-                p.y = p.y.min(top + 0.08);
-                self.vertex(p, shaded, color * shade);
+                p.y = p.y.min(top + 0.05);
+                self.vertex(p, n, color);
             }
-            self.indices.extend([a, a + 1, a + 2, a, a + 2, a + 3]);
-            // Every leaf has a fellow across it, or half of them would be seen edge on.
-            let b = self.positions.len() as u32;
-            let other = across * 0.8 + n * 0.55;
-            for (offset, shade) in [
-                (root, 0.80),
-                (root + other * long * 0.45 - along * long * 0.32, 0.92),
-                (root + other * long * 0.95, 1.10),
-                (root + other * long * 0.45 + along * long * 0.32, 1.02),
-            ] {
-                let mut p = center + extent * offset;
-                p.y = p.y.min(top + 0.08);
-                self.vertex(p, shaded, color * shade);
+            for k in 1..5 {
+                self.indices.extend([a, a + k, a + k + 1]);
             }
-            self.indices.extend([b, b + 1, b + 2, b, b + 2, b + 3]);
         }
     }
 
@@ -362,6 +306,11 @@ impl Geometry {
         .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colors)
         .with_inserted_indices(Indices::U32(self.indices))
     }
+}
+
+fn smooth(x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
 }
 
 #[derive(Component)]

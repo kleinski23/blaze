@@ -12,8 +12,9 @@ const KEPT: usize = 240;
 const AFTER: f32 = 0.42;
 /// How many steps before the shot it starts.
 const LEAD_UP: usize = 46;
-/// How long winding back takes, and how long the last picture stands.
-const REWIND: f32 = 0.9;
+/// How long winding back takes, which is how long `football-replay.js` turns to the screen for, and
+/// how long the last picture stands.
+const REWIND: f32 = 2.4;
 const STANDS: f32 = 0.35;
 /// How fast it is played up to the shot, and from there on.
 pub(crate) const PACE: (f32, f32) = (0.5, 0.25);
@@ -102,14 +103,29 @@ impl Replay {
         }
     }
 
-    /// How much of it has been shown, from none to one.
-    pub(crate) fn share(&self) -> f32 {
-        (self.at / self.last()).clamp(0.0, 1.0)
-    }
-
     /// How far into it this is as it was played, in seconds.
     pub(crate) fn time(&self) -> f32 {
         self.at * STEP
+    }
+
+    /// How much of it has been shown, from none to one.
+    pub(crate) fn share(&self) -> f32 {
+        self.at / self.last().max(1.0)
+    }
+
+    /// How far whoever films it has zoomed in, from none to one: slowly, from the shot on.
+    pub(crate) fn zoom(&self) -> f32 {
+        if self.rewinds() {
+            return 0.0;
+        }
+        let shot = self.shot as f32;
+        let share = ((self.at - shot) / (self.last() - shot).max(1.0)).clamp(0.0, 1.0);
+        share * share * (3.0 - 2.0 * share)
+    }
+
+    /// Where the ball ends up.
+    pub(crate) fn ends(&self) -> Vec3 {
+        self.steps[self.steps.len() - 1].ball.at
     }
 
     fn last(&self) -> f32 {

@@ -243,7 +243,8 @@ impl Sparks {
                     };
                     self.burst(12, ball + Vec3::Y * 0.6, star, 3.2);
                 }
-                Event::Goal(by) => {
+                // Shown again, the ball is to be seen.
+                Event::Goal(by) if game.replay.is_none() => {
                     let at = Vec3::new(ball.x, 1.2, 0.0);
                     let colors = if by == HOME { OURS } else { THEIRS };
                     let count = if by == HOME { 44 } else { 14 };
@@ -262,9 +263,10 @@ impl Sparks {
                 Event::Save(_) | Event::Block => {
                     self.burst(12, ball, soft(PALE, 0.18, 0.35), 3.0);
                 }
+                Event::Fence => self.burst(8, ball, soft(PALE, 0.16, 0.3), 2.2),
                 Event::Post => self.burst(14, ball, soft(GOLD, 0.17, 0.4), 3.6),
                 Event::Steal(_) => self.burst(10, ball, soft(PALE, 0.18, 0.35), 2.6),
-                Event::Spin => self.burst(12, ball, clod(), 2.0),
+                Event::Trick(_) => self.burst(12, ball, clod(), 2.0),
                 Event::Power(side, power) => {
                     let near = play::outfield(side)
                         .map(|who| play.bodies[who].at)

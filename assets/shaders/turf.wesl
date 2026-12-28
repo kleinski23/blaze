@@ -16,13 +16,12 @@ struct Turf {
 
 @group(3) @binding(0) var<uniform> turf: Turf;
 
-/// How much of the sun the trees along the touchline keep off, in patches with ragged edges and
-/// flecks of light in them.
+/// How much of the sun the trees along the touchline keep off, in soft patches.
 fn leaves(p: vec2<f32>) -> f32 {
     let crowns = flat_noise(p * vec2<f32>(0.17, 0.26) + 7.0) * 0.62 + flat_noise(p * 0.47) * 0.38;
     let twigs = flat_noise(p * 2.3 + 3.0) - 0.5;
-    let shade = smoothstep(0.48, 0.56, crowns + twigs * 0.34 + smoothstep(2.0, 7.0, p.y) * 0.16);
-    return shade * (1.0 - 0.85 * smoothstep(0.66, 0.78, flat_noise(p * 1.5 + 21.0)));
+    // Shade from high crowns has soft edges, and lets the players and the lines be seen.
+    return smoothstep(0.47, 0.72, crowns + twigs * 0.16) * 0.62;
 }
 
 @fragment
@@ -42,7 +41,10 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     // Darker grain leans warm, like pigment settling into paper.
     let tint = mix(vec3<f32>(1.04, 0.99, 0.94), vec3<f32>(1.0), clamp(shade, 0.0, 1.0));
     let cool = leaves(p);
-    let paint = in.color.rgb * shade * tint * mix(vec3<f32>(1.38, 1.07, 0.92), vec3<f32>(0.46, 0.88, 1.75), cool);
+    // The greens of the farm's own meadow, worn and lush in turns.
+    let green = in.color.rgb * mix(vec3<f32>(0.84, 0.80, 1.05), vec3<f32>(1.02, 0.90, 1.0), flat_noise(p * 0.55 + 31.0));
+    let paint = mix(vec3<f32>(dot(green, vec3<f32>(0.2126, 0.7152, 0.0722))), green, 0.90) * shade * tint
+        * mix(vec3<f32>(1.10, 1.02, 0.94), vec3<f32>(0.86, 0.98, 1.10), cool);
 
     let sun = &lights.directional_lights[0];
     var lit = max((*sun).direction_to_light.y, 0.0);

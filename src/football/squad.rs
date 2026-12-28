@@ -20,7 +20,7 @@ use crate::{
 const KIT_BAG: &str = "farm/people/football.glb";
 
 /// Looked up by name, so a better clip only has to take the place of an old one in the file.
-pub(crate) const CLIPS: [&str; 36] = [
+pub(crate) const CLIPS: [&str; 43] = [
     "idle",
     "walk",
     "run",
@@ -57,6 +57,13 @@ pub(crate) const CLIPS: [&str; 36] = [
     "despair",
     "stomp",
     "pound",
+    "scissors",
+    "feint_left",
+    "feint_right",
+    "cut",
+    "fooled",
+    "place",
+    "punt",
 ];
 
 const IDLE: usize = 0;
@@ -81,6 +88,13 @@ const SLIDE: usize = 18;
 const TUMBLE: usize = 19;
 /// The first of what is acted out, in the order of [`Mime`].
 const MIMES: usize = 20;
+const SCISSORS: usize = 36;
+const FEINT_LEFT: usize = 37;
+const FEINT_RIGHT: usize = 38;
+const CUT: usize = 39;
+const FOOLED: usize = 40;
+const PLACE: usize = 41;
+const PUNT: usize = 42;
 
 /// When in its clip each kick and throw meets the ball. The swing before that is longer than the
 /// game waits, so the start of it is skipped.
@@ -260,6 +274,11 @@ fn clips(who: usize, body: &Body, game: &Kickabout) -> Vec<(usize, f32, Option<f
         Act::Spin => gait(body.velocity.length())
             .map(|(clip, share)| (clip, share, None))
             .into(),
+        Act::Scissors => fading(SCISSORS, since, body.act.lasts()),
+        Act::Feint { right: true, .. } => fading(FEINT_RIGHT, since, body.act.lasts()),
+        Act::Feint { .. } => fading(FEINT_LEFT, since, body.act.lasts()),
+        Act::Cut(_) => fading(CUT, since, body.act.lasts()),
+        Act::Fooled(_) => fading(FOOLED, since, body.act.lasts()),
         Act::Dive(dive) => whole(side(body, dive.gap), dive.pose(since)),
         // Up again out of whichever side they lie on.
         Act::Rise(dive) => whole(side(body, dive.gap), play::DOWN + since),
@@ -267,6 +286,9 @@ fn clips(who: usize, body: &Body, game: &Kickabout) -> Vec<(usize, f32, Option<f
         Act::Gather { .. } => whole(CATCH, since),
         Act::Hold => whole(HOLD, since),
         Act::Throw => whole(THROW, since - play::THROW_CONTACT + THROW_AT),
+        // These two are as long as the game waits.
+        Act::Place => whole(PLACE, since),
+        Act::Punt => whole(PUNT, since),
         Act::Cheer => {
             let running = (body.velocity.length() / 2.0).clamp(0.0, 1.0);
             vec![(FLY, running, None), (CHEER, 1.0 - running, None)]
@@ -382,6 +404,9 @@ pub(crate) fn animate(
                 | Act::Tumble
                 | Act::Dash
                 | Act::Poke
+                | Act::Scissors
+                | Act::Feint { .. }
+                | Act::Cut(_)
                 | Act::Dive(_)
         );
         let ease = 1.0 - (-dt / if quick { 0.03 } else { 0.07 }).exp();
@@ -443,40 +468,47 @@ mod tests {
 
     #[test]
     fn whatever_happens_somebody_is_always_drawn_doing_something() {
-        let mut game = Kickabout::new(5, Level::Hard);
-        (game.now.first_to, game.now.clock) = (u32::MAX, 180.0);
-        let mut seen = std::collections::HashSet::new();
-        for step in 0..60 * 180 {
-            // Dribble about, pass, and shoot every other second.
-            let beat = step % 120;
-            let input = Input {
-                way: Vec2::from_angle(step as f32 * 0.011) + Vec2::X * 0.7,
-                through: step % 90 == 11,
-                pass: beat == 20,
-                shoot: (60..104).contains(&beat),
-                lob: step % 360 == 50,
-                trick: step % 240 > 200,
-                dash: beat == 40,
-                taunt: step % 900 == 10,
-            };
-            game.play(STEP, input);
-            for who in 0..ALL {
-                let body = game.body(who);
-                seen.insert(std::mem::discriminant(&body.act));
-                let mix = clips(who, &body, &game);
-                let total: f32 = mix.iter().map(|(_, share, _)| share).sum();
-                assert!((total - 1.0).abs() < 0.01, "{:?} {total}", body.act);
-                let up = lift(&body);
-                assert!((-0.35..0.8).contains(&up), "{up}");
+        let (mut seen, mut shots) = (std::collections::HashSet::new(), 0);
+        for seed in 5..=8 {
+            let mut game = Kickabout::new(seed, Level::Hard);
+            (game.now.first_to, game.now.clock) = (u32::MAX, 180.0);
+            for step in 0..60 * 180 {
+                // Dribble about, pass, and shoot every other second.
+                let beat = step % 120;
+                let input = Input {
+                    way: Vec2::from_angle(step as f32 * 0.011) + Vec2::X * 0.7,
+                    through: step % 90 == 11,
+                    pass: beat == 20,
+                    shoot: (60..104).contains(&beat),
+                    lob: step % 360 == 50,
+                    trick: step % 240 > 200,
+                    dash: beat == 40,
+                    taunt: step % 900 == 10,
+                };
+                game.play(STEP, input);
+                for who in 0..ALL {
+                    let body = game.body(who);
+                    seen.insert(std::mem::discriminant(&body.act));
+                    let mix = clips(who, &body, &game);
+                    let total: f32 = mix.iter().map(|(_, share, _)| share).sum();
+                    assert!((total - 1.0).abs() < 0.01, "{:?} {total}", body.act);
+                    let up = lift(&body);
+                    assert!((-0.35..0.8).contains(&up), "{up}");
+                }
             }
+            shots += game.now.shots;
         }
-        assert!(game.now.shots > 5, "{} shots", game.now.shots);
+        assert!(shots > 20, "{shots} shots");
         for act in [
             Act::Slide,
             Act::Tumble,
             Act::Lob,
             Act::Spin,
+            Act::Scissors,
+            Act::Fooled(Vec2::X),
             Act::Hold,
+            Act::Place,
+            Act::Punt,
             Act::Dash,
             Act::Mime(Mime::Bow),
         ] {
@@ -489,6 +521,17 @@ mod tests {
 
     #[test]
     fn every_act_has_its_clip() {
+        for (clip, name) in [
+            (SCISSORS, "scissors"),
+            (FEINT_LEFT, "feint_left"),
+            (FEINT_RIGHT, "feint_right"),
+            (CUT, "cut"),
+            (FOOLED, "fooled"),
+            (PLACE, "place"),
+            (PUNT, "punt"),
+        ] {
+            assert_eq!(CLIPS[clip], name);
+        }
         for (index, mime) in Mime::ALL.into_iter().enumerate() {
             assert_eq!(mime as usize, index);
             let name = format!("{mime:?}").to_lowercase();

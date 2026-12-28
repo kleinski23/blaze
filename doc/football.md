@@ -4,9 +4,15 @@ Last updated 2026-12-26. Player-facing controls are in the [README](../README.md
 
 ## What it is meant to be
 
-A five-a-side match inside the farm game, reached by talking to Rafi at the court on the shore road. The look, camera, pace and HUD follow **https://bicycle-kicks-e179jl.uat.rive.to/**. Play that before changing anything here. Take its ideas, not its logo or art, and keep our own teams: Blaze (orange, the player) against Town (blue).
+A five-a-side match inside the farm game, reached by talking to Rafi at the court on the shore road. The look, camera and pace follow **https://bicycle-kicks-e179jl.uat.rive.to/**. Play that before changing anything here. Take its ideas, not its logo or art, and keep our own teams: Blaze (orange, the player) against Town (blue).
 
 The owner has asked for these, so keep them even where the reference differs: 5v5, four difficulty levels, power-ups, dash, taunts, funny celebrations, bicycle kick and knuckleball. An earlier version with a walnut HUD, a high camera and a separate sprint key was turned down as "whack" and unlike the reference.
+
+The HUD is the owner's own choice of 2026-12-28, a slim television look: a thin score bar, names over heads, the shot bar at the player's feet and a faint green line to where the shot is aimed. It replaced the torn paper and comic lettering, and a ring round the feet as the shot bar was turned down. The goal caption and the cards show the players themselves (`scripts/render-football-portraits.py`) on the crowd's checks, with who scored and when. By touch, the stick is a ball in a chalked circle and the buttons are the stitched panels of another: the shot fills up round its button, and Dash fills as the breath comes back. The keys are shown through the first match, and later only while paused.
+
+Tricks are one button, and the way the player pushes picks which (`Play::trick` in `play.rs`): on is scissors, aside a body feint, back a cut, and standing still or a second press a spin. The nearest defender may fall for it, less often the harder the level (`Level::falls_for`), and goes the wrong way for a moment. The page names the trick that would come. While a shot fills up, the lob button makes it a curved one, which bows out round whoever is in the way (`SWERVE`), and the target line bends with it. A lob toward somebody near the goal is put where they can head it: shoot while it is in the air. By touch the thumb slides from Shoot to Curve or Knuckle, and the controls turn see-through while they are used.
+
+Pass, through ball and lob go when the button is let go (`Play::wind_up`). A tap is a plain one; held, it goes harder and to somebody further off. When the player's keeper has the ball they wait up to four seconds (`ASKED`) to be told: pass from the ground, throw, or a long kick. Left alone, a keeper of either side picks one.
 
 House rules: Rust only, football effects follow Master volume, nothing Filipino, no helper text a better layout would make needless.
 
@@ -34,13 +40,16 @@ Open `http://localhost:8053/?dev&play=football`. `?dev` uses its own save, so th
 | `src/football/play/power.rs`, `show.rs` | Power-ups; dash, taunts and celebrations |
 | `src/football/ball.rs`, `field.rs` | How the ball flies; the size of the pitch |
 | `src/football/replay.rs` | The tape of the last four seconds, and playing it back |
-| `src/football/stage.rs` | Camera (`Look`, `Cut`), light, houses and trees |
-| `src/football/pitch.rs`, `turf.rs`, `paint.rs` | Grass, lines, goals, and the materials |
+| `src/football/stage.rs` | Camera (`Look`, `Cut`), light, and the drums the backdrop hangs on |
+| `src/football/pitch.rs`, `turf.rs`, `paint.rs` | Grass, lines, goals, the cage, and the materials |
+| `assets/farm/ui/football-replay.js` | The camcorder or the television a replay comes in through |
+| `assets/farm/ui/football-touch.js` | The stick and buttons for touch screens, which `controls.rs` reads |
+| `src/football/crowd.rs` | Who watches, and the stand and benches |
 | `src/football/squad.rs`, `marks.rs`, `sparks.rs` | Players and their clips; rings and arrows; effects |
 | `src/football/sound.rs` | Contact sounds, footsteps, whistle, crowd and replay transport |
 | `src/football/hud.rs`, `controls.rs` | Fills the page's HUD; keys for both hands |
 | `src/football/court.rs` | The small court in town, and Rafi |
-| `assets/shaders/sky.wesl`, `turf.wesl`, `pitch.wesl` | Sky, ground with tree shade, everything else |
+| `assets/shaders/backdrop.wesl`, `crowd.wesl`, `turf.wesl`, `pitch.wesl` | Backdrop, crowd, ground with tree shade, everything else |
 | `web/index.html` (`#football-ui`), `assets/farm/ui/football.css` | The HUD itself |
 | `scripts/football.py` | Poses for the clips in `assets/farm/people/football.glb` |
 
@@ -101,11 +110,39 @@ To rebuild the clips after editing `scripts/football.py`, using Blender 5.3:
 
 For passing decisions, `mind.rs` projects each defender along their current velocity for 0.48 seconds, then holds that position for the rest of the pass. A through ball also needs a forward run and a head start over the closest defender. The receiving point is shared with manual through balls in `play.rs`.
 
-The replay is framed by the PV-98 pocket player, with its display centred on the ball. Live match sounds stop during playback.
+There are two ways into a replay, picked under Goal replay in the settings: the camcorder, the television, or each in turn.
+
+The camcorder lies on a bench with its screen folded out square to its side, the match on that screen, and the view turns slowly to face it and moves in until it is the whole window. The tape runs back meanwhile, and then the goal plays in slow motion. The owner asked for exactly this on 2026-12-28, after turning down a pocket player, slim bars, a bare viewfinder and a camcorder seen flat on. `scripts/render-football-camcorder.py` renders the turn into `turn-wide.bin` and `turn-tall.bin` (60 pictures each, and where the corners of the screen are in them), and `football-replay.js` bends the game's canvas onto the screen in each picture. `REWIND` in `replay.rs` and `TURN` there are the same length. Without the pictures, or with reduced motion, it starts full screen. The goal is one take from the touchline that zooms in slowly (`Cut::Filmed` in `stage.rs`). Live match sounds stop during playback.
+
+The television is an old mustard-coloured one on the referee's table, with a cup, a ball, cards, a whistle and so on. The view goes back from the match on its screen until the table shows, then comes in to the front of the set and stays there while the goal plays, dials and all. `scripts/render-football-tv.py` renders it into `tv-wide.bin` and `tv-tall.bin`; the tall one has its dials under the screen. It is never blue: the owner's reference was, and they asked for another colour.
 
 The raised broadcast camera tracks both touchlines and leads loose balls by up to 2.5 metres. The staggered opening wings keep the default pass in frame. The pitch camera uses neutral colour grading independently of the farm.
 
 In `sparks.rs`, the impact burst faces the camera and the slide arc lies along the grass. `Slide(who)` starts the sweep and `SlideHit` marks a successful tackle. Headers have their own blue impact ring at head height.
+
+## The backdrop
+
+The match is the subject, so hardly anything behind the pitch is a model. Focus falls off step by step, never all at once:
+
+1. The cage, sharp: painted boards (`pitch::cage`) with wire over them. The camera's side has boards only, and the close views leave out whatever side is in the way.
+2. The crowd, sharp (`crowd.rs`): pictures of the villagers that turn to the camera, all in one mesh. Two in three are for Blaze, the rest for Town. `Feeling` in `crowd.rs` turns what happens into moods: a side jumps up for its goals, puts its hands to its cheeks for its misses, and claps saves, slides and tricks. At the end the winners cheer and the rest clap. Some wear scarves, which are in the pictures, and seven wave a flag, which `crowd.wesl` draws.
+3. The green, nearly sharp, then the village, softer, then the hills and sky, softest. Each is a picture on a drum of its own, so that they slide past one another as the camera moves.
+
+There is no out: this is futsal in a cage (the owner's rule, 2026-12-28). The boards and the wire send the ball back on all sides at any height, over the crossbar too, and play goes on. The camera's side has wire for the ball though none is drawn.
+
+| To change | Edit, then run |
+| --- | --- |
+| What stands where behind the pitch, and the blur (`LENS`) | `scripts/render-football-backdrop.py` |
+| How the crowd looks, sits and poses (four minutes) | `scripts/render-football-crowd.py` |
+| The signs on the boards | `python scripts/draw-football-boards.py` |
+
+The signs hold the place of real ads, which the owner plans to put on the boards later. They are one picture, `assets/farm/football/boards.png`, 2048 by 76 pixels with six signs side by side, each about 2.3 by 0.5 metres on the pitch. Keep them easy to swap: put no meaning for the match in them.
+
+The first two run in Blender. The sizes in `stage.rs` and `crowd.rs` must match theirs. It is always summer in the pictures.
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup --python-exit-code 1 -P scripts/render-football-backdrop.py
+```
 
 ## State on 2026-12-26
 
@@ -116,7 +153,7 @@ Not checked:
 - How the levels feel to a person. Only simulated matches have been compared.
 - The "BLAZE WIN!" screen in play. It shares its layout with the draw and the loss.
 - Low graphics beyond the kick-off, and slow computers.
-- Phones. There are no touch controls.
+- A real phone. Touch has only been tried with a browser's pretend touches.
 
 Known rough edges:
 

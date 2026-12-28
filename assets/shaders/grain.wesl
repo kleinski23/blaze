@@ -77,7 +77,11 @@ fn make_of(paint: vec3<f32>, metallic: f32, ground: bool, foliage: bool) -> Make
     let high = max(paint.r, max(paint.g, paint.b));
     let sat = 1.0 - min(paint.r, min(paint.g, paint.b)) / max(high, 0.001);
     let green = paint.g > paint.r * 1.10 && paint.g > paint.b * select(3.2, 1.25, ground);
-    if foliage || green {
+    // The leaves of a tree are modelled, and its puffs are to look smooth.
+    if foliage {
+        return Make(LEAF, 1.5, 0.12, 1.0);
+    }
+    if green {
         if ground {
             return Make(TURF, 2.2, 0.95, 1.0);
         }

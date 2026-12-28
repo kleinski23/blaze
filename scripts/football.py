@@ -14,8 +14,10 @@ The game counts on these moments (see squad.rs):
     bicycle    the foot at 0.44 s, 1.62 m up, with the goal behind them
     throw      the ball leaves the hand at 0.45 s
     dive_*     full stretch at 0.42 s, on the ground at 0.62 s, up again at 1.17 s
+    place, punt      the foot meets the ball at 0.50 s, on the ground and 0.46 m up; as long as PLACE_TIME and PUNT_TIME
     run, walk, fly   one stride each, the right foot reaching for the ball as they begin
     shuffle    the feet open and close once
+    scissors, feint_*, cut   as long as SCISSORS_TIME, FEINT_TIME and CUT_TIME in play.rs; fooled as FOOLED_TIME
     knees to pound   played over and over for as long as it lasts, ending as they begin
 """
 from math import acos, cos, degrees, pi, radians, sin
@@ -693,6 +695,105 @@ def diving():
     ]
 
 
+# --- tricks -----------------------------------------------------------------------------------
+
+def placing():
+    """The ball put down in front of them, and pushed away with the inside of the foot."""
+    def down(share):
+        ahead, high = HUGGED + 0.23 * share, 0.92 + (0.135 - 0.92) * share
+        return plain(hips=(0, 0.01 + 0.13 * share, -0.035 - 0.33 * share), turn=(40 * share, 0, 0), back=(4 + 52 * share, 0, 0), head=(2 + 40 * share, 0, 0),
+                     left_foot=("world", (0.20, 0.03 - 0.20 * share, 0.145)), right_foot=("world", (-0.19, 0.05 + 0.20 * share, 0.145 + 0.06 * share)),
+                     left_toes=(0, 0, 10), right_toes=(26 * share, 0, -10), left_knee=(0.35, -1, 0), right_knee=(-0.35, -1, 0),
+                     **held(y=-ahead / SCALE, z=high / SCALE, low=0.055 + 0.03 * share))
+    planted = dict(left_foot=("world", (0.125, -0.30, 0.145)), left_toes=(0, 0, 4))
+    return [
+        (0.00, holding()[0][1]), (0.10, down(0.26)), (0.20, down(0.74)), (0.30, down(1.0)),
+        (0.41, plain(hips=(0.02, -0.08, -0.09), turn=(8, 3, -18), back=(14, -4, 22), head=(18, 0, 0), right_foot=("world", (-0.16, 0.40, 0.40)), right_toes=(48, 0, -34), right_knee=(-0.5, -1, 0),
+                     **planted, **arms_out(1.18, 0.46))),
+        (0.50, plain(hips=(0.03, -0.18, -0.085), turn=(4, 6, -2), back=(12, -8, 6), head=(20, 0, 0), right_foot=("world", (-0.10, -0.44, 0.185)), right_toes=(-6, 0, -66), right_knee=(-0.9, -1, 0),
+                     **planted, **arms_out(1.22, 0.50))),
+        (0.61, plain(hips=(0.03, -0.22, -0.065), turn=(-4, 7, 16), back=(6, -8, -14), head=(8, 0, 0), right_foot=("world", (-0.04, -0.72, 0.40)), right_toes=(-22, 0, -48), right_knee=(-0.6, -1, 0.2),
+                     **planted, **arms_out(1.18, 0.46))),
+        (0.85, set_()),
+    ]
+
+
+def punting():
+    """Held out, let go, and met by the laces on the way down, the leg swinging up after it."""
+    def out(ahead, high):
+        return held(x=-0.05, y=-ahead / SCALE, z=high / SCALE)
+    planted = dict(left_foot=("world", (0.13, -0.22, 0.145)), left_toes=(0, 0, 4))
+    return [
+        (0.00, holding()[0][1]),
+        (0.14, plain(hips=(0, -0.02, -0.07), turn=(6, 0, -4), back=(8, 0, 2), head=(10, 0, 0), left_foot=("world", (0.15, 0.10, 0.17)), left_toes=(18, 0, 6), right_foot=("world", (-0.14, -0.20, 0.17)), **out(0.50, 0.96))),
+        (0.27, plain(hips=(0.02, -0.08, -0.09), turn=(2, 3, -16), back=(6, -3, 12), head=(18, 0, 0), right_foot=("world", (-0.15, 0.30, 0.24)), right_toes=(40, 0, -10), **planted, **out(0.70, 0.98))),
+        (0.39, plain(hips=(0.035, -0.12, -0.085), turn=(-6, 7, -28), back=(-4, -6, 34), head=(22, 0, 0), right_foot=("world", (-0.16, 0.50, 0.62)), right_toes=(90, 0, -12), right_knee=(-0.3, -1, -0.3),
+                     **planted, **arms_out(1.30, 0.56, -0.10))),
+        (0.50, plain(hips=(0.05, -0.17, -0.055), turn=(-10, 11, 10), back=(16, -10, -6), head=(18, 0, 0), right_foot=("world", (-0.10, -0.74, 0.42)), right_toes=(34, 0, -4), right_knee=(-0.1, -1, 0.5),
+                     **planted, **arms_out(1.36, 0.58))),
+        (0.60, plain(hips=(0.055, -0.20, 0.0), turn=(-20, 9, 30), back=(16, -8, -32), head=(-2, 0, 0), right_foot=("world", (0.04, -0.94, 1.12)), right_toes=(-20, 0, 6), right_knee=(0, -1, 0.9),
+                     left_foot=("world", (0.13, -0.22, 0.215)), left_toes=(32, 0, 4), **arms_out(1.38, 0.56))),
+        (0.76, plain(hips=(0.03, -0.14, -0.05), turn=(-2, 4, 18), back=(10, -2, -20), head=(-4, 0, 0), right_foot=("world", (-0.04, -0.58, 0.42)), right_toes=(-18, 0, 0),
+                     left_foot=("world", (0.13, -0.16, 0.16)), left_toes=(8, 0, 4), **arms_out(1.20, 0.46))),
+        (1.00, set_()),
+    ]
+
+
+def running_on():
+    """Between one stride and the next, low and ready to go either way."""
+    return plain(hips=(0, -0.03, -0.12), turn=(10, 0, 0), back=(10, 0, 0), head=(8, 0, 0), left_foot=("world", (0.13, -0.10, 0.145)), right_foot=("world", (-0.13, 0.12, 0.17)), right_toes=(20, 0, 0),
+                 **arms_out(1.14, 0.42))
+
+
+def scissoring():
+    """The right foot round the front of the ball from the inside, then the left, the ball rolling on between."""
+    def over(side, share):
+        # In front of the ball in the middle of it, out beside it at the end.
+        x = 0.10 * -side + share * 0.56 * side
+        leg, other = ("left", "right") if side > 0 else ("right", "left")
+        return plain(**{"hips": (-0.07 * side, -0.04, -0.17), "turn": (10, -7 * side, 10 * side * (0.5 - share)), "back": (12, 12 * side * (share - 0.3), -14 * side * (0.5 - share)), "head": (12, 0, 0),
+                        leg + "_foot": ("world", (x, -0.80 + 0.22 * share, 0.36 - 0.10 * share)), leg + "_toes": (-4, 0, side * (4 + 30 * share)), leg + "_knee": (side * (0.2 + 0.7 * share), -1, 0.3),
+                        other + "_foot": ("world", (-0.15 * side, 0.02, 0.145)), other + "_toes": (0, 0, -8 * side)}, **arms_out(1.30, 0.54))
+    return [(0.00, running_on()), (0.08, over(-1, 0.0)), (0.17, over(-1, 1.0)),
+            (0.24, plain(hips=(-0.05, -0.05, -0.16), turn=(10, -5, 0), back=(12, -6, 0), head=(12, 0, 0), right_foot=("world", (-0.34, -0.20, 0.145)), right_toes=(0, 0, -16),
+                         left_foot=("world", (0.10, -0.22, 0.24)), left_toes=(16, 0, 0), **arms_out(1.26, 0.52))),
+            (0.31, over(1, 0.0)), (0.40, over(1, 1.0)), (0.50, running_on())]
+
+
+def feinting():
+    """Everything thrown to their left, then off to the right."""
+    return [(0.00, running_on()),
+            (0.12, plain(hips=(0.20, -0.04, -0.22), turn=(8, 17, 14), back=(10, 16, 18), head=(8, 14, 16), left_foot=("world", (0.52, -0.14, 0.145)), left_toes=(0, 0, 18), left_knee=(0.5, -1, 0),
+                         right_foot=("world", (-0.12, 0.14, 0.18)), right_toes=(26, 0, -4), left_hand=("chest", (0.52, 0.02, 1.02)), right_hand=("chest", (-0.60, -0.12, 1.42)),
+                         left_elbow=(0.5, 0.8, -0.4), right_elbow=(-0.4, 0.8, -0.6))),
+            (0.26, plain(hips=(-0.14, -0.06, -0.17), turn=(14, -16, -14), back=(12, -12, -16), head=(8, -8, -14), right_foot=("world", (-0.44, -0.26, 0.145)), right_toes=(0, 0, -20), right_knee=(-0.4, -1, 0),
+                         left_foot=("world", (0.34, 0.20, 0.24)), left_toes=(44, 0, 8), left_hand=("chest", (0.56, -0.16, 1.32)), right_hand=("chest", (-0.40, 0.18, 1.08)),
+                         left_elbow=(0.5, 0.8, -0.6), right_elbow=(-0.5, 0.8, -0.4))),
+            (0.42, running_on())]
+
+
+def cutting():
+    """The sole on top of the ball, sat back on the other leg, and away low."""
+    return [(0.00, running_on()),
+            (0.10, plain(hips=(0.05, 0.16, -0.24), turn=(-16, 6, -6), back=(16, -4, 8), head=(16, 0, 0), right_foot=("world", (-0.12, -0.52, 0.34)), right_toes=(-14, 0, -4), right_knee=(-0.2, -1, 0.4),
+                         left_foot=("world", (0.18, 0.00, 0.145)), left_toes=(0, 0, 14), **arms_out(1.36, 0.60))),
+            (0.22, plain(hips=(-0.04, 0.02, -0.26), turn=(22, -10, -10), back=(18, -8, -12), head=(8, -4, -6), right_foot=("world", (-0.28, -0.14, 0.145)), right_toes=(0, 0, -14),
+                         left_foot=("world", (0.20, 0.34, 0.22)), left_toes=(46, 0, 6), **arms_out(1.18, 0.50))),
+            (0.38, running_on())]
+
+
+def fooled():
+    """Weight on the wrong foot, arms going, and a step to save themselves."""
+    return [(0.00, running_on()),
+            (0.12, plain(hips=(0.10, 0.06, -0.24), turn=(-6, 18, 10), back=(4, 12, 16), head=(4, -6, -24), left_foot=("world", (0.46, 0.02, 0.145)), left_toes=(0, 0, 20), left_knee=(0.6, -1, 0),
+                         right_foot=("world", (-0.24, -0.06, 0.20)), right_toes=(8, 20, 0), left_hand=("chest", (0.56, 0.06, 1.12)), right_hand=("chest", (-0.52, -0.10, 1.66)),
+                         left_elbow=(0.5, 0.8, -0.4), right_elbow=(-0.6, 0.6, -0.4), left_curl=4, right_curl=4)),
+            (0.30, plain(hips=(0.05, 0.12, -0.30), turn=(-14, 9, -6), back=(18, 10, -10), head=(10, -4, -30), left_foot=("world", (0.36, -0.12, 0.145)), left_toes=(-6, 0, 12), left_knee=(0.5, -1, 0),
+                         right_foot=("world", (-0.02, 0.32, 0.16)), right_toes=(30, 0, -10), left_hand=("chest", (0.54, -0.18, 1.56)), right_hand=("chest", (-0.58, 0.06, 1.28)),
+                         left_elbow=(0.5, 0.8, -0.5), right_elbow=(-0.5, 0.8, -0.5), left_curl=4, right_curl=4)),
+            (0.60, running_on())]
+
+
 def cheering():
     """Both fists up, bouncing."""
     def up(jump, pump, lean=0.0):
@@ -951,7 +1052,7 @@ def moves(rig):
         return at
     bake(figure, "run", 1.0, running(stride), loop=True)
     bake(figure, "fly", 1.0, running(flying), loop=True)
-    dive = diving()
+    dive, feint = diving(), feinting()
     for name, keys, loop in (
             ("pass", passing(), False), ("shoot", shooting(), False),
             ("volley", volleying(), False), ("header", heading(), False), ("bicycle", overhead(), False), ("slide", sliding(), False), ("tumble", tumbling(), False), ("ready", ready(), True), ("shuffle", shuffling(), True),
@@ -961,5 +1062,8 @@ def moves(rig):
             ("knees", knee_slide(), True), ("robot", robot(), True), ("chicken", chicken(), True), ("row", rowing(), True), ("flip", flipping(), False),
             ("baby", cradling(), True), ("floss", flossing(), True), ("nap", napping(), True), ("bow", bowing(), True), ("laugh", laughing(), True),
             ("beckon", beckoning(), True), ("kiss", blowing_kiss(), False), ("wiggle", wiggling(), True),
-            ("despair", despairing(), True), ("stomp", stomping(), True), ("pound", pounding(), True)):
+            ("despair", despairing(), True), ("stomp", stomping(), True), ("pound", pounding(), True),
+            ("scissors", scissoring(), False), ("feint_right", feint, False), ("feint_left", [(t, mirrored(pose)) for t, pose in feint], False),
+            ("cut", cutting(), False), ("fooled", fooled(), False),
+            ("place", placing(), False), ("punt", punting(), False)):
         bake(figure, name, keys[-1][0], posed(figure, keys, loop), loop)

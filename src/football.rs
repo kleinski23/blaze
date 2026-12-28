@@ -7,6 +7,7 @@
 mod ball;
 mod controls;
 pub(crate) mod court;
+mod crowd;
 mod field;
 mod hud;
 mod marks;
@@ -269,7 +270,8 @@ impl Plugin for Football {
         app.add_plugins((
             MaterialPlugin::<turf::Turf>::default(),
             MaterialPlugin::<turf::Blades>::default(),
-            MaterialPlugin::<turf::Sky>::default(),
+            MaterialPlugin::<turf::Backdrop>::default(),
+            MaterialPlugin::<crowd::Crowd>::default(),
             MaterialPlugin::<paint::Paint>::default(),
         ));
         app.add_systems(
@@ -296,7 +298,7 @@ impl Plugin for Football {
                     choose.run_if(startup::playing),
                     run.run_if(startup::playing),
                     sound::play.run_if(startup::playing),
-                    (squad::place, stage::follow, stage::billow, stage::hush),
+                    (squad::place, stage::follow, stage::open, stage::billow, crowd::cheer).chain(),
                     (squad::animate, marks::show, marks::streak, sparks::show),
                     hud::show,
                 )
@@ -330,7 +332,7 @@ fn kick_off(mut commands: Commands, time: Res<Time<Real>>) {
     game.steady = hud::wants_less_motion();
     commands.insert_resource(game);
     commands.init_resource::<Controls>();
-    commands.init_resource::<hud::Board>();
+    commands.insert_resource(hud::Board::new());
 }
 
 fn run(

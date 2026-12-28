@@ -13,7 +13,7 @@ struct Paint {
     color: vec4<f32>,
     /// Light of its own, as in a lit window. w: 1 where nothing shows through.
     glow: vec4<f32>,
-    /// x: how rough it is. y: how much it mirrors.
+    /// x: how rough it is. y: how much it mirrors. z: 1 where its back is lit as a back.
     gloss: vec4<f32>,
 }
 
@@ -60,7 +60,7 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var color = own_color(in);
     let p = in.world_position.xyz;
-    let normal = normalize(select(-in.world_normal, in.world_normal, is_front));
+    let normal = normalize(select(-in.world_normal, in.world_normal, is_front || paint.gloss.z < 0.5));
     let sun = &lights.directional_lights[0];
     let toward = (*sun).direction_to_light;
     let facing = max(dot(normal, toward), 0.0);

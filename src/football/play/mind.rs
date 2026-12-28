@@ -5,7 +5,7 @@
 use bevy::math::{Vec2, Vec3Swizzles};
 
 use super::{
-    AWAY, Act, HOME, Holder, JOG, Play, SPRINT, STEP, Style, Timing, Waiting, What, keeps,
+    AWAY, Act, HOME, Holder, JOG, Play, SPRINT, STEP, Style, Timing, Trick, Waiting, What, keeps,
     outfield, side,
 };
 use crate::football::field::{self, HALF};
@@ -29,6 +29,16 @@ impl Level {
             Self::Normal => "Normal",
             Self::Hard => "Hard",
             Self::Legend => "Legend",
+        }
+    }
+
+    /// How often one of the town goes for a trick.
+    pub(super) fn falls_for(self) -> f32 {
+        match self {
+            Self::Easy => 0.95,
+            Self::Normal => 0.80,
+            Self::Hard => 0.65,
+            Self::Legend => 0.50,
         }
     }
 
@@ -145,7 +155,7 @@ impl Play {
     }
 
     /// How far from `at` the nearest outfield player of `side` is.
-    fn room(&self, side: usize, at: Vec2) -> f32 {
+    pub(super) fn room(&self, side: usize, at: Vec2) -> f32 {
         outfield(side)
             .map(|who| self.bodies[who].at.distance(at))
             .fold(f32::MAX, f32::min)
@@ -192,7 +202,7 @@ impl Play {
     fn run_in_behind(&self, who: usize, mate: usize) -> bool {
         let runner = &self.bodies[mate];
         let from = self.ball.spot();
-        let target = super::through_target(runner);
+        let target = super::through_target(runner, 0.0);
         let other = 1 - side(who);
         runner.velocity.x > 1.6
             && runner.at.x > from.x
@@ -251,7 +261,7 @@ impl Play {
         }
         // The best of the others, by how far on they are and how much room they have.
         let worth = |mate: usize| {
-            let spot = self.lead_pass(self.ball.spot(), &self.bodies[mate]);
+            let spot = self.lead_pass(self.ball.spot(), &self.bodies[mate], 0.0);
             let on = (at.distance(field::goal()) - spot.distance(field::goal())).clamp(-4.0, 8.0);
             let room = self.room(other, spot).min(4.0);
             let clear = self.passing_room(other, self.ball.spot(), spot).min(1.5);
@@ -264,9 +274,17 @@ impl Play {
         let Some(best) = best else { return };
         let (value, spot) = (worth(best), self.bodies[best].at);
         let hurried = pressed < PRESSED;
-        if hurried && self.flair == 0.0 && self.roll() < skill.flair * 0.35 {
-            self.spin(who);
-            return;
+        if hurried && self.flair == 0.0 {
+            let fancy = self.roll() / 0.35;
+            if fancy < skill.flair {
+                let trick = if fancy < skill.flair * 0.5 {
+                    Trick::Scissors
+                } else {
+                    Trick::Spin
+                };
+                self.perform(who, trick, Vec2::ZERO);
+                return;
+            }
         }
         if hurried && self.may_dash(who) && self.roll() < skill.flair * 0.3 {
             self.dash(who, self.dribble(who));
@@ -293,11 +311,12 @@ impl Play {
         } else {
             What::Pass(best)
         };
-        self.kick_to(who, what);
+        self.kick_to(who, what, 0.0);
         if lob {
             let (timing, star) = self.pick_shot(skill);
             let trick = self.roll() < skill.flair * 0.6;
             self.waiting = Some(Waiting {
+                curve: false,
                 who: best,
                 timing,
                 star,
@@ -389,7 +408,7 @@ impl Play {
             _ => Vec2::new(ball.x - 5.0, ball.y * 0.35),
         };
         if matches!(self.holder, Holder::Hands(_)) {
-            spot = [(1.5, 0.0), (-5.0, -5.8), (-5.0, 5.8), (-7.6, 1.5)][who % 5].into();
+            spot = [(4.0, 0.0), (-5.0, -5.8), (-5.0, 5.8), (-7.6, 1.5)][who % 5].into();
         }
         // Off the toes of whoever marks them.
         for other in outfield(1 - side(who)) {
@@ -512,15 +531,17 @@ impl Play {
             .unwrap_or(side * 5)
     }
 
-    /// Who a ball sent `way` from `who` is meant for.
-    pub(crate) fn target(&self, who: usize, way: Vec2) -> usize {
+    /// Who a ball sent `way` from `who` is meant for: with more `power`, somebody further off.
+    pub(crate) fn target(&self, who: usize, way: Vec2, power: f32) -> usize {
         let from = self.bodies[who].at;
         let way = way.try_normalize().unwrap_or(self.bodies[who].heading);
         let worth = |mate: usize| {
             let gap = self.bodies[mate].at - from;
-            let to = self.lead_pass(from, &self.bodies[mate]);
+            let to = self.lead_pass(from, &self.bodies[mate], power);
             let clear = self.passing_room(1 - side(who), from, to).min(1.0);
-            gap.normalize_or_zero().dot(way) * 3.0 + clear * 0.7 - gap.length() * 0.05
+            gap.normalize_or_zero().dot(way) * 3.0
+                + clear * 0.7
+                + gap.length() * (0.17 * power - 0.05)
         };
         outfield(side(who))
             .filter(|&mate| mate != who)
@@ -557,7 +578,7 @@ mod tests {
         assert!(!play.run_in_behind(0, 1));
         play.bodies[1].velocity = Vec2::X * 4.0;
         assert!(play.run_in_behind(0, 1));
-        play.bodies[5].at = super::super::through_target(&play.bodies[1]);
+        play.bodies[5].at = super::super::through_target(&play.bodies[1], 0.0);
         assert!(!play.run_in_behind(0, 1));
     }
 }

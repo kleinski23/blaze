@@ -9,6 +9,8 @@ pub(crate) const HALF: Vec2 = Vec2::new(14.0, 9.0);
 pub(crate) const CORNER: f32 = 2.4;
 /// How high the boards stand. Any ball lower than this comes back into play.
 pub(crate) const BOARDS: f32 = 0.55;
+/// How high the wire over them goes. A ball that hits it is out, and drops.
+pub(crate) const FENCE: f32 = 2.7;
 /// Half the width of the goal, inside the posts.
 pub(crate) const MOUTH: f32 = 2.1;
 /// The underside of the crossbar.
@@ -39,6 +41,11 @@ pub(crate) fn boards() -> [(Vec2, f32); 8] {
         (Vec2::new(slant, -slant), cut),
         (Vec2::new(slant, slant), cut),
     ]
+}
+
+/// Whether the boards that face this way are on the camera's side. There is no wire over those.
+pub(crate) fn is_near(faces: Vec2) -> bool {
+    faces.y < -0.1
 }
 
 /// Where someone at `at` stands once the boards have stopped them, `girth` from their middle.

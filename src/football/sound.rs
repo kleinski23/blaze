@@ -85,6 +85,7 @@ impl Listener {
                 Event::Slide(_) => play(Cue::Slide, 0.34, 0.85),
                 Event::Dash(who) if *who == now.lead => play(Cue::Slide, 0.19, 1.47),
                 Event::Steal(_) | Event::Block | Event::Save(_) => play(Cue::Touch, 0.42, 0.96),
+                Event::Fence => play(Cue::Touch, 0.3, 0.72),
                 Event::Post => play(Cue::Strike, 0.5, 1.45),
                 Event::Goal(_) => play(Cue::Cheer, 0.42, 1.0),
                 Event::Over => play(Cue::Whistle, 0.22, 0.94),

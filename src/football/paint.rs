@@ -15,11 +15,7 @@ use bevy::{
     shader::ShaderRef,
 };
 
-use super::stage::Stage;
-use crate::{
-    canopy::{self, Tips},
-    character::{Player, join::Joined, villagers::Villager},
-};
+use crate::character::{Player, join::Joined, villagers::Villager};
 
 /// How light falls on something.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -44,7 +40,8 @@ pub(crate) struct Paint {
     /// Light of its own, as in a lit window. w: 1 where nothing shows through.
     #[uniform(0)]
     glow: Vec4,
-    /// x: how rough it is. y: how much it mirrors.
+    /// x: how rough it is. y: how much it mirrors. z: 1 where its back is lit as a back, which
+    /// anything drawn from one side is not.
     #[uniform(0)]
     gloss: Vec4,
     #[texture(1)]
@@ -99,7 +96,12 @@ impl Paint {
         Self {
             color: (color.to_vec3() * dull).extend(color.alpha),
             glow: plain.emissive.to_vec3().extend(f32::from(solid)),
-            gloss: Vec4::new(plain.perceptual_roughness, plain.reflectance, 0.0, 0.0),
+            gloss: Vec4::new(
+                plain.perceptual_roughness,
+                plain.reflectance,
+                f32::from(plain.double_sided),
+                0.0,
+            ),
             weave: plain.base_color_texture.clone(),
             kind: Kind(finish, plain.cull_mode),
             through: plain.alpha_mode,
@@ -122,59 +124,35 @@ impl Paint {
     }
 }
 
-/// Paints whatever arrives on the stage, and whoever comes on to play, before either would get
-/// the farm's paint.
-// A Bevy system takes each thing it touches as an argument, and spells out its filters.
-#[allow(clippy::type_complexity, clippy::too_many_arguments)]
+/// Paints whoever comes on to play, before they would get the farm's paint.
+// A Bevy system spells out its filters.
+#[allow(clippy::type_complexity)]
 pub(crate) fn repaint(
     mut commands: Commands,
     fresh: Query<
-        (
-            Entity,
-            &MeshMaterial3d<StandardMaterial>,
-            Has<Tips>,
-            Has<Joined>,
-        ),
-        Added<MeshMaterial3d<StandardMaterial>>,
+        (Entity, &MeshMaterial3d<StandardMaterial>),
+        (Added<MeshMaterial3d<StandardMaterial>>, With<Joined>),
     >,
     parents: Query<&ChildOf>,
-    stages: Query<(), With<Stage>>,
     bystanders: Query<(), Or<(With<Player>, With<Villager>)>>,
     plain: Res<Assets<StandardMaterial>>,
     mut paints: ResMut<Assets<Paint>>,
-    mut mixed: Local<HashMap<(AssetId<StandardMaterial>, bool), Handle<Paint>>>,
+    mut mixed: Local<HashMap<AssetId<StandardMaterial>, Handle<Paint>>>,
 ) {
-    for (piece, material, leaves, person) in &fresh {
-        let staged = || {
-            parents
-                .iter_ancestors(piece)
-                .any(|above| stages.contains(above))
-        };
+    for (piece, material) in &fresh {
         // The farm's own people wait out of sight, and keep the paint they have.
-        let waiting = || {
-            parents
-                .iter_ancestors(piece)
-                .any(|above| bystanders.contains(above))
-        };
-        if !staged() && (!person || waiting()) {
+        let waiting = parents
+            .iter_ancestors(piece)
+            .any(|above| bystanders.contains(above));
+        if waiting {
             continue;
         }
         let Some(look) = plain.get(&material.0) else {
             continue;
         };
-        let paint = mixed.entry((material.id(), leaves)).or_insert_with(|| {
-            let finish = if person {
-                Finish::Smooth
-            } else {
-                Finish::Daubed
-            };
-            let mut paint = Paint::like(look, finish);
-            if leaves {
-                // They turn with the season.
-                paint.color *= canopy::tint().to_linear().to_vec4();
-            }
-            paints.add(paint)
-        });
+        let paint = mixed
+            .entry(material.id())
+            .or_insert_with(|| paints.add(Paint::like(look, Finish::Smooth)));
         let mut piece = commands.entity(piece);
         piece
             .remove::<MeshMaterial3d<StandardMaterial>>()
@@ -200,6 +178,12 @@ mod tests {
         let paint = Paint::like(&window, Finish::Daubed);
         assert_eq!(paint.glow, Vec4::new(0.55, 0.31, 0.07, 1.0));
         assert_eq!(Kind::from(&paint), Kind(Finish::Daubed, None));
+        assert_eq!(paint.gloss.z, 0.0);
+        let cloth = StandardMaterial {
+            double_sided: true,
+            ..default()
+        };
+        assert_eq!(Paint::like(&cloth, Finish::Smooth).gloss.z, 1.0);
         let rouge = StandardMaterial {
             base_color: Color::srgba(0.9, 0.5, 0.4, 0.6),
             alpha_mode: AlphaMode::Blend,
@@ -211,7 +195,7 @@ mod tests {
     }
 
     #[test]
-    fn only_what_is_on_the_pitch_is_repainted() {
+    fn only_who_plays_is_repainted() {
         let mut app = App::new();
         app.init_resource::<Assets<StandardMaterial>>()
             .init_resource::<Assets<Paint>>()
@@ -221,19 +205,16 @@ mod tests {
             .resource_mut::<Assets<StandardMaterial>>()
             .add(StandardMaterial::default());
         let world = app.world_mut();
-        let stage = world.spawn(Stage).id();
-        let house = world
-            .spawn((ChildOf(stage), MeshMaterial3d(plain.clone())))
-            .id();
         let player = world.spawn((Joined, MeshMaterial3d(plain.clone()))).id();
         let elsewhere = world.spawn(MeshMaterial3d(plain)).id();
         app.update();
         let world = app.world();
-        for painted in [house, player] {
-            assert!(world.get::<MeshMaterial3d<Paint>>(painted).is_some());
-            let kept = world.get::<MeshMaterial3d<StandardMaterial>>(painted);
-            assert!(kept.is_none());
-        }
+        assert!(world.get::<MeshMaterial3d<Paint>>(player).is_some());
+        assert!(
+            world
+                .get::<MeshMaterial3d<StandardMaterial>>(player)
+                .is_none()
+        );
         assert!(
             world
                 .get::<MeshMaterial3d<StandardMaterial>>(elsewhere)

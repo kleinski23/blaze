@@ -168,6 +168,11 @@ impl Costume {
         Self(Cow::Borrowed(&CAST.footballers[who]))
     }
 
+    /// What they are called.
+    pub(crate) fn name(&self) -> &str {
+        &self.0.name
+    }
+
     /// The same shirt under another head.
     pub(crate) fn with_head(self, head: Head) -> Self {
         const SHIRT: [&str; 3] = ["top.", "bottom.", "shoes."];

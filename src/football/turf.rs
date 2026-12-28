@@ -3,7 +3,7 @@
 
 use bevy::{
     mesh::MeshVertexBufferLayoutRef,
-    pbr::{MaterialPipeline, MaterialPipelineKey},
+    pbr::{MaterialPipeline, MaterialPipelineKey, MeshPipelineKey},
     prelude::*,
     render::render_resource::{
         AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError,
@@ -14,13 +14,31 @@ use bevy::{
 /// How much of the sun is gone in the shade of a tree.
 const SHADE: f32 = 0.96;
 
-/// The sky over the pitch, painted by its shader alone.
-#[derive(Asset, TypePath, AsBindGroup, Clone, Default)]
-pub(crate) struct Sky {}
+/// One of the pictures behind the pitch. It has its light in it.
+#[derive(Asset, TypePath, AsBindGroup, Clone)]
+pub(crate) struct Backdrop {
+    #[texture(0)]
+    #[sampler(1)]
+    pub(super) picture: Handle<Image>,
+    /// How early it is drawn, for one that is clear where nothing stands.
+    pub(super) clear: Option<f32>,
+}
 
-impl Material for Sky {
+impl Material for Backdrop {
+    fn alpha_mode(&self) -> AlphaMode {
+        if self.clear.is_some() {
+            AlphaMode::Blend
+        } else {
+            AlphaMode::Opaque
+        }
+    }
+
+    fn depth_bias(&self) -> f32 {
+        self.clear.unwrap_or(0.0)
+    }
+
     fn fragment_shader() -> ShaderRef {
-        "shaders/sky.wesl".into()
+        "shaders/backdrop.wesl".into()
     }
 
     fn enable_prepass() -> bool {
@@ -35,9 +53,14 @@ impl Material for Sky {
         _: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         _: &MeshVertexBufferLayoutRef,
-        _: MaterialPipelineKey<Self>,
+        key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
         crate::quality::lighten(descriptor);
+        if key.mesh_key.contains(MeshPipelineKey::BLEND_ALPHA)
+            && let Some(fragment) = &mut descriptor.fragment
+        {
+            fragment.shader_defs.push("CLEAR".into());
+        }
         // It is looked at from within.
         descriptor.primitive.cull_mode = None;
         Ok(())

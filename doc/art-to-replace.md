@@ -26,6 +26,14 @@ Every picture drawn as inline SVG in `web/index.html` is a stand-in. Replace the
 | Country path and ravine tiles in the Town Editor | `web/workspace/town-editor.js`, in `LAYOUT` |
 | More button | `id="farm-more"` |
 
+## Football
+
+| Art | Find by |
+|---|---|
+| Crests of Blaze and Town | `fb-crest-ours`, `fb-crest-theirs` |
+| Twenty-one pictures on the touch buttons | `fb-i-shoot` and neighbours |
+| Ball, chalked circle and stitched panels of the touch controls | `assets/farm/ui/football.css`, under "Under the thumbs" |
+
 ## Interface icons
 
 | Group | Icons | Find by |

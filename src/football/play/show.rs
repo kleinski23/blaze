@@ -173,19 +173,6 @@ impl Play {
         self.events.push(Event::ShowOff(mine));
     }
 
-    /// The player's side put it over: the nearest of the others finds that funny.
-    pub(super) fn mock(&mut self) {
-        if side(self.shot.who) != HOME || self.touched != HOME {
-            return;
-        }
-        let at = self.bodies[self.shot.who].at;
-        let far = |who: &usize| self.bodies[*who].at.distance(at);
-        let nearest = outfield(1 - HOME).min_by(|a, b| far(a).total_cmp(&far(b)));
-        if let Some(who) = nearest.filter(|&who| self.bodies[who].act == Act::Move) {
-            self.act_out(who, Mime::Laugh);
-        }
-    }
-
     /// The scorers run toward the camera, get into place and do their piece together. The others
     /// sulk. Asked for another, they change to that.
     pub(super) fn cheer(&mut self, scorer: usize, since: f32, input: Input) {

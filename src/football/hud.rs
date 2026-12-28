@@ -7,11 +7,13 @@ use bevy::prelude::*;
 
 use super::{
     Asked, Card, Kickabout,
-    controls::{Controls, Hands},
-    play::{self, AWAY, Event, HOME, Holder, Level, Phase, Power, Style, Timing},
-    replay,
+    controls::{Controls, Hands, Touch},
+    play::{self, AWAY, Event, HOME, Holder, Level, Phase, Power, Style, Timing, Trick},
 };
-use crate::world::YardCamera;
+use crate::{
+    character::{look, villagers::Costume},
+    world::YardCamera,
+};
 
 /// How long a call stays up, and the word on how a shot was timed.
 const CALL: f32 = 1.25;
@@ -31,10 +33,11 @@ enum Call {
     Blocked,
     Won,
     Trick(Style),
+    /// Somebody of the town went the wrong way.
+    Beaten,
     Saved,
     Held,
     Post,
-    Out,
     ShowOff,
     Caught,
     /// The town got away with it.
@@ -58,11 +61,12 @@ impl Call {
             Self::Trick(Style::Bicycle) => "BICYCLE KICK!",
             Self::Trick(Style::Knuckle) => "KNUCKLEBALL!",
             Self::Trick(Style::Header) => "HEADER!",
+            Self::Trick(Style::Curve) => "CURLER!",
+            Self::Beaten => "WRONG WAY!",
             Self::Trick(_) => "VOLLEY!",
             Self::Saved => "SAVED!",
             Self::Held => "KEEPER'S BALL",
             Self::Post => "OFF THE POST!",
-            Self::Out => "OUT!",
             Self::ShowOff => "SHOW-OFF!",
             Self::Caught => "SERVES YOU RIGHT!",
             Self::Cheek => "THE CHEEK!",
@@ -78,7 +82,7 @@ impl Call {
             Self::Post | Self::Caught | Self::Revenge => 2,
             Self::Saved | Self::Held | Self::Blocked | Self::Got(_) | Self::Given(_) => 1,
             Self::ShowOff | Self::Cheek => 1,
-            Self::Out | Self::Won | Self::Trick(_) => 0,
+            Self::Won | Self::Trick(_) | Self::Beaten => 0,
         }
     }
 
@@ -89,12 +93,12 @@ impl Call {
             Event::Over => Self::Over,
             Event::Power(HOME, power) => Self::Got(power),
             Event::Power(_, power) => Self::Given(power),
+            Event::Beaten(HOME) => Self::Beaten,
             Event::Block => Self::Blocked,
             Event::Steal(HOME) => Self::Won,
             Event::Save(false) => Self::Saved,
             Event::Save(true) => Self::Held,
             Event::Post => Self::Post,
-            Event::Out => Self::Out,
             Event::ShowOff(HOME) => Self::ShowOff,
             Event::ShowOff(_) => Self::Cheek,
             Event::Caught(HOME) => Self::Caught,
@@ -140,11 +144,22 @@ pub(crate) struct Board {
     shooter: usize,
     /// How full the bar was when the shot went, to leave it standing under the word.
     fill: f32,
+    /// Who scored so far, and how many seconds in.
+    goals: Vec<(usize, u32)>,
+    /// Whether a match has been played to its end before, and the keys need no telling.
+    knows: bool,
     /// What each part of the page was last told, so nothing is told twice.
     told: HashMap<(&'static str, &'static str), String>,
 }
 
 impl Board {
+    pub(crate) fn new() -> Self {
+        Self {
+            knows: kept(PLAYED).is_some(),
+            ..default()
+        }
+    }
+
     /// `shot` is the last one there was, for the name of a trick.
     fn hear(&mut self, events: &[Event], shot: play::Shot, dt: f32) {
         let older = |age: f32| age + dt;
@@ -167,6 +182,18 @@ impl Board {
             {
                 self.call = Some((call, 0.0));
             }
+        }
+    }
+
+    /// Notes who scored, the first time a goal is seen.
+    fn book(&mut self, play: &play::Play) {
+        let all = play.goals.iter().sum::<u32>() as usize;
+        self.goals.truncate(all);
+        if let Phase::Goal(who, _) = play.phase
+            && self.goals.len() < all
+        {
+            let second = (play::MATCH - play.clock).max(0.0) as u32;
+            self.goals.push((who, second));
         }
     }
 
@@ -194,6 +221,10 @@ pub(crate) fn show(
     mut board: ResMut<Board>,
 ) {
     board.hear(&game.happened, game.now.shot, time.delta_secs());
+    if game.replay.is_some() {
+        // The shot shown again is no news at the kick-off after it.
+        board.word = None;
+    }
     let play = &game.now;
     if let Some(aim) = play.aim {
         board.fill = aim.fill();
@@ -202,11 +233,15 @@ pub(crate) fn show(
         board.shooter = play.shot.who;
     }
     let [ours, theirs] = play.goals;
+    // A replay is of the match before its goal, and has nothing to add.
+    if game.replay.is_none() {
+        board.book(play);
+    }
     board.tell("fb-ours", TEXT, ours.to_string());
     board.tell("fb-theirs", TEXT, theirs.to_string());
     let left = play.clock.ceil() as u32;
     board.tell("fb-clock", "data-urgent", (left <= 10).to_string());
-    board.tell("fb-clock", TEXT, format!("{}:{:02}", left / 60, left % 60));
+    board.tell("fb-clock", TEXT, minutes(left));
     for (side, power, id) in [
         (HOME, Power::Fire, "fb-ours-fire"),
         (HOME, Power::Boots, "fb-ours-boots"),
@@ -238,6 +273,7 @@ pub(crate) fn show(
         _ if play.is_cross() => "cross",
         _ if play.aim.is_some() => "aim",
         (_, Holder::Feet(who)) if who == play.lead => "ball",
+        _ if play.asks_keeper() => "keeper",
         _ if play.is_ours() => "wait",
         _ => "chase",
     };
@@ -248,8 +284,49 @@ pub(crate) fn show(
         "data-dash",
         if ready { "ready" } else { "" }.into(),
     );
+    // On the buttons under the thumb: how far the breath is back, and how full the shot is.
+    let wind = play.wind.map_or(0.0, |wind| wind.fill());
+    let fill = play
+        .aim
+        .map_or(wind, |aim| (aim.fill() / play::GOOD.1).min(1.0));
+    board.tell(
+        "fb-buttons",
+        "style",
+        format!("--breath:{:.2};--power:{fill:.2}", play.breath().min(1.0)),
+    );
 
-    // The bar hangs over whoever is shooting.
+    let novice = if board.knows { "" } else { "yes" };
+    board.tell("football-ui", "data-novice", novice.into());
+    // What the trick button does now, and how a ball in the air would be met.
+    let (trick, icon) = match play.trick(controls.input().way) {
+        Trick::Spin => ("Spin", "#fb-i-spin"),
+        Trick::Scissors => ("Scissors", "#fb-i-scissors"),
+        Trick::Feint => ("Feint", "#fb-i-feint"),
+        Trick::Cut => ("Cut", "#fb-i-cut"),
+    };
+    board.tell("fb-trick", TEXT, trick.into());
+    board.tell("fb-trick-key", TEXT, trick.into());
+    board.tell("fb-trick-icon", "href", icon.into());
+    let (air, icon) = if play.heads() {
+        ("Header", "#fb-i-header")
+    } else {
+        ("Volley", "#fb-i-volley")
+    };
+    board.tell("fb-air", TEXT, air.into());
+    board.tell("fb-air-key", TEXT, air.to_lowercase());
+    board.tell("fb-air-icon", "href", icon.into());
+    let chosen = match play.aim.map(|aim| aim.style()) {
+        Some(Style::Curve) => "curve",
+        Some(Style::Knuckle) => "knuckle",
+        _ => "",
+    };
+    board.tell("football-ui", "data-chosen", chosen.into());
+    if game.happened.contains(&Event::Over) && !board.knows {
+        board.knows = true;
+        keep(PLAYED, "yes");
+    }
+
+    // The bar lies at the feet of whoever is shooting.
     let timing = match (play.aim, board.word) {
         (Some(aim), _) => Some(Timing::of(aim.fill())),
         (None, Some((timing, _))) => Some(timing),
@@ -267,29 +344,55 @@ pub(crate) fn show(
         let across = (seen.x * 50.0 + 50.0).clamp(8.0, 92.0);
         Some((across, (50.0 - seen.y * 50.0).clamp(10.0, 90.0)))
     };
-    let place = over(&who, 2.10);
-    // Who a pass would reach.
-    let mate = (doing == "ball")
-        .then(|| over(&game.body(play.mate()), 1.55))
-        .flatten()
-        // Clamped, they are out of the picture.
-        .filter(|(across, _)| (8.5..91.5).contains(across));
-    board.hide_unless("fb-pass", mate.is_some());
-    if let Some((across, down)) = mate {
-        board.tell(
-            "fb-pass",
-            "style",
-            format!("left:{across:.2}%;top:{down:.2}%"),
-        );
-    }
-    // A call takes the place of whatever would lie under it.
-    let foot = match board.call {
-        Some(_) => 30.0,
-        None => 0.0,
+    let place = over(&who, 0.0);
+    // Whoever is played, whoever a pass would reach, and whoever of the others has the ball.
+    let playing = play.phase == Phase::Play && game.replay.is_none();
+    let rival = match play.holder {
+        Holder::Feet(who) if play::side(who) == AWAY => Some(who),
+        _ => None,
     };
-    let clear = play.aim.is_some() || place.is_some_and(|(_, down)| down > foot);
-    board.hide_unless("fb-meter", timing.is_some() && clear);
-    if let Some(timing) = timing {
+    let mate = matches!(doing, "ball" | "keeper").then(|| play.mate());
+    for (id, who, up) in [
+        (
+            "fb-lead",
+            Some(play.lead).filter(|&who| mate != Some(who)),
+            1.92,
+        ),
+        ("fb-mate", mate, 1.52),
+        ("fb-rival", rival, 1.52),
+    ] {
+        let named = who
+            .filter(|_| playing)
+            .and_then(|who| Some((who, over(&game.body(who), up)?)))
+            // Clamped, they are out of the picture.
+            .filter(|(_, (across, down))| {
+                (8.5..91.5).contains(across) && (10.5..89.5).contains(down)
+            });
+        board.hide_unless(id, named.is_some());
+        if let Some((who, (across, down))) = named {
+            board.tell(id, TEXT, Costume::footballer(who).name().into());
+            board.tell(id, "style", format!("left:{across:.2}%;top:{down:.2}%"));
+        }
+    }
+    let live = game.replay.is_none();
+    board.hide_unless("fb-meter", (timing.is_some() || wind > 0.0) && live);
+    if wind > 0.0 && play.aim.is_none() {
+        // A pass has power and no gold.
+        let from = if play.asks_keeper() {
+            play::keeper_of(HOME)
+        } else {
+            play.lead
+        };
+        if let Some((across, down)) = over(&game.body(from), 0.0) {
+            let style = format!(
+                "--x:{across:.2}%;top:{down:.2}%;--fill:{:.2}%",
+                wind * 100.0
+            );
+            board.tell("fb-meter", "style", style);
+        }
+        board.tell("fb-meter", "data-zone", "pass".into());
+        board.tell("fb-word", TEXT, "".into());
+    } else if let Some(timing) = timing {
         if let Some((across, down)) = place {
             let percent = |fill: f32| (fill / play::GOOD.1).min(1.0) * 100.0;
             let style = format!(
@@ -307,7 +410,6 @@ pub(crate) fn show(
         let words = if said { word(timing) } else { "" };
         board.tell("fb-word", TEXT, words.into());
     }
-    let live = game.replay.is_none();
     show_goal(&mut board, &game);
 
     // Goals have a banner of their own, and nothing is called out while one is shown again.
@@ -319,11 +421,30 @@ pub(crate) fn show(
         board.tell("fb-call", TEXT, call.words().into());
         let kind = match call {
             Call::Given(_) | Call::Caught | Call::Cheek => "against",
-            Call::Trick(_) | Call::Got(_) | Call::ShowOff | Call::Revenge => "ours",
+            Call::Trick(_) | Call::Beaten | Call::Got(_) | Call::ShowOff | Call::Revenge => "ours",
             _ => "",
         };
         board.tell("fb-call", "data-call", kind.into());
     }
+}
+
+fn minutes(seconds: u32) -> String {
+    format!("{}:{:02}", seconds / 60, seconds % 60)
+}
+
+/// Who scored for a side and when, everybody once, as a match report has it.
+fn report(goals: &[(usize, u32)], side: usize) -> String {
+    let mut lines: Vec<(usize, String)> = Vec::new();
+    for &(who, second) in goals.iter().filter(|(who, _)| play::side(*who) == side) {
+        let at = minutes(second);
+        if let Some((_, line)) = lines.iter_mut().find(|(known, _)| *known == who) {
+            *line += &format!(", {at}");
+        } else {
+            lines.push((who, format!("{} {at}", Costume::footballer(who).name())));
+        }
+    }
+    let lines: Vec<_> = lines.into_iter().map(|(_, line)| line).collect();
+    lines.join("\n")
 }
 
 /// The banner a goal is given, and the camera it is seen on again.
@@ -337,13 +458,14 @@ fn show_goal(board: &mut Board, game: &Kickabout) {
     };
     board.hide_unless("fb-banner", scored.is_some());
     if let Some(side) = scored {
-        let (words, name) = if side == HOME {
-            ("GOAL!", "ours")
-        } else {
-            ("TOWN SCORE", "theirs")
-        };
+        let name = if side == HOME { "ours" } else { "theirs" };
         board.tell("fb-banner", "data-side", name.into());
-        board.tell("fb-banner-words", TEXT, words.into());
+        if let Some(&(who, second)) = board.goals.last() {
+            board.tell("fb-banner-face", "style", format!("--who:{}", who % 5));
+            let name = Costume::footballer(who).name().into();
+            board.tell("fb-banner-who", TEXT, name);
+            board.tell("fb-banner-when", TEXT, minutes(second));
+        }
         let [ours, theirs] = score;
         board.tell("fb-banner-ours", TEXT, ours);
         board.tell("fb-banner-theirs", TEXT, theirs);
@@ -355,13 +477,22 @@ fn show_goal(board: &mut Board, game: &Kickabout) {
     let rewinds = replay.rewinds();
     let says = if rewinds { "rewind" } else { "play" };
     board.tell("fb-cam", "data-tape", says.into());
-    let pace = if replay.pace() == replay::PACE.0 {
-        "1/2x"
-    } else {
+    let pace = if rewinds {
+        "2x"
+    } else if replay.zoom() > 0.0 {
         "1/4x"
+    } else {
+        "1/2x"
     };
     board.tell("fb-cam-pace", TEXT, pace.into());
-    board.tell("fb-cam-time", TEXT, format!("SP 0:{:04.1}", replay.time()));
+    let time = replay.time();
+    let time = format!("{}:{:04.1}", time as u32 / 60, time % 60.0);
+    board.tell("fb-cam-time", TEXT, time);
+    if let Some(&(who, second)) = board.goals.last() {
+        let name = Costume::footballer(who).name().into();
+        board.tell("fb-cam-who", TEXT, name);
+        board.tell("fb-cam-when", TEXT, minutes(second));
+    }
     let shown = format!("--shown:{:.3}", replay.share());
     board.tell("fb-cam-bar", "style", shown);
 }
@@ -383,6 +514,14 @@ fn show_card(board: &mut Board, game: &Kickabout) {
     board.hide_unless("fb-card-score", card != Card::Start);
     board.tell("fb-card-ours", TEXT, ours.to_string());
     board.tell("fb-card-theirs", TEXT, theirs.to_string());
+    for (id, side) in [("fb-ours-by", HOME), ("fb-theirs-by", AWAY)] {
+        let report = report(&board.goals, side);
+        board.tell(id, TEXT, report);
+    }
+    board.hide_unless("fb-card-by", !board.goals.is_empty());
+    // The portrait is of the first farmer, not of one the player made.
+    let own = if look::head().is_some() { "yes" } else { "" };
+    board.tell("football-ui", "data-own", own.into());
     let kind = match card {
         Card::Start => "start",
         Card::Paused => "paused",
@@ -400,34 +539,45 @@ fn show_card(board: &mut Board, game: &Kickabout) {
     }
 }
 
-/// Where the level last played is kept.
-#[cfg(target_arch = "wasm32")]
-const KEPT: &str = "bevyhorde.football-level";
+/// Where the level last played is kept, and whether a match has been played at all.
+const LEVEL: &str = "bevyhorde.football-level";
+const PLAYED: &str = "bevyhorde.football-played";
 
 #[cfg(target_arch = "wasm32")]
 fn storage() -> Option<web_sys::Storage> {
     web_sys::window()?.local_storage().ok()?
 }
 
+fn kept(name: &str) -> Option<String> {
+    #[cfg(target_arch = "wasm32")]
+    return storage()?.get_item(name).ok()?;
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = name;
+        None
+    }
+}
+
+fn keep(name: &str, value: &str) {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(kept) = storage() {
+        // Not kept, it is only asked or told again.
+        let _ = kept.set_item(name, value);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = (name, value);
+}
+
 /// The level last played, or an even one.
 pub(crate) fn last_level() -> Level {
-    #[cfg(target_arch = "wasm32")]
-    if let Some(name) = storage().and_then(|kept| kept.get_item(KEPT).ok()?)
-        && let Some(Asked::Level(level)) = Asked::named(&name)
-    {
-        return level;
+    match kept(LEVEL).and_then(|name| Asked::named(&name)) {
+        Some(Asked::Level(level)) => level,
+        _ => Level::default(),
     }
-    Level::default()
 }
 
 pub(crate) fn keep_level(level: Level) {
-    #[cfg(target_arch = "wasm32")]
-    if let Some(kept) = storage() {
-        // Not kept, it only has to be chosen again.
-        let _ = kept.set_item(KEPT, &level.name().to_lowercase());
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    let _ = level;
+    keep(LEVEL, &level.name().to_lowercase());
 }
 
 /// Whether whoever plays has asked their computer for less motion.
@@ -488,9 +638,47 @@ pub(crate) fn asked() -> Option<Asked> {
     None
 }
 
+/// What the thumbs do on the page.
+pub(super) fn touched() -> Touch {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(page) = element("football-ui") {
+        let said = |name| page.get_attribute(name).unwrap_or_default();
+        let touch = Touch {
+            stick: super::controls::stick(&said("data-stick")),
+            held: said("data-held"),
+            tapped: said("data-tapped"),
+        };
+        let _ = page.remove_attribute("data-tapped");
+        return touch;
+    }
+    Touch::default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_goal_is_booked_once_and_a_rematch_starts_afresh() {
+        let mut board = Board::default();
+        let mut play = play::Play::new(1, Level::Normal);
+        for (goals, who) in [([1, 0], 1), ([1, 1], 5)] {
+            (play.goals, play.phase) = (goals, Phase::Goal(who, 0.0));
+            board.book(&play);
+            board.book(&play);
+        }
+        assert_eq!(board.goals, [(1, 0), (5, 0)]);
+        board.book(&play::Play::new(2, Level::Normal));
+        assert!(board.goals.is_empty());
+    }
+
+    #[test]
+    fn a_report_names_everybody_once() {
+        let goals = [(0, 7), (5, 20), (1, 31), (0, 65)];
+        assert_eq!(report(&goals, HOME), "Farmer 0:07, 1:05\nKaia 0:31");
+        assert_eq!(report(&goals, AWAY), "Rafi 0:20");
+        assert_eq!(report(&[], HOME), "");
+    }
 
     #[test]
     fn a_goal_is_called_over_the_post_it_went_in_off() {

@@ -29,6 +29,11 @@ pub(crate) enum Mark {
     Arrow,
     /// Under the one a pass would go to.
     Mate,
+    /// Along the ground to where a shot is aimed: before the bar turns gold, and while it is.
+    Line {
+        gold: bool,
+        curved: bool,
+    },
     /// In the goal, while a shot is lined up.
     Star,
     /// Closes on the star, and meets it when the bar turns gold.
@@ -61,8 +66,8 @@ pub(crate) fn lay(
     let marks = [
         (
             Mark::Ring,
-            pitch::ring(0.45, 0.10, 0),
-            GOLD.with_alpha(0.95),
+            pitch::ring(0.47, 0.07, 0),
+            Color::linear_rgba(2.4, 2.4, 2.3, 0.95),
         ),
         (Mark::Arrow, pitch::pointer(), GOLD),
         (
@@ -84,6 +89,38 @@ pub(crate) fn lay(
             Mark::Under(1),
             pitch::ring(0.62, 0.07, 0),
             Color::srgba(1.0, 0.97, 0.86, 0.8),
+        ),
+        (
+            Mark::Line {
+                gold: false,
+                curved: false,
+            },
+            line([0.20, 1.9, 1.0], 0.62, false),
+            Color::WHITE.with_alpha(0.999),
+        ),
+        (
+            Mark::Line {
+                gold: true,
+                curved: false,
+            },
+            line([3.0, 1.95, 0.05], 0.85, false),
+            Color::WHITE.with_alpha(0.999),
+        ),
+        (
+            Mark::Line {
+                gold: false,
+                curved: true,
+            },
+            line([0.20, 1.9, 1.0], 0.62, true),
+            Color::WHITE.with_alpha(0.999),
+        ),
+        (
+            Mark::Line {
+                gold: true,
+                curved: true,
+            },
+            line([3.0, 1.95, 0.05], 0.85, true),
+            Color::WHITE.with_alpha(0.999),
         ),
         (Mark::Star, pitch::star(5, 0.52, GOLD), Color::WHITE),
         (
@@ -170,6 +207,50 @@ fn closing(aim: &Aim) -> f32 {
     0.30 + 0.95 * left
 }
 
+/// How far a curved shot bows out, for each metre it goes.
+const BOW: f32 = 0.085;
+
+/// A strip on the ground one long, from nought along x, that fades in and out. A curved one bows
+/// out toward +z.
+fn line([red, green, blue]: [f32; 3], strength: f32, curved: bool) -> Mesh {
+    const STEPS: u32 = 20;
+    let (mut positions, mut colors) = (Vec::new(), Vec::new());
+    for step in 0..=STEPS {
+        let x = step as f32 / STEPS as f32;
+        let bow = if curved {
+            4.0 * BOW * x * (1.0 - x)
+        } else {
+            0.0
+        };
+        let glow = (x / 0.12).min((1.0 - x) / 0.2).min(1.0);
+        for side in [-0.5, 0.5] {
+            positions.push([x, 0.0, bow + side * 0.013]);
+            colors.push([red, green, blue, glow * strength]);
+        }
+    }
+    let indices = (0..STEPS).flat_map(|step| [0, 1, 3, 0, 3, 2].map(|corner| step * 2 + corner));
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(
+        Mesh::ATTRIBUTE_NORMAL,
+        vec![[0.0, 1.0, 0.0]; positions.len()],
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
+    .with_inserted_indices(Indices::U32(indices.collect()))
+}
+
+/// Lays that strip from one place on the ground to another, bowed to the side `bow` says.
+fn between(from: Vec2, to: Vec2, bow: f32) -> Transform {
+    let way = to - from;
+    let long = way.length();
+    Transform::from_xyz(from.x, 0.024, from.y)
+        .with_rotation(Quat::from_rotation_y(-way.y.atan2(way.x)))
+        .with_scale(Vec3::new(long, 1.0, long * bow))
+}
+
 /// Flat on the ground at `at`, a hair above whatever lies there already.
 fn flat(at: Vec2, up: f32, size: f32) -> Transform {
     Transform::from_xyz(at.x, up, at.y)
@@ -185,6 +266,7 @@ pub(crate) fn show(
     let play = &game.now;
     // Nobody is being played while a goal is shown again.
     let playing = play.phase == Phase::Play && game.replay.is_none();
+    let aim = play.aim.filter(|_| game.replay.is_none());
     let beat = time.elapsed_secs();
     let (lead, mate) = (game.body(play.lead), game.body(play.mate()));
     // Grows as it lands, blinks before it goes.
@@ -235,10 +317,21 @@ pub(crate) fn show(
                 Transform::from_xyz(lead.at.x, 1.64 + bob, lead.at.y)
             }),
             Mark::Mate => {
-                let useful = play.holder == Holder::Feet(play.lead);
+                let useful = play.holder == Holder::Feet(play.lead) || play.asks_keeper();
                 (playing && useful).then(|| flat(mate.at, 0.026, 1.0))
             }
-            Mark::Star => play.aim.map(|aim| {
+            Mark::Line { gold, curved } => aim
+                .filter(|aim| gold == (Timing::of(aim.fill()) == Timing::Gold))
+                .filter(|aim| curved == (aim.style() == Style::Curve))
+                .map(|aim| {
+                    let from = if play.holder == Holder::Feet(play.lead) {
+                        game.ball()
+                    } else {
+                        lead.at
+                    };
+                    between(from, play::star(aim.star).xz(), aim.star.signum())
+                }),
+            Mark::Star => aim.map(|aim| {
                 let gold = Timing::of(aim.fill()) == Timing::Gold;
                 let size = if gold {
                     0.40 + 0.04 * (beat * 26.0).sin()
@@ -247,13 +340,10 @@ pub(crate) fn show(
                 };
                 Transform::from_translation(play::star(aim.star)).with_scale(Vec3::splat(size))
             }),
-            Mark::Closing => play
-                .aim
-                .filter(|aim| aim.fill() <= play::GOLD.1)
-                .map(|aim| {
-                    Transform::from_translation(play::star(aim.star))
-                        .with_scale(Vec3::splat(closing(&aim)))
-                }),
+            Mark::Closing => aim.filter(|aim| aim.fill() <= play::GOLD.1).map(|aim| {
+                Transform::from_translation(play::star(aim.star))
+                    .with_scale(Vec3::splat(closing(&aim)))
+            }),
         };
         shown.set_if_neq(if place.is_some() {
             Visibility::Inherited
@@ -348,6 +438,7 @@ pub(crate) fn streak(
         _ if shot.fire => ([1.0, 0.30, 0.05], 0.85),
         Style::Knuckle => ([0.72, 0.90, 1.0], 0.70),
         Style::Bicycle => ([1.0, 0.72, 0.18], 0.80),
+        Style::Curve => ([0.45, 1.0, 0.72], 0.80),
         _ => ([1.0, 0.86, 0.52], 0.55),
     };
     let length = if pass { flown.min(5) } else { flown };
@@ -385,6 +476,14 @@ pub(crate) fn streak(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_line_runs_from_the_ball_to_the_star() {
+        let (from, to) = (Vec2::new(2.0, -3.0), Vec2::new(14.0, 1.5));
+        let laid = between(from, to, 1.0);
+        assert!(laid.transform_point(Vec3::ZERO).xz().distance(from) < 1e-4);
+        assert!(laid.transform_point(Vec3::X).xz().distance(to) < 1e-4);
+    }
 
     #[test]
     fn the_ring_meets_the_star_when_the_bar_turns_gold() {

@@ -14,7 +14,7 @@ Surfaces carry a painted grain: `assets/shaders/grain.wesl` lays broad washes an
 
 The pictures behind the opening pages (`assets/farm/ui/opening/vista*.webp`, `camp.webp`) are the game itself at sunset in Full, without the HUD. Take them again when the yard changes, with the camera standing still.
 
-The flowers, shrubs, grasses and toadstools around the yard come from `scripts/model-flora.py`, which writes `assets/farm/flora`; `src/world/flora.rs` places them. Trees carry leaf tufts over lumpy canopies held high enough to show the farmer, and the farmhouse carries ivy, pots, a rain barrel and firewood (`scripts/model-buildings.py`).
+The flowers, shrubs, grasses and toadstools around the yard come from `scripts/model-flora.py`, which writes `assets/farm/flora`; `src/world/flora.rs` places them. Trees follow [their own reference](#trees), and the farmhouse carries ivy, pots, a rain barrel and firewood (`scripts/model-buildings.py`).
 
 The farmhouse workshop and its furniture come from `scripts/model-interior.py`, which writes `assets/farm/home`: a 14 × 10 m square-tiled room, plank and stone floor finishes, plaster and sage walls with windows, and the furniture. Every piece is centred on its footprint, faces +Z and is sized to whole metre tiles; `src/farm/catalogue.rs` records the footprints. The floor starts empty. Window trim stays within the 35 mm wall panelling. Outdoor decorations come from `scripts/model-yard.py`, which writes `assets/farm/yard` beside the reused shop decor in `assets/farm/upgrades`; `src/farm/yard.rs` records their footprints and the few that carry a light. Rebuild both with Blender 5.3 from the project root:
 
@@ -48,6 +48,17 @@ blender --background --factory-startup --python-exit-code 1 --python scripts/mod
 ```
 
 BevyHorde pairs the warm, rounded materials and inviting paths of a modern 3D farming game with the compact silhouettes and distinctive equipment of a Ragnarok-style party RPG. The first art target is a sunlit guild yard in an orchard, with a recruit in practical steel and teal cloth. Save gold filigree and broad wings for gear that should read as prestigious at game zoom.
+
+## Trees
+
+[The reel they follow](https://www.facebook.com/reel/1169652118984673): a tall broadleaf tree of a few rounded puffs, light on top and deep green beneath.
+
+The owner's reference for every broadleaf tree is [this reel](https://www.facebook.com/reel/1169652118984673). Check any change to `src/canopy.rs` beside it.
+
+- A crown is a few big rounded puffs, wider than they are tall, that stand apart and overhang one another. Not one ball, and not many small clumps.
+- A puff is shaded as one smooth shape: fresh green on top, deep green beneath. Single leaves hardly show on its face.
+- Leaves are small and round, and read one by one only along the edge and where light turns to shade.
+- One puff throws a crisp shade on the next. Dark branches show in the gaps, and the trunk flares at the foot.
 
 ## Visual references
 

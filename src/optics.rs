@@ -136,13 +136,9 @@ fn focus(
         let sky = air.0.to_linear().to_vec3();
         // The air begins past what the camera looks at, so the farmer always stands clear.
         let reach = (at.y / (-ahead.y).max(0.2)).clamp(6.0, 60.0);
-        let thick = if indoors || diving {
-            0.0
-        } else {
-            0.010 + 0.045 * mist
-        };
-        // The hills behind the pitch are painted, air and all.
-        let thick = if pitch { 0.002 } else { thick };
+        // Everything far behind the pitch is a picture, air and all.
+        let clear = indoors || diving || pitch;
+        let thick = if clear { 0.0 } else { 0.010 + 0.045 * mist };
         *optics = Optics {
             before: if cut { now } else { optics.now },
             now,
@@ -158,11 +154,7 @@ fn focus(
                     crate::farm::SEA_LEVEL
                 },
                 time.elapsed_secs_wrapped(),
-                if indoors || diving {
-                    0.0
-                } else {
-                    0.05 + 0.5 * mist
-                },
+                if clear { 0.0 } else { 0.05 + 0.5 * mist },
                 *frame as f32,
             ),
             // Page setting and system setting alike: nothing smears for those who asked for calm.

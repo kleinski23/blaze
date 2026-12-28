@@ -11,8 +11,9 @@ use bevy::{
 
 use super::{
     ball::RADIUS,
-    field::{self, BAR, BOARDS, DEPTH, HALF, MOUTH, POST, ROOF},
+    field::{self, BAR, BOARDS, DEPTH, FENCE, HALF, MOUTH, POST, ROOF},
     play::Power,
+    stage,
 };
 use crate::world::mottle;
 
@@ -55,7 +56,7 @@ impl Work {
     }
 
     /// A box this big, `half` its size each way.
-    fn slab(&mut self, at: Transform, half: Vec3, color: Vec3) {
+    pub(super) fn slab(&mut self, at: Transform, half: Vec3, color: Vec3) {
         for axis in 0..3 {
             for side in [-1.0, 1.0] {
                 let out = Vec3::AXES[axis] * side;
@@ -98,7 +99,7 @@ impl Work {
     }
 }
 
-fn paint(red: f32, green: f32, blue: f32) -> Vec3 {
+pub(super) fn paint(red: f32, green: f32, blue: f32) -> Vec3 {
     let color = Color::srgb(red, green, blue).to_linear();
     Vec3::new(color.red, color.green, color.blue)
 }
@@ -136,10 +137,13 @@ pub(crate) fn growth(at: Vec2) -> f32 {
         let trodden = bare(at) > 0.1 || lined(at);
         return if trodden { 0.0 } else { 0.095 + 0.095 * patch };
     }
+    // Nothing grows through the boards, and it is trodden down where people sit and stand.
+    if out < 0.12 {
+        return 0.0;
+    }
     if out < 0.75 {
-        // Less of it where the camera looks over.
-        let near = if at.y > 0.0 { 0.6 } else { 1.0 };
-        return (0.30 + 0.22 * patch) * near;
+        let near = if at.y > 0.0 { 1.0 } else { 0.4 };
+        return (0.18 + 0.16 * patch) * near;
     }
     let edge = (1.0 - (out - 0.1) / 3.4).clamp(0.0, 1.0);
     let tall = (0.16 + 0.14 * patch) * (edge + 0.35 * patch).min(1.0);
@@ -257,20 +261,21 @@ const EDGE: f32 = 0.5;
 /// How far the open ground comes toward the camera, which draws far back in a narrow window.
 pub(crate) const NEAR: f32 = 36.0;
 
-/// The open ground all round. It lies just under the turf, and stops soon after it.
+/// The open ground all round, as far as the picture behind it. It lies just under the turf, and
+/// stops soon after it.
 pub(crate) fn surroundings() -> Mesh {
-    // Far off it takes the colour of the air.
-    let air = paint(0.62, 0.68, 0.62);
+    // Toward the picture it takes the green that is at the foot of it.
+    let foot = paint(0.24, 0.40, 0.14);
     let far = |at: Vec2| {
         let sand = paint(0.68, 0.56, 0.39) * (0.92 + 0.16 * mottle(at.x * 1.3, at.y * 1.3));
-        let out = (at.length() - 30.0) / 34.0;
+        let left = stage::HILLS.0 - at.distance(Vec2::new(0.0, stage::MIDDLE));
         let ground = meadow(at).lerp(sand, lane(at));
-        ground.lerp(air, out.clamp(0.0, 0.75))
+        ground.lerp(foot, (1.0 - left / 30.0).clamp(0.0, 1.0))
     };
     // Finest where the lane runs, and coarse in the distance.
-    let xs = marks(&[(-56.0, 2.0), (-24.0, 0.75), (24.0, 2.0)], 62.0);
+    let xs = marks(&[(-62.0, 3.0), (-24.0, 0.75), (24.0, 3.0)], 62.0);
     let zs = marks(
-        &[(-52.0, 3.0), (-22.0, 1.0), (-15.5, 0.4), (-11.5, 1.0)],
+        &[(-44.0, 3.0), (-22.0, 1.0), (-15.5, 0.4), (-11.5, 1.0)],
         NEAR,
     );
     let hole = Rect::from_center_half_size(Vec2::ZERO, HALF + EDGE);
@@ -369,7 +374,7 @@ pub(super) fn chalk(work: &mut Work, path: Vec<Vec2>, ground: impl Fn(Vec2) -> (
     }
 }
 
-/// The frames of the goals. Long grass is all there is round the rest of the pitch.
+/// The frames of the goals.
 pub(crate) fn goals() -> Mesh {
     let mut work = Work::default();
     frame(&mut work);
@@ -410,11 +415,176 @@ pub(super) fn rails(work: &mut Work, from: Vec2, to: Vec2) {
     }
 }
 
-/// Flags on a line that sags from pole to pole along the far side.
+/// From end to end of the boards on one side, as whoever plays there sees them, left to right.
+fn ends(side: usize) -> [Vec2; 2] {
+    let all = field::boards();
+    let (faces, reach) = all[side];
+    // Every pair of sides meets somewhere, but only where no third cuts that corner off.
+    let mut corners = all.iter().filter_map(|&(other, far)| {
+        let cross = faces.perp_dot(other);
+        if cross.abs() < 0.1 {
+            return None;
+        }
+        let at = Vec2::new(
+            faces.y * far - other.y * reach,
+            other.x * reach - faces.x * far,
+        ) / cross;
+        all.iter()
+            .all(|(third, room)| at.dot(*third) + room > -0.001)
+            .then_some(at)
+    });
+    let (Some(a), Some(b)) = (corners.next(), corners.next()) else {
+        unreachable!("the boards close on every side");
+    };
+    // To the right of someone who looks at them.
+    let right = -faces.perp();
+    if (b - a).dot(right) > 0.0 {
+        [a, b]
+    } else {
+        [b, a]
+    }
+}
+
+/// How long the picture on the boards is before it comes round again, and one mesh of wire.
+const SIGNS: f32 = 13.8;
+const LINK: f32 = 0.15;
+/// How far behind the line that the ball bounces off the boards stand.
+const BEHIND: f32 = 0.03;
+
+/// One side of the cage round the pitch: its frame, the painted boards, and the wire over them,
+/// which the near side does without.
+pub(crate) fn cage(side: usize) -> [Mesh; 3] {
+    let (faces, _) = field::boards()[side];
+    let [from, to] = ends(side).map(|at| at - faces * BEHIND);
+    let (steel, green) = (paint(0.17, 0.33, 0.31), paint(0.20, 0.42, 0.38));
+    let inward = Vec3::new(faces.x, 0.0, faces.y);
+    let (mut frame, mut boards, mut wire) = (Work::default(), Panels::default(), Panels::default());
+    // The goal is let into the ends.
+    let stretches = if side < 2 {
+        let half = (to - from).normalize() * (MOUTH + POST * 2.0);
+        let middle = from.midpoint(to);
+        vec![(from, middle - half), (middle + half, to)]
+    } else {
+        vec![(from, to)]
+    };
+    let fenced = !field::is_near(faces);
+    let at = |spot: Vec2, up: f32| Vec3::new(spot.x, up, spot.y);
+    for &(a, b) in &stretches {
+        let run = b - a;
+        let turn = Quat::from_rotation_y(-run.y.atan2(run.x));
+        let middle = a.midpoint(b) - faces * 0.03;
+        frame.slab(
+            Transform::from_translation(at(middle, BOARDS / 2.0)).with_rotation(turn),
+            Vec3::new(run.length() / 2.0, BOARDS / 2.0, 0.025),
+            green,
+        );
+        frame.slab(
+            Transform::from_translation(at(middle, BOARDS + 0.02)).with_rotation(turn),
+            Vec3::new(run.length() / 2.0 + 0.02, 0.025, 0.045),
+            steel,
+        );
+        let along = |spot: Vec2| (spot - from).length() / SIGNS + side as f32 * 0.29;
+        boards.add(
+            [
+                at(a, 0.04),
+                at(b, 0.04),
+                at(b, BOARDS - 0.01),
+                at(a, BOARDS - 0.01),
+            ],
+            [
+                [along(a), 1.0],
+                [along(b), 1.0],
+                [along(b), 0.0],
+                [along(a), 0.0],
+            ],
+            inward,
+        );
+        if !fenced {
+            continue;
+        }
+        let back = faces * 0.04;
+        let count = (run.length() / 2.4).round().max(1.0) as u32;
+        for post in 0..=count {
+            let foot = a.lerp(b, post as f32 / count as f32) - back;
+            frame.pole(at(foot, 0.0), at(foot, FENCE), 0.035, steel);
+        }
+        frame.pole(at(a - back, FENCE), at(b - back, FENCE), 0.03, steel);
+        wire.stretch([at(a - back, BOARDS), at(b - back, FENCE)], from, inward);
+    }
+    if fenced && let [(_, a), (b, _)] = stretches[..] {
+        let back = faces * 0.04;
+        let bar = BAR + POST * 2.0;
+        frame.pole(at(a - back, FENCE), at(b - back, FENCE), 0.03, steel);
+        wire.stretch([at(a - back, bar), at(b - back, FENCE)], from, inward);
+    }
+    [frame.mesh(), boards.mesh(), wire.mesh()]
+}
+
+/// Flat sheets with a picture on them.
+#[derive(Default)]
+struct Panels {
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    uvs: Vec<[f32; 2]>,
+    indices: Vec<u32>,
+}
+
+impl Panels {
+    fn add(&mut self, corners: [Vec3; 4], uvs: [[f32; 2]; 4], normal: Vec3) {
+        let first = self.positions.len() as u32;
+        self.positions.extend(corners.map(|at| at.to_array()));
+        self.normals.extend([normal.to_array(); 4]);
+        self.uvs.extend(uvs);
+        self.indices
+            .extend([0, 1, 2, 0, 2, 3].map(|corner| first + corner));
+    }
+
+    /// Wire between two corners that lie across from each other.
+    fn stretch(&mut self, [low, high]: [Vec3; 2], from: Vec2, normal: Vec3) {
+        let across = |at: Vec3| (at.xz() - from).length() / (LINK * HOLES as f32);
+        let up = |at: Vec3| at.y / (LINK * HOLES as f32);
+        let (u, v) = ([across(low), across(high)], [up(low), up(high)]);
+        self.add(
+            [low, high.with_y(low.y), high, low.with_y(high.y)],
+            [[u[0], v[0]], [u[1], v[0]], [u[1], v[1]], [u[0], v[1]]],
+            normal,
+        );
+    }
+
+    fn mesh(self) -> Mesh {
+        let mut mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::default(),
+        );
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs);
+        mesh.insert_indices(Indices::U32(self.indices));
+        mesh
+    }
+}
+
+/// What the wire is made of.
+pub(super) fn wire(images: &mut Assets<Image>) -> StandardMaterial {
+    StandardMaterial {
+        base_color: Color::srgba(0.20, 0.33, 0.31, 0.50),
+        base_color_texture: Some(images.add(woven(|x, y, hole| {
+            let (a, b) = ((x + y) % hole, (x + hole * HOLES - y) % hole);
+            a.min(b) < 3
+        }))),
+        alpha_mode: AlphaMode::Blend,
+        cull_mode: None,
+        perceptual_roughness: 0.8,
+        reflectance: 0.1,
+        ..default()
+    }
+}
+
+/// Flags on a line that sags from pole to pole behind the stand.
 pub(crate) fn bunting() -> Mesh {
     const POLES: usize = 6;
     let mut work = Work::default();
-    let (gap, high, back) = (5.4, 2.75, -HALF.y - 0.75);
+    let (gap, high, back) = (5.4, 3.9, -HALF.y - 4.6);
     let first = -gap * (POLES - 1) as f32 / 2.0;
     let foot = |index: usize| Vec3::new(first + gap * index as f32, 0.0, back);
     for index in 0..POLES {
@@ -586,7 +756,7 @@ pub(crate) fn net() -> (Mesh, Vec<Vec3>) {
 pub(super) fn string(images: &mut Assets<Image>) -> StandardMaterial {
     StandardMaterial {
         base_color: Color::srgba(0.97, 0.96, 0.92, 0.85),
-        base_color_texture: Some(images.add(netting())),
+        base_color_texture: Some(images.add(woven(|x, y, hole| (x % hole).min(y % hole) < 4))),
         alpha_mode: AlphaMode::Blend,
         cull_mode: None,
         perceptual_roughness: 0.9,
@@ -599,14 +769,13 @@ pub(super) fn string(images: &mut Assets<Image>) -> StandardMaterial {
 const HOLES: u32 = 4;
 
 /// String on clear air. Far off it fades to a haze instead of flickering.
-fn netting() -> Image {
+fn woven(is_string: impl Fn(u32, u32, u32) -> bool) -> Image {
     const SIZE: u32 = 128;
     const HOLE: u32 = SIZE / HOLES;
     let mut pixels = Vec::with_capacity((SIZE * SIZE * 4) as usize);
     for y in 0..SIZE {
         for x in 0..SIZE {
-            let string = (x % HOLE).min(y % HOLE) < 4;
-            pixels.extend([255, 255, 255, if string { 235 } else { 0 }]);
+            pixels.extend([255, 255, 255, if is_string(x, y, HOLE) { 235 } else { 0 }]);
         }
     }
     let mut image = Image::new(
@@ -924,7 +1093,7 @@ mod tests {
             furthest = furthest.max(at.length());
         }
         assert!(nearest > -2.0, "drawn {nearest} m under the turf");
-        assert!(nearest < EDGE && furthest > 60.0);
+        assert!(nearest < EDGE && furthest > 50.0);
     }
 
     #[test]
@@ -955,8 +1124,32 @@ mod tests {
     #[test]
     fn the_boards_leave_the_mouth_of_the_goal_open() {
         let low = |at: &Vec3| at.x > HALF.x - 0.01 && at.x < HALF.x + 0.1 && at.y < BAR - 0.1;
-        for at in positions(&goals()).iter().filter(|at| low(at)) {
+        let cages = (0..8).flat_map(cage).flat_map(|mesh| positions(&mesh));
+        for at in positions(&goals()).into_iter().chain(cages).filter(low) {
             assert!(at.z.abs() > MOUTH - 0.05, "{at}");
+        }
+    }
+
+    #[test]
+    fn the_cage_stands_all_round_and_never_inside_the_pitch() {
+        for side in 0..8 {
+            let [a, b] = ends(side);
+            assert!(a.distance(b) > 3.0, "{side}: {a} {b}");
+            // The next side starts where this one ends.
+            assert!(
+                (0..8).any(|other| other != side && ends(other)[0].distance(b) < 0.01),
+                "{side}"
+            );
+            let (faces, _) = field::boards()[side];
+            // Left to right for someone who looks at it from inside, or its signs are mirrored.
+            let (ahead, across) = (-faces.extend(0.0), (b - a).extend(0.0));
+            assert!(ahead.xzy().cross(across.xzy()).y < 0.0, "{side}");
+            let [frame, _, wire] = cage(side).map(|mesh| positions(&mesh));
+            assert_eq!(wire.is_empty(), field::is_near(faces));
+            for at in frame.into_iter().chain(wire) {
+                let gap = at.xz().dot(faces) + field::boards()[side].1;
+                assert!(gap < 0.02, "{side}: {at}");
+            }
         }
     }
 }

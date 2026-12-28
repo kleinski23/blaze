@@ -42,7 +42,7 @@
 /* Keep native actions and accessible labels; the X itself stays sharp at any DPI. */
 #farm-ui #close-bag.hud-close,
 #farm-ui #close-chat.hud-close,
-#farm-ui #close-settings.hud-close,
+:is(#farm-ui, #football-ui) #close-settings.hud-close,
 #farm-ui #close-map.hud-close,
 #farm-ui .round.shut.hud-close {
   box-sizing: border-box;
@@ -60,7 +60,7 @@
   color: #ffe5a7;
   cursor: pointer;
 }
-#farm-ui .hud-close::before, #farm-ui .hud-close::after {
+:is(#farm-ui, #football-ui) .hud-close::before, :is(#farm-ui, #football-ui) .hud-close::after {
   content: '';
   position: absolute;
   left: 50%;
@@ -72,11 +72,11 @@
   pointer-events: none;
   transform: translate(-50%, -50%) rotate(45deg);
 }
-#farm-ui .hud-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
-#farm-ui .hud-close:hover { filter: brightness(1.2); }
+:is(#farm-ui, #football-ui) .hud-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
+:is(#farm-ui, #football-ui) .hud-close:hover { filter: brightness(1.2); }
 #farm-ui #close-chat { right: 9px; top: 9px; }
 #farm-ui .chat-paper > header { padding-right: 48px; }
-#farm-ui .hud-close:focus-visible { outline: 2px solid #ffe5a7; outline-offset: 3px; }
+:is(#farm-ui, #football-ui) .hud-close:focus-visible { outline: 2px solid #ffe5a7; outline-offset: 3px; }
 /* Leave the shortcut row reachable when a workshop is open on a short phone. */
 @media (max-width: 680px) {
   #farm-ui #farm-solar-status, #farm-ui #farm-lab:not([hidden]) { top: 168px; }
@@ -124,17 +124,17 @@
 #farm-build-list:has([aria-pressed="true"]) :is(button:not([aria-pressed="true"]), details) { display: none; }
 
 /* Settings: a fixed heading, rows on one rule, and controls cut from the same wood and paper. */
-#farm-ui #farm-settings {
+:is(#farm-ui, #football-ui) #farm-settings {
   display: grid; align-content: start; width: min(430px, 100% - 2 * var(--gap));
   max-height: calc(100dvh - 2 * var(--slot) - 6 * var(--gap));
   top: calc(50% - var(--slot) / 2 - 8px); padding: 0 20px 14px; font-size: 16px;
   scrollbar-width: thin; scrollbar-color: #a4743f transparent;
 }
-#farm-ui #farm-settings[hidden] { display: none; }
-#farm-ui #farm-settings > h2 { position: sticky; z-index: 2; top: 0; margin: 0 -20px; padding: 14px 64px 12px 20px; font-size: 23px; line-height: 1.3; text-align: left; color: #ffe9c0; background: #4a2c1a; border-bottom: 2px solid #c08a42; }
+:is(#farm-ui, #football-ui) #farm-settings[hidden] { display: none; }
+:is(#farm-ui, #football-ui) #farm-settings > h2 { position: sticky; z-index: 2; top: 0; margin: 0 -20px; padding: 14px 64px 12px 20px; font-size: 23px; line-height: 1.3; text-align: left; color: #ffe9c0; background: #4a2c1a; border-bottom: 2px solid #c08a42; }
 #farm-settings .settings-actions { position: sticky; z-index: 3; top: 7px; order: -1; justify-self: end; height: 44px; margin: 7px -10px -51px 0; }
 #farm-settings > h2 + label { padding-top: 10px; }
-#farm-ui #close-settings { position: relative; }
+:is(#farm-ui, #football-ui) #close-settings { position: relative; }
 #farm-settings label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; min-height: 48px; margin: 0; border-bottom: 1px solid #91623e3d; cursor: pointer; }
 #farm-settings label output { color: var(--rust); font-variant-numeric: tabular-nums; }
 #farm-settings select {
@@ -152,7 +152,7 @@
 #farm-settings input[type="range"]::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -10px; border: 2px solid #70421f; border-radius: 50%; background: #e3b366; box-shadow: 0 1px 2px #2a150a80; }
 #farm-settings input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 2px solid #70421f; border-radius: 50%; background: #e3b366; }
 #farm-settings :is(select, input):focus-visible { outline: 2px solid #a85a1c; outline-offset: 2px; }
-#farm-ui #farm-settings input[type="range"]:focus-visible { outline: none; }
+:is(#farm-ui, #football-ui) #farm-settings input[type="range"]:focus-visible { outline: none; }
 #farm-settings input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 3px solid #a85a1c; outline-offset: 2px; }
 #farm-settings input[type="range"]:focus-visible::-moz-range-thumb { outline: 3px solid #a85a1c; outline-offset: 2px; }
 #farm-settings details > summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; cursor: pointer; list-style: none; border: 0; border-bottom: 1px solid #91623e3d; padding: 0; font: inherit; background: none; color: inherit; }

@@ -4,7 +4,10 @@
 
 use std::f32::consts::TAU;
 
-use bevy::{asset::RenderAssetUsages, gltf::Gltf, light::AmbientLight, prelude::*};
+use bevy::{
+    asset::RenderAssetUsages, core_pipeline::tonemapping::Tonemapping, gltf::Gltf,
+    light::AmbientLight, prelude::*,
+};
 
 use super::{
     SIZE,
@@ -147,29 +150,43 @@ fn enter(
         })),
         Transform::from_xyz(0.0, 0.004, 0.0),
     ));
-    // The fire is behind them, so they are lit from the front.
+    // Daylight from the front and one side, so that a face has a light and a dark half, and the
+    // fire behind them along the other edge: a lamp, for a browser has room for one sun. Nothing
+    // maps the tones here, so all of it together has to stay below white, and then skin and cloth
+    // are the colours that were picked.
     commands.spawn((
         here.clone(),
         DirectionalLight {
-            illuminance: 7_500.0,
-            color: Color::srgb(1.0, 0.93, 0.82),
+            illuminance: 2_500.0,
+            color: Color::srgb(1.0, 0.97, 0.91),
             ..default()
         },
-        Transform::from_xyz(-2.0, 3.0, 4.0).looking_at(Vec3::Y, Vec3::Y),
+        Transform::from_xyz(-1.9, 2.7, 4.6).looking_at(Vec3::Y, Vec3::Y),
+    ));
+    commands.spawn((
+        here.clone(),
+        PointLight {
+            intensity: 260_000.0,
+            color: Color::srgb(1.0, 0.62, 0.30),
+            range: 8.0,
+            ..default()
+        },
+        Transform::from_xyz(1.7, 1.8, -1.5),
     ));
     commands
         .spawn((
             here,
             Eye { view: None },
             Camera3d::default(),
+            Tonemapping::None,
             Camera {
                 // Over the curtain, which goes on hiding the farm.
                 order: 2,
                 ..default()
             },
             AmbientLight {
-                color: Color::srgb(1.0, 0.90, 0.80),
-                brightness: 900.0,
+                color: Color::srgb(1.0, 0.95, 0.92),
+                brightness: 520.0,
                 ..default()
             },
             Projection::Perspective(PerspectiveProjection {
@@ -194,19 +211,31 @@ fn leave(mut time: ResMut<Time<Virtual>>) {
     time.pause();
 }
 
-/// The soft shade they stand on.
+/// The soft shade they stand on: close about the feet, and away from the light. The ground in the
+/// backdrop is seen from higher up than they are, so it reaches a long way back and forth.
 fn shade() -> Mesh {
     const ROUND: u32 = 40;
-    let mut places = vec![[0.0, 0.0, 0.0]];
-    let mut colors = vec![[0.10, 0.05, 0.03, 0.62]];
-    for step in 0..ROUND {
-        let (sin, cos) = (step as f32 / ROUND as f32 * TAU).sin_cos();
-        places.push([cos * 0.46, 0.0, sin * 0.46]);
-        colors.push([0.10, 0.05, 0.03, 0.0]);
+    let mut places = Vec::new();
+    let mut colors = Vec::new();
+    let mut corners = Vec::new();
+    for (middle, reach, dark) in [
+        (Vec2::new(0.30, -1.2), Vec2::new(0.80, 2.4), 0.55),
+        (Vec2::new(0.02, 0.1), Vec2::new(0.48, 1.7), 0.92),
+    ] {
+        let first = places.len() as u32;
+        places.push([middle.x, 0.0, middle.y]);
+        colors.push([0.03, 0.012, 0.01, dark]);
+        for step in 0..ROUND {
+            let (sin, cos) = (step as f32 / ROUND as f32 * TAU).sin_cos();
+            places.push([middle.x + cos * reach.x, 0.0, middle.y + sin * reach.y]);
+            colors.push([0.03, 0.012, 0.01, 0.0]);
+        }
+        corners.extend(
+            (0..ROUND).flat_map(|step| {
+                [0, (step + 1) % ROUND + 1, step + 1].map(|corner| first + corner)
+            }),
+        );
     }
-    let corners = (0..ROUND)
-        .flat_map(|step| [0, (step + 1) % ROUND + 1, step + 1])
-        .collect();
     let normals = vec![[0.0, 1.0, 0.0]; places.len()];
     Mesh::new(
         bevy::mesh::PrimitiveTopology::TriangleList,

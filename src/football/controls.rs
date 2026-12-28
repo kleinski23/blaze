@@ -5,10 +5,12 @@
 //!
 //! A, S, D and W mean something to both. Nobody shoots before they run, so pressed first of all they
 //! are taken for WASD.
+//!
+//! On a touch screen a stick and buttons stand in for the keys: `assets/farm/ui/football-touch.js`.
 
 use bevy::prelude::*;
 
-use super::play::Input;
+use super::{hud, play::Input};
 
 /// Which keys are being used.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -48,6 +50,16 @@ impl Controls {
     /// The step has been played.
     pub(crate) fn taken(&mut self) {
         self.tapped = Input::default();
+    }
+
+    /// Adds what the thumbs do to what the keys do.
+    fn feel(&mut self, touch: &Touch) {
+        let way = touch.stick.clamp_length_max(1.0);
+        if way != Vec2::ZERO {
+            self.held.way = way;
+        }
+        press(&mut self.held, &touch.held);
+        press(&mut self.tapped, &touch.tapped);
     }
 
     fn read(&mut self, keys: &ButtonInput<KeyCode>) {
@@ -90,8 +102,45 @@ impl Controls {
     }
 }
 
+/// What the page says of the thumbs on it.
+#[derive(Debug, Default)]
+pub(super) struct Touch {
+    /// How far the stick is pushed, down the screen for more of y.
+    pub(super) stick: Vec2,
+    /// The names of the buttons held.
+    pub(super) held: String,
+    /// Those pressed since this was last asked.
+    pub(super) tapped: String,
+}
+
+/// The stick as the page writes it, or at rest.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(super) fn stick(says: &str) -> Vec2 {
+    let mut parts = says.split_whitespace().map(str::parse::<f32>);
+    match (parts.next(), parts.next()) {
+        (Some(Ok(x)), Some(Ok(y))) if x.is_finite() && y.is_finite() => Vec2::new(x, y),
+        _ => Vec2::ZERO,
+    }
+}
+
+fn press(input: &mut Input, names: &str) {
+    for name in names.split_whitespace() {
+        match name {
+            "pass" => input.pass = true,
+            "through" => input.through = true,
+            "shoot" => input.shoot = true,
+            "lob" => input.lob = true,
+            "trick" => input.trick = true,
+            "dash" => input.dash = true,
+            "taunt" => input.taunt = true,
+            _ => {}
+        }
+    }
+}
+
 pub(crate) fn read(keys: Res<ButtonInput<KeyCode>>, mut controls: ResMut<Controls>) {
     controls.read(&keys);
+    controls.feel(&hud::touched());
 }
 
 #[cfg(test)]
@@ -172,6 +221,29 @@ mod tests {
         let letters = press(&[KeyCode::KeyW]);
         assert_eq!(letters.input().way, Vec2::NEG_Y);
         assert!(!letters.input().through);
+    }
+
+    #[test]
+    fn thumbs_run_as_far_as_they_push_and_press_what_they_name() {
+        let mut controls = press(&[]);
+        controls.feel(&Touch {
+            stick: stick("0.300 -0.400"),
+            held: "shoot dash".into(),
+            tapped: " pass".into(),
+        });
+        let input = controls.input();
+        assert_eq!(input.way, Vec2::new(0.3, -0.4));
+        assert!(input.shoot && input.dash && input.pass && !input.lob);
+        // Let go of, only the tap is left, until a step has seen it.
+        controls.read(&ButtonInput::default());
+        controls.feel(&Touch::default());
+        let input = controls.input();
+        assert!(input.pass && !input.shoot && input.way == Vec2::ZERO);
+        controls.taken();
+        assert!(!controls.input().pass);
+        for nonsense in ["", "1", "a b", "NaN 1"] {
+            assert_eq!(stick(nonsense), Vec2::ZERO);
+        }
     }
 
     #[test]
