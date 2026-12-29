@@ -9,6 +9,7 @@ mod locomotion;
 pub(crate) mod look;
 mod outfit;
 pub(crate) mod ride;
+pub(crate) mod fill;
 pub(crate) mod villagers;
 pub(crate) use animate::{CAST_RELEASE, animate, strike_pose};
 use animate::rig;

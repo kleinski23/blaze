@@ -156,6 +156,30 @@ fn dither(pixel: vec2<f32>) -> f32 {
     return fract(52.9829189 * fract(dot(pixel, vec2<f32>(0.06711056, 0.00583715))));
 }
 
+/// Whether this is the kits' window glass, `Lit window`, going by the light it gives. Models are
+/// joined whole, so nothing else tells it from the wall.
+fn glazed(glow: vec3<f32>) -> bool {
+    return glow.r > 0.3 && glow.r < 0.62
+        && abs(glow.g - glow.r * 0.571) < 0.03 && abs(glow.b - glow.r * 0.133) < 0.02;
+}
+
+/// A pane by day: a dim room behind, the sky and the trees over the way lying on it, and two
+/// strokes of light across. What it mirrors slides a little as the view moves.
+fn pane(p: vec3<f32>, face: vec3<f32>) -> vec3<f32> {
+    let aside = normalize(vec3<f32>(face.z, 0.0, -face.x) + vec3<f32>(0.0001, 0.0, 0.0));
+    let slide = dot(view.world_position.xyz, aside) * 0.12;
+    let along = dot(p, aside);
+    let room = vec3<f32>(0.075, 0.055, 0.042) + vec3<f32>(0.10, 0.055, 0.02) * noise(p * 2.6);
+    let mirrored = along * 1.7 + slide;
+    let crowns = 0.55 * noise(vec3<f32>(mirrored, 3.0, 7.0)) + 0.25 * noise(vec3<f32>(mirrored * 3.1, 9.0, 2.0));
+    let sky = smoothstep(-0.10, 0.16, fract(p.y * 0.62 + 0.18) - crowns);
+    let over = mix(vec3<f32>(0.060, 0.095, 0.055), vec3<f32>(0.14, 0.27, 0.37), sky);
+    let sweep = fract((along + p.y * 0.8 + slide) * 0.85);
+    let stroke = smoothstep(0.30, 0.34, sweep) * (1.0 - smoothstep(0.50, 0.54, sweep))
+        + smoothstep(0.59, 0.62, sweep) * (1.0 - smoothstep(0.66, 0.69, sweep));
+    return mix(room, over, 0.5) + vec3<f32>(0.09, 0.13, 0.15) * stroke;
+}
+
 // Gathers the light into flat steps a stop apart with soft edges, as a cel painter would,
 // keeping its colour.
 @if(!LOW_GRAPHICS)
@@ -178,6 +202,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // `LAND` in `world.rs`.
     @if(!LOW_GRAPHICS)
     let land = pbr_input.material.base_color.a < 0.75;
+    // `LYING` in `town-finish.py`: logs and boards laid along a wall.
+    @if(!LOW_GRAPHICS)
+    let lying = !land && pbr_input.material.base_color.a < 0.95;
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags,
         pbr_input.material.alpha_cutoff,
@@ -238,7 +265,23 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         pbr_input.material.base_color.rgb * shade * tint,
         pbr_input.material.base_color.a,
     );
-    @if(!LOW_GRAPHICS) {
+    let glass = glazed(pbr_input.material.emissive.rgb);
+    if glass {
+        let sun = dot(lights.directional_lights[0].color.rgb * view.exposure, vec3<f32>(0.30, 0.55, 0.15)) / 8.0;
+        let day = smoothstep(0.10, 0.45, sun);
+        pbr_input.material.base_color = vec4<f32>(
+            mix(pbr_input.material.base_color.rgb * vec3<f32>(0.55, 0.45, 0.35), pane(p, pbr_input.world_normal), day),
+            pbr_input.material.base_color.a,
+        );
+        // Lit from somewhere inside, so no two panes glow quite alike.
+        let lamp = vec3<f32>(1.0, 0.80, 0.62) * mix(0.45, 1.6, noise(p * vec3<f32>(1.6, 2.2, 1.6)));
+        pbr_input.material.emissive = vec4<f32>(pbr_input.material.emissive.rgb * mix(lamp, vec3<f32>(0.06), day), pbr_input.material.emissive.a);
+        pbr_input.material.perceptual_roughness = mix(pbr_input.material.perceptual_roughness, 0.12, day);
+        // What it mirrors is painted on already.
+        pbr_input.material.reflectance *= mix(1.0, 0.3, day);
+    }
+    @if(!LOW_GRAPHICS)
+    if !glass {
         let face = pbr_input.world_normal;
         let side = abs(face);
         let ground = face.y > 0.75 && p.y < 0.35;
@@ -260,7 +303,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             u = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 0.0, 1.0), side.x > side.z + fray);
         }
         // Grain runs up trunks, posts and doors.
-        if make.layer == WOOD && u.y + v.y > 0.5 {
+        if make.layer == WOOD && !lying && u.y + v.y > 0.5 {
             let swap = u;
             u = v;
             v = swap;

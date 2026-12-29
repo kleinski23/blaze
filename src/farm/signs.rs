@@ -179,11 +179,24 @@ impl Sign {
     }
 }
 
+/// Averia Serif Libre, by Dan Sayers. Its licence is in `lettering-licence.txt`.
+const LETTERS: &[u8] = include_bytes!("lettering.ttf");
+/// The paints a wooden shop sign may have.
+const BOARDS: [[u8; 3]; 5] = [
+    [74, 44, 34],
+    [38, 62, 50],
+    [104, 38, 32],
+    [36, 52, 74],
+    [92, 60, 28],
+];
+
 fn lettering(text: &str, face: &Face, editing: bool) -> Image {
     let width = 384usize;
     let height = ((width as f32 * face.5 / face.4).round() as usize).max(32);
     let mut pixels = vec![0u8; width * height * 4];
     let panel = face.6 == Finish::Wood || editing;
+    // Each shop has its own paint, the same every time.
+    let board = BOARDS[text.bytes().map(usize::from).sum::<usize>() % BOARDS.len()];
     if panel {
         for (i, p) in pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let (x, y) = (i % width, i / width);
@@ -192,7 +205,12 @@ fn lettering(text: &str, face: &Face, editing: bool) -> Image {
                 0..=2 => [54, 30, 23, 255],
                 3..=5 => [208, 156, 84, 255],
                 _ if editing => [24, 79, 71, 255],
-                _ => [74 + (y % 5) as u8, 44, 34, 255],
+                _ => {
+                    // Brushed along the board, thinner here and there.
+                    let brush = ((y * 7 + (x / 90 + y) % 3) % 11) as u8;
+                    let [r, g, b] = board.map(|tone| tone + brush);
+                    [r, g, b, 255]
+                }
             };
             p.copy_from_slice(&color);
         }
@@ -221,48 +239,62 @@ fn lettering(text: &str, face: &Face, editing: bool) -> Image {
         Finish::Amber => [255, 193, 89],
         _ => [255, 237, 189],
     };
-    let font = FontRef::from_index(bevy::text::DEFAULT_FONT_DATA, 0).expect("Bevy default font");
+    let font = FontRef::from_index(LETTERS, 0).expect("the sign font");
     // A roundel keeps its lettering inside the rim.
     let (tall, wide) = if face.6 == Finish::Emblem {
         (0.55, width as f32 * 0.74)
     } else {
-        (0.89, (width - 30) as f32)
+        (0.86, (width - 34) as f32)
     };
-    let size = (height as f32 * tall).min(wide / (0.6 * text.len().max(1) as f32));
+    let advances = font.glyph_metrics(&[]);
+    let room =
+        |ch| advances.advance_width(font.charmap().map(ch)) / f32::from(advances.units_per_em());
+    let long = text.chars().map(room).sum::<f32>().max(0.5);
+    let size = (height as f32 * tall).min(wide / long);
     let mut context = ScaleContext::new();
     let mut scaler = context.builder(font).size(size).build();
-    let start = (width as f32 - size * 0.6 * text.len() as f32) * 0.5;
-    for (i, ch) in text.chars().enumerate() {
-        let Some(glyph) = Render::new(&[Source::Outline])
-            .embolden(size * 0.026)
-            .render(&mut scaler, font.charmap().map(ch))
-        else {
-            continue;
-        };
-        let left = (start + i as f32 * size * 0.6).round() as i32 + glyph.placement.left;
-        let top = (height as f32 * 0.5 + size * 0.32).round() as i32 - glyph.placement.top;
-        for (j, &coverage) in glyph.data.iter().enumerate() {
-            let stride = glyph.placement.width as usize;
-            let x = left + (j % stride) as i32;
-            let y = top + (j / stride) as i32;
-            if !(0..width as i32).contains(&x) || !(0..height as i32).contains(&y) {
+    let start = (width as f32 - size * long) * 0.5;
+    let mut stamp = |shift: f32, color: [u8; 3], solid: u32| {
+        let mut pen = start;
+        for ch in text.chars() {
+            let from = pen;
+            pen += room(ch) * size;
+            let Some(glyph) = Render::new(&[Source::Outline])
+                .embolden(size * 0.012)
+                .render(&mut scaler, font.charmap().map(ch))
+            else {
                 continue;
-            }
-            let n = (y as usize * width + x as usize) * 4;
-            for (channel, &color) in ink.iter().enumerate() {
-                let old = u32::from(pixels[n + channel]);
-                let alpha = u32::from(coverage);
-                pixels[n + channel] = if panel {
-                    ((old * (255 - alpha) + u32::from(color) * alpha) / 255) as u8
-                } else {
-                    color
-                };
-            }
-            if !panel {
-                pixels[n + 3] = coverage;
+            };
+            let left = (from + shift).round() as i32 + glyph.placement.left;
+            let top =
+                (height as f32 * 0.5 + size * 0.3 + shift).round() as i32 - glyph.placement.top;
+            for (j, &coverage) in glyph.data.iter().enumerate() {
+                let stride = glyph.placement.width as usize;
+                let x = left + (j % stride) as i32;
+                let y = top + (j / stride) as i32;
+                if !(0..width as i32).contains(&x) || !(0..height as i32).contains(&y) {
+                    continue;
+                }
+                let n = (y as usize * width + x as usize) * 4;
+                let alpha = u32::from(coverage) * solid / 255;
+                if !panel {
+                    pixels[n..n + 3].copy_from_slice(&color);
+                    pixels[n + 3] = pixels[n + 3].max(coverage);
+                    continue;
+                }
+                for (channel, &color) in color.iter().enumerate() {
+                    let old = u32::from(pixels[n + channel]);
+                    pixels[n + channel] =
+                        ((old * (255 - alpha) + u32::from(color) * alpha) / 255) as u8;
+                }
             }
         }
+    };
+    if panel {
+        // The edge of the cut letter, in shade.
+        stamp(size * 0.035, [22, 14, 12], 190);
     }
+    stamp(0.0, ink, 255);
     Image::new(
         Extent3d {
             width: width as u32,

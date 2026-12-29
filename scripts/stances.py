@@ -110,7 +110,7 @@ def scratching():
 def shading():
     """A hand over the eyes, to see who is coming."""
     at = lambda look: easy(0.6, 0, look, -3, turn=(0, 2.7, look * 0.25),
-                           **{**HANGING, **reach("right", 0.075, -0.345, 1.745, (1, -0.2, -0.5), (0, 0.2, -1), curl=4)})
+                           **{**HANGING, **reach("right", 0.27, -0.13, 1.70, (1, 0.1, -0.4), (0.1, 0.1, -1), curl=6)})
     return [(0.0, easy()), (0.55, at(0)), (1.0, at(24)), (1.8, at(26)), (2.3, at(-26)), (3.0, at(-24)), (3.6, easy())]
 
 

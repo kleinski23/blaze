@@ -26,6 +26,7 @@ One body and one rig, dressed from a wardrobe of swappable parts: a cel-shaded c
 | File | Role |
 | --- | --- |
 | `scripts/model-people.py` | Builds every part in code, skins it, exports both GLBs, renders pictures |
+| `src/character/fill.rs`, `assets/shaders/folk.wesl` | Lifts the shaded side of the farmer and villagers so faces read |
 | `scripts/hair-locks.npz` | 271 KB of hair locks, cut from the VRoid Project's HairSample_Male and HairSample_Female (CC0), which the hairstyles are arranged from |
 | `scripts/hair-shine.png`, `scripts/blush.png` | The painted sheen on hair and the soft edge of a blush; both go into the GLBs |
 | `assets/farm/people/cast.json` | Who wears what, colours, position, facing, lines |
