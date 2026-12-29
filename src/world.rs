@@ -1,5 +1,6 @@
 mod bank;
 mod countryside;
+mod ecotope;
 mod fire;
 pub(crate) mod flora;
 mod grass;

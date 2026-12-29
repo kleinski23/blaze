@@ -122,7 +122,7 @@ fn hills(at: Vec2) -> f32 {
 }
 
 /// Metres from `at` to the middle of the nearest ravine.
-fn to_ravine(at: Vec2) -> f32 {
+pub(super) fn to_ravine(at: Vec2) -> f32 {
     land()
         .ravines
         .iter()

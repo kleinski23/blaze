@@ -2,7 +2,11 @@
 
 use bevy::prelude::*;
 
-use super::{ground::Ground, relief};
+use super::{
+    ecotope::{self, Shade},
+    ground::Ground,
+    relief,
+};
 use crate::{farm, visual};
 
 /// Planted by hand where the camera lingers: model, x, z, size.
@@ -273,7 +277,7 @@ fn borders(ground: &Ground) -> impl Iterator<Item = (usize, &'static str, Vec2, 
 }
 
 /// Broken shelterbelts beyond the building strip, with gaps for the pond walk.
-fn shelterbelt(ground: &Ground) -> impl Iterator<Item = (usize, Vec2, f32)> {
+pub(super) fn shelterbelt(ground: &Ground) -> impl Iterator<Item = (usize, Vec2, f32)> {
     (0..52).filter_map(|i| {
         let t = i as f32;
         let at = if i < 24 {
@@ -396,9 +400,32 @@ pub(super) fn scatter(commands: &mut Commands, assets: &AssetServer, ground: &Gr
     for (i, name, at, size) in berries(ground).chain(mushrooms(ground)) {
         plant(commands, assets, name, at, size, i as f32 * 2.4);
     }
-    // Loose grass and the odd wildflower across the meadow.
-    for row in 0..88 {
-        for column in 0..46 {
+    let shade = Shade::new(ground);
+    for (name, at, size, turn) in loose(ground, &shade) {
+        plant(commands, assets, name, at, size, turn);
+    }
+    if !crate::quality::low() {
+        for (i, name, at, size) in clumps(
+            ground,
+            &shade,
+            90,
+            Vec2::new(-16.0, -34.0),
+            Vec2::new(24.0, 62.0),
+            0.95,
+        ) {
+            plant(commands, assets, name, at, size, i as f32 * 2.4);
+        }
+    }
+    for (i, name, at, size) in drifts(ground, &shade) {
+        plant(commands, assets, name, at, size, i as f32 * 2.4);
+    }
+}
+
+/// Loose grass and wildflowers across the meadow: model, place, size and turn.
+fn loose(ground: &Ground, shade: &Shade) -> impl Iterator<Item = (&'static str, Vec2, f32, f32)> {
+    (0..88)
+        .flat_map(|row| (0..46).map(move |column| (row, column)))
+        .filter_map(|(row, column)| {
             let key = (row * 43 + column) as f32;
             let random = |salt: f32| ((key * 12.9898 + salt).sin() * 43_758.547).fract().abs();
             let at = Vec2::new(
@@ -409,56 +436,21 @@ pub(super) fn scatter(commands: &mut Commands, assets: &AssetServer, ground: &Gr
                 || relief::steep(at)
                 || random(3.0) > if at.x < -18. || at.y > 4. { 0.26 } else { 0.55 }
             {
-                continue;
+                return None;
             }
-            let name = match (random(4.0) * 24.0) as u32 {
-                0 => "daisy",
-                1 => "buttercup",
-                2 => "pebbles",
-                3..=6 => "seed-grass",
-                7..=9 => "tuft",
-                10 => "fern",
-                11..=18 => "toadstools",
-                19..=20 => "chanterelles",
-                21 => "porcini",
-                22 => "morels",
-                _ => "parasols",
-            };
-            let size = 0.42 + random(5.0) * 0.48;
-            plant(commands, assets, name, at, size, random(6.0) * 6.0);
-        }
-    }
-    if !crate::quality::low() {
-        for (i, name, at, size) in clumps(
-            ground,
-            90,
-            Vec2::new(-16.0, -34.0),
-            Vec2::new(24.0, 62.0),
-            0.95,
-        ) {
-            plant(commands, assets, name, at, size, i as f32 * 2.4);
-        }
-    }
-    for (i, name, at, size) in drifts(ground) {
-        plant(commands, assets, name, at, size, i as f32 * 2.4);
-    }
+            let name = ecotope::plant(shade.spot(at), random(4.0));
+            Some((name, at, 0.42 + random(5.0) * 0.48, random(6.0) * 6.0))
+        })
 }
 
-/// What grows together in one drift of the western meadow, the first at its middle.
-const DRIFTS: [[&str; 3]; 7] = [
-    ["fern", "tuft", "buttercup"],
-    ["lavender", "bluebell", "tuft"],
-    ["daisy", "buttercup", "tuft"],
-    ["poppy", "daisy", "fern"],
-    ["foxglove", "fern", "daisy"],
-    ["bloom-bush", "fern", "buttercup"],
-    ["seed-grass", "tuft", "bluebell"],
-];
-
 /// Loose, mixed clumps across the western meadow.
-fn drifts(ground: &Ground) -> impl Iterator<Item = (usize, &'static str, Vec2, f32)> {
+fn drifts(
+    ground: &Ground,
+    shade: &Shade,
+) -> impl Iterator<Item = (usize, &'static str, Vec2, f32)> {
     clumps(
         ground,
+        shade,
         85,
         Vec2::new(-58.0, -12.0),
         Vec2::new(50.0, 40.0),
@@ -467,6 +459,7 @@ fn drifts(ground: &Ground) -> impl Iterator<Item = (usize, &'static str, Vec2, f
     // The country to the west, past where the farm's own meadow ends.
     .chain(clumps(
         ground,
+        shade,
         if crate::quality::low() { 40 } else { 130 },
         Vec2::new(-138.0, -44.0),
         Vec2::new(78.0, 100.0),
@@ -477,6 +470,7 @@ fn drifts(ground: &Ground) -> impl Iterator<Item = (usize, &'static str, Vec2, f
 /// `count` clumps over the ground from `low`, `span` across, their plants no smaller than `least`.
 fn clumps(
     ground: &Ground,
+    shade: &Shade,
     count: usize,
     low: Vec2,
     span: Vec2,
@@ -486,7 +480,7 @@ fn clumps(
         let p = patch as f32;
         let random = move |salt: f32| ((p * 12.9898 + salt).sin() * 43_758.547).fract().abs();
         let middle = low + Vec2::new(random(1.0), random(2.0)) * span;
-        let mix = DRIFTS[(random(3.0) * DRIFTS.len() as f32) as usize % DRIFTS.len()];
+        let mix = ecotope::mix(shade.spot(middle), random(3.0));
         (0..5).map(move |i| {
             let t = i as f32;
             let name = mix[if i == 0 { 0 } else { 1 + i % 2 }];
@@ -498,4 +492,39 @@ fn clumps(
         .enumerate()
         .map(|(i, (name, at, size))| (i, name, at, size))
         .filter(|(_, _, at, _)| !taken(ground, *at) && !relief::steep(*at))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_wild_scatter_follows_the_ground() {
+        let ground = Ground::new(&farm::Sites::default());
+        let shade = Shade::new(&ground);
+        let plants: Vec<_> = loose(&ground, &shade)
+            .map(|(name, at, ..)| (name, at))
+            .chain(drifts(&ground, &shade).map(|(_, name, at, _)| (name, at)))
+            .collect();
+        let mut counts = std::collections::BTreeMap::new();
+        for (name, _) in &plants {
+            *counts.entry(*name).or_insert(0) += 1;
+        }
+        println!("{counts:?}");
+        for name in ["tuft", "seed-grass", "daisy", "poppy", "buttercup", "fern"] {
+            assert!(
+                counts.get(name).is_some_and(|n| *n > 20),
+                "{name}: {counts:?}"
+            );
+        }
+        for (name, at, ..) in loose(&ground, &shade) {
+            let spot = shade.spot(at);
+            if MUSHROOMS.contains(&name) {
+                assert!(spot.shade > 0.0, "{name} in the sun at {at}");
+            }
+            if matches!(name, "poppy" | "lavender") {
+                assert!(spot.damp < 0.6 && spot.shade < 0.5, "{name} at {at}");
+            }
+        }
+    }
 }
