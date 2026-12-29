@@ -1066,6 +1066,17 @@ fn packet(strain: usize) -> (usize, usize) {
     }
 }
 
+/// Where its buds are, by row and column from one: three strains to a row from the fifth, and
+/// four rows under the packet for the bred ones.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+pub(super) fn buds(strain: usize) -> (usize, usize) {
+    if strain < Crop::SOLD {
+        return (strain / 3 + 5, strain % 3 + 1);
+    }
+    let (across, down) = packet(strain);
+    (down + 5, across + 1)
+}
+
 /// What the backpack holds, one `sheet|column|row|count|name` line per kind for the page to draw.
 fn inventory(farm: &Farm) -> String {
     // Strain art is a 3×3 sheet in `Crop::ALL` order; everything else is on the 10×10 icon sheet.

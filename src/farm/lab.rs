@@ -170,6 +170,9 @@ pub(super) struct Lab {
     /// How often each strain was bred.
     #[serde(default, with = "super::strain::by_strain")]
     bred: [u32; Crop::COUNT],
+    /// Bred strains the player has had seeds of, from here or from the wild.
+    #[serde(default, with = "super::strain::by_strain")]
+    pub(super) known: [bool; Crop::COUNT],
     /// What is in the pots and on the dishes, before it is bred.
     #[serde(skip)]
     pub(super) pots: [Option<Crop>; 2],
@@ -372,6 +375,20 @@ fn favoured(a: Crop, b: Crop) -> Option<Crop> {
 }
 
 impl Farm {
+    /// Whether the player has met a strain: it is on sale, or they have had its seeds.
+    pub(super) fn known(&self, crop: Crop) -> bool {
+        let i = crop as usize;
+        i < Crop::SOLD || self.lab.known[i] || self.lab.has_bred(crop) || self.market.seeds[i] > 0
+    }
+
+    /// The known strain after `crop`, round to the first again.
+    pub(super) fn next_known(&self, crop: Crop) -> Crop {
+        (1..=Crop::COUNT)
+            .map(|step| Crop::ALL[(crop as usize + step) % Crop::COUNT])
+            .find(|&next| self.known(next))
+            .unwrap_or(crop)
+    }
+
     /// Whether the farmer stands outside at a breeding table.
     pub(super) fn near_lab(&self, at: Vec2) -> bool {
         !self.is_indoors()
@@ -556,6 +573,7 @@ impl Farm {
         self.lab.shown = Some(outcome);
         if outcome.rare {
             self.lab.misses = 0;
+            self.lab.known[outcome.crop as usize] = true;
             let bred = &mut self.lab.bred[outcome.crop as usize];
             *bred = bred.saturating_add(1);
             self.message = if outcome.first {
@@ -577,6 +595,20 @@ impl Farm {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_strain_is_known_once_there_were_seeds_of_it() {
+        let mut farm = Farm::default();
+        assert_eq!(farm.next_known(Crop::HangKrarok), Crop::Radish);
+        farm.lab.known[Crop::Glacier as usize] = true;
+        assert_eq!(farm.next_known(Crop::HangKrarok), Crop::Glacier);
+        assert_eq!(farm.next_known(Crop::Glacier), Crop::Radish);
+        // A save from the first breeding lab, with its parents, craft and known strains.
+        let old = r#"{"lines":{},"known":{"base:glacier":true},"mother":"base:blue_dream","donor":"base:og_kush",
+            "brewing":["base:blue_dream","base:og_kush",3],"crafting":false,"score":80}"#;
+        let lab: Lab = serde_json::from_str(old).expect("the old lab loads");
+        assert!(lab.known[Crop::Glacier as usize] && lab.ready(4));
+    }
+
     use super::*;
 
     fn stocked() -> Farm {

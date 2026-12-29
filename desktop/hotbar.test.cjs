@@ -12,6 +12,19 @@ test('default item rows have ten slots without losing items', async () => {
   assert.deepEqual(defaultRows([]), [Array(10).fill(null)]);
 });
 
+test('a new seed takes the first empty slot, then a new row, and is never doubled', async () => {
+  const { placeItem, defaultRows } = await import('../assets/farm/ui/hotbar.js');
+  const rows = defaultRows(['0', '1']);
+  assert.ok(placeItem(rows, '15'));
+  assert.equal(rows[0][2], '15');
+  assert.ok(placeItem(rows, '15'));
+  assert.equal(rows.flat().filter(id => id === '15').length, 1);
+  const full = [Array(10).fill('0')];
+  assert.ok(placeItem(full, '16'));
+  assert.equal(full[1][0], '16');
+  assert.equal(placeItem(Array.from({ length: 20 }, () => Array(10).fill('0')), '17'), false);
+});
+
 test('saved rows reject malformed, oversized and unknown item layouts', async () => {
   const { validRows } = await import('../assets/farm/ui/hotbar.js');
   const ids = ['0', '1'];

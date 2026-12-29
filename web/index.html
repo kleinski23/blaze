@@ -626,17 +626,17 @@
             <button id="tool-12" type="button" data-action="12" data-tool="mulch" hidden aria-pressed="false" aria-label="Mulch" title="Mulch" aria-keyshortcuts="K"><kbd>K</kbd><span class="count" id="kelp-count"></span></button>
             <button id="tool-13" type="button" data-action="13" data-tool="flowers" hidden aria-pressed="false" aria-label="Wildflowers" title="Wildflowers" aria-keyshortcuts="Y"><kbd>Y</kbd><span class="count" id="flower-count"></span></button>
             <button id="tool-14" type="button" data-action="14" data-tool="hedge" hidden aria-pressed="false" aria-label="Hedge" title="Hedge" aria-keyshortcuts="J"><kbd>J</kbd><span class="count" id="hedge-count"></span></button>
-            <button id="tool-15" type="button" data-action="15" data-strain="8" data-rare hidden aria-pressed="false" aria-label="Pale Laurel seeds" title="Pale Laurel seeds"><span class="count" id="seed-count-8"></span></button>
-            <button id="tool-16" type="button" data-action="16" data-strain="9" data-rare hidden aria-pressed="false" aria-label="Teal Lantern seeds" title="Teal Lantern seeds"><span class="count" id="seed-count-9"></span></button>
-            <button id="tool-17" type="button" data-action="17" data-strain="10" data-rare hidden aria-pressed="false" aria-label="Honey Crown seeds" title="Honey Crown seeds"><span class="count" id="seed-count-10"></span></button>
-            <button id="tool-18" type="button" data-action="18" data-strain="11" data-rare hidden aria-pressed="false" aria-label="Lemon Grove seeds" title="Lemon Grove seeds"><span class="count" id="seed-count-11"></span></button>
-            <button id="tool-19" type="button" data-action="19" data-strain="12" data-rare hidden aria-pressed="false" aria-label="Ember Marigold seeds" title="Ember Marigold seeds"><span class="count" id="seed-count-12"></span></button>
-            <button id="tool-20" type="button" data-action="20" data-strain="13" data-rare hidden aria-pressed="false" aria-label="Orchid Dusk seeds" title="Orchid Dusk seeds"><span class="count" id="seed-count-13"></span></button>
-            <button id="tool-21" type="button" data-action="21" data-strain="14" data-rare hidden aria-pressed="false" aria-label="Firecracker seeds" title="Firecracker seeds"><span class="count" id="seed-count-14"></span></button>
-            <button id="tool-22" type="button" data-action="22" data-strain="15" data-rare hidden aria-pressed="false" aria-label="Glacier seeds" title="Glacier seeds"><span class="count" id="seed-count-15"></span></button>
-            <button id="tool-23" type="button" data-action="23" data-strain="16" data-rare hidden aria-pressed="false" aria-label="Royal Violet seeds" title="Royal Violet seeds"><span class="count" id="seed-count-16"></span></button>
-            <button id="tool-24" type="button" data-action="24" data-strain="17" data-rare hidden aria-pressed="false" aria-label="Midnight Indigo seeds" title="Midnight Indigo seeds"><span class="count" id="seed-count-17"></span></button>
-            <button id="tool-25" type="button" data-action="25" data-strain="18" data-rare hidden aria-pressed="false" aria-label="Ruby Thistle seeds" title="Ruby Thistle seeds"><span class="count" id="seed-count-18"></span></button>
+            <button id="tool-15" type="button" data-action="15" data-strain="8" data-bred hidden aria-pressed="false" aria-label="Pale Laurel seeds" title="Pale Laurel seeds"><span class="count" id="seed-count-8"></span></button>
+            <button id="tool-16" type="button" data-action="16" data-strain="9" data-bred hidden aria-pressed="false" aria-label="Teal Lantern seeds" title="Teal Lantern seeds"><span class="count" id="seed-count-9"></span></button>
+            <button id="tool-17" type="button" data-action="17" data-strain="10" data-bred hidden aria-pressed="false" aria-label="Honey Crown seeds" title="Honey Crown seeds"><span class="count" id="seed-count-10"></span></button>
+            <button id="tool-18" type="button" data-action="18" data-strain="11" data-bred hidden aria-pressed="false" aria-label="Lemon Grove seeds" title="Lemon Grove seeds"><span class="count" id="seed-count-11"></span></button>
+            <button id="tool-19" type="button" data-action="19" data-strain="12" data-bred hidden aria-pressed="false" aria-label="Ember Marigold seeds" title="Ember Marigold seeds"><span class="count" id="seed-count-12"></span></button>
+            <button id="tool-20" type="button" data-action="20" data-strain="13" data-bred hidden aria-pressed="false" aria-label="Orchid Dusk seeds" title="Orchid Dusk seeds"><span class="count" id="seed-count-13"></span></button>
+            <button id="tool-21" type="button" data-action="21" data-strain="14" data-bred hidden aria-pressed="false" aria-label="Firecracker seeds" title="Firecracker seeds"><span class="count" id="seed-count-14"></span></button>
+            <button id="tool-22" type="button" data-action="22" data-strain="15" data-bred hidden aria-pressed="false" aria-label="Glacier seeds" title="Glacier seeds"><span class="count" id="seed-count-15"></span></button>
+            <button id="tool-23" type="button" data-action="23" data-strain="16" data-bred hidden aria-pressed="false" aria-label="Royal Violet seeds" title="Royal Violet seeds"><span class="count" id="seed-count-16"></span></button>
+            <button id="tool-24" type="button" data-action="24" data-strain="17" data-bred hidden aria-pressed="false" aria-label="Midnight Indigo seeds" title="Midnight Indigo seeds"><span class="count" id="seed-count-17"></span></button>
+            <button id="tool-25" type="button" data-action="25" data-strain="18" data-bred hidden aria-pressed="false" aria-label="Ruby Thistle seeds" title="Ruby Thistle seeds"><span class="count" id="seed-count-18"></span></button>
           </div>
           <div id="seeds" class="slots shore-only" role="group" aria-label="Item in hand"></div>
           <nav class="hotbar-nav" aria-label="Item rows">
@@ -895,7 +895,7 @@
     import { drawTown, nameFarm, townName, townPlayed, westernmost } from "./assets/farm/ui/town-map.js";
     import { setupFootballReplay } from "./assets/farm/ui/football-replay.js";
     import { setupFootballTouch } from "./assets/farm/ui/football-touch.js";
-    import { setupHotbar } from "./assets/farm/ui/hotbar.js?v=bench-1";
+    import { setupHotbar } from "./assets/farm/ui/hotbar.js?v=bench-2";
     import { setupBench } from "./assets/farm/ui/bench.js";
     import { setupSolar } from "./assets/farm/ui/solar.js";
     import { setupStore } from "./assets/farm/ui/store.js?v=6";

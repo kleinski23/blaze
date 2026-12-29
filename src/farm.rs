@@ -2485,7 +2485,7 @@ pub(crate) fn interact(
             }
             Some(Command::SellProducts) => farm.sell_products(),
             Some(Command::NextStrain) => {
-                farm.packing = (farm.packing + 1) % Crop::COUNT;
+                farm.packing = farm.next_known(Crop::ALL[farm.packing]) as usize;
                 farm.message = "";
             }
             Some(Command::Sell) => {

@@ -12,13 +12,25 @@ export function validRows(rows, ids) {
       row.every(id => id === null || ids.includes(id)));
 }
 
+/** Puts `id` in the first empty slot, or in a new row. Returns whether it is in the rows. */
+export function placeItem(rows, id) {
+  if (rows.some(row => row.includes(id))) return true;
+  for (const row of rows) {
+    const slot = row.indexOf(null);
+    if (slot >= 0) {
+      row[slot] = id;
+      return true;
+    }
+  }
+  if (rows.length >= MAX_ROWS) return false;
+  rows.push([id, ...Array(ROW_SIZE - 1).fill(null)]);
+  return true;
+}
+
 export function setupHotbar(controls, canvas) {
   const bar = controls.querySelector('#seeds');
   const sources = [...controls.querySelectorAll('#hotbar-source > button')];
   const ids = sources.map(button => button.dataset.action);
-  // Bred strains take a place in the rows once there are seeds of them.
-  const rare = sources.filter(button => button.hasAttribute('data-rare'));
-  let met = [];
   const items = new Map(sources.map(button => [button.dataset.action, button]));
   const up = controls.querySelector('#hotbar-up');
   const down = controls.querySelector('#hotbar-down');
@@ -30,7 +42,10 @@ export function setupHotbar(controls, canvas) {
   const picker = controls.querySelector('#hotbar-picker');
   const select = controls.querySelector('#hotbar-item');
   const storageKey = controls.hasAttribute('data-dev') ? 'orchard-hotbar-dev' : 'orchard-hotbar';
-  let rows = defaultRows(ids.filter(id => !rare.some(button => button.dataset.action === id)));
+  // Bred seeds join the rows when the first ones are had, once each, and can be taken off again.
+  const bred = sources.filter(button => button.hasAttribute('data-bred')).map(button => button.dataset.action);
+  let placed = [];
+  let rows = defaultRows(ids.filter(id => !bred.includes(id)));
   let current = 0;
   let editing = 0;
   let storage;
@@ -44,7 +59,7 @@ export function setupHotbar(controls, canvas) {
       const state = JSON.parse(saved);
       if (state && validRows(state.rows, ids)) {
         rows = state.rows;
-        met = Array.isArray(state.met) ? state.met : [];
+        if (Array.isArray(state.placed)) placed = state.placed.filter(id => bred.includes(id));
         current = Number.isInteger(state.current) && state.current >= 0 && state.current < rows.length ? state.current : 0;
       } else {
         controls.querySelector('#farm-message').textContent = 'Saved item rows could not be loaded. Using the default rows.';
@@ -55,7 +70,7 @@ export function setupHotbar(controls, canvas) {
   }
   function save() {
     try {
-      storage?.setItem(storageKey, JSON.stringify({ rows, current, met }));
+      storage?.setItem(storageKey, JSON.stringify({ rows, current, placed }));
     } catch {
       storageError();
     }
@@ -72,7 +87,9 @@ export function setupHotbar(controls, canvas) {
   }
   function edit(slot) {
     editing = slot;
-    for (const button of rare) select.querySelector(`[value="${button.dataset.action}"]`).hidden = button.hidden;
+    for (const option of select.options) {
+      option.hidden = option.disabled = bred.includes(option.value) && items.get(option.value).hidden && !placed.includes(option.value);
+    }
     select.value = rows[current][slot] ?? '';
     controls.querySelector('#hotbar-picker-label').textContent = `Slot ${slot === 9 ? 0 : slot + 1} item`;
     picker.showModal();
@@ -111,20 +128,15 @@ export function setupHotbar(controls, canvas) {
       button.setAttribute(key, value);
     }
   }
-  function meet() {
-    const found = rare.filter(button => !button.hidden && !met.includes(button.dataset.action));
-    if (!found.length) return;
-    for (const { dataset: { action } } of found) {
-      met.push(action);
-      if (rows.some(row => row.includes(action))) continue;
-      let row = rows.find(row => row.includes(null));
-      if (!row && rows.length < MAX_ROWS) rows.push(row = Array(ROW_SIZE).fill(null));
-      if (row) row[row.indexOf(null)] = action;
-    }
+  function placeBred() {
+    const fresh = bred.filter(id => !items.get(id).hidden && !placed.includes(id));
+    const added = fresh.filter(id => placeItem(rows, id));
+    if (added.length === 0) return;
+    placed.push(...added);
     save();
   }
   function render() {
-    meet();
+    placeBred();
     const keys = rows[current].map((id, slot) => {
       const source = items.get(id);
       const button = buttons[slot];
