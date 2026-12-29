@@ -64,12 +64,16 @@
 #farm-ui #farm-solar-status .solar-values { color: #dbe3cb; font: 10px/1.5 system-ui, sans-serif; }
 #farm-ui #farm-solar-status .solar-hint { margin-top: 9px; color: #a4b9a4; font-size: 10px; }
 #farm-ui #farm-lab .breeding-parents { display: grid; grid-template-columns: 1fr; gap: 6px; width: 100%; margin-top: 14px; }
-#farm-ui #farm-lab .parent-card { padding: 12px 14px; border: 1px solid #80966c66; border-radius: 11px; background: linear-gradient(120deg, #254637, #12362d); }
+#farm-ui #farm-lab .parent-card { padding: 8px 14px; border: 1px solid #80966c66; border-radius: 11px; background: linear-gradient(120deg, #254637, #12362d); }
 #farm-ui #farm-lab .parent-role { display: block; color: #cdbd89; font: 700 9px/1.5 system-ui, sans-serif; letter-spacing: .12em; }
-#farm-ui #farm-lab :is(#lab-mother, #lab-donor) { display: block; width: 100%; min-height: 54px; margin: 3px 0; padding: 5px 0; border: 0; border-image: none; background: none; color: #f6ecd2; font: 500 15px/1.65 Georgia, serif; text-align: left; white-space: pre-line; text-shadow: none; box-shadow: none; }
+#farm-ui #farm-lab :is(#lab-mother, #lab-donor) { display: block; width: 100%; min-height: 44px; margin: 0; padding: 0; border: 0; border-image: none; background: none; color: #f6ecd2; font: 500 15px/1.65 Georgia, serif; text-align: left; white-space: pre-line; text-shadow: none; box-shadow: none; }
 #farm-ui #farm-lab :is(#lab-mother, #lab-donor):enabled:hover { color: #f4ce7c; background: transparent; }
-#farm-ui #farm-lab .parent-card small { color: #99b29e; font: 10px system-ui, sans-serif; }
-#farm-ui #farm-lab .breeding-join { justify-self: center; color: #cbb16d; line-height: 1; font-size: 22px; }
+#farm-ui #farm-lab .parent-card small { color: #b9ccbb; font: 12px system-ui, sans-serif; }
+#farm-ui #farm-lab :is(#lab-mother, #lab-donor) option { background: #12362d; color: #f6ecd2; }
+#farm-ui #farm-lab #lab-outcome { padding: 8px 14px 0; color: #e9ddb9; font: 500 14px/1.5 Georgia, serif; text-align: center; }
+#farm-ui #farm-lab #lab-outcome[data-rarity="2"] { color: #9cc3ea; }
+#farm-ui #farm-lab #lab-outcome[data-rarity="3"] { color: #d3a8e6; }
+#farm-ui #farm-lab #lab-outcome[data-rarity="4"] { color: #f3c65f; }
 #farm-ui #farm-lab #lab-cross { width: 100%; min-height: 48px; margin: 13px 0 6px; padding: 10px 15px; border: 1px solid #e4c57d; border-radius: 10px; background: linear-gradient(#c49b53, #8d662d); color: #1b2b1f; font: 700 16px Georgia, serif; text-shadow: 0 1px #e6ce9188; box-shadow: inset 0 1px #f7dea8, 0 5px 12px #041e1644; }
 #farm-ui #farm-lab #lab-cross:disabled { filter: grayscale(.4); opacity: .65; cursor: default; }
 #farm-ui .breeding-recipe { display: flex; justify-content: space-between; gap: 5px; margin-top: 14px; padding: 12px 0; border-block: 1px solid #93a07533; color: #cad7b8; font: 10px system-ui, sans-serif; }

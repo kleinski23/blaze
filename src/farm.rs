@@ -307,7 +307,8 @@ fn moored() -> Vec3 {
 // farm a readable shelterbelt silhouette and keeps the farmer from visually
 // dominating the landscape.
 pub(crate) const TREE_SCALE: f32 = 1.3;
-const SEED_KEYS: [KeyCode; Crop::COUNT] = [
+/// Buys the seeds on sale, which come first in `Crop::ALL`.
+const SEED_KEYS: [KeyCode; 8] = [
     KeyCode::Digit1,
     KeyCode::Digit2,
     KeyCode::Digit3,
@@ -372,6 +373,18 @@ pub(crate) enum Crop {
     PineRidge,
     Filipino,
     HangKrarok,
+    // Bred at the lab or found wild, never sold.
+    PaleLaurel,
+    TealLantern,
+    HoneyCrown,
+    LemonGrove,
+    EmberMarigold,
+    OrchidDusk,
+    Firecracker,
+    Glacier,
+    RoyalViolet,
+    MidnightIndigo,
+    RubyThistle,
 }
 
 impl Serialize for Crop {
@@ -391,7 +404,7 @@ impl<'de> Deserialize<'de> for Crop {
 }
 
 impl Crop {
-    const COUNT: usize = 8;
+    const COUNT: usize = 19;
     const ALL: [Self; Self::COUNT] = [
         Self::Radish,
         Self::Bean,
@@ -401,6 +414,17 @@ impl Crop {
         Self::PineRidge,
         Self::Filipino,
         Self::HangKrarok,
+        Self::PaleLaurel,
+        Self::TealLantern,
+        Self::HoneyCrown,
+        Self::LemonGrove,
+        Self::EmberMarigold,
+        Self::OrchidDusk,
+        Self::Firecracker,
+        Self::Glacier,
+        Self::RoyalViolet,
+        Self::MidnightIndigo,
+        Self::RubyThistle,
     ];
 
     fn strain(self) -> &'static strain::Strain {
@@ -409,6 +433,42 @@ impl Crop {
 
     fn name(self) -> &'static str {
         self.strain().name
+    }
+
+    /// Its seed packet and its buds on the `kush-rarity` sheet, by row and column from one.
+    fn seed_art(self) -> (usize, usize) {
+        let i = self as usize;
+        self.bred_art().unwrap_or((i / 4 + 1, i % 4 + 1))
+    }
+
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    fn bud_art(self) -> (usize, usize) {
+        let i = self as usize;
+        self.bred_art()
+            .map_or((i / 3 + 5, i % 3 + 1), |(row, column)| (row + 4, column))
+    }
+
+    /// The sheet keeps two columns for Rare, then one each for Epic and Legendary.
+    fn bred_art(self) -> Option<(usize, usize)> {
+        Some(match self {
+            Self::PaleLaurel => (1, 5),
+            Self::TealLantern => (3, 5),
+            Self::HoneyCrown => (4, 5),
+            Self::LemonGrove => (2, 5),
+            Self::EmberMarigold => (3, 7),
+            Self::OrchidDusk => (1, 7),
+            Self::Firecracker => (2, 7),
+            Self::Glacier => (3, 6),
+            Self::RoyalViolet => (4, 8),
+            Self::MidnightIndigo => (2, 8),
+            Self::RubyThistle => (1, 8),
+            _ => return None,
+        })
+    }
+
+    /// The strain it borrows its young plants and hand prop from, or itself.
+    fn like(self) -> Self {
+        self.strain().like.map_or(self, |like| Self::ALL[like])
     }
 
     fn days(self) -> u8 {
@@ -456,6 +516,18 @@ impl Tool {
         Self::Mulch,
         Self::Flowers,
         Self::Hedge,
+        // After the rest, so the page's older buttons and saved item rows keep their numbers.
+        Self::Seed(Crop::PaleLaurel),
+        Self::Seed(Crop::TealLantern),
+        Self::Seed(Crop::HoneyCrown),
+        Self::Seed(Crop::LemonGrove),
+        Self::Seed(Crop::EmberMarigold),
+        Self::Seed(Crop::OrchidDusk),
+        Self::Seed(Crop::Firecracker),
+        Self::Seed(Crop::Glacier),
+        Self::Seed(Crop::RoyalViolet),
+        Self::Seed(Crop::MidnightIndigo),
+        Self::Seed(Crop::RubyThistle),
     ];
 
     fn index(tool: Self) -> usize {
@@ -463,8 +535,9 @@ impl Tool {
     }
 }
 
-/// The number keys and what each puts in hand, in the order of the item bar.
-const TOOL_KEYS: [(KeyCode, Tool); Crop::COUNT + 7] = [
+/// The number keys and what each puts in hand, in the order of the item bar. Bred seeds have
+/// no key of their own; they are picked from the bar.
+const TOOL_KEYS: [(KeyCode, Tool); 15] = [
     (KeyCode::Digit1, Tool::Hoe),
     (KeyCode::Digit2, Tool::Water),
     (KeyCode::Digit3, Tool::Harvest),
@@ -1710,6 +1783,12 @@ fn web_command() -> Option<Command> {
         "lab-mother" => Some(Command::Lab(lab::Action::Mother)),
         "lab-donor" => Some(Command::Lab(lab::Action::Donor)),
         "lab-cross" => Some(Command::Lab(lab::Action::Cross)),
+        name if name.starts_with("lab-mother-") => {
+            strain(&name[11..]).map(|i| Command::Lab(lab::Action::SetMother(Crop::ALL[i])))
+        }
+        name if name.starts_with("lab-donor-") => {
+            strain(&name[10..]).map(|i| Command::Lab(lab::Action::SetDonor(Crop::ALL[i])))
+        }
         "lab-abandon" => Some(Command::Lab(lab::Action::Abandon)),
         name if name.starts_with("lab-brew-") => name[9..]
             .parse()
@@ -2375,7 +2454,7 @@ pub(crate) fn interact(
             }
             Some(Command::SellProducts) => farm.sell_products(),
             Some(Command::NextStrain) => {
-                farm.packing = (farm.packing + 1) % Crop::COUNT;
+                farm.packing = farm.next_known(Crop::ALL[farm.packing]) as usize;
                 farm.message = "";
             }
             Some(Command::Sell) => {
@@ -3016,7 +3095,7 @@ mod tests {
     fn farm_at(position: Vec2) -> App {
         let mut app = App::new();
         app.insert_resource(Farm {
-            harvest: [0, 3, 1, 0, 0, 0, 0, 0],
+            harvest: strain::first([0, 3, 1, 0, 0, 0, 0, 0]),
             ..default()
         })
         .init_resource::<ButtonInput<KeyCode>>()
@@ -3435,7 +3514,7 @@ mod tests {
         farm.tool = Tool::index(Tool::Harvest);
         farm.use_plot();
         farm.use_plot();
-        assert_eq!(farm.harvest, [u32::from(plants), 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(farm.harvest, strain::first([u32::from(plants), 0, 0, 0, 0, 0, 0, 0]));
         assert_eq!(farm.plots[4].plants, 0);
         assert!(farm.plots[4].tilled);
         assert_eq!(farm.plots[4].crop, None);

@@ -191,7 +191,7 @@ pub(crate) fn build_terrace(
             visual::scene(
                 &mut commands,
                 &assets,
-                format!("farm/crops/{}-{stage}.glb#Scene0", crop.strain().model),
+                crop.strain().plant(stage),
                 Transform::from_xyz(along * (width - 0.4), top, back)
                     .with_rotation(Quat::from_rotation_y((step * 3 + i) as f32 * 2.4))
                     .with_scale(Vec3::splat(size)),

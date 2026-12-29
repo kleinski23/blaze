@@ -267,6 +267,17 @@ pub(crate) fn prepare(
             color(0.32, 0.68, 0.62),
             color(0.78, 0.86, 0.76),
             color(0.97, 0.47, 0.12),
+            color(0.90, 0.92, 0.80),
+            color(0.20, 0.66, 0.64),
+            color(0.95, 0.70, 0.18),
+            color(0.93, 0.88, 0.25),
+            color(0.94, 0.45, 0.10),
+            color(0.72, 0.42, 0.78),
+            color(0.90, 0.22, 0.14),
+            color(0.74, 0.88, 0.96),
+            color(0.46, 0.20, 0.74),
+            color(0.24, 0.20, 0.56),
+            color(0.74, 0.08, 0.24),
         ],
     });
 }
@@ -472,7 +483,7 @@ pub(crate) fn show_tools(farm: Res<Farm>, mut props: Query<(&Prop, &mut Visibili
                 (Tool::Harvest, Prop::Produce(crop)) => {
                     let time = acting.clip_time();
                     // The rig has six hand props. Reuse the two closest colours.
-                    let prop = match farm.picked_crop {
+                    let prop = match farm.picked_crop.like() {
                         Crop::Filipino => Crop::Radish,
                         Crop::HangKrarok => Crop::Bean,
                         other => other,

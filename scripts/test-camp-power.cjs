@@ -153,14 +153,19 @@ const circuit = (id, percent, state, runtime = null) => ({
     await page.evaluate(() => {
       document.querySelector('#farm-builder').hidden = true;
       document.querySelector('#farm-lab').hidden = false;
-      document.querySelector('#lab-mother').textContent = 'Blue Dream · Uncommon\nYield III · Speed II · Potency I';
-      document.querySelector('#lab-donor').textContent = 'Pollen: Acapulco Gold\nYield II · Speed III · Potency II';
+      const options = '<option value="0">Blue Dream · 3 seeds</option><option value="1">Acapulco Gold · 2 seeds</option><option value="3">Sour Diesel · 1 seeds</option>';
+      document.querySelector('#lab-mother').innerHTML = options;
+      document.querySelector('#lab-donor').innerHTML = options;
+      document.querySelector('#lab-mother-line').textContent = 'Common · Yield III · Speed II · Potency I';
+      document.querySelector('#lab-donor-line').textContent = 'Common · Yield II · Speed III · Potency II';
+      document.querySelector('#lab-outcome').textContent = '41–55% chance of a new strain · Rare';
+      document.querySelector('#lab-outcome').dataset.rarity = '2';
     });
     await page.locator('#farm-solar-status').waitFor({ state: 'hidden' });
-    await page.locator('#lab-mother').click();
-    assert.equal(await page.locator('#farm-ui').getAttribute('data-command'), 'lab-mother');
-    await page.locator('#lab-donor').click();
-    assert.equal(await page.locator('#farm-ui').getAttribute('data-command'), 'lab-donor');
+    await page.locator('#lab-mother').selectOption('1');
+    assert.equal(await page.locator('#farm-ui').getAttribute('data-command'), 'lab-mother-1');
+    await page.locator('#lab-donor').selectOption('3');
+    assert.equal(await page.locator('#farm-ui').getAttribute('data-command'), 'lab-donor-3');
     await page.locator('#lab-cross').click();
     assert.equal(await page.locator('#farm-ui').getAttribute('data-command'), 'lab-cross');
     await page.locator('#farm-lab .workshop-body').evaluate(node => node.scrollTop = 0);

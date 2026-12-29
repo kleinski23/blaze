@@ -10,9 +10,20 @@ pub(super) enum Rarity {
 }
 
 impl Rarity {
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(super) const fn name(self) -> &'static str {
         ["Common", "Uncommon", "Rare", "Epic", "Legendary"][self as usize]
+    }
+
+    pub(super) fn from_name(name: &str) -> Option<Self> {
+        [
+            Self::Common,
+            Self::Uncommon,
+            Self::Rare,
+            Self::Epic,
+            Self::Legendary,
+        ]
+        .into_iter()
+        .find(|rarity| rarity.name() == name)
     }
 
     /// How often one bites, against the other fish at the same spot.

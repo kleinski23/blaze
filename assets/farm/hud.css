@@ -372,6 +372,17 @@
 .slots [data-strain="5"] { --seed-icon: url("items/kush-rarity/r02-c02.png"); }
 .slots [data-strain="6"] { --seed-icon: url("items/kush-rarity/r02-c03.png"); }
 .slots [data-strain="7"] { --seed-icon: url("items/kush-rarity/r02-c04.png"); }
+.slots [data-strain="8"] { --seed-icon: url("items/kush-rarity/r01-c05.png"); }
+.slots [data-strain="9"] { --seed-icon: url("items/kush-rarity/r03-c05.png"); }
+.slots [data-strain="10"] { --seed-icon: url("items/kush-rarity/r04-c05.png"); }
+.slots [data-strain="11"] { --seed-icon: url("items/kush-rarity/r02-c05.png"); }
+.slots [data-strain="12"] { --seed-icon: url("items/kush-rarity/r03-c07.png"); }
+.slots [data-strain="13"] { --seed-icon: url("items/kush-rarity/r01-c07.png"); }
+.slots [data-strain="14"] { --seed-icon: url("items/kush-rarity/r02-c07.png"); }
+.slots [data-strain="15"] { --seed-icon: url("items/kush-rarity/r03-c06.png"); }
+.slots [data-strain="16"] { --seed-icon: url("items/kush-rarity/r04-c08.png"); }
+.slots [data-strain="17"] { --seed-icon: url("items/kush-rarity/r02-c08.png"); }
+.slots [data-strain="18"] { --seed-icon: url("items/kush-rarity/r01-c08.png"); }
 /* The held slot lifts, turns olive and lights up. */
 #farm-ui .pieces.slots button[aria-pressed="true"] { translate: 0 -4px; background-image: url("ui/sol-luna/selected.webp"); }
 #farm-ui .slots button[hidden] { display: none; }
@@ -658,6 +669,17 @@
 #farm-inventory button[data-strain="5"] { --band: #3f6b3a; }
 #farm-inventory button[data-strain="6"] { --band: #2f8a80; }
 #farm-inventory button[data-strain="7"] { --band: #c96a2b; }
+#farm-inventory button[data-strain="8"] { --band: #b9b48c; }
+#farm-inventory button[data-strain="9"] { --band: #2b8f92; }
+#farm-inventory button[data-strain="10"] { --band: #d9a227; }
+#farm-inventory button[data-strain="11"] { --band: #c9bd3a; }
+#farm-inventory button[data-strain="12"] { --band: #d9692a; }
+#farm-inventory button[data-strain="13"] { --band: #a565b0; }
+#farm-inventory button[data-strain="14"] { --band: #c8372b; }
+#farm-inventory button[data-strain="15"] { --band: #7fb2cc; }
+#farm-inventory button[data-strain="16"] { --band: #6a3fa8; }
+#farm-inventory button[data-strain="17"] { --band: #3a3a86; }
+#farm-inventory button[data-strain="18"] { --band: #a81f45; }
 #farm-inventory b { position: absolute; bottom: 5px; right: 5px; padding: 0 4px; border-radius: 6px; background: #24140be0; color: #fff2d0; font-size: 13px; line-height: 1.25; font-variant-numeric: tabular-nums; }
 #farm-ui #item-name { padding: 5px 0 0; color: var(--paper); font-size: 15px; }
 @media (max-width: 510px) {

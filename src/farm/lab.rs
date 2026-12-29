@@ -1,11 +1,12 @@
-//! The breeding lab: a mother strain is crossed with another's pollen, and by the next
-//! morning her line can carry better traits. Stands wherever it is built from build mode.
+//! The breeding lab: a mother strain is crossed with another's pollen. By the next morning
+//! some pairs can give a new strain; otherwise her line can carry better traits. Stands
+//! wherever it is built from build mode.
 
 use serde::{Deserialize, Serialize};
 
-use super::{Crop, Farm};
+use super::{Crop, Farm, species::Rarity};
 
-/// Seeds of the mother a cross gives back.
+/// Seeds a cross gives back, of the new strain or the mother.
 const SEEDS: u32 = 3;
 /// The best a trait gets, shown as V.
 const BEST: u8 = 4;
@@ -39,16 +40,6 @@ impl Traits {
         self.all().iter().sum()
     }
 
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-    pub(super) fn rarity(self) -> &'static str {
-        match self.total() {
-            0..=2 => "Common",
-            3..=5 => "Uncommon",
-            6..=8 => "Rare",
-            _ => "Heirloom",
-        }
-    }
-
     pub(super) fn describe(self) -> String {
         let [harvest, speed, potency] =
             self.all().map(|grade| GRADES[usize::from(grade.min(BEST))]);
@@ -74,12 +65,7 @@ const SPOILED: u8 = 30;
 fn child(day: u32, mother: Crop, donor: Crop, a: Traits, b: Traits, chance: u32) -> Traits {
     let mut traits = [0; 3];
     for (i, grade) in traits.iter_mut().enumerate() {
-        let mut roll = day
-            .wrapping_mul(2_654_435_761)
-            .wrapping_add((mother as u32 * 64 + donor as u32 * 8 + i as u32).wrapping_mul(40_503));
-        roll ^= roll >> 15;
-        roll = roll.wrapping_mul(2_246_822_519);
-        roll ^= roll >> 13;
+        let roll = roll(day, mother, donor, i as u32);
         let parent = if roll & 1 == 0 { a } else { b };
         let better = u8::from((roll >> 1) % 100 < chance);
         *grade = (parent.all()[i] + better).min(BEST);
@@ -87,11 +73,40 @@ fn child(day: u32, mother: Crop, donor: Crop, a: Traits, b: Traits, chance: u32)
     Traits::of(traits)
 }
 
+/// The same day, parents and `salt` always roll the same.
+pub(super) fn roll(day: u32, mother: Crop, donor: Crop, salt: u32) -> u32 {
+    let mut roll = day
+        .wrapping_mul(2_654_435_761)
+        .wrapping_add((mother as u32 * 4096 + donor as u32 * 16 + salt).wrapping_mul(40_503));
+    roll ^= roll >> 15;
+    roll = roll.wrapping_mul(2_246_822_519);
+    roll ^ (roll >> 13)
+}
+
+/// The strain a pair can give, whichever is the mother.
+fn offspring(one: Crop, other: Crop) -> Option<Crop> {
+    Crop::ALL.into_iter().find(|child| {
+        child.strain().recipe.is_some_and(|recipe| {
+            let [a, b] = recipe.parents;
+            (a, b) == (one as usize, other as usize) || (b, a) == (one as usize, other as usize)
+        })
+    })
+}
+
+/// How often in a hundred the pair gives `child`: a perfect craft adds twenty.
+fn odds(child: Crop, score: u8) -> u32 {
+    let chance = child.strain().recipe.map_or(0, |recipe| recipe.chance);
+    u32::from(chance) + u32::from(score.min(100)) / 5
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Lab {
     /// What each strain's line carries, in `Crop` order.
     #[serde(default, with = "super::strain::by_strain")]
     pub(super) lines: [Traits; Crop::COUNT],
+    /// Bred strains the player has had seeds of, so they are shown by name.
+    #[serde(default, with = "super::strain::by_strain")]
+    pub(super) known: [bool; Crop::COUNT],
     mother: Crop,
     donor: Crop,
     /// The cross under way: its parents and the day it was made.
@@ -109,6 +124,7 @@ impl Default for Lab {
     fn default() -> Self {
         Self {
             lines: Default::default(),
+            known: Default::default(),
             mother: Crop::Radish,
             donor: Crop::Bean,
             brewing: None,
@@ -120,8 +136,13 @@ impl Default for Lab {
 
 #[derive(Clone, Copy)]
 pub(crate) enum Action {
+    /// The next strain the player knows.
     Mother,
     Donor,
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    SetMother(Crop),
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    SetDonor(Crop),
     /// Starts a cross, or collects one that has had its night.
     Cross,
     /// The craft is finished, this well out of a hundred.
@@ -130,10 +151,6 @@ pub(crate) enum Action {
     /// The craft is left unfinished, and its seeds with it.
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     Abandon,
-}
-
-fn after(crop: Crop) -> Crop {
-    Crop::ALL[(crop as usize + 1) % Crop::COUNT]
 }
 
 impl Lab {
@@ -167,6 +184,56 @@ impl Lab {
 }
 
 impl Farm {
+    /// Whether the player has met a strain: it is on sale, or they have had its seeds.
+    pub(super) fn known(&self, crop: Crop) -> bool {
+        let i = crop as usize;
+        crop.strain().seed_price.is_some() || self.lab.known[i] || self.market.seeds[i] > 0
+    }
+
+    /// The known strain after `crop`, round to the first again.
+    pub(super) fn next_known(&self, crop: Crop) -> Crop {
+        (1..=Crop::COUNT)
+            .map(|step| Crop::ALL[(crop as usize + step) % Crop::COUNT])
+            .find(|&next| self.known(next))
+            .unwrap_or(crop)
+    }
+
+    /// What the parents shown can give, and how rare it is.
+    pub(super) fn outcome(&self) -> (String, Rarity) {
+        let (mother, donor) = self.lab.parents();
+        let Some(child) = offspring(mother, donor) else {
+            return (
+                format!("{} with better traits", mother.name()),
+                mother.strain().rarity,
+            );
+        };
+        let rarity = child.strain().rarity;
+        let name = if self.known(child) {
+            child.name()
+        } else {
+            "a new strain"
+        };
+        let chance = if self.lab.brewing() {
+            odds(child, self.lab.score).to_string()
+        } else {
+            format!("{}–{}", odds(child, SPOILED), odds(child, 100))
+        };
+        (
+            format!("{chance}% chance of {name} · {}", rarity.name()),
+            rarity,
+        )
+    }
+
+    /// Chooses the parents. Picking the other one's strain swaps the two.
+    fn pair(&mut self, mother: Crop, donor: Crop) {
+        let old = (self.lab.mother, self.lab.donor);
+        (self.lab.mother, self.lab.donor) = if mother == donor {
+            (old.1, old.0)
+        } else {
+            (mother, donor)
+        };
+    }
+
     /// What pressing F at the lab would do now.
     pub(super) fn lab_label(&self) -> &'static str {
         if self.lab.ready(self.day) {
@@ -180,21 +247,28 @@ impl Farm {
 
     pub(super) fn lab_action(&mut self, action: Action) {
         match action {
-            Action::Mother | Action::Donor if self.lab.brewing() => {
+            Action::Mother | Action::Donor | Action::SetMother(_) | Action::SetDonor(_)
+                if self.lab.brewing() || self.lab.crafting =>
+            {
                 self.message = "A cross is already under way."
             }
             Action::Mother => {
-                self.lab.mother = after(self.lab.mother);
-                if self.lab.mother == self.lab.donor {
-                    self.lab.donor = after(self.lab.donor);
+                let mut next = self.next_known(self.lab.mother);
+                if next == self.lab.donor {
+                    next = self.next_known(next);
                 }
+                self.pair(next, self.lab.donor);
             }
             Action::Donor => {
-                self.lab.donor = after(self.lab.donor);
-                if self.lab.donor == self.lab.mother {
-                    self.lab.donor = after(self.lab.donor);
+                let mut next = self.next_known(self.lab.donor);
+                if next == self.lab.mother {
+                    next = self.next_known(next);
                 }
+                self.pair(self.lab.mother, next);
             }
+            Action::SetMother(crop) if self.known(crop) => self.pair(crop, self.lab.donor),
+            Action::SetDonor(crop) if self.known(crop) => self.pair(self.lab.mother, crop),
+            Action::SetMother(_) | Action::SetDonor(_) => (),
             Action::Cross => self.cross(),
             Action::Brew(score) => self.brew(score.min(100)),
             Action::Abandon => {
@@ -213,7 +287,7 @@ impl Farm {
         let (mother, donor) = (self.lab.mother, self.lab.donor);
         let seeds = &mut self.market.seeds;
         if seeds[mother as usize] == 0 || seeds[donor as usize] == 0 {
-            self.message = "A cross takes one seed of each. Buy more at the farm stand.";
+            self.message = "A cross takes one seed of each parent.";
             return;
         }
         seeds[mother as usize] -= 1;
@@ -246,7 +320,10 @@ impl Farm {
             self.message = "Still setting seed. Come back tomorrow.";
             return;
         }
-        let pouch = &mut self.market.seeds[mother as usize];
+        let new_strain = offspring(mother, donor)
+            .filter(|&child| roll(made, mother, donor, 7) % 100 < odds(child, self.lab.score));
+        let result = new_strain.unwrap_or(mother);
+        let pouch = &mut self.market.seeds[result as usize];
         // A full pouch leaves the cross waiting rather than losing seeds.
         let Some(total) = pouch.checked_add(SEEDS) else {
             self.message = "Seed pouch full. Plant a seed first.";
@@ -258,6 +335,20 @@ impl Farm {
         let chance = 10 + u32::from(self.lab.score.min(100)) * 2 / 5;
         let new = child(made, mother, donor, old, other, chance);
         self.lab.brewing = None;
+        if let Some(bred) = new_strain {
+            let i = bred as usize;
+            let first = !std::mem::replace(&mut self.lab.known[i], true);
+            // Its line starts from its parents' and keeps the best one bred.
+            if new.total() > self.lab.lines[i].total() {
+                self.lab.lines[i] = new;
+            }
+            self.message = if first {
+                bred.strain().bred
+            } else {
+                "The cross took. Its seeds are in your pouch."
+            };
+            return;
+        }
         // The line keeps the better of the two, so a poor cross costs only its seeds.
         self.message = if new.total() > old.total() {
             self.lab.lines[mother as usize] = new;
@@ -320,6 +411,77 @@ mod tests {
         assert!(farm.lab.brewing());
     }
 
+    /// Works one cross to its end each day until it gives something new.
+    fn breed(farm: &mut Farm, mother: Crop, donor: Crop) -> Crop {
+        let child = offspring(mother, donor).expect("the pair has a recipe");
+        for _ in 0..200 {
+            farm.market.seeds[mother as usize] = 5;
+            farm.market.seeds[donor as usize] = 5;
+            farm.lab_action(Action::SetMother(mother));
+            farm.lab_action(Action::SetDonor(donor));
+            assert_eq!(farm.lab.parents(), (mother, donor));
+            farm.lab_action(Action::Cross);
+            // On a page the craft waits to be worked; elsewhere it is already done.
+            farm.lab_action(Action::Brew(90));
+            farm.day += 1;
+            farm.lab_action(Action::Cross);
+            if farm.lab.known[child as usize] {
+                assert_eq!(farm.market.seeds[child as usize], SEEDS);
+                assert_eq!(
+                    farm.market.seeds[mother as usize], 4,
+                    "none of the mother's"
+                );
+                assert!(farm.message.contains(child.name()));
+                return child;
+            }
+        }
+        panic!("{} never came up", child.name());
+    }
+
+    #[test]
+    fn every_bred_strain_can_be_reached_from_the_ones_on_sale() {
+        let mut farm = Farm::default();
+        for child in Crop::ALL {
+            let Some(recipe) = child.strain().recipe else {
+                continue;
+            };
+            assert!(!farm.known(child));
+            // Parents come earlier in the list, so by now they have been bred too.
+            let [one, other] = recipe.parents.map(|parent| Crop::ALL[parent]);
+            assert!(farm.known(one) && farm.known(other));
+            assert!(farm.outcome().0.len() > 1);
+            assert_eq!(offspring(other, one), Some(child));
+            assert_eq!(breed(&mut farm, one, other), child);
+        }
+        assert!(Crop::ALL.into_iter().all(|crop| farm.known(crop)));
+    }
+
+    #[test]
+    fn a_pair_gives_its_strain_about_as_often_as_it_says() {
+        let (one, other) = (Crop::Radish, Crop::TideCitrus);
+        let child = offspring(one, other).unwrap();
+        let hits = (0..10_000)
+            .filter(|&day| roll(day, one, other, 7) % 100 < odds(child, 100))
+            .count();
+        assert!((5_200..5_800).contains(&hits), "{hits} of 10000 at 55%");
+    }
+
+    #[test]
+    fn an_unknown_strain_is_neither_named_nor_chosen() {
+        let mut farm = Farm::default();
+        farm.lab_action(Action::SetDonor(Crop::TideCitrus));
+        assert_eq!(farm.outcome().0, "41–55% chance of a new strain · Rare");
+        farm.lab_action(Action::SetMother(Crop::PaleLaurel));
+        assert_eq!(farm.lab.parents(), (Crop::Radish, Crop::TideCitrus));
+        farm.lab.known[Crop::PaleLaurel as usize] = true;
+        assert_eq!(farm.outcome().0, "41–55% chance of Pale Laurel · Rare");
+        // Choosing the other parent's strain swaps them.
+        farm.lab_action(Action::SetMother(Crop::TideCitrus));
+        assert_eq!(farm.lab.parents(), (Crop::TideCitrus, Crop::Radish));
+        assert_eq!(farm.next_known(Crop::HangKrarok), Crop::PaleLaurel);
+        assert_eq!(farm.next_known(Crop::PaleLaurel), Crop::Radish);
+    }
+
     fn default() -> Traits {
         Traits::default()
     }
@@ -332,6 +494,5 @@ mod tests {
         assert_eq!(farm.plant_price(0), plain + 3);
         assert_eq!(farm.lab.traits(Crop::Radish).extra_plants(), 2);
         assert_eq!(farm.lab.traits(Crop::Radish).head_start(), 1);
-        assert_eq!(farm.lab.traits(Crop::Radish).rarity(), "Heirloom");
     }
 }

@@ -12,10 +12,9 @@ pub(super) struct Variety {
     pub(super) id: &'static str,
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(super) name: &'static str,
-    /// The strain it gives, and whose plant it wears.
+    /// The strain it gives, and whose plant it wears. A specimen is a strain of its own, which
+    /// the lab can also breed.
     pub(super) crop: Crop,
-    /// A model of its own under `farm/wild`, for a find that looks like no strain on sale.
-    pub(super) model: Option<&'static str>,
     pub(super) rarity: Rarity,
     /// Plants gathered from one grow.
     pub(super) plants: u32,
@@ -35,26 +34,9 @@ const fn variety(
         id,
         name,
         crop,
-        model: None,
         rarity,
         plants,
         bonus,
-    }
-}
-
-/// A find with a plant of its own.
-const fn specimen(
-    id: &'static str,
-    name: &'static str,
-    crop: Crop,
-    rarity: Rarity,
-    plants: u32,
-    bonus: u32,
-    model: &'static str,
-) -> Variety {
-    Variety {
-        model: Some(model),
-        ..variety(id, name, crop, rarity, plants, bonus)
     }
 }
 
@@ -71,96 +53,86 @@ pub(super) const VARIETIES: [Variety; COUNT] = [
     variety("base:island_landrace", "Island Landrace", Crop::Filipino, Rarity::Epic, 5, 150),
     variety("base:temple_krarok", "Temple Krarok", Crop::HangKrarok, Rarity::Legendary, 6, 300),
     // Specimens: finds with a plant of their own.
-    specimen(
+    variety(
         "base:pale_laurel",
         "Pale Laurel",
-        Crop::TideCitrus,
+        Crop::PaleLaurel,
         Rarity::Rare,
         4,
         90,
-        "pale-laurel",
     ),
-    specimen(
+    variety(
         "base:teal_lantern",
         "Teal Lantern",
-        Crop::TideCitrus,
+        Crop::TealLantern,
         Rarity::Rare,
         4,
         90,
-        "teal-lantern",
     ),
-    specimen(
+    variety(
         "base:honey_crown",
         "Honey Crown",
-        Crop::BerryHollow,
+        Crop::HoneyCrown,
         Rarity::Rare,
         4,
         90,
-        "honey-crown",
     ),
-    specimen(
+    variety(
         "base:lemon_grove",
         "Lemon Grove",
-        Crop::BerryHollow,
+        Crop::LemonGrove,
         Rarity::Rare,
         4,
         90,
-        "lemon-grove",
     ),
-    specimen(
+    variety(
         "base:ember_marigold",
         "Ember Marigold",
-        Crop::PineRidge,
+        Crop::EmberMarigold,
         Rarity::Epic,
         5,
         160,
-        "ember-marigold",
     ),
-    specimen(
+    variety(
         "base:orchid_dusk",
         "Orchid Dusk",
-        Crop::Filipino,
+        Crop::OrchidDusk,
         Rarity::Epic,
         5,
         160,
-        "orchid-dusk",
     ),
-    specimen(
+    variety(
         "base:firecracker",
         "Firecracker",
-        Crop::PineRidge,
+        Crop::Firecracker,
         Rarity::Epic,
         5,
         160,
-        "firecracker",
     ),
-    specimen("base:glacier", "Glacier", Crop::Filipino, Rarity::Epic, 5, 160, "glacier"),
-    specimen(
+    variety("base:glacier", "Glacier", Crop::Glacier, Rarity::Epic, 5, 160),
+    variety(
         "base:royal_violet",
         "Royal Violet",
-        Crop::HangKrarok,
+        Crop::RoyalViolet,
         Rarity::Legendary,
         6,
         320,
-        "royal-violet",
     ),
-    specimen(
+    variety(
         "base:midnight_indigo",
         "Midnight Indigo",
-        Crop::HangKrarok,
+        Crop::MidnightIndigo,
         Rarity::Legendary,
         6,
         320,
-        "midnight-indigo",
     ),
-    specimen(
+    variety(
         "base:ruby_thistle",
         "Ruby Thistle",
-        Crop::Filipino,
+        Crop::RubyThistle,
         Rarity::Legendary,
         6,
         320,
-        "ruby-thistle",
     ),
 ];
 
@@ -292,6 +264,7 @@ impl Farm {
         self.harvest[crop] = self.harvest[crop].saturating_add(find.plants);
         // A seed comes home too, so a find can be grown on.
         self.market.seeds[crop] = self.market.seeds[crop].saturating_add(1);
+        self.lab.known[crop] = true;
         self.xp = self.xp.saturating_add(find.plants * 3);
         if first {
             self.market.coins = self.market.coins.saturating_add(find.bonus);
@@ -357,13 +330,7 @@ pub(crate) fn sprout(
             continue;
         }
         let variety = &VARIETIES[index];
-        let model = match variety.model {
-            Some(own) => format!("farm/wild/{own}.glb#Scene0"),
-            None => format!(
-                "farm/crops/{}-flowering.glb#Scene0",
-                variety.crop.strain().model
-            ),
-        };
+        let model = variety.crop.strain().plant("flowering");
         // One tall plant with two young ones seeded about it.
         for (i, (x, z, size)) in [(0.0, 0.0, 1.8), (0.42, 0.18, 1.25), (-0.3, 0.36, 1.0)]
             .into_iter()
@@ -438,7 +405,6 @@ pub(crate) fn wild_hud(time: Res<Time>, farm: Res<Farm>, mut written: Local<(Opt
     };
     written.0 = Some(discovery.at);
     let variety = &VARIETIES[discovery.variety];
-    let crop = variety.crop as usize;
     let gathered = format!("+{} {} and a seed", variety.plants, variety.crop.name());
     let note = if discovery.first {
         format!("New strain · {} coins", variety.bonus)
@@ -457,13 +423,13 @@ pub(crate) fn wild_hud(time: Res<Time>, farm: Res<Farm>, mut written: Local<(Opt
     }
     let _ = card.set_attribute("data-rarity", &(variety.rarity as u8).to_string());
     if let Some(art) = find("wild-art") {
-        // The harvest art: three strains to a row, from the sheet's fifth row on.
+        let (row, column) = variety.crop.bud_art();
         let _ = art.set_attribute(
             "style",
             &format!(
                 "background-image: url(\"assets/farm/items/kush-rarity/r{:02}-c{:02}.png\")",
-                crop / 3 + 5,
-                crop % 3 + 1
+                row,
+                column
             ),
         );
     }
@@ -563,13 +529,5 @@ mod tests {
         assert_eq!(old.found[8..], [0; COUNT - 8]);
         let round: Wild = serde_json::from_str(&serde_json::to_string(&old).unwrap()).unwrap();
         assert_eq!(round, old);
-    }
-
-    #[test]
-    fn every_specimen_has_its_model() {
-        for own in VARIETIES.iter().filter_map(|variety| variety.model) {
-            let file = format!("{}/assets/farm/wild/{own}.glb", env!("CARGO_MANIFEST_DIR"));
-            assert!(std::path::Path::new(&file).is_file(), "{file}");
-        }
     }
 }

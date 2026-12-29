@@ -98,11 +98,7 @@ pub(crate) fn grow(
             visual::scene(
                 &mut commands,
                 &assets,
-                format!(
-                    "farm/crops/{}-{}.glb#Scene0",
-                    planting.crop.strain().model,
-                    planting.growth()
-                ),
+                planting.crop.strain().plant(planting.growth()),
                 Transform::from_xyz(x, 0.0, z)
                     .with_rotation(Quat::from_rotation_y(turn))
                     .with_scale(Vec3::splat(planting.size() * shrink * uneven)),

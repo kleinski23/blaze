@@ -3,23 +3,8 @@ use serde::{Deserialize, Serialize};
 use super::{Crop, Farm, PLANTERS};
 
 pub(super) const PLANTER_PRICE: u32 = 30;
-/// Per plant picked for the strains, then fruit, fish and eggs.
-const SALE_PRICES: [u64; Crop::COUNT + 6] = [
-    4,
-    7,
-    10,
-    6,
-    12,
-    32,
-    8,
-    12,
-    5,
-    7,
-    6,
-    9,
-    14,
-    super::coop::EGG_PRICE,
-];
+/// What sells besides the strains: fruit, fish and eggs.
+const OTHER_PRICES: [u64; 6] = [5, 7, 6, 9, 14, super::coop::EGG_PRICE];
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub(super) struct Market {
@@ -32,7 +17,7 @@ impl Default for Market {
     fn default() -> Self {
         Self {
             coins: 12,
-            seeds: [3, 2, 2, 0, 0, 0, 0, 0],
+            seeds: std::array::from_fn(|i| [3, 2, 2].get(i).copied().unwrap_or(0)),
         }
     }
 }
@@ -70,16 +55,15 @@ impl Package {
 impl Farm {
     /// What a plant of the strain at `index` sells for, its bred potency included.
     pub(super) fn plant_price(&self, index: usize) -> u64 {
-        SALE_PRICES[index] + u64::from(self.lab.lines[index].potency)
+        Crop::ALL[index].strain().price + u64::from(self.lab.lines[index].potency)
     }
 
-    /// `SALE_PRICES` with every strain's potency in.
+    /// Every strain's price, potency included, then `OTHER_PRICES`.
     fn prices(&self) -> [u64; Crop::COUNT + 6] {
-        let mut prices = SALE_PRICES;
-        for (i, price) in prices.iter_mut().enumerate().take(Crop::COUNT) {
-            *price = self.plant_price(i);
-        }
-        prices
+        std::array::from_fn(|i| {
+            i.checked_sub(Crop::COUNT)
+                .map_or_else(|| self.plant_price(i), |other| OTHER_PRICES[other])
+        })
     }
 
     pub(super) fn pack(&mut self, package: Package) {
@@ -224,7 +208,10 @@ impl Farm {
 
     pub(super) fn buy_seed(&mut self, crop: Crop) {
         let index = crop as usize;
-        let price = crop.strain().seed_price;
+        let Some(price) = crop.strain().seed_price else {
+            self.message = "That strain is only bred at the lab.";
+            return;
+        };
         let Some(coins) = self.market.coins.checked_sub(price) else {
             self.message = "You don’t have enough coins.";
             return;
@@ -279,7 +266,7 @@ mod tests {
     #[test]
     fn packing_preserves_strains_and_pays_once() {
         let mut farm = Farm {
-            harvest: [3, 1, 0, 0, 0, 0, 0, 0],
+            harvest: crate::farm::strain::first([3, 1, 0, 0, 0, 0, 0, 0]),
             ..Farm::default()
         };
         farm.pack(Package::Jar);
@@ -297,7 +284,7 @@ mod tests {
     #[test]
     fn sales_pay_once_and_seed_purchases_are_atomic() {
         let mut farm = Farm {
-            harvest: [1, 0, 0, 0, 0, 0, 0, 0],
+            harvest: crate::farm::strain::first([1, 0, 0, 0, 0, 0, 0, 0]),
             fruit: [1, 0],
             picked: [true, false],
             fish: 1,
@@ -320,7 +307,7 @@ mod tests {
             farm.market,
             Market {
                 coins: 44,
-                seeds: [3, 2, 3, 0, 0, 0, 0, 0]
+                seeds: crate::farm::strain::first([3, 2, 3, 0, 0, 0, 0, 0])
             }
         );
         farm.market.coins = 2;
@@ -329,7 +316,7 @@ mod tests {
             farm.market,
             Market {
                 coins: 2,
-                seeds: [3, 2, 3, 0, 0, 0, 0, 0]
+                seeds: crate::farm::strain::first([3, 2, 3, 0, 0, 0, 0, 0])
             }
         );
     }
@@ -351,7 +338,7 @@ mod tests {
     #[test]
     fn a_sale_that_would_overflow_keeps_the_produce() {
         let mut farm = Farm {
-            harvest: [1, 0, 0, 0, 0, 0, 0, 0],
+            harvest: crate::farm::strain::first([1, 0, 0, 0, 0, 0, 0, 0]),
             market: Market {
                 coins: u32::MAX,
                 ..Default::default()

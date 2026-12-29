@@ -152,19 +152,6 @@ impl Spell {
     }
 }
 
-fn tasting_note(crop: Crop) -> &'static str {
-    match crop {
-        Crop::Radish => "Blue Dream: sweet berry, clear-headed.",
-        Crop::Bean => "Acapulco Gold: toffee and earth, warm.",
-        Crop::Tomato => "Purple Haze: grape and spice, dreamy.",
-        Crop::TideCitrus => "Sour Diesel: sharp fuel and lemon, lively.",
-        Crop::BerryHollow => "Strawberry Cough: ripe berry, tickles.",
-        Crop::PineRidge => "OG Kush: pine and pepper, heavy.",
-        Crop::Filipino => "Cedar Haze: fresh cut grass, easy.",
-        Crop::HangKrarok => "Hang Krarok: citrus and herbs, bright.",
-    }
-}
-
 impl Farm {
     pub(crate) fn spell(&self) -> Option<Spell> {
         self.leisure
@@ -281,7 +268,7 @@ impl Farm {
             }
             let crop = Crop::ALL[strain];
             self.high.take(what.hit(), Perk::of(crop));
-            self.message = tasting_note(crop);
+            self.message = crop.strain().tasting;
             player.rest();
         } else {
             self.message = "";

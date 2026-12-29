@@ -988,7 +988,7 @@ mod tests {
                 },
                 _ => default(),
             }),
-            harvest: [4, 2, 1, 5, 0, 2, 0, 0],
+            harvest: crate::farm::strain::first([4, 2, 1, 5, 0, 2, 0, 0]),
             materials: super::super::clearing::Materials {
                 wood: 6,
                 stone: 3,
@@ -1000,7 +1000,7 @@ mod tests {
             fish: 6,
             market: Market {
                 coins: 29,
-                seeds: [2, 5, 0, 1, 0, 3, 0, 0],
+                seeds: crate::farm::strain::first([2, 5, 0, 1, 0, 3, 0, 0]),
             },
             sailing: true,
             waters: Waters {
@@ -1098,8 +1098,8 @@ mod tests {
         value["plots"].as_array_mut().unwrap().truncate(9);
         value.as_object_mut().unwrap().remove("planters");
         let loaded = Snapshot::decode(&value.to_string()).unwrap();
-        assert_eq!(loaded.harvest, [4, 2, 1, 0, 0, 0, 0, 0]);
-        assert_eq!(loaded.market.unwrap().seeds, [2, 0, 8, 0, 0, 0, 0, 0]);
+        assert_eq!(loaded.harvest, crate::farm::strain::first([4, 2, 1, 0, 0, 0, 0, 0]));
+        assert_eq!(loaded.market.unwrap().seeds[..8], [2, 0, 8, 0, 0, 0, 0, 0]);
         assert_eq!(loaded.plots[0].count(), 1);
         assert_eq!(loaded.planters, 0);
     }
@@ -1308,7 +1308,7 @@ mod tests {
             fish: 4,
             market: Market {
                 coins: 54,
-                seeds: [2, 0, 8, 0, 0, 0, 0, 0],
+                seeds: crate::farm::strain::first([2, 0, 8, 0, 0, 0, 0, 0]),
             },
             ..default()
         };
@@ -1385,11 +1385,11 @@ mod tests {
     #[test]
     fn a_save_from_before_the_registry_loads_every_strain_where_it_was() {
         let save = Snapshot::decode(BEFORE_THE_REGISTRY).expect("the old save loads");
-        assert_eq!(save.harvest, [1, 2, 3, 4, 5, 6, 7, 8]);
-        assert_eq!(save.joints, [8, 7, 6, 5, 4, 3, 2, 1]);
-        assert_eq!(save.market.unwrap().seeds, [4, 0, 7, 1, 0, 2, 9, 5]);
-        assert_eq!(save.shed.hung, [0, 1, 0, 2, 0, 3, 0, 4]);
-        assert_eq!(save.shed.cured, [4, 0, 3, 0, 2, 0, 1, 0]);
+        assert_eq!(save.harvest[..8], [1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(save.joints[..8], [8, 7, 6, 5, 4, 3, 2, 1]);
+        assert_eq!(save.market.unwrap().seeds[..8], [4, 0, 7, 1, 0, 2, 9, 5]);
+        assert_eq!(save.shed.hung[..8], [0, 1, 0, 2, 0, 3, 0, 4]);
+        assert_eq!(save.shed.cured[..8], [4, 0, 3, 0, 2, 0, 1, 0]);
         assert_eq!(save.packed[3].jars, 2);
         assert_eq!(
             save.lab.lines[0].describe(),
@@ -1418,7 +1418,7 @@ mod tests {
         let mut value: serde_json::Value = serde_json::from_str(BEFORE_THE_REGISTRY).unwrap();
         value["version"] = 24.into();
         let save = Snapshot::decode(&value.to_string()).expect("a version 24 save loads");
-        assert_eq!(save.harvest, [1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(save.harvest[..8], [1, 2, 3, 4, 5, 6, 7, 8]);
     }
 
     #[test]
@@ -1448,7 +1448,7 @@ mod tests {
         value["market"]["seeds"]["winter:frost_crown"] = 9.into();
         value["wild"]["found"]["winter:icicle"] = 3.into();
         let loaded = Snapshot::decode(&value.to_string()).expect("unknown strains are skipped");
-        assert_eq!(loaded.market.unwrap().seeds, [4, 0, 7, 1, 0, 2, 9, 5]);
+        assert_eq!(loaded.market.unwrap().seeds[..8], [4, 0, 7, 1, 0, 2, 9, 5]);
         assert_eq!(loaded.wild.found[18], 10);
     }
 }

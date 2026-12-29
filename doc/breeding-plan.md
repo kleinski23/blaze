@@ -1,6 +1,12 @@
 # Breeding, strains and plant looks
 
-Status: design only. The lab in `src/farm/lab.rs` exists; everything marked **New** below is not built. Builds on [tower-expansion.md](tower-expansion.md) (lab, gear cards, tower) and [multiplayer.md](multiplayer.md).
+Status: the first bred strains are in (28 December 2026); most of what is marked **New** below is not built.
+
+**Built:** eleven strains that are never sold, using the wild specimens' models: four Rare, four Epic and three Legendary. Each has one pair of parents, a chance, a price and a look in `strains.json`. The chance is the listed one plus up to 20 for the craft. The lab shows what a pair can give, without naming a strain the player has not met. A wild specimen now gives plants and a seed of its own strain. Bred seeds join the item bar when the first ones are had.
+
+**Still to do for a new strain without code:** it needs a line in `strains.json`, a `Crop` variant, its art in `Crop::bred_art`, a petal colour in `effects.rs`, and a seed button and icon on the page (step 1b).
+
+Original design: Builds on [tower-expansion.md](tower-expansion.md) (lab, gear cards, tower) and [multiplayer.md](multiplayer.md).
 
 ## Goals
 

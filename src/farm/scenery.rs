@@ -913,10 +913,11 @@ pub(crate) fn present(
     } else if farm.near_lab(position) && !farm.sailing {
         let (mother, donor) = farm.lab.parents();
         format!(
-            "{day} | {bed} | {stock} | U {} {} · G Pollen {} | {}",
+            "{day} | {bed} | {stock} | U {} {} · G Pollen {} · {} | {}",
             mother.name(),
             farm.lab.traits(mother).describe(),
             donor.name(),
+            farm.outcome().0,
             farm.message
         )
     } else if near_nursery(&farm.sites, position) && !farm.sailing {
@@ -992,7 +993,7 @@ pub(crate) fn present(
 
 /// What the backpack holds, one `sheet|column|row|count|name` line per kind for the page to draw.
 fn inventory(farm: &Farm) -> String {
-    // Strain art is a 3×3 sheet in `Crop::ALL` order; everything else is on the 10×10 icon sheet.
+    // Strains count three to a row in `Crop::ALL` order; everything else is on the 10×10 icon sheet.
     let strains = Crop::ALL.into_iter().enumerate().flat_map(|(i, crop)| {
         let name = crop.name();
         [
@@ -1023,10 +1024,11 @@ fn inventory(farm: &Farm) -> String {
         ("fish", i % 8, i / 8, count, species.name.to_string())
     });
     let seeds = Crop::ALL.into_iter().enumerate().map(|(i, crop)| {
+        let (row, column) = crop.seed_art();
         (
             "seeds",
-            i % 4,
-            i / 4,
+            column - 1,
+            row - 1,
             farm.market.seeds[i],
             format!("{} seeds", crop.name()),
         )
@@ -1517,7 +1519,7 @@ fn update_web(
         }
         for (index, price) in super::strain::all()
             .iter()
-            .map(|strain| strain.seed_price)
+            .filter_map(|strain| strain.seed_price)
             .enumerate()
         {
             if let Some(label) = doc.get_element_by_id(&format!("seed-price-{index}")) {
@@ -1574,6 +1576,19 @@ fn update_web(
         if let Some(button) = doc.get_element_by_id(&format!("tool-{i}")) {
             let held = if i == farm.tool { "true" } else { "false" };
             let _ = button.set_attribute("aria-pressed", held);
+        }
+    }
+    // Bred seeds only take a place on the item bar while there are some.
+    for crop in Crop::ALL {
+        if crop.strain().seed_price.is_none()
+            && let Some(slot) =
+                doc.get_element_by_id(&format!("tool-{}", Tool::index(Tool::Seed(crop))))
+        {
+            let _ = if farm.market.seeds[crop as usize] == 0 {
+                slot.set_attribute("hidden", "")
+            } else {
+                slot.remove_attribute("hidden")
+            };
         }
     }
     if let Some(label) = doc.get_element_by_id("irrigator-count") {
@@ -1657,27 +1672,52 @@ fn update_lab_web(doc: &web_sys::Document, farm: &Farm) {
     let waiting = farm.lab_label() == "Ready tomorrow";
     let seedless = !brewing
         && (farm.market.seeds[mother as usize] == 0 || farm.market.seeds[donor as usize] == 0);
-    for (id, text, disabled) in [
-        (
-            "lab-mother",
-            format!("{} · {}\n{}", mother.name(), line.rarity(), line.describe()),
-            brewing,
-        ),
-        (
-            "lab-donor",
-            format!("Pollen: {}\n{}", donor.name(), pollen.describe()),
-            brewing,
-        ),
-        (
-            "lab-cross",
-            farm.lab_label().to_owned(),
-            waiting || seedless,
-        ),
-    ] {
-        if let Some(button) = doc.get_element_by_id(id) {
-            button.set_text_content(Some(&text));
-            set_disabled(&button, disabled);
+    for (id, chosen) in [("lab-mother", mother), ("lab-donor", donor)] {
+        let Some(list) = doc.get_element_by_id(id) else {
+            continue;
+        };
+        // Names and numbers from the strain file only.
+        let options: String = Crop::ALL
+            .into_iter()
+            .filter(|&crop| farm.known(crop) || crop == chosen)
+            .map(|crop| {
+                let seeds = farm.market.seeds[crop as usize];
+                format!(
+                    "<option value=\"{}\"{}>{} · {seeds} seed{}</option>",
+                    crop as usize,
+                    if crop == chosen { " selected" } else { "" },
+                    crop.name(),
+                    if seeds == 1 { "" } else { "s" }
+                )
+            })
+            .collect();
+        // Rewriting an open list would close it, so only when something changed.
+        if list.get_attribute("data-options").as_deref() != Some(options.as_str()) {
+            let _ = list.set_attribute("data-options", &options);
+            list.set_inner_html(&options);
         }
+        set_disabled(&list, brewing);
+    }
+    for (id, crop, traits) in [
+        ("lab-mother-line", mother, line),
+        ("lab-donor-line", donor, pollen),
+    ] {
+        if let Some(label) = doc.get_element_by_id(id) {
+            label.set_text_content(Some(&format!(
+                "{} · {}",
+                crop.strain().rarity.name(),
+                traits.describe()
+            )));
+        }
+    }
+    if let Some(label) = doc.get_element_by_id("lab-outcome") {
+        let (text, rarity) = farm.outcome();
+        label.set_text_content(Some(&text));
+        let _ = label.set_attribute("data-rarity", &(rarity as u8).to_string());
+    }
+    if let Some(button) = doc.get_element_by_id("lab-cross") {
+        button.set_text_content(Some(farm.lab_label()));
+        set_disabled(&button, waiting || seedless);
     }
 }
 
