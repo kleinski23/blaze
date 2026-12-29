@@ -253,7 +253,7 @@ impl Farm {
         self.market.coins != DEV_COINS
             || self
                 .market
-                .seeds
+                .seeds[..super::Crop::SOLD]
                 .iter()
                 .any(|seeds| u32::from(*seeds) != PLENTY)
             || self.gear != Gear::BEST
@@ -263,12 +263,14 @@ impl Farm {
             || self.flowers != super::habitat::MAX_COVER
             || self.hedges != super::habitat::MAX_COVER
             || u32::from(self.finds.kelp) != PLENTY
-            || self.joints != [PLENTY; super::Crop::COUNT]
+            || [self.finds.shells, self.finds.glass, self.coop.eggs] != [PLENTY; 3]
+            || self.joints[..super::Crop::SOLD] != [PLENTY; super::Crop::SOLD]
     }
 
     pub(super) fn top_up(&mut self) {
         self.market.coins = DEV_COINS;
-        self.market.seeds = [999; super::Crop::COUNT];
+        // Bred strains are left to be bred.
+        self.market.seeds[..super::Crop::SOLD].fill(999);
         self.gear = Gear::BEST;
         self.can = Gear::BEST.capacity();
         self.xp = self.xp.max(super::level::MAX_XP);
@@ -276,7 +278,10 @@ impl Farm {
         self.flowers = super::habitat::MAX_COVER;
         self.hedges = super::habitat::MAX_COVER;
         self.finds.kelp = 999;
-        self.joints = [999; super::Crop::COUNT];
+        self.finds.shells = 999;
+        self.finds.glass = 999;
+        self.coop.eggs = 999;
+        self.joints[..super::Crop::SOLD].fill(999);
     }
 }
 

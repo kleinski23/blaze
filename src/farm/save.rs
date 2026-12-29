@@ -121,6 +121,9 @@ pub(super) struct Snapshot {
     nursery: super::nursery::Nursery,
     #[serde(default)]
     lab: super::lab::Lab,
+    /// The big greenhouse's furniture. Saves from before it could be entered get the first set.
+    #[serde(default = "super::home::breeding_room", with = "super::home::loose")]
+    breeding_room: super::home::Home,
     #[serde(default)]
     dishes: Vec<super::dining::Dish>,
     #[serde(default)]
@@ -135,6 +138,8 @@ pub(super) struct Snapshot {
     high: super::high::Kept,
     #[serde(default, with = "super::strain::by_strain")]
     joints: [u32; Crop::COUNT],
+    #[serde(default)]
+    errands: super::errands::Errands,
 }
 
 fn full_can() -> u8 {
@@ -210,6 +215,7 @@ impl Snapshot {
             shed: farm.shed,
             nursery: farm.nursery,
             lab: farm.lab,
+            breeding_room: farm.kept_breeding_room(),
             dishes: farm.dishes.clone(),
             terrace: farm.terrace,
             xp: farm.xp,
@@ -217,6 +223,7 @@ impl Snapshot {
             sites: farm.sites,
             high: farm.high.kept(),
             joints: farm.joints,
+            errands: farm.errands.clone(),
         }
     }
 
@@ -281,6 +288,7 @@ impl Snapshot {
         farm.shed = self.shed;
         farm.nursery = self.nursery.clamped();
         farm.lab = self.lab.clamped();
+        farm.breeding_room = self.breeding_room;
         farm.dishes = self.dishes;
         farm.dishes
             .retain(|dish| dish.species < super::species::COUNT);
@@ -299,6 +307,7 @@ impl Snapshot {
         }
         farm.high = self.high.restore();
         farm.joints = self.joints;
+        farm.errands = self.errands;
     }
 
     pub(super) fn decode(value: &str) -> Option<Self> {
@@ -468,6 +477,8 @@ pub(crate) fn load() -> (Farm, FarmSave) {
         }
     };
     refill(&mut farm);
+    let today = farm.day;
+    farm.errands.restock(today);
     let mut committed = Snapshot::capture(&farm);
     // A town edited since is saved at once, so it is not laid out anew on every start.
     if let Some(town) = town {
@@ -988,7 +999,7 @@ mod tests {
                 },
                 _ => default(),
             }),
-            harvest: [4, 2, 1, 5, 0, 2, 0, 0],
+            harvest: crate::farm::sold([4, 2, 1, 5, 0, 2, 0, 0]),
             materials: super::super::clearing::Materials {
                 wood: 6,
                 stone: 3,
@@ -1000,7 +1011,7 @@ mod tests {
             fish: 6,
             market: Market {
                 coins: 29,
-                seeds: [2, 5, 0, 1, 0, 3, 0, 0],
+                seeds: crate::farm::sold([2, 5, 0, 1, 0, 3, 0, 0]),
             },
             sailing: true,
             waters: Waters {
@@ -1098,8 +1109,11 @@ mod tests {
         value["plots"].as_array_mut().unwrap().truncate(9);
         value.as_object_mut().unwrap().remove("planters");
         let loaded = Snapshot::decode(&value.to_string()).unwrap();
-        assert_eq!(loaded.harvest, [4, 2, 1, 0, 0, 0, 0, 0]);
-        assert_eq!(loaded.market.unwrap().seeds, [2, 0, 8, 0, 0, 0, 0, 0]);
+        assert_eq!(loaded.harvest, crate::farm::sold([4, 2, 1, 0, 0, 0, 0, 0]));
+        assert_eq!(
+            loaded.market.unwrap().seeds,
+            crate::farm::sold([2, 0, 8, 0, 0, 0, 0, 0])
+        );
         assert_eq!(loaded.plots[0].count(), 1);
         assert_eq!(loaded.planters, 0);
     }
@@ -1112,7 +1126,9 @@ mod tests {
         farm.customize(crate::farm::bikes::Change::Upgrade);
         let mut value = serde_json::to_value(Snapshot::capture(&farm)).unwrap();
         let mut restored = Farm::default();
-        Snapshot::decode(&value.to_string()).unwrap().restore(&mut restored);
+        Snapshot::decode(&value.to_string())
+            .unwrap()
+            .restore(&mut restored);
         assert_eq!(restored.bikes, farm.bikes);
         value["bikes"]["paint"][1] = 99.into();
         assert!(Snapshot::decode(&value.to_string()).is_none());
@@ -1308,7 +1324,7 @@ mod tests {
             fish: 4,
             market: Market {
                 coins: 54,
-                seeds: [2, 0, 8, 0, 0, 0, 0, 0],
+                seeds: crate::farm::sold([2, 0, 8, 0, 0, 0, 0, 0]),
             },
             ..default()
         };
@@ -1385,11 +1401,14 @@ mod tests {
     #[test]
     fn a_save_from_before_the_registry_loads_every_strain_where_it_was() {
         let save = Snapshot::decode(BEFORE_THE_REGISTRY).expect("the old save loads");
-        assert_eq!(save.harvest, [1, 2, 3, 4, 5, 6, 7, 8]);
-        assert_eq!(save.joints, [8, 7, 6, 5, 4, 3, 2, 1]);
-        assert_eq!(save.market.unwrap().seeds, [4, 0, 7, 1, 0, 2, 9, 5]);
-        assert_eq!(save.shed.hung, [0, 1, 0, 2, 0, 3, 0, 4]);
-        assert_eq!(save.shed.cured, [4, 0, 3, 0, 2, 0, 1, 0]);
+        assert_eq!(save.harvest, crate::farm::sold([1, 2, 3, 4, 5, 6, 7, 8]));
+        assert_eq!(save.joints, crate::farm::sold([8, 7, 6, 5, 4, 3, 2, 1]));
+        assert_eq!(
+            save.market.unwrap().seeds,
+            crate::farm::sold([4, 0, 7, 1, 0, 2, 9, 5])
+        );
+        assert_eq!(save.shed.hung, crate::farm::sold([0, 1, 0, 2, 0, 3, 0, 4]));
+        assert_eq!(save.shed.cured, crate::farm::sold([4, 0, 3, 0, 2, 0, 1, 0]));
         assert_eq!(save.packed[3].jars, 2);
         assert_eq!(
             save.lab.lines[0].describe(),
@@ -1418,7 +1437,7 @@ mod tests {
         let mut value: serde_json::Value = serde_json::from_str(BEFORE_THE_REGISTRY).unwrap();
         value["version"] = 24.into();
         let save = Snapshot::decode(&value.to_string()).expect("a version 24 save loads");
-        assert_eq!(save.harvest, [1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(save.harvest, crate::farm::sold([1, 2, 3, 4, 5, 6, 7, 8]));
     }
 
     #[test]
@@ -1448,7 +1467,10 @@ mod tests {
         value["market"]["seeds"]["winter:frost_crown"] = 9.into();
         value["wild"]["found"]["winter:icicle"] = 3.into();
         let loaded = Snapshot::decode(&value.to_string()).expect("unknown strains are skipped");
-        assert_eq!(loaded.market.unwrap().seeds, [4, 0, 7, 1, 0, 2, 9, 5]);
+        assert_eq!(
+            loaded.market.unwrap().seeds,
+            crate::farm::sold([4, 0, 7, 1, 0, 2, 9, 5])
+        );
         assert_eq!(loaded.wild.found[18], 10);
     }
 }

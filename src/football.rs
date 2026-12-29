@@ -445,11 +445,19 @@ fn choose(
     keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time<Real>>,
     farm: Option<Res<Aside>>,
+    mut home: Option<ResMut<crate::farm::Farm>>,
     mut game: ResMut<Kickabout>,
     mut next: ResMut<NextState<Session>>,
 ) {
     let asked = hud::asked().or_else(|| Asked::pressed(&keys, game.card, game.now.level));
     let Some(asked) = asked else { return };
+    let [ours, theirs] = game.now.goals;
+    if game.card == Some(Card::Over)
+        && ours > theirs
+        && let Some(home) = &mut home
+    {
+        home.won_match();
+    }
     if game.answer(asked, seed(&time)) {
         // Back to the court, unless the address led straight here.
         next.set(if farm.is_some() {

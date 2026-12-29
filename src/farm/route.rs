@@ -88,7 +88,15 @@ impl Farm {
 
     /// Waypoints from `from` to `to`, the next one last, or `None` if something is in the way.
     pub(super) fn route(&self, from: Vec2, to: Vec2) -> Option<Vec<Vec2>> {
-        let walls = self.walls_and_folk();
+        self.route_past(self.walls_and_folk(), from, to)
+    }
+
+    /// The way a villager takes, who is not held up by the others.
+    pub(crate) fn stroll_route(&self, from: Vec2, to: Vec2) -> Option<Vec<Vec2>> {
+        self.route_past(self.walls(), from, to)
+    }
+
+    fn route_past(&self, walls: Walls, from: Vec2, to: Vec2) -> Option<Vec<Vec2>> {
         if !open(&walls, to) {
             return None;
         }

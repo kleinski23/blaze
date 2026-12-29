@@ -350,7 +350,7 @@ pub(super) const CATALOG: [Entry; 213] = [
     lit("series-pole", "yard/series-pole", "Series light pole", 1.0, 1, 1, 2.65, 1.82, 4.0),
     e("gift-tower", "yard/gift-tower", "Gift tower", 1.0, 1, 1, 1.9),
     e("santa-sack", "yard/santa-sack", "Santa sack", 1.0, 1, 1, 1.0),
-    tier("lab", "upgrades/lab", "Breeding lab", 0.8, 2, 1, 1.6, None, 0.0),
+    tier("lab", "home/breeding-table", "Breeding table", 0.8, 2, 1, 1.6, None, 0.0),
     e("pole-festoon", "camp/pole-festoon", "Festoon light pole", 1.0, 1, 1, 2.8),
     e("pole-star", "camp/pole-star", "Star light pole", 1.0, 1, 1, 2.9),
     e("pole-blossom", "camp/pole-blossom", "Blossom light pole", 1.0, 1, 1, 2.85),
@@ -493,10 +493,11 @@ impl Item {
         THEMED.contains(&self.entry().key)
     }
 
-    /// Long hedges from before hedges joined. Placed ones stay, but no more are sold.
+    /// Long hedges from before hedges joined, and the breeding table from before the greenhouse
+    /// had one. Placed ones stay, but no more are sold.
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(super) fn retired(self) -> bool {
-        self.entry().key.starts_with("hedge-1x") && !self.joins()
+        self.entry().key == "lab" || self.entry().key.starts_with("hedge-1x") && !self.joins()
     }
 
     /// The model of the longer run to a neighbour two hexes off.
@@ -1539,11 +1540,11 @@ impl Yard {
         }
     }
 
-    /// Whether a piece saved as `key` stands within arm's reach of `at`.
-    pub(super) fn near(&self, key: &str, at: Vec2) -> bool {
-        self.pieces().any(|piece| {
-            piece.item.entry().key == key && piece.transform().translation.xz().distance(at) < 2.2
-        })
+    /// The breeding tables standing outside.
+    pub(super) fn breeding_tables(&self) -> impl Iterator<Item = Transform> + '_ {
+        self.pieces()
+            .filter(|piece| piece.item.entry().key == "lab")
+            .map(Piece::transform)
     }
 
     pub(super) fn pieces(&self) -> impl Iterator<Item = Piece> + '_ {

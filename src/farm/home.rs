@@ -23,6 +23,8 @@ const ROOM_FOR: usize = 96;
 const WALL: f32 = 2.1;
 /// How near the door, indoors or out, the farmer has to be to pass through it.
 const AT_DOOR: f32 = 2.3;
+/// The same for the big greenhouse, whose corner is close to other things to do.
+const AT_GREENHOUSE: f32 = 1.6;
 
 /// An entry of the catalogue, saved by its key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,6 +58,10 @@ impl Item {
     /// Whether it is a nursery table, which only a greenhouse has room for.
     pub(super) fn is_nursery_table(self) -> bool {
         self.entry().key == "nursery-table"
+    }
+
+    pub(super) fn is_breeding_table(self) -> bool {
+        self.entry().key == "breeding-table"
     }
 
     /// How many tiles across and back its footprint is, once turned.
@@ -116,6 +122,40 @@ pub(super) const FARM: Layout = Layout {
     glass: false,
     tables: 0,
 };
+
+/// The big greenhouse beside the farmhouse, where strains are bred.
+const BREEDING: Layout = Layout {
+    origin: Vec2::new(-320.0, 0.0),
+    columns: 10,
+    rows: 6,
+    glass: true,
+    tables: 0,
+};
+
+/// The big greenhouse as it is first found.
+pub(super) fn breeding_room() -> Home {
+    let mut home = Home::default();
+    for (key, x, z, turn) in [
+        ("breeding-table", 4, 1, 0),
+        ("vine-trellis", 0, 0, 0),
+        ("seed-shelf", 1, 0, 0),
+        ("vine-trellis", 3, 0, 0),
+        ("vine-trellis", 6, 0, 0),
+        ("potting-bench", 7, 0, 0),
+        ("vine-trellis", 9, 0, 0),
+        ("floor-planter", 0, 2, 1),
+        ("floor-planter", 0, 3, 1),
+        ("glazed-urn", 0, 5, 0),
+        ("herb-cauldron", 9, 2, 0),
+        ("floor-planter", 9, 4, 1),
+        ("bulb-lamp", 9, 5, 0),
+    ] {
+        if let Some(item) = Item::named(key) {
+            home.add(BREEDING, Piece::new(item, IVec2::new(x, z), turn));
+        }
+    }
+    home
+}
 
 /// The heading of a piece turned `turn` quarters, as a model turns about the up axis.
 fn facing(turn: u8) -> Quat {
@@ -205,8 +245,9 @@ impl Layout {
     }
 
     fn hanging_spot(self, cell: IVec2, side: u8) -> bool {
-        self.panels()
-            .any(|(panel, panel_side)| panel == cell && panel_side == side && !self.window(cell, side))
+        self.panels().any(|(panel, panel_side)| {
+            panel == cell && panel_side == side && !self.window(cell, side)
+        })
     }
 
     /// The middle of the face of a wall segment, and the way into the room from it.
@@ -226,8 +267,7 @@ impl Layout {
     /// The floor tile `ray` comes down on.
     fn floor_cell(self, ray: Ray3d) -> Option<IVec2> {
         let far = ray.intersect_plane(Vec3::ZERO, InfinitePlane3d::new(Vec3::Y))?;
-        Some(self.cell_of(horizontal(ray.get_point(far))))
-            .filter(|cell| self.floor(*cell))
+        Some(self.cell_of(horizontal(ray.get_point(far)))).filter(|cell| self.floor(*cell))
     }
 
     /// The tall wall segment `ray` strikes, nearest first.
@@ -253,7 +293,11 @@ impl Layout {
 
     /// The nearest tall wall to a floor tile, for a tap on the floor beside one.
     fn wall_near(self, cell: IVec2) -> Option<(IVec2, u8)> {
-        let north = (IVec2::new(cell.x.clamp(0, self.columns - 1), 0), NORTH, cell.y);
+        let north = (
+            IVec2::new(cell.x.clamp(0, self.columns - 1), 0),
+            NORTH,
+            cell.y,
+        );
         let west = (IVec2::new(0, cell.y.clamp(0, self.rows - 1)), WEST, cell.x);
         let (best, distance) = if north.2 <= west.2 {
             (north, north.2)
@@ -370,11 +414,16 @@ pub(super) mod loose {
     use super::{Deserialize, Deserializer, Home, Piece};
     use serde::{Serialize, Serializer};
 
-    pub(in crate::farm) fn serialize<S: Serializer>(home: &Home, out: S) -> Result<S::Ok, S::Error> {
+    pub(in crate::farm) fn serialize<S: Serializer>(
+        home: &Home,
+        out: S,
+    ) -> Result<S::Ok, S::Error> {
         home.pieces().collect::<Vec<_>>().serialize(out)
     }
 
-    pub(in crate::farm) fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Home, D::Error> {
+    pub(in crate::farm) fn deserialize<'de, D: Deserializer<'de>>(
+        from: D,
+    ) -> Result<Home, D::Error> {
         Ok(Home::loose(Vec::<Piece>::deserialize(from)?))
     }
 }
@@ -443,7 +492,11 @@ impl Home {
             return false;
         }
         if piece.item.is_nursery_table()
-            && self.pieces().filter(|other| other.item.is_nursery_table()).count() >= room.tables
+            && self
+                .pieces()
+                .filter(|other| other.item.is_nursery_table())
+                .count()
+                >= room.tables
         {
             return false;
         }
@@ -562,8 +615,7 @@ impl Home {
             .filter(|(cell, side)| self.hung(*cell, *side).is_some())
             .and_then(|(cell, side)| self.hung(cell, side))
             .or_else(|| {
-                let cell =
-                    self.top_under(room, ray, |cell| self.on(cell, Layer::Top).is_some())?;
+                let cell = self.top_under(room, ray, |cell| self.on(cell, Layer::Top).is_some())?;
                 self.on(cell, Layer::Top)
             })
             .or_else(|| self.at(room.floor_cell(ray)?))
@@ -596,6 +648,8 @@ impl Held {
 pub(super) enum Room {
     #[default]
     Farmhouse,
+    /// The big greenhouse beside it.
+    Breeding,
     /// The `n`th greenhouse of [`Houses`](super::house::Houses).
     Greenhouse(usize),
 }
@@ -616,6 +670,7 @@ impl Farm {
     pub(super) fn layout(&self) -> Layout {
         match self.indoors.room {
             Room::Farmhouse => FARM,
+            Room::Breeding => BREEDING,
             Room::Greenhouse(index) => self
                 .houses
                 .glasshouse(index)
@@ -627,7 +682,7 @@ impl Farm {
     fn indoors_room_index(&self) -> usize {
         match self.indoors.room {
             Room::Greenhouse(index) => index,
-            Room::Farmhouse => 0,
+            Room::Farmhouse | Room::Breeding => 0,
         }
     }
 
@@ -635,6 +690,7 @@ impl Farm {
     pub(super) fn room_home(&self) -> &Home {
         match self.indoors.room {
             Room::Farmhouse => &self.home,
+            Room::Breeding => &self.breeding_room,
             Room::Greenhouse(index) => self
                 .houses
                 .glasshouse(index)
@@ -644,6 +700,7 @@ impl Farm {
 
     pub(super) fn room_home_mut(&mut self) -> &mut Home {
         match self.indoors.room {
+            Room::Breeding => &mut self.breeding_room,
             Room::Greenhouse(index) if self.houses.glasshouse(index).is_some() => {
                 &mut self
                     .houses
@@ -704,8 +761,13 @@ impl Farm {
         } else {
             !self.sailing
                 && (position.distance(house_at()) < AT_DOOR
+                    || self.at_greenhouse_door(position)
                     || self.houses.glass_door_near(position).is_some())
         }
+    }
+
+    fn at_greenhouse_door(&self, position: Vec2) -> bool {
+        position.distance(self.sites.door(super::Site::Greenhouse)) < AT_GREENHOUSE
     }
 
     /// Whether the farmer stands outside at the farmhouse door.
@@ -720,6 +782,17 @@ impl Farm {
             && self.indoors.room == Room::Farmhouse
         {
             home.add(FARM, piece);
+        }
+        home
+    }
+
+    /// The big greenhouse's furniture as it should be saved.
+    pub(super) fn kept_breeding_room(&self) -> Home {
+        let mut home = self.breeding_room;
+        if let Some(piece) = self.indoors.held.and_then(|held| held.from)
+            && self.indoors.room == Room::Breeding
+        {
+            home.add(BREEDING, piece);
         }
         home
     }
@@ -757,6 +830,9 @@ impl Farm {
             // The farmhouse door wins where the two are close.
             self.indoors.room = match self.houses.glass_door_near(here) {
                 Some(index) if here.distance(house_at()) >= AT_DOOR => Room::Greenhouse(index),
+                _ if here.distance(house_at()) >= AT_DOOR && self.at_greenhouse_door(here) => {
+                    Room::Breeding
+                }
                 _ => Room::Farmhouse,
             };
             self.indoors.anchor = Some(*farmer);
@@ -764,12 +840,12 @@ impl Farm {
             let door = room.entry();
             *farmer = Transform::from_xyz(door.x, farmer.translation.y, door.y)
                 .looking_to(Vec3::NEG_Z, Vec3::Y);
-            self.message = if room.glass && !self.has_table() {
-                "Decorate to put in a nursery table."
-            } else if room.glass {
+            self.message = if room.tables == 0 {
+                ""
+            } else if self.has_table() {
                 "F at a table to sow. L to decorate."
             } else {
-                ""
+                "Decorate to put in a nursery table."
             };
         }
         true
@@ -1164,7 +1240,7 @@ pub(crate) fn furnish(
     };
     let room = Transform::from_xyz(ORIGIN.x, 0.0, ORIGIN.y);
     let (active, layout) = (farm.indoors.room, farm.layout());
-    let glass = matches!(active, Room::Greenhouse(_)).then_some((layout, farm.indoors_room_index()));
+    let glass = layout.glass.then_some((layout, farm.indoors_room_index()));
     if shown.glass != glass {
         shown.glass = glass;
         for entity in &glass_rooms {
@@ -1483,7 +1559,8 @@ mod tests {
         let (mut farm, farmer) = inside();
         let at = horizontal(farmer.translation);
         let bed = IVec2::new(0, 0);
-        farm.home.add(FARM, Piece::new(item("lamp"), IVec2::new(2, 2), 0));
+        farm.home
+            .add(FARM, Piece::new(item("lamp"), IVec2::new(2, 2), 0));
         farm.indoors.workshop = true;
         farm.point_at(down_on(IVec2::new(2, 2)), false, at);
         assert_eq!(top_of(&farm, IVec2::new(2, 2)), None);
@@ -1635,5 +1712,27 @@ mod tests {
         let wall = Vec3::new(ORIGIN.x - 0.8, 0.0, ORIGIN.y);
         let beside = Vec3::new(ORIGIN.x + 0.2, 0.0, ORIGIN.y + 0.5);
         assert_ne!(farm.keep_indoors(beside, wall), wall);
+    }
+
+    #[test]
+    fn the_big_greenhouse_can_be_entered_and_its_table_worked_at() {
+        let mut farm = Farm::default();
+        let door = farm.sites.door(super::super::Site::Greenhouse);
+        assert!(farm.at_door(door));
+        assert_eq!(farm.breeding_room.pieces().count(), 13, "every piece fits");
+        let mut farmer = Transform::from_xyz(door.x, 0.0, door.y);
+        assert!(farm.pass_door(&mut farmer));
+        assert_eq!(farm.indoors.room, Room::Breeding);
+        let table = farm
+            .breeding_room
+            .pieces()
+            .find(|piece| piece.item.is_breeding_table())
+            .unwrap();
+        let front = table.centre(BREEDING) + Vec2::new(0.0, 1.1);
+        farm.tend_table(front);
+        assert!(farm.bench);
+        farm.bench = false;
+        assert!(farm.pass_door(&mut farmer));
+        assert!(!farm.is_indoors());
     }
 }

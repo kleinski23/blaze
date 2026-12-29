@@ -152,34 +152,46 @@ const circuit = (id, percent, state, runtime = null) => ({
     if (output) await page.locator('#farm-solar-status').screenshot({ path: path.join(output, 'solar-integrated.png') });
     await page.evaluate(() => {
       document.querySelector('#farm-builder').hidden = true;
-      document.querySelector('#farm-lab').hidden = false;
-      document.querySelector('#lab-mother').textContent = 'Blue Dream · Uncommon\nYield III · Speed II · Potency I';
-      document.querySelector('#lab-donor').textContent = 'Pollen: Acapulco Gold\nYield II · Speed III · Potency II';
     });
     await page.locator('#farm-solar-status').waitFor({ state: 'hidden' });
-    await page.locator('#lab-mother').click();
-    assert.equal(await page.locator('#farm-ui').getAttribute('data-command'), 'lab-mother');
-    await page.locator('#lab-donor').click();
-    assert.equal(await page.locator('#farm-ui').getAttribute('data-command'), 'lab-donor');
-    await page.locator('#lab-cross').click();
-    assert.equal(await page.locator('#farm-ui').getAttribute('data-command'), 'lab-cross');
-    await page.locator('#farm-lab .workshop-body').evaluate(node => node.scrollTop = 0);
-    await checkFrame('#farm-lab');
-    if (output) await page.locator('#farm-lab').screenshot({ path: path.join(output, 'breeding-integrated.png') });
-    await page.setViewportSize({ width: 390, height: 1000 });
-    const labBox = await page.locator('#farm-lab').boundingBox();
-    assert(labBox.x >= 0 && labBox.x + labBox.width <= 391 && labBox.y + labBox.height <= 1000, 'Breeding HUD overflows on mobile');
-    await page.locator('#lab-cross').click();
-    await page.evaluate(() => {
-      document.querySelector('#lab-cross').textContent = 'Ready tomorrow';
-      document.querySelector('#lab-cross').disabled = true;
-    });
-    assert(await page.locator('#lab-cross').isDisabled());
-    if (output) await page.locator('#farm-lab').screenshot({ path: path.join(output, 'breeding-mobile.png') });
-    const art = await page.request.get(new URL('/assets/farm/ui/generated/cannabis-workshops-v2/breeding-header.png', page.url()).href);
-    assert.equal(art.status(), 200, 'Generated workshop art did not load');
+    // The breeding table, with the state the game would send.
+    const table = change => page.evaluate(change => {
+      const names = ['blue_dream', 'acapulco_gold', 'pale_laurel'];
+      const state = {
+        phase: 'open', strains: names.map((name, i) => [name, name.replace('_', ' '), i === 2 ? 2 : 0, [i, 0], i === 2 ? 0 : 4, false]),
+        extras: [['Kelp', 'Speed', 2], ['Fan shell', 'Yield', 0], ['Egg', 'Potency', 1], ['Wildflowers', 'More seeds', 1], ['Sea glass', 'Rare strain', 1]],
+        pots: [null, null], dishes: [null, null], chance: null, hint: 0, light: 0, shown: null, said: '', ...change,
+      };
+      const bench = document.querySelector('#farm-bench');
+      bench.dataset.state = JSON.stringify(state);
+      bench.hidden = false;
+    }, change);
+    const command = () => page.locator('#farm-ui').getAttribute('data-command');
+    const act = page.locator('#farm-bench .act');
+    await table({});
+    await page.getByRole('button', { name: 'blue dream seeds, 4 left' }).click();
+    assert.equal(await command(), 'lab-seed-0');
+    await page.getByRole('button', { name: 'Kelp, Speed, 2 left' }).click();
+    assert.equal(await command(), 'lab-mix-0');
+    assert(await act.isDisabled(), 'Breeding needs two strains');
+    await page.getByRole('button', { name: 'acapulco gold seeds, 4 left' }).dragTo(page.getByRole('button', { name: 'Pot 2, empty' }));
+    assert.equal(await command(), 'lab-put-1-1');
+    await table({ pots: [0, 1], chance: 28 });
+    assert.match(await act.textContent(), /28%/);
+    await act.click();
+    assert.equal(await command(), 'lab-breed');
+    await table({ pots: [0, 1], phase: 'waiting' });
+    assert(await act.isDisabled());
+    if (output) await page.screenshot({ path: path.join(output, 'breeding-desktop.png') });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => document.querySelector('#farm-bench').dataset.kind === 'tall');
+    for (const spot of await page.locator('#farm-bench .spot:visible').all()) {
+      const box = await spot.boundingBox();
+      assert(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= 390, 'Breeding table does not fit a phone');
+    }
+    if (output) await page.screenshot({ path: path.join(output, 'breeding-mobile.png') });
     assert.deepEqual(errors, []);
-    console.log('Illustrated breeding HUD passed: parent selection, crossing action, waiting state, generated artwork, and mobile layout.');
+    console.log('Breeding table passed: choosing, dragging, mixing, breeding, the waiting state and mobile layout.');
     console.log('Solar HUD passed: setup selection, circuit meters, live updates, focus, fallback torches, solar lamps, and desktop/mobile layout. Renderer stubbed.');
   } finally {
     if (browser) await browser.close();

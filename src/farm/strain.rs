@@ -12,7 +12,7 @@ use serde::{
     ser::SerializeMap,
 };
 
-use super::{Crop, high::Perk};
+use super::{Crop, high::Perk, species::Rarity};
 
 const BASE_PACK: &str = include_str!("../../assets/farm/packs/base/strains.json");
 /// The file layout this build reads.
@@ -35,6 +35,36 @@ pub(super) struct Strain {
     pub(super) perk: Perk,
     pub(super) in_hand: &'static str,
     pub(super) bought: &'static str,
+    /// Set for a strain that only comes from the breeding table.
+    pub(super) bred: Option<Bred>,
+}
+
+#[derive(Debug)]
+pub(super) struct Bred {
+    pub(super) rarity: Rarity,
+    /// The strain model it wears until it flowers.
+    young: &'static str,
+    /// The two strains most likely to give it, by ID.
+    parents: [&'static str; 2],
+}
+
+impl Strain {
+    /// The model of one plant at `stage`: seedling, young or flowering.
+    pub(super) fn scene(&self, stage: &str) -> String {
+        match &self.bred {
+            Some(_) if stage == "flowering" => format!("farm/wild/{}.glb#Scene0", self.model),
+            Some(bred) => format!("farm/crops/{}-{stage}.glb#Scene0", bred.young),
+            None => format!("farm/crops/{}-{stage}.glb#Scene0", self.model),
+        }
+    }
+
+    /// Whether `a` and `b`, either way round, are the pair that favours this strain.
+    pub(super) fn springs_from(&self, a: Crop, b: Crop) -> bool {
+        let pair = [a.strain().id, b.strain().id];
+        self.bred
+            .as_ref()
+            .is_some_and(|bred| bred.parents == pair || bred.parents == [pair[1], pair[0]])
+    }
 }
 
 #[derive(Deserialize)]
@@ -54,6 +84,16 @@ struct Entry {
     bunch: (u8, u8),
     seed_price: u32,
     perk: String,
+    #[serde(default)]
+    bred: Option<BredEntry>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BredEntry {
+    rarity: String,
+    young: String,
+    parents: [String; 2],
 }
 
 /// Strings live as long as the game, so the messages can stay `&'static str`.
@@ -102,6 +142,31 @@ fn parse(text: &str) -> Result<Vec<Strain>, String> {
         if strains.iter().any(|seen| seen.legacy == entry.legacy) {
             return fail("legacy name used twice");
         }
+        let bred = match entry.bred {
+            None => None,
+            Some(bred) => {
+                let Some(rarity) = [Rarity::Rare, Rarity::Epic, Rarity::Legendary]
+                    .into_iter()
+                    .find(|rarity| rarity.name().eq_ignore_ascii_case(&bred.rarity))
+                else {
+                    return fail("a bred strain is rare, epic or legendary");
+                };
+                // Parents come first in the list, so no strain can lead back to itself.
+                if bred.parents[0] == bred.parents[1]
+                    || !bred
+                        .parents
+                        .iter()
+                        .all(|id| strains.iter().any(|seen| seen.id == id))
+                {
+                    return fail("needs two different parents listed before it");
+                }
+                Some(Bred {
+                    rarity,
+                    young: keep(bred.young),
+                    parents: bred.parents.map(keep),
+                })
+            }
+        };
         strains.push(Strain {
             id: keep(entry.id),
             legacy: keep(entry.legacy),
@@ -113,6 +178,7 @@ fn parse(text: &str) -> Result<Vec<Strain>, String> {
             perk,
             in_hand: keep(format!("{} seed in hand.", entry.name)),
             bought: keep(format!("{} seed purchased.", entry.name)),
+            bred,
         });
     }
     Ok(strains)
@@ -232,7 +298,7 @@ pub(crate) mod by_strain {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{super::sold, *};
 
     #[test]
     fn the_base_pack_matches_the_crop_list() {
@@ -245,6 +311,17 @@ mod tests {
             ("pine_ridge", "OG Kush"),
             ("filipino", "Cedar Haze"),
             ("hang_krarok", "Hang Krarok"),
+            ("pale_laurel", "Pale Laurel"),
+            ("teal_lantern", "Teal Lantern"),
+            ("honey_crown", "Honey Crown"),
+            ("lemon_grove", "Lemon Grove"),
+            ("ember_marigold", "Ember Marigold"),
+            ("orchid_dusk", "Orchid Dusk"),
+            ("firecracker", "Firecracker"),
+            ("glacier", "Glacier"),
+            ("royal_violet", "Royal Violet"),
+            ("midnight_indigo", "Midnight Indigo"),
+            ("ruby_thistle", "Ruby Thistle"),
         ];
         assert_eq!(all().len(), Crop::COUNT);
         for (crop, (legacy, name)) in Crop::ALL.into_iter().zip(order) {
@@ -252,6 +329,13 @@ mod tests {
             assert_eq!(crop.name(), name);
             assert_eq!(index_of(crop.strain().id), Some(crop as usize));
             assert_eq!(index_of(legacy), Some(crop as usize));
+            // Only the strains past the ones on sale are bred, and every stage has a model.
+            assert_eq!(crop.strain().bred.is_some(), crop as usize >= Crop::SOLD);
+            for stage in ["seedling", "young", "flowering"] {
+                let scene = crop.strain().scene(stage);
+                let file = format!("assets/{}", scene.trim_end_matches("#Scene0"));
+                assert!(std::path::Path::new(&file).is_file(), "{file}");
+            }
         }
     }
 
@@ -268,6 +352,11 @@ mod tests {
             ("sight", "dizzy", "unknown perk"),
             ("\"schema\":1", "\"schema\":2", "schema"),
             ("\"seed_price\":1", "\"seed_price\":1,\"oops\":1", "oops"),
+            (
+                "\"seed_price\":1",
+                "\"seed_price\":1,\"bred\":{\"rarity\":\"rare\",\"young\":\"m\",\"parents\":[\"x:a\",\"x:b\"]}",
+                "two different parents",
+            ),
         ] {
             let error = parse(&good.replace(from, to)).err().unwrap();
             assert!(error.contains(why), "{error} should mention {why}");
@@ -281,7 +370,7 @@ mod tests {
 
     #[test]
     fn a_table_is_written_by_id_and_read_back() {
-        let pouch = Pouch([3, 2, 2, 0, 0, 0, 0, 9]);
+        let pouch = Pouch(sold([3, 2, 2, 0, 0, 0, 0, 9]));
         let text = serde_json::to_string(&pouch).unwrap();
         assert!(text.contains("\"base:blue_dream\":3") && text.contains("\"base:hang_krarok\":9"));
         assert_eq!(serde_json::from_str::<Pouch>(&text).unwrap(), pouch);
@@ -291,17 +380,21 @@ mod tests {
     fn older_lists_and_names_still_read() {
         let old = |text: &str| serde_json::from_str::<Pouch>(text).unwrap().0;
         // Versions 1-5 kept three strains, 6-8 kept six, later ones eight.
-        assert_eq!(old("[4,5,6]"), [4, 5, 6, 0, 0, 0, 0, 0]);
-        assert_eq!(old("[1,2,3,4,5,6]"), [1, 2, 3, 4, 5, 6, 0, 0]);
-        assert_eq!(old("[1,2,3,4,5,6,7,8]"), [1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(old("[4,5,6]"), sold([4, 5, 6, 0, 0, 0, 0, 0]));
+        assert_eq!(old("[1,2,3,4,5,6]"), sold([1, 2, 3, 4, 5, 6, 0, 0]));
+        assert_eq!(old("[1,2,3,4,5,6,7,8]"), sold([1, 2, 3, 4, 5, 6, 7, 8]));
         // A list from a build with strains this one lacks is fine while they are empty.
-        assert_eq!(old("[1,2,3,4,5,6,7,8,0,0]"), [1, 2, 3, 4, 5, 6, 7, 8]);
-        assert!(serde_json::from_str::<Pouch>("[1,2,3,4,5,6,7,8,0,1]").is_err());
+        let mut longer = vec![0; Crop::COUNT + 2];
+        longer[0] = 4;
+        let list = |items: &[u32]| serde_json::to_string(items).unwrap();
+        assert_eq!(old(&list(&longer)), sold([4, 0, 0, 0, 0, 0, 0, 0]));
+        longer[Crop::COUNT + 1] = 1;
+        assert!(serde_json::from_str::<Pouch>(&list(&longer)).is_err());
         assert!(serde_json::from_str::<Pouch>("[]").is_err());
         // The names saves used before IDs, and strains from a pack this build lacks.
         assert_eq!(
             old(r#"{"bean":7,"base:og_kush":2,"winter:frost_crown":99}"#),
-            [0, 7, 0, 0, 0, 2, 0, 0]
+            sold([0, 7, 0, 0, 0, 2, 0, 0])
         );
     }
 }

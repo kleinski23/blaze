@@ -461,6 +461,9 @@ mod tests {
         farm.hold(Tool::Harvest);
         assert_eq!(work(&mut farm, 4), Some((Tool::Harvest, 4)));
         assert_eq!(farm.harvest[0], plants);
+        // The second morning, Kenji is waiting for some of it.
+        assert_eq!(farm.objective(), "Deliver an order");
+        farm.errands = Default::default();
         assert_eq!(farm.objective(), "Sell at the farm stand");
         let coins = farm.market.coins;
         let value = farm.basket_value();

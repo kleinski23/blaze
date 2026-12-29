@@ -803,12 +803,7 @@ pub(crate) fn present(
             label => format!("Drying shed · {label}"),
         }
     } else if farm.near_lab(position) {
-        match farm.lab_label() {
-            label @ ("Cross strains" | "Collect seeds") => {
-                format!("Breeding lab · F to {}", label.to_lowercase())
-            }
-            label => format!("Breeding lab · {label}"),
-        }
+        format!("Breeding table · F · {}", farm.lab_label())
     } else if near_nursery(&farm.sites, position) {
         let trays = format!("{}/{}", farm.nursery.sown_count(), farm.nursery.trays());
         match farm.nursery_label() {
@@ -853,11 +848,9 @@ pub(crate) fn present(
             )
         })
     };
-    let status = if farm.choosing_reward {
-        let [trees, herbs, fish, finds] = farm.daily_counts();
-        format!(
-            "{day} ends | Trees {trees} · Herbs {herbs} · Fish {fish} · Finds {finds} | Pick 1: +5 wood or 2: +5 stone"
-        )
+    let status = if farm.day_ending {
+        let report = farm.day_report().replace(['\n', '|'], " ");
+        format!("{day} ends | {report} | Enter to sleep · Esc to stay up")
     } else if let Some(build) = farm.building {
         format!(
             "{} | {stock} | [ ] change · R turn · right-click remove · P done | {}",
@@ -875,7 +868,11 @@ pub(crate) fn present(
             ),
             None => "Click a piece to move it · [ ] new · G floor · H walls · L done".to_owned(),
         };
-        let place = if farm.layout().glass { "Greenhouse" } else { "Home" };
+        let place = if farm.layout().glass {
+            "Greenhouse"
+        } else {
+            "Home"
+        };
         format!("{place} | {hint} | {}", farm.message)
     } else if let Some((spot, route)) = &voyage {
         format!(
@@ -910,13 +907,15 @@ pub(crate) fn present(
             },
             farm.message
         )
-    } else if farm.near_lab(position) && !farm.sailing {
-        let (mother, donor) = farm.lab.parents();
+    } else if farm.bench {
+        let [first, second] = farm
+            .lab
+            .parents()
+            .map(|crop| crop.map_or("empty", |crop| crop.name()));
+        let chance = farm.lab.chance().unwrap_or(0);
         format!(
-            "{day} | {bed} | {stock} | U {} {} · G Pollen {} | {}",
-            mother.name(),
-            farm.lab.traits(mother).describe(),
-            donor.name(),
+            "{day} | {stock} | U {first} · G {second} · 1–5 Mix in · F {} ({chance}%) · Esc Leave | {}",
+            farm.lab_label(),
             farm.message
         )
     } else if near_nursery(&farm.sites, position) && !farm.sailing {
@@ -975,8 +974,19 @@ pub(crate) fn present(
         farm.market.coins,
         farm.harvest
     );
+    let key = format!(
+        "{key}\n{}\n{}\n{:?}",
+        farm.order_lines(),
+        farm.trust_lines(),
+        farm.order_label()
+    );
     // Indoors the page also follows the door and what is chosen in the catalogue.
     let key = format!("{key}\n{} {:?}", farm.decor_key(position), farm.bikes);
+    let key = if farm.bench {
+        format!("{key}\n{}", bench_state(&farm))
+    } else {
+        key
+    };
     if *last_status != key {
         *last_status = key;
         update_web(&day, &bed, &counts, &farm, voyage.as_ref(), position);
@@ -987,6 +997,72 @@ pub(crate) fn present(
                 format!("Blaze Valley — {status} | {}", farm.save_problem)
             };
         }
+    }
+}
+
+/// What is on the breeding table, for the page to lay out over its picture.
+fn bench_state(farm: &Farm) -> String {
+    use super::lab::{Extra, rarity};
+    let lab = farm.lab;
+    let grade = |crop| rarity(crop).map_or(0, |rarity| rarity as u8);
+    let phase = if lab.ready(farm.day) {
+        "ready"
+    } else if lab.brewing() {
+        "waiting"
+    } else if lab.shown.is_some() {
+        "shown"
+    } else {
+        "open"
+    };
+    let light = lab.outcome().filter(|outcome| outcome.rare);
+    serde_json::json!({
+        "phase": phase,
+        "strains": Crop::ALL.map(|crop| (
+            crop.strain().id.trim_start_matches("base:"),
+            crop.name(),
+            grade(crop),
+            packet(crop as usize),
+            farm.market.seeds[crop as usize],
+            lab.has_bred(crop),
+        )),
+        "extras": Extra::ALL.map(|extra| (extra.name(), extra.does(), farm.extra_stock(extra))),
+        "pots": lab.parents().map(|crop| crop.map(|crop| crop as usize)),
+        "dishes": lab.dishes.map(|extra| extra.map(|extra| extra as usize)),
+        "chance": lab.chance(),
+        "hint": lab.hint().map_or(0, |rarity| rarity as u8),
+        "light": light.map_or(0, |outcome| grade(outcome.crop)),
+        "shown": lab.shown.map(|outcome| serde_json::json!({
+            "crop": outcome.crop as usize,
+            "parents": outcome.parents.map(|crop| crop as usize),
+            "seeds": outcome.seeds,
+            "rare": outcome.rare,
+            "first": outcome.first,
+            "stronger": outcome.stronger,
+            "line": outcome.line.describe(),
+        })),
+        "said": farm.message,
+    })
+    .to_string()
+}
+
+/// Where a strain's seed packet is on its sheet, across and down from nothing.
+fn packet(strain: usize) -> (usize, usize) {
+    const BRED: [(usize, usize); Crop::COUNT - Crop::SOLD] = [
+        (4, 3),
+        (5, 0),
+        (4, 2),
+        (4, 0),
+        (6, 2),
+        (6, 0),
+        (6, 3),
+        (6, 1),
+        (7, 1),
+        (7, 3),
+        (7, 0),
+    ];
+    match strain.checked_sub(Crop::SOLD) {
+        Some(bred) => BRED[bred],
+        None => (strain % 4, strain / 4),
     }
 }
 
@@ -1002,7 +1078,11 @@ fn inventory(farm: &Farm) -> String {
             ("jars", farm.packed[i].jars, format!("{name} Jar")),
             ("joints", farm.joints[i], format!("{name} Joint")),
         ]
-        .map(|(sheet, count, name)| (sheet, i % 3, i / 3, count, name))
+        .map(|(sheet, count, name)| match sheet {
+            "pouches" if i >= Crop::SOLD => (sheet, packet(i).0, packet(i).1, count, name),
+            "jars" => (sheet, i % Crop::SOLD % 3, i % Crop::SOLD / 3, count, name),
+            _ => (sheet, i % 3, i / 3, count, name),
+        })
     });
     let goods = [
         (0, 3, farm.fruit[0], "Apple"),
@@ -1025,8 +1105,8 @@ fn inventory(farm: &Farm) -> String {
     let seeds = Crop::ALL.into_iter().enumerate().map(|(i, crop)| {
         (
             "seeds",
-            i % 4,
-            i / 4,
+            packet(i).0,
+            packet(i).1,
             farm.market.seeds[i],
             format!("{} seeds", crop.name()),
         )
@@ -1117,6 +1197,7 @@ fn offers(farm: &Farm, position: Vec2) -> Offers {
             || farm.table_near(position).is_some()
             || ashore && farm.wild_near(position).is_some()
             || farm.by_captain(position)
+            || farm.order_ready()
             // Fishing has no button: F casts.
             || ashore && (gather || tree && water_at(position, false).is_none()),
         // The stand, greenhouse and tower prompts already say where the farmer is.
@@ -1148,11 +1229,6 @@ fn update_web(
         && !farm.sailing
         && !farm.shopping
         && near_nursery(&farm.sites, position);
-    let at_lab = !farm.arranging_yard()
-        && farm.building.is_none()
-        && !farm.sailing
-        && !farm.shopping
-        && farm.near_lab(position);
     let at_terrace = !farm.arranging_yard()
         && !farm.sailing
         && !farm.shopping
@@ -1161,6 +1237,7 @@ fn update_web(
         return;
     };
     farm.bikes.display(&doc, farm.market.coins);
+    let give = farm.order_label();
     for (id, value) in [
         ("farm-day", day),
         (
@@ -1196,9 +1273,13 @@ fn update_web(
         ),
         ("farm-work-label", farm.work_label()),
         ("seed-name", farm.seed.name()),
+        ("hud-orders", &farm.order_lines()),
+        ("trust-news", &farm.trust_lines()),
         (
             "farm-forage",
-            if farm.table_near(position).is_some() {
+            if let Some(give) = &give {
+                give
+            } else if farm.table_near(position).is_some() {
                 farm.table_label(position)
             } else if farm.by_captain(position) {
                 "Play football"
@@ -1309,9 +1390,8 @@ fn update_web(
         stats.set_text_content(Some(&growing.to_string()));
     }
     if let Some(report) = doc.get_element_by_id("daily-report") {
-        if farm.choosing_reward {
-            let counts = farm.daily_counts().map(|value| value.to_string()).join(",");
-            let _ = report.set_attribute("data-report", &format!("{},{counts}", farm.day));
+        if farm.day_ending {
+            let _ = report.set_attribute("data-report", &farm.day_report());
         } else {
             let _ = report.remove_attribute("data-report");
         }
@@ -1392,8 +1472,7 @@ fn update_web(
         ("farm-tools", farm.shopping || farm.boat_preview.is_some()),
         ("farm-coop", !at_coop),
         ("farm-nursery", !at_nursery),
-        ("farm-lab", !at_lab),
-        ("farm-craft", !farm.lab.crafting),
+        ("farm-bench", !farm.bench),
         ("farm-terrace", !at_terrace),
         ("farm-enter", !farm.at_door(position)),
         ("farm-sleep", !farm.at_home_door(position)),
@@ -1436,8 +1515,10 @@ fn update_web(
     if at_nursery {
         update_nursery_web(&doc, farm);
     }
-    if at_lab {
-        update_lab_web(&doc, farm);
+    if farm.bench
+        && let Some(bench) = doc.get_element_by_id("farm-bench")
+    {
+        let _ = bench.set_attribute("data-state", &bench_state(farm));
     }
     if at_terrace {
         if let Some(label) = doc.get_element_by_id("terrace-heading") {
@@ -1588,12 +1669,19 @@ fn update_web(
     if let Some(label) = doc.get_element_by_id("kelp-count") {
         label.set_text_content(Some(&farm.mulch_stock().to_string()));
     }
+    let bred = Crop::ALL
+        .into_iter()
+        .skip(Crop::SOLD)
+        .map(|crop| (Tool::Seed(crop), farm.market.seeds[crop as usize]));
     for (tool, stock) in [
         (Tool::Irrigator, u32::from(farm.irrigators)),
         (Tool::Mulch, farm.mulch_stock()),
         (Tool::Flowers, u32::from(farm.flowers)),
         (Tool::Hedge, u32::from(farm.hedges)),
-    ] {
+    ]
+    .into_iter()
+    .chain(bred)
+    {
         if let Some(slot) = doc.get_element_by_id(&format!("tool-{}", Tool::index(tool))) {
             let _ = if stock == 0 {
                 slot.set_attribute("hidden", "")
@@ -1644,38 +1732,6 @@ fn update_nursery_web(doc: &web_sys::Document, farm: &Farm) {
     for (id, label, disabled) in paint.into_iter().chain(addons) {
         if let Some(button) = doc.get_element_by_id(id) {
             button.set_text_content(Some(&label));
-            set_disabled(&button, disabled);
-        }
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-fn update_lab_web(doc: &web_sys::Document, farm: &Farm) {
-    let (mother, donor) = farm.lab.parents();
-    let (line, pollen) = (farm.lab.traits(mother), farm.lab.traits(donor));
-    let brewing = farm.lab.brewing();
-    let waiting = farm.lab_label() == "Ready tomorrow";
-    let seedless = !brewing
-        && (farm.market.seeds[mother as usize] == 0 || farm.market.seeds[donor as usize] == 0);
-    for (id, text, disabled) in [
-        (
-            "lab-mother",
-            format!("{} · {}\n{}", mother.name(), line.rarity(), line.describe()),
-            brewing,
-        ),
-        (
-            "lab-donor",
-            format!("Pollen: {}\n{}", donor.name(), pollen.describe()),
-            brewing,
-        ),
-        (
-            "lab-cross",
-            farm.lab_label().to_owned(),
-            waiting || seedless,
-        ),
-    ] {
-        if let Some(button) = doc.get_element_by_id(id) {
-            button.set_text_content(Some(&text));
             set_disabled(&button, disabled);
         }
     }
@@ -1908,5 +1964,25 @@ mod tests {
                 "buds|1|1|3|{name}|speed\njars|1|1|1|{name} Jar|\nicons|1|4|2|Eggs|\nicons|6|6|1|Sea glass|"
             )
         );
+    }
+
+    #[test]
+    fn the_page_has_a_picture_for_everything_on_the_breeding_table() {
+        let mut farm = Farm::default();
+        farm.open_bench();
+        let state: serde_json::Value = serde_json::from_str(&bench_state(&farm)).unwrap();
+        assert_eq!(state["phase"], "open");
+        for strain in state["strains"].as_array().unwrap() {
+            let [across, down] = [0, 1].map(|i| strain[3][i].as_u64().unwrap() + 1);
+            for path in [
+                format!("breeding/{}.webp", strain[0].as_str().unwrap()),
+                format!("items/kush-rarity/r{down:02}-c{across:02}.png"),
+            ] {
+                assert!(
+                    std::path::Path::new("assets/farm").join(&path).exists(),
+                    "{path}"
+                );
+            }
+        }
     }
 }

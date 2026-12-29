@@ -112,8 +112,9 @@
     @media (max-width: 920px) { #farm-ui #farm-stats { gap: 5px 9px; padding: 5px 8px 5px 10px; } #farm-stats > kbd, #farm-stats .pair.canvas { display: none; } }
     @media (max-width: 700px) { #farm-stats .pair.low { display: none; } #farm-stats #stats-fps { font-size: 18px; } #farm-stats .unit { margin-left: 0; } #farm-ui #farm-stats { gap: 4px 6px; padding: 4px 8px; } }
   </style>
-  <link rel="stylesheet" href="assets/farm/hud.css?v=angler-8">
-  <link rel="stylesheet" href="assets/farm/ui/workshops.css?v=individual-3">
+  <link rel="stylesheet" href="assets/farm/hud.css?v=bench-1">
+  <link rel="stylesheet" href="assets/farm/ui/bench.css?v=bench-1">
+  <link rel="stylesheet" href="assets/farm/ui/workshops.css?v=bench-1">
   <link rel="stylesheet" href="assets/farm/ui/controls.css?v=aligned-12">
   <link rel="stylesheet" href="assets/farm/ui/store.css?v=9">
   <link rel="stylesheet" href="assets/farm/ui/football.css?v=27">
@@ -149,21 +150,11 @@
     <section id="farm-ui" aria-label="Farm controls" hidden>
       <dialog id="daily-report" aria-labelledby="report-title">
         <h2 id="report-title" tabindex="-1" autofocus>Day <span></span> ends</h2>
-        <h3>Daily report</h3>
-        <dl>
-          <dt>Trees picked</dt><dd></dd>
-          <dt>Wild plants gathered</dt><dd></dd>
-          <dt>Fish caught</dt><dd></dd>
-          <dt>Reef finds</dt><dd></dd>
-        </dl>
-        <form>
-          <fieldset>
-            <legend>Choose your reward</legend>
-            <label><input type="radio" name="reward" value="reward-wood" required><i></i>5 wood</label>
-            <label><input type="radio" name="reward" value="reward-stone"><i></i>5 stone</label>
-          </fieldset>
-          <button disabled>Choose one</button>
-        </form>
+        <dl></dl>
+        <h3>Tomorrow</h3>
+        <ul></ul>
+        <button type="button" data-answer="rest">Go to bed</button>
+        <button type="button" data-answer="stay-up">Stay up</button>
       </dialog>
       <div id="farm-speech">
         <div id="farm-reward" role="status"></div>
@@ -258,6 +249,11 @@
               <section role="tabpanel" id="quests-page" aria-labelledby="tab-quests" tabindex="0" hidden>
                 <strong id="quest-day"></strong>
                 <p id="active-quest"></p>
+                <div class="wild-head"><strong>Orders</strong></div>
+                <ul class="orders" aria-label="Orders"></ul>
+                <div class="wild-head"><strong id="trust-rank"></strong><span id="trust-next"></span></div>
+                <ul id="trust-heard" aria-label="What the town has told you"></ul>
+                <pre id="trust-news" hidden></pre>
                 <div class="wild-head"><strong>Wild strains</strong><span id="wild-count"></span></div>
                 <ul id="wild-log" aria-label="Wild strains found"></ul>
               </section>
@@ -367,6 +363,8 @@
       <details class="journal" open>
         <summary>Journal</summary>
         <p id="hud-quest" role="status">Plant a seed</p>
+        <ul class="orders" aria-label="Orders"></ul>
+        <pre id="hud-orders" hidden></pre>
       </details>
       <section id="farm-settings" aria-labelledby="settings-heading" hidden>
         <h2 id="settings-heading">Settings</h2>
@@ -524,34 +522,7 @@
           <h2 id="terrace-heading">Terrace</h2>
           <div class="prompts"><button id="terrace-upgrade" type="button" data-action="terrace-upgrade" aria-keyshortcuts="U">Add a step</button></div>
         </section>
-        <section id="farm-lab" aria-labelledby="lab-heading" hidden>
-          <div class="workshop-hero botanical-hero" aria-hidden="true"></div>
-          <div class="workshop-body">
-            <p class="workshop-eyebrow">THE BOTANIST’S BENCH</p>
-            <h2 id="lab-heading">Cannabis breeding</h2>
-            <p class="workshop-intro">Two seed lines. A little patience. Something new.</p>
-            <div class="prompts breeding-parents">
-              <div class="parent-card"><span class="parent-role">01 / MOTHER LINE</span><button id="lab-mother" type="button" data-action="lab-mother" aria-keyshortcuts="U"></button><small>Choose the line you want to improve · U</small></div>
-              <span class="breeding-join" aria-hidden="true">✧</span>
-              <div class="parent-card"><span class="parent-role">02 / POLLEN DONOR</span><button id="lab-donor" type="button" data-action="lab-donor" aria-keyshortcuts="G"></button><small>Choose a second seed line · G</small></div>
-              <button id="lab-cross" type="button" data-action="lab-cross" aria-keyshortcuts="F">Cross strains</button>
-            </div>
-            <div class="breeding-recipe" aria-label="Breeding process"><span>01 · Crush</span><i>→</i><span>02 · Warm</span><i>→</i><span>03 · Pollinate</span></div>
-            <p class="workshop-footnote">Uses one seed from each parent. Work the pollen by hand, then return tomorrow to collect your cross.</p>
-          </div>
-        </section>
-        <div id="farm-craft" popover="manual" role="dialog" aria-modal="true" aria-labelledby="craft-step" tabindex="-1" hidden>
-          <div class="bench">
-            <h2 id="craft-step"></h2>
-            <div class="stage" data-stage="crush"><i class="station-art" aria-hidden="true"></i><div class="gauge"><i class="band"></i><i class="mark"></i></div></div>
-            <div class="stage" data-stage="warm" hidden><i class="station-art" aria-hidden="true"></i><div class="gauge"><i class="band"></i><i class="mark"></i></div></div>
-            <div class="stage" data-stage="dust" hidden><div class="blooms"><button type="button" class="bloom" data-bloom="0" aria-label="Flower 1"><i class="station-art" aria-hidden="true"></i><kbd>1</kbd></button><button type="button" class="bloom" data-bloom="1" aria-label="Flower 2"><i class="station-art" aria-hidden="true"></i><kbd>2</kbd></button><button type="button" class="bloom" data-bloom="2" aria-label="Flower 3"><i class="station-art" aria-hidden="true"></i><kbd>3</kbd></button><button type="button" class="bloom" data-bloom="3" aria-label="Flower 4"><i class="station-art" aria-hidden="true"></i><kbd>4</kbd></button><button type="button" class="bloom" data-bloom="4" aria-label="Flower 5"><i class="station-art" aria-hidden="true"></i><kbd>5</kbd></button></div></div>
-            <div class="stage" data-stage="done" hidden><i class="station-art" aria-hidden="true"></i><p id="craft-result" aria-live="polite"></p></div>
-            <div class="progress" role="progressbar" aria-label="Step progress"><i></i></div>
-            <button type="button" id="craft-work"></button>
-            <button type="button" id="craft-leave">Abandon</button>
-          </div>
-        </div>
+        <div id="farm-bench" popover="manual" role="dialog" aria-modal="true" aria-label="Breeding table" tabindex="-1" hidden></div>
         <section id="farm-nursery" aria-labelledby="nursery-heading" hidden>
           <h2 id="nursery-heading">Nursery</h2>
           <div class="prompts">
@@ -655,6 +626,17 @@
             <button id="tool-12" type="button" data-action="12" data-tool="mulch" hidden aria-pressed="false" aria-label="Mulch" title="Mulch" aria-keyshortcuts="K"><kbd>K</kbd><span class="count" id="kelp-count"></span></button>
             <button id="tool-13" type="button" data-action="13" data-tool="flowers" hidden aria-pressed="false" aria-label="Wildflowers" title="Wildflowers" aria-keyshortcuts="Y"><kbd>Y</kbd><span class="count" id="flower-count"></span></button>
             <button id="tool-14" type="button" data-action="14" data-tool="hedge" hidden aria-pressed="false" aria-label="Hedge" title="Hedge" aria-keyshortcuts="J"><kbd>J</kbd><span class="count" id="hedge-count"></span></button>
+            <button id="tool-15" type="button" data-action="15" data-strain="8" data-rare hidden aria-pressed="false" aria-label="Pale Laurel seeds" title="Pale Laurel seeds"><span class="count" id="seed-count-8"></span></button>
+            <button id="tool-16" type="button" data-action="16" data-strain="9" data-rare hidden aria-pressed="false" aria-label="Teal Lantern seeds" title="Teal Lantern seeds"><span class="count" id="seed-count-9"></span></button>
+            <button id="tool-17" type="button" data-action="17" data-strain="10" data-rare hidden aria-pressed="false" aria-label="Honey Crown seeds" title="Honey Crown seeds"><span class="count" id="seed-count-10"></span></button>
+            <button id="tool-18" type="button" data-action="18" data-strain="11" data-rare hidden aria-pressed="false" aria-label="Lemon Grove seeds" title="Lemon Grove seeds"><span class="count" id="seed-count-11"></span></button>
+            <button id="tool-19" type="button" data-action="19" data-strain="12" data-rare hidden aria-pressed="false" aria-label="Ember Marigold seeds" title="Ember Marigold seeds"><span class="count" id="seed-count-12"></span></button>
+            <button id="tool-20" type="button" data-action="20" data-strain="13" data-rare hidden aria-pressed="false" aria-label="Orchid Dusk seeds" title="Orchid Dusk seeds"><span class="count" id="seed-count-13"></span></button>
+            <button id="tool-21" type="button" data-action="21" data-strain="14" data-rare hidden aria-pressed="false" aria-label="Firecracker seeds" title="Firecracker seeds"><span class="count" id="seed-count-14"></span></button>
+            <button id="tool-22" type="button" data-action="22" data-strain="15" data-rare hidden aria-pressed="false" aria-label="Glacier seeds" title="Glacier seeds"><span class="count" id="seed-count-15"></span></button>
+            <button id="tool-23" type="button" data-action="23" data-strain="16" data-rare hidden aria-pressed="false" aria-label="Royal Violet seeds" title="Royal Violet seeds"><span class="count" id="seed-count-16"></span></button>
+            <button id="tool-24" type="button" data-action="24" data-strain="17" data-rare hidden aria-pressed="false" aria-label="Midnight Indigo seeds" title="Midnight Indigo seeds"><span class="count" id="seed-count-17"></span></button>
+            <button id="tool-25" type="button" data-action="25" data-strain="18" data-rare hidden aria-pressed="false" aria-label="Ruby Thistle seeds" title="Ruby Thistle seeds"><span class="count" id="seed-count-18"></span></button>
           </div>
           <div id="seeds" class="slots shore-only" role="group" aria-label="Item in hand"></div>
           <nav class="hotbar-nav" aria-label="Item rows">
@@ -913,7 +895,8 @@
     import { drawTown, nameFarm, townName, townPlayed, westernmost } from "./assets/farm/ui/town-map.js";
     import { setupFootballReplay } from "./assets/farm/ui/football-replay.js";
     import { setupFootballTouch } from "./assets/farm/ui/football-touch.js";
-    import { setupHotbar } from "./assets/farm/ui/hotbar.js";
+    import { setupHotbar } from "./assets/farm/ui/hotbar.js?v=bench-1";
+    import { setupBench } from "./assets/farm/ui/bench.js";
     import { setupSolar } from "./assets/farm/ui/solar.js";
     import { setupStore } from "./assets/farm/ui/store.js?v=6";
     const canvas = document.querySelector("#yard");
@@ -1162,22 +1145,36 @@
     setupStore(controls, canvas);
     const bag = controls.querySelector(".bag");
     const report = controls.querySelector("#daily-report");
-    const rewards = report.querySelector("form");
-    const pick = rewards.querySelector("button");
-    report.addEventListener("cancel", event => event.preventDefault());
-    report.addEventListener("keydown", event => event.stopPropagation());
-    const offer = () => {
-      const chosen = rewards.querySelector(":checked");
-      pick.disabled = !chosen;
-      pick.textContent = chosen ? `Take ${chosen.parentElement.textContent.trim()}` : "Choose one";
+    const answers = [...report.querySelectorAll("[data-answer]")];
+    const answer = choice => {
+      for (const button of answers) button.disabled = true;
+      controls.dataset.command = choice;
     };
-    rewards.addEventListener("change", offer);
-    rewards.addEventListener("submit", event => {
-      event.preventDefault();
-      if (pick.disabled) return;
-      pick.disabled = true;
-      controls.dataset.command = rewards.elements.reward.value;
-    });
+    for (const button of answers) button.addEventListener("click", () => answer(button.dataset.answer));
+    report.addEventListener("cancel", event => { event.preventDefault(); answer("stay-up"); });
+    report.addEventListener("keydown", event => event.stopPropagation());
+    const line = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+    const orders = controls.querySelector("#hud-orders");
+    new MutationObserver(() => {
+      const open = orders.textContent.split("\n").filter(Boolean).map(order => order.split("|"));
+      for (const list of controls.querySelectorAll(".orders")) {
+        list.replaceChildren(...open.map(([ready, want, who, where]) => {
+          const item = line("li", want[0].toUpperCase() + want.slice(1));
+          item.dataset.ready = ready;
+          const place = line("small", who);
+          place.append(line("i", `, ${where}`));
+          item.append(place);
+          return item;
+        }));
+      }
+    }).observe(orders, { childList: true });
+    const trust = controls.querySelector("#trust-news");
+    new MutationObserver(() => {
+      const [rank, next, ...heard] = trust.textContent.split("\n");
+      controls.querySelector("#trust-rank").textContent = rank;
+      controls.querySelector("#trust-next").textContent = next && `Trust ${next}`;
+      controls.querySelector("#trust-heard").replaceChildren(...heard.map(news => line("li", news)));
+    }).observe(trust, { childList: true });
     new MutationObserver(() => {
       if (!report.dataset.report) {
         report.close();
@@ -1185,11 +1182,13 @@
         return;
       }
       if (report.open) return;
-      const values = report.dataset.report.split(",");
-      report.querySelectorAll("h2 span, dd").forEach((cell, i) => { cell.textContent = values[i]; });
+      const [day, ...lines] = report.dataset.report.split("\n");
+      report.querySelector("h2 span").textContent = day;
+      const done = lines.filter(text => !text.startsWith(">")).map(text => text.split("|"));
+      report.querySelector("dl").replaceChildren(...done.flatMap(([what, count]) => [line("dt", what), line("dd", count)]));
+      report.querySelector("ul").replaceChildren(...lines.filter(text => text.startsWith(">")).map(text => line("li", text.slice(1))));
       bag.open = false;
-      rewards.reset();
-      offer();
+      for (const button of answers) button.disabled = false;
       report.showModal();
     }).observe(report, { attributes: true, attributeFilter: ["data-report"] });
     const dayLabel = controls.querySelector("#farm-day");
@@ -1779,135 +1778,8 @@
       }
       held.addEventListener("contextmenu", event => event.preventDefault());
     }
-    // The breeding bench: crush, warm, dust. Each is worked by hand and scored.
-    const craft = controls.querySelector("#farm-craft");
-    {
-      const work = craft.querySelector("#craft-work"), leave = craft.querySelector("#craft-leave");
-      const blooms = [...craft.querySelectorAll(".bloom")];
-      const bar = craft.querySelector(".progress i");
-      const NAMES = { crush: "Crush the pollen", warm: "Keep it warm", dust: "Pollinate", done: "Cross result" };
-      let stage, scores, started, last, held = false, frame = 0;
-      let strikes, heat, inBand, ripe, ripeSince, tries, hits;
-      const gauge = () => craft.querySelector(`[data-stage=${stage}] .gauge`);
-      const enter = next => {
-        stage = next;
-        started = last = performance.now();
-        held = false;
-        for (const part of craft.querySelectorAll(".stage")) part.hidden = part.dataset.stage !== next;
-        craft.querySelector("#craft-step").textContent = NAMES[next];
-        bar.style.width = "0";
-        work.hidden = next === "dust";
-        work.textContent = { crush: "Crush", warm: "Hold to heat", done: "Done" }[next] ?? "";
-        if (next === "crush") strikes = [];
-        if (next === "warm") { heat = 0.2; inBand = 0; }
-        if (next === "dust") { tries = hits = 0; ripe = -1; ripen(); }
-        (work.hidden ? craft : work).focus({ preventScroll: true });
-      };
-      const finish = score => {
-        scores.push(Math.max(0, Math.min(1, score)));
-        if (stage === "crush") enter("warm");
-        else if (stage === "warm") enter("dust");
-        else {
-          const total = Math.round(scores.reduce((a, b) => a + b) / scores.length * 100);
-          enter("done");
-          craft.querySelector("#craft-result").textContent =
-            total < 30 ? `Spoiled · ${total}` : `${total < 60 ? "Fair" : total < 85 ? "Fine" : "Superb"} cross · ${total}`;
-          craft.dataset.score = total;
-        }
-      };
-      function ripen() {
-        for (const bloom of blooms) bloom.removeAttribute("data-ripe");
-        if (tries === 6) return finish(hits / 6);
-        ripe = (ripe + 1 + Math.floor(Math.random() * 4)) % 5;
-        blooms[ripe].setAttribute("data-ripe", "");
-        blooms.forEach((button, i) => button.setAttribute("aria-label", `Flower ${i + 1}${i === ripe ? ", open" : ""}`));
-        ripeSince = performance.now();
-        bar.style.width = `${tries / 6 * 100}%`;
-      }
-      const brush = index => {
-        if (stage !== "dust") return;
-        if (index === ripe) hits++;
-        tries++;
-        ripen();
-      };
-      const mark = () => (Math.sin((performance.now() - started) / 260) + 1) / 2;
-      const strike = () => {
-        strikes.push(Math.max(0, 1 - Math.abs(mark() - 0.5) / 0.35));
-        bar.style.width = `${strikes.length / 3 * 100}%`;
-        if (strikes.length === 3) finish(strikes.reduce((a, b) => a + b) / 3);
-      };
-      const tick = now => {
-        const step = Math.min(0.05, (now - last) / 1000);
-        last = now;
-        if (stage === "crush") gauge().style.setProperty("--at", mark());
-        if (stage === "warm") {
-          heat = Math.max(0, Math.min(1, heat + (held ? 0.55 : -0.4) * step));
-          if (heat > 0.45 && heat < 0.75) inBand += step;
-          gauge().style.setProperty("--at", heat);
-          const spent = (now - started) / 6000;
-          bar.style.width = `${Math.min(1, spent) * 100}%`;
-          // A second or so goes to bringing it up, so that much is forgiven.
-          if (spent >= 1) finish(inBand / 4.5);
-        }
-        if (stage === "dust" && now - ripeSince > 1100) { tries++; ripen(); }
-        frame = craft.hidden ? 0 : requestAnimationFrame(tick);
-      };
-      const press = () => {
-        if (stage === "crush") strike();
-        else if (stage === "warm") held = true;
-        else if (stage === "done") controls.dataset.command = `lab-brew-${craft.dataset.score}`;
-      };
-      work.addEventListener("pointerdown", event => { if (stage !== "done") { event.preventDefault(); press(); } });
-      work.addEventListener("click", event => { if (stage === "done") press(); event.stopPropagation(); });
-      for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => held = false);
-      blooms.forEach((bloom, i) => {
-        bloom.addEventListener("pointerdown", event => {
-          event.preventDefault();
-          if (bloom.hasPointerCapture(event.pointerId)) bloom.releasePointerCapture(event.pointerId);
-          brush(i);
-        });
-        // A finger or button held down sweeps from flower to flower.
-        bloom.addEventListener("pointerenter", event => { if (event.buttons && i === ripe) brush(i); });
-      });
-      leave.addEventListener("click", () => {
-        const paused = performance.now();
-        if (confirm("Abandon this cross and lose both seeds?")) controls.dataset.command = "lab-abandon";
-        const delay = performance.now() - paused;
-        started += delay;
-        ripeSince += delay;
-        last += delay;
-      });
-      craft.addEventListener("keydown", event => {
-        event.stopPropagation();
-        if (event.code === "Escape" && !event.repeat && stage !== "done") leave.click();
-        const digit = /^(?:Digit|Numpad)([1-5])$/.exec(event.code);
-        if (digit && !event.repeat) brush(digit[1] - 1);
-        if ((event.code === "Space" || event.code === "Enter") && event.target !== leave) {
-          event.preventDefault();
-          if (!event.repeat) {
-            if (stage === "dust" && blooms.includes(event.target)) brush(blooms.indexOf(event.target));
-            else press();
-          }
-        }
-      });
-      craft.addEventListener("keyup", event => { if (event.code === "Space" || event.code === "Enter") held = false; });
-      let open = false;
-      new MutationObserver(() => {
-        // The game may set the same value again; only a change starts or ends a craft.
-        if (open !== craft.hidden) return;
-        open = !craft.hidden;
-        // The top layer, so the bar it sits in cannot box it in.
-        craft.togglePopover(open);
-        if (craft.hidden) {
-          cancelAnimationFrame(frame);
-          canvas.focus({ preventScroll: true });
-          return;
-        }
-        scores = [];
-        enter("crush");
-        frame = requestAnimationFrame(tick);
-      }).observe(craft, { attributes: true, attributeFilter: ["hidden"] });
-    }
+    const bench = controls.querySelector("#farm-bench");
+    setupBench(bench, controls, canvas);
     const bikeOptions = document.querySelector("#bike-options");
     document.addEventListener("pointerdown", event => {
       if (bikeOptions.open && !bikeOptions.contains(event.target)) bikeOptions.open = false;
@@ -1924,7 +1796,7 @@
       if (!button || ((button === forage || button === fishGame) && event.detail > 0)) return;
       if (settings.contains(button)) settings.hidden = true;
       controls.dataset.command = button.dataset.action;
-      if (event.detail > 0 && !bikeOptions.contains(button) && !shop.contains(button) && !button.closest(".bag-panel")) canvas.focus({ preventScroll: true });
+      if (event.detail > 0 && !bikeOptions.contains(button) && !shop.contains(button) && !bench.contains(button) && !button.closest(".bag-panel")) canvas.focus({ preventScroll: true });
     });
 
     // Football takes the keys straight away, even when nothing was clicked to get there.

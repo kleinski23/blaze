@@ -50,6 +50,9 @@ pub(super) fn low_at(minutes: u32) -> bool {
     (360..720).contains(&minutes) || (1020..1320).contains(&minutes)
 }
 
+/// The minute evening begins: six o'clock.
+const EVENING: u32 = 1080;
+
 /// Every seventh day the sun is eclipsed from noon to two, and the sea draws back.
 pub(crate) fn eclipse(day: u32, minutes: u32) -> bool {
     day.is_multiple_of(7) && (720..840).contains(&minutes)
@@ -147,6 +150,10 @@ pub(crate) fn tide(
         }
     };
     let minutes = crate::world::minutes(now - start);
+    let late = minutes >= EVENING;
+    if farm.late != late {
+        farm.late = late;
+    }
     let low = low(day, minutes);
     let dark = eclipse(day, minutes);
     if dark != *eclipsed {

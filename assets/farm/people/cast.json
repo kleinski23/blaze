@@ -91,7 +91,7 @@
       "parts": ["head.round", "hair.curly", "face.earrings", "eyes.doll", "nose.broad", "brows.soft", "mouth.laugh", "cheeks.blush", "top.dress", "extra.apron", "shoes.sneakers"],
       "colors": { "skin": "#9a6042", "hair": "#54393a", "top": "#d9675a", "accent": "#f2ead8", "shoes": "#f0e6d2", "trim": "#f2ead8" },
       "at": [-12.0, 36.5], "face": 0,
-      "lines": ["Fresh loaves at dawn. Well, around dawn.", "Bring me berries and I'll save you the good slice."]
+      "lines": ["Fresh loaves at dawn. Well, around dawn.", "Bring me apples and I'll save you the good slice."]
     },
     {
       "id": "theo", "name": "Theo", "build": "child", "stance": "bounce", "role": "Courier",

@@ -10,9 +10,21 @@ const SALE_PRICES: [u64; Crop::COUNT + 6] = [
     10,
     6,
     12,
-    32,
+    18,
     8,
     12,
+    // The bred strains: rare, epic, then legendary.
+    22,
+    24,
+    24,
+    26,
+    36,
+    38,
+    40,
+    42,
+    64,
+    68,
+    72,
     5,
     7,
     6,
@@ -32,7 +44,7 @@ impl Default for Market {
     fn default() -> Self {
         Self {
             coins: 12,
-            seeds: [3, 2, 2, 0, 0, 0, 0, 0],
+            seeds: std::array::from_fn(|i| [3, 2, 2].get(i).copied().unwrap_or(0)),
         }
     }
 }
@@ -128,6 +140,7 @@ impl Farm {
         self.market.coins = balance;
         self.joints = [0; Crop::COUNT];
         self.packed = Default::default();
+        self.errands.sold += value;
         self.shop.claim(self.day);
         self.message = "Finished products sold.";
         self.earn(value / 4);
@@ -180,6 +193,7 @@ impl Farm {
             return;
         };
         self.market.coins = balance;
+        self.errands.sold += value;
         let tip = self.shop.claim(self.day);
         self.harvest = [0; Crop::COUNT];
         self.packed = Default::default();
@@ -279,7 +293,7 @@ mod tests {
     #[test]
     fn packing_preserves_strains_and_pays_once() {
         let mut farm = Farm {
-            harvest: [3, 1, 0, 0, 0, 0, 0, 0],
+            harvest: crate::farm::sold([3, 1, 0, 0, 0, 0, 0, 0]),
             ..Farm::default()
         };
         farm.pack(Package::Jar);
@@ -297,7 +311,7 @@ mod tests {
     #[test]
     fn sales_pay_once_and_seed_purchases_are_atomic() {
         let mut farm = Farm {
-            harvest: [1, 0, 0, 0, 0, 0, 0, 0],
+            harvest: crate::farm::sold([1, 0, 0, 0, 0, 0, 0, 0]),
             fruit: [1, 0],
             picked: [true, false],
             fish: 1,
@@ -320,7 +334,7 @@ mod tests {
             farm.market,
             Market {
                 coins: 44,
-                seeds: [3, 2, 3, 0, 0, 0, 0, 0]
+                seeds: crate::farm::sold([3, 2, 3, 0, 0, 0, 0, 0])
             }
         );
         farm.market.coins = 2;
@@ -329,7 +343,7 @@ mod tests {
             farm.market,
             Market {
                 coins: 2,
-                seeds: [3, 2, 3, 0, 0, 0, 0, 0]
+                seeds: crate::farm::sold([3, 2, 3, 0, 0, 0, 0, 0])
             }
         );
     }
@@ -351,7 +365,7 @@ mod tests {
     #[test]
     fn a_sale_that_would_overflow_keeps_the_produce() {
         let mut farm = Farm {
-            harvest: [1, 0, 0, 0, 0, 0, 0, 0],
+            harvest: crate::farm::sold([1, 0, 0, 0, 0, 0, 0, 0]),
             market: Market {
                 coins: u32::MAX,
                 ..Default::default()

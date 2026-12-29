@@ -1,6 +1,6 @@
 //! The weather is a pure function of the clock, so the sea, the sky and the boat always agree.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use bevy::{
     core_pipeline::fullscreen_material::{FullscreenMaterial, FullscreenMaterialPlugin},
@@ -51,6 +51,34 @@ const SPELLS: [Weather; 12] = [
     CLEAR, BREEZY, DRIZZLE, CLEAR, CLEAR, BREEZY, CLEAR, DRIZZLE, CLEAR, MIST, CLEAR, BREEZY,
 ];
 
+/// The farm's day, which has weather of its own. Away from the farm it is none, and the spells mix.
+static TODAY: AtomicU32 = AtomicU32::new(0);
+
+/// A day of rain hides the sun, where a passing drizzle only dims it.
+const RAIN: Weather = spell(0.9, 0.9, 0.35, 0.95, 0.0);
+const SHOWER: Weather = spell(0.95, 1.0, 0.16, 0.8, 0.0);
+
+/// The three spells a day goes round, and what the evening before calls it.
+fn day_of(day: u32) -> ([Weather; 3], &'static str) {
+    let mixed = day.wrapping_mul(2_654_435_761) >> 16;
+    match mixed % 10 {
+        // The soil dries faster on these.
+        _ if farm::breezy(day) => ([BREEZY, BREEZY, CLEAR], "A breezy day"),
+        // The first days are dry, so that the can is learned.
+        0..=3 if day > 3 => ([RAIN, SHOWER, RAIN], "Rain"),
+        4 if day > 3 => ([MIST, CLEAR, MIST], "Morning mist"),
+        _ => ([CLEAR, CLEAR, BREEZY], "Clear skies"),
+    }
+}
+
+/// What the sky will do on `day`, for the evening before.
+pub(crate) fn forecast(day: u32) -> &'static str {
+    match day_of(day).1 {
+        "Rain" if winter() => "Snow",
+        name => name,
+    }
+}
+
 /// Whether the Season switch is on, as last read by [`season`].
 static AUTUMN: AtomicBool = AtomicBool::new(false);
 
@@ -66,7 +94,8 @@ pub(crate) fn winter() -> bool {
 }
 
 /// Reads the switch: the Settings box on the page, or `ORCHARD_WINTER` without one.
-fn season() {
+fn season(farm: Option<Res<farm::Farm>>) {
+    TODAY.store(farm.map_or(0, |farm| farm.day()), Ordering::Relaxed);
     #[cfg(target_arch = "wasm32")]
     let on = web_sys::window()
         .and_then(|window| window.document())
@@ -106,9 +135,16 @@ pub(crate) fn at(time: f32) -> Weather {
 }
 
 fn of_spell(time: f32) -> Weather {
+    match TODAY.load(Ordering::Relaxed) {
+        0 => turning(&SPELLS, time),
+        day => turning(&day_of(day).0, time),
+    }
+}
+
+fn turning(round: &[Weather], time: f32) -> Weather {
     let spells = time.max(0.0) / SPELL;
-    let index = spells as usize % SPELLS.len();
-    let (from, to) = (SPELLS[index], SPELLS[(index + 1) % SPELLS.len()]);
+    let index = spells as usize % round.len();
+    let (from, to) = (round[index], round[(index + 1) % round.len()]);
     let turn = ((spells.fract() * SPELL - (SPELL - TURN)) / TURN).clamp(0.0, 1.0);
     let turn = turn * turn * (3.0 - 2.0 * turn);
     let mix = |a: f32, b: f32| a + (b - a) * turn;
@@ -383,6 +419,21 @@ mod tests {
         assert_eq!(start.z, next.z);
         assert_ne!(start.z, drop_at(cell, 201.0).z);
         assert_eq!(DRIZZLE.mist, 0.0);
+    }
+
+    #[test]
+    fn a_rainy_day_never_dries_up_and_the_others_never_rain() {
+        let mut rainy = 0;
+        for day in 1..200 {
+            let rains = day_of(day).1 == "Rain";
+            rainy += u32::from(rains);
+            assert!(!rains || day > 3 && !farm::breezy(day));
+            for step in 0..60 {
+                let rain = turning(&day_of(day).0, step as f32 * 10.0).rain;
+                assert_eq!(rain > 0.01, rains, "day {day}");
+            }
+        }
+        assert!((30..80).contains(&rainy), "{rainy}");
     }
 
     #[test]

@@ -1,4 +1,5 @@
-//! Nursery tables in a greenhouse's room: a seed sown in a slot is three by the next
+//! The tables worked at indoors. The breeding table is in `lab.rs`; the rest is nursery tables
+//! in a greenhouse's room: a seed sown in a slot is three by the next
 //! morning, as in the nursery's trays. From outside, the plants show through the glass.
 
 use bevy::prelude::*;
@@ -26,7 +27,9 @@ pub(crate) struct Table {
 
 impl Glasshouse {
     fn table(&self, piece: Piece) -> Option<&Table> {
-        self.sown.iter().find(|table| table.at == piece.cell().to_array())
+        self.sown
+            .iter()
+            .find(|table| table.at == piece.cell().to_array())
     }
 
     fn table_mut(&mut self, piece: Piece) -> &mut Table {
@@ -68,7 +71,11 @@ impl Glasshouse {
     /// Where each plant stands in the room, and whether it is ready to collect.
     fn plants(&self, room: Layout) -> Vec<(Vec3, bool)> {
         let mut plants = Vec::new();
-        for piece in self.home.pieces().filter(|piece| piece.item.is_nursery_table()) {
+        for piece in self
+            .home
+            .pieces()
+            .filter(|piece| piece.item.is_nursery_table())
+        {
             let Some(table) = self.table(piece) else {
                 continue;
             };
@@ -84,15 +91,20 @@ impl Glasshouse {
 }
 
 impl Farm {
-    /// The table within reach of the farmer, in a greenhouse's room.
+    fn is_table(&self, piece: Piece) -> bool {
+        piece.item.is_breeding_table()
+            || piece.item.is_nursery_table() && matches!(self.indoors.room, Room::Greenhouse(_))
+    }
+
+    /// The table within reach of the farmer, in the room they are in.
     pub(super) fn table_near(&self, at: Vec2) -> Option<Piece> {
-        if !matches!(self.indoors.room, Room::Greenhouse(_)) || !self.is_indoors() {
+        if !self.is_indoors() {
             return None;
         }
         let room = self.layout();
         self.room_home()
             .pieces()
-            .filter(|piece| piece.item.is_nursery_table())
+            .filter(|piece| self.is_table(*piece))
             .map(|piece| (piece, piece.centre(room).distance(at)))
             .filter(|(_, away)| *away < REACH)
             .min_by(|a, b| a.1.total_cmp(&b.1))
@@ -101,21 +113,23 @@ impl Farm {
 
     /// Whether the room the farmer is in has a table to tend.
     pub(super) fn has_table(&self) -> bool {
-        self.room_home().pieces().any(|piece| piece.item.is_nursery_table())
+        self.room_home()
+            .pieces()
+            .any(|piece| piece.item.is_nursery_table())
     }
 
     /// The table under the pointer, anywhere on it.
     pub(super) fn table_under(&self, ray: Ray3d) -> Option<Piece> {
-        if !matches!(self.indoors.room, Room::Greenhouse(_)) {
-            return None;
-        }
         let room = self.layout();
         self.room_home()
             .pieces()
-            .filter(|piece| piece.item.is_nursery_table())
+            .filter(|piece| self.is_table(*piece))
             .filter_map(|piece| {
                 let half = piece.span().as_vec2() / 2.0;
-                Some((super::pointer::entry(ray, piece.centre(room), half, 1.05)?, piece))
+                Some((
+                    super::pointer::entry(ray, piece.centre(room), half, 1.05)?,
+                    piece,
+                ))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|(_, piece)| piece)
@@ -156,12 +170,18 @@ impl Farm {
     fn glasshouse_here(&self) -> Option<&Glasshouse> {
         match self.indoors.room {
             Room::Greenhouse(index) => self.houses.glasshouse(index),
-            Room::Farmhouse => None,
+            Room::Farmhouse | Room::Breeding => None,
         }
     }
 
     /// What pressing F at the table would do now.
     pub(super) fn table_label(&self, at: Vec2) -> &'static str {
+        if self
+            .table_near(at)
+            .is_some_and(|piece| piece.item.is_breeding_table())
+        {
+            return self.lab_label();
+        }
         let table = self
             .table_near(at)
             .zip(self.glasshouse_here())
@@ -176,6 +196,9 @@ impl Farm {
     /// The prompt over a table, when the farmer stands at one.
     pub(super) fn table_prompt(&self, at: Vec2) -> Option<String> {
         let piece = self.table_near(at)?;
+        if piece.item.is_breeding_table() {
+            return Some(format!("Breeding table · F · {}", self.lab_label()));
+        }
         let sown = self
             .glasshouse_here()
             .and_then(|glasshouse| glasshouse.table(piece))
@@ -193,6 +216,13 @@ impl Farm {
 
     /// Collects every ready slot of the table at hand, or sows the seed in hand in a free one.
     pub(super) fn tend_table(&mut self, at: Vec2) {
+        if self
+            .table_near(at)
+            .is_some_and(|piece| piece.item.is_breeding_table())
+        {
+            self.open_bench();
+            return;
+        }
         let (Some(piece), Room::Greenhouse(index)) = (self.table_near(at), self.indoors.room)
         else {
             return;
@@ -354,7 +384,7 @@ pub(crate) fn show_greenhouses(
 mod tests {
     use super::*;
     use crate::farm::{
-        home::{Home, FARM, Item},
+        home::{FARM, Home, Item},
         house::GREENHOUSES,
         save::Snapshot,
     };
@@ -366,7 +396,10 @@ mod tests {
     /// A farm with a lean-to 8×4 built, and the farmer inside it by the first table.
     fn inside() -> (Farm, Vec2) {
         let mut farm = Farm::default();
-        assert!(farm.houses.add_greenhouse(GREENHOUSES[1], IVec2::new(-30, -30), 0));
+        assert!(
+            farm.houses
+                .add_greenhouse(GREENHOUSES[1], IVec2::new(-30, -30), 0)
+        );
         let door = farm.houses.glasshouse(0).unwrap().door_at();
         let mut farmer = Transform::from_xyz(door.x, 0.0, door.y + 0.8);
         assert!(farm.at_door(door + Vec2::Y * 0.8));
@@ -417,7 +450,10 @@ mod tests {
         let end = farm.path[0];
         assert_eq!(farm.table_near(end), Some(piece));
         farm.path = vec![end];
-        assert!(matches!(farm.follow(end), Some(crate::farm::Command::Forage)));
+        assert!(matches!(
+            farm.follow(end),
+            Some(crate::farm::Command::Forage)
+        ));
         let seed = farm.seed;
         farm.market.seeds[seed as usize] = 5;
         farm.go_to_table(piece, end);

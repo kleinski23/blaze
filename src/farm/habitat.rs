@@ -52,7 +52,7 @@ impl Cover {
 }
 
 /// Every third day is a breezy one.
-pub(super) fn breezy(day: u32) -> bool {
+pub(crate) fn breezy(day: u32) -> bool {
     day.is_multiple_of(3)
 }
 

@@ -62,14 +62,70 @@ pub(super) const COUNT: usize = 19;
 
 /// Saves count finds by each variety's `id`, so one can be added anywhere.
 pub(super) const VARIETIES: [Variety; COUNT] = [
-    variety("base:creekside_blue", "Creekside Blue", Crop::Radish, Rarity::Common, 2, 20),
-    variety("base:meadow_gold", "Meadow Gold", Crop::Bean, Rarity::Common, 2, 20),
-    variety("base:dusk_haze", "Dusk Haze", Crop::Tomato, Rarity::Uncommon, 3, 40),
-    variety("base:saltwind_diesel", "Saltwind Diesel", Crop::TideCitrus, Rarity::Uncommon, 3, 40),
-    variety("base:bramble_cough", "Bramble Cough", Crop::BerryHollow, Rarity::Rare, 4, 80),
-    variety("base:ridgeback_kush", "Ridgeback Kush", Crop::PineRidge, Rarity::Rare, 4, 80),
-    variety("base:island_landrace", "Island Landrace", Crop::Filipino, Rarity::Epic, 5, 150),
-    variety("base:temple_krarok", "Temple Krarok", Crop::HangKrarok, Rarity::Legendary, 6, 300),
+    variety(
+        "base:creekside_blue",
+        "Creekside Blue",
+        Crop::Radish,
+        Rarity::Common,
+        2,
+        20,
+    ),
+    variety(
+        "base:meadow_gold",
+        "Meadow Gold",
+        Crop::Bean,
+        Rarity::Common,
+        2,
+        20,
+    ),
+    variety(
+        "base:dusk_haze",
+        "Dusk Haze",
+        Crop::Tomato,
+        Rarity::Uncommon,
+        3,
+        40,
+    ),
+    variety(
+        "base:saltwind_diesel",
+        "Saltwind Diesel",
+        Crop::TideCitrus,
+        Rarity::Uncommon,
+        3,
+        40,
+    ),
+    variety(
+        "base:bramble_cough",
+        "Bramble Cough",
+        Crop::BerryHollow,
+        Rarity::Rare,
+        4,
+        80,
+    ),
+    variety(
+        "base:ridgeback_kush",
+        "Ridgeback Kush",
+        Crop::PineRidge,
+        Rarity::Rare,
+        4,
+        80,
+    ),
+    variety(
+        "base:island_landrace",
+        "Island Landrace",
+        Crop::Filipino,
+        Rarity::Epic,
+        5,
+        150,
+    ),
+    variety(
+        "base:temple_krarok",
+        "Temple Krarok",
+        Crop::HangKrarok,
+        Rarity::Legendary,
+        6,
+        300,
+    ),
     // Specimens: finds with a plant of their own.
     specimen(
         "base:pale_laurel",
@@ -134,7 +190,15 @@ pub(super) const VARIETIES: [Variety; COUNT] = [
         160,
         "firecracker",
     ),
-    specimen("base:glacier", "Glacier", Crop::Filipino, Rarity::Epic, 5, 160, "glacier"),
+    specimen(
+        "base:glacier",
+        "Glacier",
+        Crop::Filipino,
+        Rarity::Epic,
+        5,
+        160,
+        "glacier",
+    ),
     specimen(
         "base:royal_violet",
         "Royal Violet",
@@ -505,7 +569,12 @@ mod tests {
         // A shorter list from an older build and a longer one from a newer build both read.
         let mut longer = vec![0; COUNT + 3];
         longer[1] = 5;
-        assert_eq!(wild(&serde_json::to_string(&longer).unwrap()).unwrap().found[1], 5);
+        assert_eq!(
+            wild(&serde_json::to_string(&longer).unwrap())
+                .unwrap()
+                .found[1],
+            5
+        );
         longer[COUNT + 1] = 1;
         assert!(wild(&serde_json::to_string(&longer).unwrap()).is_err());
     }

@@ -267,6 +267,17 @@ pub(crate) fn prepare(
             color(0.32, 0.68, 0.62),
             color(0.78, 0.86, 0.76),
             color(0.97, 0.47, 0.12),
+            color(0.80, 0.88, 0.74),
+            color(0.24, 0.72, 0.68),
+            color(0.90, 0.66, 0.16),
+            color(0.90, 0.86, 0.22),
+            color(0.92, 0.50, 0.12),
+            color(0.72, 0.30, 0.66),
+            color(0.92, 0.30, 0.12),
+            color(0.46, 0.68, 0.88),
+            color(0.42, 0.22, 0.86),
+            color(0.26, 0.18, 0.74),
+            color(0.76, 0.12, 0.42),
         ],
     });
 }
@@ -471,10 +482,17 @@ pub(crate) fn show_tools(farm: Res<Farm>, mut props: Query<(&Prop, &mut Visibili
                 // In hand from the moment it leaves the bed until it is in the basket.
                 (Tool::Harvest, Prop::Produce(crop)) => {
                     let time = acting.clip_time();
-                    // The rig has six hand props. Reuse the two closest colours.
+                    // The rig has six hand props. The other strains borrow the closest colour.
                     let prop = match farm.picked_crop {
-                        Crop::Filipino => Crop::Radish,
-                        Crop::HangKrarok => Crop::Bean,
+                        Crop::Filipino | Crop::PaleLaurel => Crop::Radish,
+                        Crop::HangKrarok
+                        | Crop::HoneyCrown
+                        | Crop::EmberMarigold
+                        | Crop::Firecracker => Crop::Bean,
+                        Crop::OrchidDusk | Crop::RoyalViolet | Crop::MidnightIndigo => Crop::Tomato,
+                        Crop::LemonGrove => Crop::TideCitrus,
+                        Crop::RubyThistle => Crop::BerryHollow,
+                        Crop::TealLantern | Crop::Glacier => Crop::PineRidge,
                         other => other,
                     };
                     crop == prop && time >= acting.motion().impact && time < DROPPED

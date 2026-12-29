@@ -41,9 +41,12 @@ mod dive_scene;
 mod diving;
 mod drying;
 mod effects;
+mod errands;
+pub(crate) use errands::guests;
 mod fishing;
 pub(crate) mod grid;
 mod habitat;
+pub(crate) use habitat::breezy;
 pub(crate) mod hex;
 mod high;
 mod gather;
@@ -239,13 +242,6 @@ fn near_nursery(sites: &Sites, position: Vec2) -> bool {
     position.distance(sites.at(Site::Nursery)) < 2.55
 }
 
-impl Farm {
-    /// Whether the farmer stands at a breeding lab built on the grounds.
-    fn near_lab(&self, position: Vec2) -> bool {
-        self.yard.near("lab", position)
-    }
-}
-
 fn near_shed(sites: &Sites, position: Vec2) -> bool {
     position.distance(sites.at(Site::Shed)) < 2.4
 }
@@ -307,7 +303,7 @@ fn moored() -> Vec3 {
 // farm a readable shelterbelt silhouette and keeps the farmer from visually
 // dominating the landscape.
 pub(crate) const TREE_SCALE: f32 = 1.3;
-const SEED_KEYS: [KeyCode; Crop::COUNT] = [
+const SEED_KEYS: [KeyCode; Crop::SOLD] = [
     KeyCode::Digit1,
     KeyCode::Digit2,
     KeyCode::Digit3,
@@ -372,6 +368,18 @@ pub(crate) enum Crop {
     PineRidge,
     Filipino,
     HangKrarok,
+    // Never sold: these come only from the breeding table.
+    PaleLaurel,
+    TealLantern,
+    HoneyCrown,
+    LemonGrove,
+    EmberMarigold,
+    OrchidDusk,
+    Firecracker,
+    Glacier,
+    RoyalViolet,
+    MidnightIndigo,
+    RubyThistle,
 }
 
 impl Serialize for Crop {
@@ -391,7 +399,9 @@ impl<'de> Deserialize<'de> for Crop {
 }
 
 impl Crop {
-    const COUNT: usize = 8;
+    const COUNT: usize = 19;
+    /// How many, from the first, the greenhouse sells seeds of.
+    const SOLD: usize = 8;
     const ALL: [Self; Self::COUNT] = [
         Self::Radish,
         Self::Bean,
@@ -401,6 +411,17 @@ impl Crop {
         Self::PineRidge,
         Self::Filipino,
         Self::HangKrarok,
+        Self::PaleLaurel,
+        Self::TealLantern,
+        Self::HoneyCrown,
+        Self::LemonGrove,
+        Self::EmberMarigold,
+        Self::OrchidDusk,
+        Self::Firecracker,
+        Self::Glacier,
+        Self::RoyalViolet,
+        Self::MidnightIndigo,
+        Self::RubyThistle,
     ];
 
     fn strain(self) -> &'static strain::Strain {
@@ -456,6 +477,18 @@ impl Tool {
         Self::Mulch,
         Self::Flowers,
         Self::Hedge,
+        // Last, so the item bars players have arranged keep their numbers.
+        Self::Seed(Crop::PaleLaurel),
+        Self::Seed(Crop::TealLantern),
+        Self::Seed(Crop::HoneyCrown),
+        Self::Seed(Crop::LemonGrove),
+        Self::Seed(Crop::EmberMarigold),
+        Self::Seed(Crop::OrchidDusk),
+        Self::Seed(Crop::Firecracker),
+        Self::Seed(Crop::Glacier),
+        Self::Seed(Crop::RoyalViolet),
+        Self::Seed(Crop::MidnightIndigo),
+        Self::Seed(Crop::RubyThistle),
     ];
 
     fn index(tool: Self) -> usize {
@@ -463,8 +496,14 @@ impl Tool {
     }
 }
 
+/// A count for each strain on sale, and none of the bred ones.
+#[cfg(test)]
+fn sold(counts: [u32; Crop::SOLD]) -> [u32; Crop::COUNT] {
+    std::array::from_fn(|i| counts.get(i).copied().unwrap_or(0))
+}
+
 /// The number keys and what each puts in hand, in the order of the item bar.
-const TOOL_KEYS: [(KeyCode, Tool); Crop::COUNT + 7] = [
+const TOOL_KEYS: [(KeyCode, Tool); Crop::SOLD + 7] = [
     (KeyCode::Digit1, Tool::Hoe),
     (KeyCode::Digit2, Tool::Water),
     (KeyCode::Digit3, Tool::Harvest),
@@ -549,6 +588,13 @@ impl Plot {
         self.moisture >= MOIST
     }
 
+    /// Whether tonight is the last night it needs.
+    fn ripens_tonight(self) -> bool {
+        self.watered()
+            && !self.ready()
+            && self.crop.is_some_and(|crop| self.growth + 1 >= crop.days())
+    }
+
     fn thirsty(self) -> bool {
         self.crop.is_some() && !self.ready() && !self.watered()
     }
@@ -615,6 +661,11 @@ impl Plot {
 pub(crate) struct Farm {
     /// Where the villagers are just now. They are walked round.
     pub(crate) folk: Vec<Vec2>,
+    /// The villager within a word's reach, by their ID in the cast.
+    pub(crate) company: Option<&'static str>,
+    errands: errands::Errands,
+    /// Whether evening has come.
+    late: bool,
     plots: [Plot; BEDS],
     /// Raised beds bought beside the garden.
     planters: u8,
@@ -625,13 +676,17 @@ pub(crate) struct Farm {
     target: usize,
     day: u32,
     recap_day: Option<u64>,
-    choosing_reward: bool,
+    day_ending: bool,
     harvest: [u32; Crop::COUNT],
     materials: clearing::Materials,
     packed: [Packs; Crop::COUNT],
     packing: usize,
     signs: signs::Names,
     home: home::Home,
+    /// What stands in the big greenhouse.
+    breeding_room: home::Home,
+    /// The breeding table being worked at, up close.
+    bench: bool,
     indoors: home::Indoors,
     /// The decorations standing on the farm grounds.
     yard: yard::Yard,
@@ -763,6 +818,9 @@ impl Default for Farm {
     fn default() -> Self {
         Self {
             folk: Vec::new(),
+            company: None,
+            errands: default(),
+            late: false,
             plots: new_plots(),
             planters: 0,
             planters_gone: 0,
@@ -771,13 +829,15 @@ impl Default for Farm {
             target: 4,
             day: 1,
             recap_day: None,
-            choosing_reward: false,
+            day_ending: false,
             harvest: [0; Crop::COUNT],
             materials: default(),
             packed: default(),
             packing: 0,
             signs: default(),
             home: default(),
+            breeding_room: home::breeding_room(),
+            bench: false,
             indoors: default(),
             yard: yard::Yard::planted(),
             houses: default(),
@@ -944,7 +1004,11 @@ impl Farm {
         {
             let available = &mut self.market.seeds[seed as usize];
             if *available == 0 {
-                self.message = "Buy more seeds at the west greenhouse.";
+                self.message = if seed.strain().bred.is_some() {
+                    "Breed more in the west greenhouse."
+                } else {
+                    "Buy more seeds at the west greenhouse."
+                };
                 return;
             }
             *available -= 1;
@@ -972,6 +1036,7 @@ impl Farm {
             self.picked_plants = count + u8::from(flowers);
             let amount = &mut self.harvest[crop as usize];
             *amount = amount.saturating_add(u32::from(self.picked_plants));
+            self.errands.grown += u32::from(self.picked_plants);
             if premium {
                 self.market.coins = self.market.coins.saturating_add(2);
                 message = "Premium harvest. Earned 2 extra coins.";
@@ -1113,10 +1178,16 @@ impl Farm {
             "Refill the watering can"
         } else if self.thirsty_beds() > 0 {
             "Water the thirsty beds"
+        } else if self.can_fill_any() {
+            "Deliver an order"
         } else if self.basket_value() > 0 {
             "Sell at the farm stand"
-        } else if self.plots.iter().any(|plot| plot.crop.is_some()) {
+        } else if self.late {
             "End the day at home"
+        } else if self.wild.picked.contains(&false) && self.plots.iter().any(|p| p.crop.is_some()) {
+            "Look for wild plants"
+        } else if self.plots.iter().any(|plot| plot.crop.is_some()) {
+            "Catch a fish"
         } else if self.market.seeds.iter().any(|seeds| *seeds > 0) {
             if self
                 .plots
@@ -1150,19 +1221,15 @@ impl Farm {
         ]
     }
 
-    // Commit the choice and the new day together so a reload cannot duplicate a reward.
-    fn claim_reward(&mut self, choice: Command) {
-        if !self.choosing_reward {
+    /// Answers the day-end card: to bed, or back to the farm.
+    fn answer_card(&mut self, choice: Command) {
+        if !self.day_ending || !matches!(choice, Command::Rest | Command::StayUp) {
             return;
         }
-        let stock = match choice {
-            Command::RewardWood => &mut self.materials.wood,
-            Command::RewardStone => &mut self.materials.stone,
-            _ => return,
-        };
-        *stock = stock.saturating_add(5);
-        self.choosing_reward = false;
-        self.sleep();
+        self.day_ending = false;
+        if matches!(choice, Command::Rest) {
+            self.sleep();
+        }
     }
 
     fn sleep(&mut self) {
@@ -1173,6 +1240,8 @@ impl Farm {
         self.waters.today = [0; 4];
         self.wild.picked = [false; wild::GROWS];
         self.finds.collected = [false; 3];
+        self.late = false;
+        self.errands.next_day(self.day);
         let before = self.habitat_stage();
         let alive = self.plots.map(Plot::alive);
         let breezy = habitat::breezy(self.day);
@@ -1521,8 +1590,8 @@ enum Command {
     Work,
     Visit(usize),
     Sleep,
-    RewardWood,
-    RewardStone,
+    Rest,
+    StayUp,
     Forage,
     Sail,
     #[cfg(target_arch = "wasm32")]
@@ -1612,8 +1681,8 @@ fn web_command() -> Option<Command> {
         "build-prev" => Some(Command::Step(-1)),
         "build-next" => Some(Command::Step(1)),
         "work" => Some(Command::Work),
-        "reward-wood" => Some(Command::RewardWood),
-        "reward-stone" => Some(Command::RewardStone),
+        "rest" => Some(Command::Rest),
+        "stay-up" => Some(Command::StayUp),
         "sleep" => Some(Command::Sleep),
         "forage" => Some(Command::Forage),
         "sail" => Some(Command::Sail),
@@ -1707,14 +1776,24 @@ fn web_command() -> Option<Command> {
             .map(Command::PickYard),
         "remove" => Some(Command::Remove),
         "terrace-upgrade" => Some(Command::AddStep),
-        "lab-mother" => Some(Command::Lab(lab::Action::Mother)),
-        "lab-donor" => Some(Command::Lab(lab::Action::Donor)),
-        "lab-cross" => Some(Command::Lab(lab::Action::Cross)),
-        "lab-abandon" => Some(Command::Lab(lab::Action::Abandon)),
-        name if name.starts_with("lab-brew-") => name[9..]
-            .parse()
-            .ok()
-            .map(|score| Command::Lab(lab::Action::Brew(score))),
+        "lab-breed" => Some(Command::Lab(lab::Action::Breed)),
+        "lab-close" => Some(Command::Lab(lab::Action::Close)),
+        name if name.starts_with("lab-") => {
+            let (what, index) = name[4..].split_once('-')?;
+            if what == "put" {
+                let (pot, strain) = index.split_once('-')?;
+                let put = lab::Action::Put(pot.parse().ok()?, strain.parse().ok()?);
+                return Some(Command::Lab(put));
+            }
+            let index = index.parse().ok()?;
+            Some(Command::Lab(match what {
+                "seed" => lab::Action::Seed(index),
+                "mix" => lab::Action::Mix(index),
+                "pot" => lab::Action::Pot(index),
+                "dish" => lab::Action::Dish(index),
+                _ => return None,
+            }))
+        }
         "nursery-upgrade" => Some(Command::Nursery(nursery::Action::Upgrade)),
         "nursery-roof" => Some(Command::Nursery(nursery::Action::Roof)),
         "nursery-trim" => Some(Command::Nursery(nursery::Action::Trim)),
@@ -1848,24 +1927,24 @@ pub(crate) fn interact(
     };
     let mut location = horizontal(transform.translation);
     let web = web_command().or_else(|| keys.just_pressed(KeyCode::KeyR).then_some(Command::Camera));
-    if farm.choosing_reward {
+    if farm.day_ending {
         let choice = web.or_else(|| {
             if cfg!(target_arch = "wasm32") {
                 None
-            } else if keys.just_pressed(KeyCode::Digit1) {
-                Some(Command::RewardWood)
-            } else if keys.just_pressed(KeyCode::Digit2) {
-                Some(Command::RewardStone)
+            } else if keys.just_pressed(KeyCode::Enter) {
+                Some(Command::Rest)
+            } else if keys.just_pressed(KeyCode::Escape) {
+                Some(Command::StayUp)
             } else {
                 None
             }
         });
         if let Some(choice) = choice {
-            farm.claim_reward(choice);
+            farm.answer_card(choice);
         }
         return;
     }
-    if matches!(web, Some(Command::RewardWood | Command::RewardStone)) {
+    if matches!(web, Some(Command::Rest | Command::StayUp)) {
         return;
     }
     // Tools are upgraded from the backpack, wherever the farmer is.
@@ -1875,6 +1954,37 @@ pub(crate) fn interact(
     }
     if farm.boat_preview.is_some() {
         farm.design_input(web, &keys);
+        return;
+    }
+    if farm.bench {
+        let action = match web {
+            Some(Command::Lab(action)) => Some(action),
+            _ => [
+                (KeyCode::KeyU, lab::Action::Next(0)),
+                (KeyCode::KeyG, lab::Action::Next(1)),
+                (KeyCode::Digit1, lab::Action::Mix(0)),
+                (KeyCode::Digit2, lab::Action::Mix(1)),
+                (KeyCode::Digit3, lab::Action::Mix(2)),
+                (KeyCode::Digit4, lab::Action::Mix(3)),
+                (KeyCode::Digit5, lab::Action::Mix(4)),
+                (KeyCode::KeyF, lab::Action::Breed),
+                (KeyCode::Escape, lab::Action::Close),
+                // Walking off leaves the table too.
+                (KeyCode::KeyW, lab::Action::Close),
+                (KeyCode::KeyA, lab::Action::Close),
+                (KeyCode::KeyS, lab::Action::Close),
+                (KeyCode::KeyD, lab::Action::Close),
+            ]
+            .into_iter()
+            .find(|(key, _)| keys.just_pressed(*key))
+            .map(|(_, action)| action),
+        };
+        if let Some(action) = action {
+            farm.lab_action(action);
+            if matches!(action, lab::Action::Close) {
+                farm.bench = false;
+            }
+        }
         return;
     }
     if farm.is_indoors() {
@@ -2461,17 +2571,6 @@ pub(crate) fn interact(
             .map(|(_, what)| Command::Chill(what))
         })
         .flatten();
-    let lab = (!farm.sailing && farm.near_lab(location))
-        .then(|| {
-            [
-                (KeyCode::KeyU, lab::Action::Mother),
-                (KeyCode::KeyG, lab::Action::Donor),
-            ]
-            .into_iter()
-            .find(|(key, _)| keys.just_pressed(*key))
-            .map(|(_, action)| Command::Lab(action))
-        })
-        .flatten();
     // Beside the nursery, its keys come first.
     let works = (!farm.sailing && near_nursery(&farm.sites, location))
         .then(|| {
@@ -2486,7 +2585,7 @@ pub(crate) fn interact(
             .map(|(_, action)| Command::Nursery(action))
         })
         .flatten();
-    let works = lab.or(works).or_else(|| {
+    let works = works.or_else(|| {
         (!farm.sailing
             && seed_stop(&farm.sites, location) == Some(0)
             && keys.just_pressed(KeyCode::KeyU))
@@ -2657,6 +2756,12 @@ pub(crate) fn interact(
             }
         }
         Command::Cook(_) => (),
+        Command::Forage if farm.order_ready() => {
+            player.stop();
+            if let Some(line) = farm.fill_order() {
+                reward::say(&line);
+            }
+        }
         Command::Forage if !farm.sailing && Farm::near_fire(location) => {
             player.stop();
             farm.open_kitchen();
@@ -2760,8 +2865,9 @@ pub(crate) fn interact(
                     | Place::Terrace
                     | Place::Cape
                     | Place::Fire
+                    | Place::Greenhouse
                     | Place::Captain => Some(Command::Forage),
-                    Place::Shop | Place::Greenhouse => Some(Command::Stand),
+                    Place::Shop => Some(Command::Stand),
                     Place::Boat | Place::Slip(_) => Some(Command::Sail),
                     // Ending the day is left to its own button.
                     Place::House | Place::Coop => None,
@@ -2772,9 +2878,9 @@ pub(crate) fn interact(
         }
         Command::Visit(_) | Command::Work => farm.message = "Move closer to the garden.",
         Command::Sleep if farm.at_home_door(location) => {
-            farm.choosing_reward = true
+            farm.day_ending = true
         }
-        Command::RewardWood | Command::RewardStone => (),
+        Command::Rest | Command::StayUp => (),
         Command::Sleep => farm.message = "Go to the farmhouse door to end the day.",
         Command::Forage
             if !farm.sailing
@@ -2789,9 +2895,10 @@ pub(crate) fn interact(
             };
         }
         Command::Forage if !farm.sailing && farm.near_lab(location) => {
-            farm.lab_action(lab::Action::Cross)
+            player.stop();
+            farm.open_bench();
         }
-        Command::Lab(action) if !farm.sailing && farm.near_lab(location) => farm.lab_action(action),
+        // Only at the table, which takes these before anything else.
         Command::Lab(_) => (),
         Command::Forage if !farm.sailing && near_shed(&farm.sites, location) => farm.tend_shed(),
         Command::Forage if !farm.sailing && near_nursery(&farm.sites, location) => {
@@ -2979,36 +3086,36 @@ mod tests {
     }
 
     #[test]
-    fn daily_reward_advances_once_and_resets_counts() {
-        for choice in [Command::RewardWood, Command::RewardStone] {
-            let mut farm = Farm::default();
-            let before = (farm.materials.wood, farm.materials.stone);
-            farm.claim_reward(Command::RewardWood);
-            farm.choosing_reward = true;
-            farm.waters.today = [1, 2, 0, 0];
-            farm.picked[0] = true;
-            farm.claim_reward(Command::Sleep);
-            assert_eq!(farm.daily_counts(), [1, 0, 3, 0]);
-            let wood = matches!(choice, Command::RewardWood);
-            farm.claim_reward(choice);
-            farm.claim_reward(Command::RewardStone);
-            assert_eq!(farm.day, 2);
-            assert_eq!(farm.daily_counts(), [0; 4]);
-            assert_eq!(farm.materials.wood - before.0, if wood { 5 } else { 0 });
-            assert_eq!(farm.materials.stone - before.1, if wood { 0 } else { 5 });
-        }
+    fn the_day_ends_once_and_only_when_asked() {
+        let mut farm = Farm::default();
+        farm.answer_card(Command::Rest);
+        assert_eq!(farm.day, 1);
+        farm.waters.today = [1, 2, 0, 0];
+        farm.picked[0] = true;
+        farm.day_ending = true;
+        farm.answer_card(Command::Sleep);
+        assert!(farm.day_ending);
+        // Staying up keeps the day as it was.
+        farm.answer_card(Command::StayUp);
+        assert_eq!((farm.day, farm.day_ending), (1, false));
+        assert_eq!(farm.daily_counts(), [1, 0, 3, 0]);
+        farm.day_ending = true;
+        farm.answer_card(Command::Rest);
+        farm.answer_card(Command::Rest);
+        assert_eq!(farm.day, 2);
+        assert_eq!(farm.daily_counts(), [0; 4]);
     }
 
     #[test]
-    fn farmhouse_waits_for_a_reward_before_starting_tomorrow() {
+    fn farmhouse_waits_for_an_answer_before_starting_tomorrow() {
         let mut app = farm_at(house_at());
-        for key in [KeyCode::KeyN, KeyCode::KeyN, KeyCode::Digit2] {
+        for key in [KeyCode::KeyN, KeyCode::KeyN, KeyCode::Enter] {
             let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
             keys.reset_all();
             keys.press(key);
             app.update();
             let farm = app.world().resource::<Farm>();
-            assert_eq!(farm.choosing_reward, key == KeyCode::KeyN);
+            assert_eq!(farm.day_ending, key == KeyCode::KeyN);
             assert_eq!(farm.day, if key == KeyCode::KeyN { 1 } else { 2 });
         }
     }
@@ -3016,7 +3123,7 @@ mod tests {
     fn farm_at(position: Vec2) -> App {
         let mut app = App::new();
         app.insert_resource(Farm {
-            harvest: [0, 3, 1, 0, 0, 0, 0, 0],
+            harvest: crate::farm::sold([0, 3, 1, 0, 0, 0, 0, 0]),
             ..default()
         })
         .init_resource::<ButtonInput<KeyCode>>()
@@ -3435,7 +3542,7 @@ mod tests {
         farm.tool = Tool::index(Tool::Harvest);
         farm.use_plot();
         farm.use_plot();
-        assert_eq!(farm.harvest, [u32::from(plants), 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(farm.harvest, sold([u32::from(plants), 0, 0, 0, 0, 0, 0, 0]));
         assert_eq!(farm.plots[4].plants, 0);
         assert!(farm.plots[4].tilled);
         assert_eq!(farm.plots[4].crop, None);

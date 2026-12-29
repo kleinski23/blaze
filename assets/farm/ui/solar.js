@@ -5,8 +5,6 @@ export function setupSolar(builder, stock, selectedTab) {
   // otherwise becomes their fixed-position containing block and clips controls.
   const hud = builder.closest("#farm-ui");
   hud.append(panel);
-  const lab = hud.querySelector("#farm-lab");
-  if (lab) hud.append(lab);
   const setup = panel.querySelector(".solar-setup");
   const summary = panel.querySelector(".solar-summary");
   const warning = panel.querySelector(".solar-warning");

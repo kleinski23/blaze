@@ -92,6 +92,8 @@ impl Build {
 
 #[derive(Clone, Deserialize)]
 struct Look {
+    #[serde(default)]
+    id: String,
     name: String,
     #[serde(default)]
     build: String,
@@ -169,6 +171,9 @@ pub(crate) struct Villager {
     line: usize,
     /// Where they are walking to.
     goal: Option<Vec2>,
+    /// Whether they are out at the campfire tonight, and the way there, the next step last.
+    visiting: bool,
+    way: Vec<Vec2>,
     /// Seconds until they next set off, and how many times they have looked for somewhere to go.
     rest: f32,
     outings: u32,
@@ -188,6 +193,8 @@ impl Villager {
             cues: Vec::new(),
             line: 0,
             goal: None,
+            visiting: false,
+            way: Vec::new(),
             rest: 2.0 + who as f32 * 5.3 % 14.0,
             outings: 0,
             fidget: 0.0,
@@ -510,6 +517,7 @@ pub(crate) fn stroll(
         return;
     };
     let farmer = farmer.translation.xz();
+    let tonight = farm.is_late().then(|| crate::farm::guests(farm.day()));
     let folk: Vec<_> = villagers
         .iter()
         .map(|(villager, pose)| (villager.who, pose.translation.xz(), villager.goal))
@@ -518,6 +526,18 @@ pub(crate) fn stroll(
     for (mut villager, mut pose) in &mut villagers {
         let look = &CAST.villagers[villager.who];
         let at = pose.translation.xz();
+        let seat = tonight.and_then(|guests| guests.iter().position(|id| *id == look.id));
+        if villager.visiting && seat.is_none() {
+            // Morning finds them at home again.
+            let home = Vec2::from(look.at);
+            let lift = CAST.builds[&look.build].lift();
+            pose.translation =
+                Vec3::new(home.x, crate::world::relief::footing(home) + lift, home.y);
+            villager.visiting = false;
+            villager.way.clear();
+            villager.goal = None;
+            continue;
+        }
         // Whoever starts a match is always found by the pitch.
         if look.captain || at.distance(farmer) < NOTICE {
             continue;
@@ -527,11 +547,13 @@ pub(crate) fn stroll(
         if let Some(goal) = villager.goal {
             let left = goal - at;
             let way = left.normalize_or_zero();
-            let met = others
-                .clone()
-                .any(|(_, other, _)| at.distance(*other) < APART && (other - at).dot(way) > 0.0);
+            let met = !villager.visiting
+                && others.clone().any(|(_, other, _)| {
+                    at.distance(*other) < APART && (other - at).dot(way) > 0.0
+                });
             if met || left.length() < 0.05 {
-                villager.goal = None;
+                villager.way.pop();
+                villager.goal = villager.way.last().copied();
                 villager.rest = 5.0 + 11.0 * villager.whim(1);
                 continue;
             }
@@ -544,6 +566,9 @@ pub(crate) fn stroll(
                 Vec3::new(to.x, crate::world::relief::footing(to) + build.lift(), to.y);
             continue;
         }
+        if villager.visiting {
+            continue;
+        }
         villager.rest -= time.delta_secs();
         // Looking for a way is work, so one of them at a time.
         if villager.rest > 0.0 || leaving {
@@ -551,6 +576,16 @@ pub(crate) fn stroll(
         }
         leaving = true;
         villager.outings += 1;
+        if let Some(seat) = seat {
+            if let Some(way) = farm.way_to_fire(at, seat) {
+                villager.goal = way.last().copied();
+                villager.way = way;
+                villager.visiting = true;
+            } else {
+                villager.rest = 5.0;
+            }
+            continue;
+        }
         let home = Vec2::from(look.at);
         let goal = if at.distance(home) > OUTING && villager.whim(2) < 0.5 {
             home
@@ -586,6 +621,17 @@ pub(crate) fn step(
         let folk = &mut farm.bypass_change_detection().folk;
         folk.clear();
         folk.extend(villagers.iter().map(|(_, pose)| pose.translation.xz()));
+        let beside = farmers.single().ok().and_then(|farmer| {
+            villagers
+                .iter()
+                .map(|(villager, pose)| {
+                    let away = pose.translation.xz().distance(farmer.translation.xz());
+                    (away, &*CAST.villagers[villager.who].id)
+                })
+                .filter(|(away, _)| *away < GREET)
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+        });
+        farm.bypass_change_detection().company = beside.map(|(_, id)| id);
     }
     let farmer = farmers.single().ok().map(|farmer| farmer.translation.xz());
     for (mut stance, mut rig, mut moves) in &mut rigs {
@@ -740,6 +786,7 @@ pub(crate) fn settle(
 /// Has a villager wave and turn to the farmer as they come near, and tell them something.
 pub(crate) fn greet(
     time: Res<Time>,
+    farm: Option<Res<crate::farm::Farm>>,
     farmers: Query<&Transform, (With<Player>, Without<Villager>)>,
     mut villagers: Query<(&mut Villager, &mut Transform)>,
 ) {
@@ -755,6 +802,9 @@ pub(crate) fn greet(
         } else if let Some(goal) = villager.goal {
             let way = goal - transform.translation.xz();
             way.x.atan2(way.y)
+        } else if villager.visiting {
+            let fire = crate::world::campfire_at() - transform.translation.xz();
+            fire.x.atan2(fire.y)
         } else if transform.translation.xz().distance(look.at.into()) < 0.1 {
             look.face.to_radians()
         } else {
@@ -782,8 +832,13 @@ pub(crate) fn greet(
             villager.cues.push(TALK);
             let next = villager.pick(&mine);
             villager.cues.extend(next);
-            let line = &look.lines[villager.line % look.lines.len()];
-            villager.line += 1;
+            let asked = farm
+                .as_ref()
+                .and_then(|farm| farm.asks(&look.id, villager.visiting));
+            let line = asked.unwrap_or_else(|| {
+                villager.line += 1;
+                look.lines[(villager.line - 1) % look.lines.len()].clone()
+            });
             crate::farm::say(&format!("{}: {line}", look.name));
         } else if near > NOTICE && villager.greeted {
             villager.greeted = false;

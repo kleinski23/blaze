@@ -64,9 +64,9 @@ Settings offers ten pastel colour grades for the world, each shown with its pale
 
 Follow the coast road or the pond walk south past the fields to the town square. The 18 town buildings are exteriors. `scripts/model-town.py` builds them; every `Lit window` pane in the game is drawn as glass by day and lamplit from dusk in `grain.wesl`. Signs are lettered in Averia Serif Libre (`src/farm/lettering-licence.txt`). Sign names and local face positions live in `src/farm/signs.json`. Each row contains the default text, X, Y, Z, width, height and finish. Keep lettering out of the GLBs. Shop textures come from `doc/art-reference/shop-finishes`. The west streets include the pub, general store, hospital, tool house, goods seller, mayor's house, police station, church and museum. Rebuild them and the fountain with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-town.py`.
 
-In the web game, the top-right clock counts down to night. Use **Radar** to switch the dial to the trail map and back. At the farmhouse door, press **N** or select **End day** to review the day. Choose 5 wood or 5 stone and select **Pick** to start the next morning. On desktop without the web HUD, press **1** for wood or **2** for stone.
+In the web game, the top-right clock counts down to night. Use **Radar** to switch the dial to the trail map and back. At the farmhouse door, press **N** or select **End day** for the day's card: what you did, and what is waiting tomorrow. **Go to bed** starts the next morning and **Stay up** returns to the farm. On desktop without the web HUD, press **Enter** or **Esc**.
 
-The weather turns every 100 seconds between clear, breezy, drizzle and mist, over a twenty-minute cycle (`src/weather.rs`). It sets the height of the sea, the wind in your sail and the light, and a drizzle wets the ground and soaks tilled or planted beds. Boats ride the same waves the water draws, and hulls and the fishing float stir real ripples (`src/farm/ripples.rs`).
+Each day has its own weather: clear, breezy, rain or morning mist (`src/weather.rs`). The day-end card gives tomorrow's. The first three days are dry, and every third day is breezy. It sets the height of the sea, the wind in your sail and the light, and a drizzle wets the ground and soaks tilled or planted beds. Boats ride the same waves the water draws, and hulls and the fishing float stir real ripples (`src/farm/ripples.rs`).
 
 Follow the orchard lane south to the field or north-west over the bridge to the lily pond. Press F at the bank to fill the watering can. Place cedar fences (2 coins) and solar lanterns (6) on empty, unmulched tiles. A solar battery (18) powers adjacent LED bars (16) overnight. Crops touching a powered bar when they ripen earn 2 extra coins at harvest. Greenhouses bought before still add one plant to each adjacent bed, up to four per bed; new ones are no longer sold.
 
@@ -81,6 +81,10 @@ Open the trail map to find Stone Terrace west of the garden and Lantern Cape to 
 Rebuild the orchard trees with `blender -b --factory-startup --python-exit-code 1 -P scripts/model-nature.py -- apple-tree pear-tree`.
 
 **Farm zones.** Build mode tints the farmland (beds and field fixtures) amber and the two lanes around it blue, where fences, lamps and structures go. The trash turns a bed back to grass; a click also pulls its crop, and Undo restores it. Farm-tab structures help beds within three hexes (windmill six): rain barrel and trough water them; hay bales, cold frame and wheelbarrow slow drying; beehive, compost, pumpkins and tool rack add a plant; scarecrow, birdhouse, churns, cart and firewood raise the sale price.
+
+**Breeding.** Go into the big greenhouse and press **F** at the table. Put two strains in the pots and up to two things in the dishes, breed them, and lift the bell in the morning. There is a chance of one of eleven strains no shop sells. It is higher for the pairs that favour one, and grows with every night without one. The rest of the time you get seeds of both parents and perhaps a stronger line. The strains you have bred stand along the top of the table.
+
+**Orders and trust.** Two to four villagers want something at any time. The journal lists what, for whom and where they live. Stand beside them with it and press **F**. They pay half as much again as the stand, and the town trusts you more. Trust brings more orders, new people asking and pieces of the story, kept in the **Quests** tab. Nothing runs out: an order left a week makes way for another. Winning at football also earns trust, once a day. From six in the evening two neighbours walk over to the campfire (not in Low graphics). Who asks, and for what, is in `src/farm/errands.rs`.
 
 **Water pipes.** Build mode’s **Water** tab lays pipe under the ground: click the gold hexes by the water tower, move, and click again; the run follows the pointer and carries on from each click until you right-click or click the same hex twice. Dragging lays a single run. The blue view shows what the water reaches, and dug or planted beds inside it stay watered. Pipe with no unbroken way back to the tower shows grey and carries nothing; right-click or the trash button lifts a length. The tower stands west of the field; the build bar’s arrow picks it up and sets it down anywhere off the beds. The button beside the tab upgrades the tower: level 1 reaches 1 hex each side along 150 lengths, level 2 (120 coins, Farming 2) 2 hexes and 300, level 3 (320 coins, Farming 4) 3 hexes and 500.
 
@@ -265,9 +269,14 @@ it requires Playwright and Chromium (`PLAYWRIGHT_MODULE` and
 `BROWSER_EXECUTABLE_PATH` can select existing installations). Set
 `SOLAR_SCREENSHOT_DIR` to retain its layout captures.
 
-The illustrated solar and plant-breeding HUDs share the generated walnut/brass
+The illustrated solar HUD uses the generated walnut/brass
 workshop atlas in `assets/farm/ui/generated/camp-hud/`. The exact image prompt
-is saved beside it in `PROMPT.md`. `assets/farm/ui/workshops.css` applies the
-solar and botanical halves to live panels; text, meters, parent traits and
-commands remain native DOM controls. The browser HUD test also checks breeding
-parent selection, crossing, the waiting state and mobile scrolling.
+is saved beside it in `PROMPT.md`. `assets/farm/ui/workshops.css` applies it to
+live panels; text and meters remain native DOM controls.
+
+The breeding table is a picture rendered in Blender by
+`scripts/render-breeding-table.py`, in a wide and an upright version, with the
+plants, bell and cloth as pieces of their own in `assets/farm/breeding/`.
+`assets/farm/ui/bench.js` lays them out from the state the game sends. The same
+script makes the model that stands in the greenhouse. The browser HUD test also
+checks choosing, dragging, breeding, the waiting state and the phone layout.

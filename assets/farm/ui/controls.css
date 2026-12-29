@@ -79,14 +79,14 @@
 :is(#farm-ui, #football-ui) .hud-close:focus-visible { outline: 2px solid #ffe5a7; outline-offset: 3px; }
 /* Leave the shortcut row reachable when a workshop is open on a short phone. */
 @media (max-width: 680px) {
-  #farm-ui #farm-solar-status, #farm-ui #farm-lab:not([hidden]) { top: 168px; }
+  #farm-ui #farm-solar-status{ top: 168px; }
   #farm-ui #farm-solar-status { max-height: calc(100dvh - 346px); }
-  #farm-ui #farm-lab:not([hidden]) { max-height: calc(100dvh - 250px); }
+
 }
 @media (max-height: 700px) {
-  #farm-ui #farm-solar-status, #farm-ui #farm-lab:not([hidden]) { top: 168px; }
+  #farm-ui #farm-solar-status{ top: 168px; }
   #farm-ui #farm-solar-status { max-height: calc(100dvh - 323px); }
-  #farm-ui #farm-lab:not([hidden]) { max-height: calc(100dvh - 228px); }
+
   #farm-ui .workshop-hero { max-height: 84px; }
 }
 

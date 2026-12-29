@@ -1,6 +1,6 @@
 # Breeding, strains and plant looks
 
-Status: design only. The lab in `src/farm/lab.rs` exists; everything marked **New** below is not built. Builds on [tower-expansion.md](tower-expansion.md) (lab, gear cards, tower) and [multiplayer.md](multiplayer.md).
+Status: partly built; see [Built](#built). What is marked **New** below is the original design, and where the two differ the build is right. Builds on [tower-expansion.md](tower-expansion.md) (lab, gear cards, tower) and [multiplayer.md](multiplayer.md).
 
 ## Goals
 
@@ -10,7 +10,18 @@ Status: design only. The lab in `src/farm/lab.rs` exists; everything marked **Ne
 4. Rarity and specialty are **visible on the plant**: a glance at a bed tells you what is growing.
 5. The rules are deterministic and server-ready, so the same lab can later run online. See [Online rules](#online-rules).
 
-## What exists today
+## Built
+
+Rules in `src/farm/lab.rs`, strains in `assets/farm/packs/base/strains.json` (`bred`: rarity and favoured parents).
+
+- Two different strains, one seed each, and up to two of kelp (Speed), shell (Yield), egg (Potency), wildflowers (+2 seeds) and sea glass (+10% chance). One night, one cross at a time.
+- Chance of a bred strain: 6%, or 25% for a pair that favours one, plus up to 12 for the parents' lines, plus 5 for each cross since the last one, up to 80%. It is shown on the button.
+- A favoured pair gives its strain. Any other gives a surprise at most one tier above the better parent, sooner one not bred yet.
+- Without one: 2 seeds of each parent, and the weaker line may gain. A line never gets worse.
+- The result is fixed by day and parents, so reloading cannot change it.
+- A favoured pair not yet found makes the bell glow in its rarity's colour.
+
+## What existed before
 
 - Eight strains, a Rust `Crop` enum and a `STRAINS` table in `src/farm.rs`. Saves store the enum's snake_case names (`radish`, `bean`, `tomato`, `tide_citrus`, `berry_hollow`, `pine_ridge`, `filipino`, `hang_krarok`). Those names must keep loading.
 - A lab (`src/farm/lab.rs`): one seed of mother and donor, a craft minigame scored 0 to 100, one night, then 3 seeds of the **mother** and a chance of a better trait grade. Below 30 the pollen spoils.

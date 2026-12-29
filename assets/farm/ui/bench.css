@@ -1,0 +1,100 @@
+/* The breeding table, close up. bench.js lays everything out over the rendered table. */
+#farm-bench {
+  position: fixed; inset: 0; box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0; overflow: hidden; outline: 0; background: #26352a; color: #fff2d0;
+  font: 15px/1.3 var(--serif, Georgia, serif); pointer-events: auto; user-select: none; touch-action: none;
+  --r2: #8cc4f0; --r3: #d79cf0; --r4: #ffc94a;
+}
+#farm-bench [data-rarity="2"] { --tone: var(--r2); }
+#farm-bench [data-rarity="3"] { --tone: var(--r3); }
+#farm-bench [data-rarity="4"] { --tone: var(--r4); }
+#farm-bench[hidden], #farm-bench [hidden] { display: none !important; }
+#farm-bench .table { position: absolute; }
+#farm-bench .table > * { position: absolute; }
+#farm-bench img { display: block; pointer-events: none; }
+#farm-bench .ground { inset: 0; width: 100%; height: 100%; }
+#farm-bench .part { background-repeat: no-repeat; pointer-events: none; }
+#farm-bench .cloth { filter: drop-shadow(0 10px 9px #2a150766); }
+#farm-bench .brush { filter: drop-shadow(0 5px 4px #2a150766); }
+#farm-bench .light {
+  pointer-events: none; mix-blend-mode: screen; opacity: .55;
+  background: radial-gradient(closest-side, var(--tone, #ffd98a) 30%, color-mix(in srgb, var(--tone, #ffd98a) 45%, transparent) 65%, transparent 100%);
+  animation: bench-light 2.4s ease-in-out infinite alternate;
+}
+#farm-bench .light[data-rarity="2"] { --tone: #3f9dff; }
+#farm-bench .light[data-rarity="3"] { --tone: #b44dff; }
+#farm-bench .light[data-rarity="4"] { --tone: #ffa91f; }
+#farm-bench[data-phase=shown] .light { opacity: .9; scale: 1.5; }
+/* In the morning it shows through the cloth. */
+#farm-bench[data-phase=ready] .light { z-index: 1; scale: 1.35; opacity: .9; }
+@keyframes bench-light { from { opacity: .55; } }
+#farm-bench .dust { inset: 0; pointer-events: none; }
+#farm-bench .dust i { position: absolute; width: 7px; height: 7px; margin: -3px; border-radius: 50%; opacity: 0; background: var(--tone, #ffd566); }
+
+#farm-ui #farm-bench button { margin: 0; font: inherit; letter-spacing: 0; text-shadow: none; }
+#farm-ui #farm-bench .spot { min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; box-shadow: none; color: inherit; cursor: pointer; }
+#farm-ui #farm-bench .spot:disabled, #farm-ui #farm-bench .spot[aria-disabled=true] { cursor: default; opacity: 1; filter: none; }
+#farm-ui #farm-bench .spot:enabled:not([aria-disabled=true]):hover { background: radial-gradient(closest-side, #fff2d02e, transparent); }
+#farm-ui #farm-bench .spot.over { background: radial-gradient(closest-side, #fff2d073, transparent); }
+#farm-ui #farm-bench button:focus-visible { outline: 3px solid #fff2d0; outline-offset: 2px; }
+#farm-bench .box b, #farm-bench .packet b, #farm-bench .won b {
+  position: absolute; right: 2px; bottom: 2px; min-width: 14px; padding: 0 4px; border-radius: 7px;
+  background: #24140be8; color: #fff2d0; font: 700 13px/1.35 system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center;
+}
+#farm-bench .tag {
+  position: absolute; left: 50%; bottom: calc(100% + 4px); translate: -50% 0; padding: 3px 9px; border-radius: 6px;
+  background: #fbf3df; color: #2c2a24; font-size: 14px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s;
+}
+#farm-bench .box:is(:hover, :focus-visible) .tag { opacity: 1; }
+
+#farm-bench .tray {
+  position: absolute; left: 50%; bottom: 14px; translate: -50% 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 118px;
+  max-width: calc(100% - 24px); padding: 10px 12px; border-radius: 14px; background: #3a2416f2; box-shadow: inset 0 0 0 1px #8a6238, 0 6px 18px #1a0d0566;
+}
+#farm-bench .seeds { display: flex; gap: 4px; min-width: 0; padding: 3px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+#farm-ui #farm-bench .packet {
+  position: relative; flex: 0 0 82px; box-sizing: border-box; height: 92px; padding: 4px 2px 3px; border: 0; border-radius: 9px;
+  background: none; box-shadow: none; color: #fff2d0; cursor: grab; touch-action: pan-x;
+}
+#farm-ui #farm-bench .packet:hover { background: #ffffff14; }
+#farm-ui #farm-bench .packet[aria-pressed=true] { background: #fbf3df26; box-shadow: inset 0 0 0 2px #e6c27c; }
+#farm-bench .packet img { width: 54px; height: 54px; margin: 0 auto; object-fit: contain; }
+#farm-bench .packet b { right: 12px; bottom: 34px; }
+#farm-bench .packet span { display: grid; place-items: center; height: 30px; font-size: 13px; line-height: 1.1; color: var(--tone, #fff2d0); }
+#farm-ui #farm-bench .act {
+  flex: none; min-width: 148px; min-height: 56px; padding: 8px 20px; border: 0; border-radius: 10px;
+  background: #2f7049; box-shadow: inset 0 0 0 1px #7fb089, inset 0 -4px #1f5034; color: #fffbe9; font-size: 18px; font-weight: 700; cursor: pointer;
+}
+#farm-ui #farm-bench .act:enabled:hover { background: #38825a; }
+#farm-ui #farm-bench .act:enabled:active { box-shadow: inset 0 0 0 1px #7fb089, inset 0 3px #1f5034; }
+#farm-ui #farm-bench .act:disabled { background: #57473a; box-shadow: inset 0 0 0 1px #8a745f; color: #e3d5bd; opacity: 1; filter: none; cursor: default; }
+#farm-bench .act b { margin-left: 10px; font-size: 22px; font-variant-numeric: tabular-nums; color: var(--tone, inherit); }
+#farm-bench .result { display: flex; align-items: center; gap: 12px; padding: 0 8px; }
+#farm-bench .result strong { display: block; font-size: 21px; }
+#farm-bench .result div span { color: var(--tone, #ead9b6); }
+#farm-bench .won { position: relative; flex: none; }
+#farm-bench .won img { width: 72px; height: 72px; object-fit: contain; }
+#farm-bench .said {
+  position: absolute; top: 18px; left: 50%; translate: -50% 0; margin: 0; max-width: calc(100% - 150px); padding: 7px 16px; border-radius: 9px;
+  background: #fbf3dff2; color: #2c2a24; font-size: 16px; text-align: center; pointer-events: none;
+}
+#farm-bench .said:empty { display: none; }
+#farm-ui #farm-bench .shut {
+  position: absolute; top: 14px; right: 14px; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%;
+  background: #3a2416f2; box-shadow: inset 0 0 0 1px #8a6238; color: #fff2d0; font: 28px/1 system-ui, sans-serif; cursor: pointer;
+}
+#farm-bench .ghost { position: fixed; z-index: 5; translate: -50% -60%; pointer-events: none; filter: drop-shadow(0 8px 8px #1a0d0599); }
+
+@media (max-width: 640px) and (orientation: portrait) {
+  #farm-bench .tray { flex-direction: column; align-items: stretch; width: calc(100% - 16px); bottom: 8px; gap: 8px; min-height: 182px; }
+  #farm-bench .result { justify-content: center; }
+}
+@media (max-height: 480px) {
+  #farm-bench .tray { bottom: 6px; padding: 5px 8px; min-height: 76px; }
+  #farm-ui #farm-bench .packet { height: 60px; flex-basis: 60px; }
+  #farm-bench .packet span { display: none; }
+  #farm-bench .packet b { right: 4px; bottom: 4px; }
+  #farm-bench .won img { width: 52px; height: 52px; }
+}
+#farm-ui[data-calm=true] #farm-bench .light { animation: none; }
+@media (prefers-reduced-motion: reduce) { #farm-bench .light { animation: none; } #farm-bench .tag { transition: none; } }

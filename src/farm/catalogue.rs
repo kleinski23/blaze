@@ -89,7 +89,7 @@ const fn hangs(key: &'static str, model: &'static str, name: &'static str, tab: 
 }
 
 #[rustfmt::skip]
-pub(super) const CATALOG: [Entry; 91] = [
+pub(super) const CATALOG: [Entry; 92] = [
     // Floors.
     rug("rug", "home/rug", "Woven rug", 1.0, 2, 2),
     rug("runner", "home/runner", "Runner", 1.0, 3, 1),
@@ -193,6 +193,7 @@ pub(super) const CATALOG: [Entry; 91] = [
 
     // Greenhouse. Nursery tables stand only in a greenhouse, as many as its room has space for.
     surface("nursery-table", "yard/nursery-table", "Nursery table", 6, 1.0, 2, 1, 0.95, 0.0),
+    stand("breeding-table", "home/breeding-table", "Breeding table", 6, 1.0, 2, 1),
     stand("floor-planter", "yard/floor-planter", "Floor planter", 6, 1.0, 1, 1),
     stand("seed-shelf", "yard/seed-shelf", "Seed shelf", 6, 1.0, 2, 1),
     surface("potting-bench", "yard/potting-bench", "Potting bench", 6, 1.0, 2, 1, 0.92, 0.0),

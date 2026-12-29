@@ -5,10 +5,14 @@ use bevy::{prelude::*, window::PrimaryWindow};
 use super::diving::FLOOR;
 use super::{
     Command, FIELD_BEDS, Farm, Obstacle, PLOT_ORIGIN, Site, bed_top, cape_at, coop, dock_at,
-    farmhouse_at, grid, horizontal, house_at, lighthouse_at, marina, moored, plot_at, plot_center, plots,
-    raised, shop, stand_at, tower_at, work,
+    farmhouse_at, grid, horizontal, house_at, lighthouse_at, marina, moored, plot_at, plot_center,
+    plots, raised, shop, stand_at, tower_at, work,
 };
-use crate::{character::{Player, villagers}, visual::Seat, world::YardCamera};
+use crate::{
+    character::{Player, villagers},
+    visual::Seat,
+    world::YardCamera,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Place {
@@ -84,6 +88,7 @@ impl Place {
             Self::Coop => return vec![coop::gate()],
             Self::Shed => return vec![sites.door(Site::Shed)],
             Self::Nursery => return vec![sites.door(Site::Nursery)],
+            Self::Greenhouse => return vec![sites.door(Site::Greenhouse)],
             Self::Cape => return vec![cape_at()],
             Self::Boat => return vec![dock_at()],
             Self::Slip(slip) => return vec![marina::boarding(slip)],
@@ -92,7 +97,6 @@ impl Place {
                 Some(at) => (at, 1.0),
                 None => return Vec::new(),
             },
-            Self::Greenhouse => (sites.at(Site::Greenhouse), 3.0),
             Self::Tower => (tower_at(), 2.0),
             Self::Terrace => (sites.at(Site::Terrace), 1.6),
             Self::Fire => (crate::world::campfire_at(), 1.9),
@@ -533,16 +537,13 @@ mod tests {
     }
 
     #[test]
-    fn a_click_on_the_greenhouse_ends_within_reach_of_it() {
+    fn a_click_on_the_greenhouse_ends_at_its_door_and_supplies() {
         let farm = Farm::default();
-        let middle = farm.sites.at(Site::Greenhouse);
+        let door = Place::Greenhouse.approaches(&farm, Vec2::ZERO)[0];
         for turn in 0..8 {
-            let from = middle + Vec2::from_angle(turn as f32 * 0.785) * 8.0;
-            for to in Place::Greenhouse.approaches(&farm, from) {
-                // The walk stops this far short.
-                let stop = to + (to - middle).normalize() * work::ARRIVED;
-                assert!(super::super::near_greenhouse(&farm.sites, stop));
-            }
+            // The walk stops this far short.
+            let stop = door + Vec2::from_angle(turn as f32 * 0.785) * work::ARRIVED;
+            assert!(farm.at_door(stop) && super::super::near_greenhouse(&farm.sites, stop));
         }
     }
 }

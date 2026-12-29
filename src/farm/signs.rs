@@ -456,7 +456,7 @@ pub(crate) fn edit(
         || farm.holding().is_some()
         || farm.is_sailing()
         || farm.building.is_some()
-        || farm.choosing_reward
+        || farm.day_ending
     {
         return;
     }

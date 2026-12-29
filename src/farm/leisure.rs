@@ -162,6 +162,17 @@ fn tasting_note(crop: Crop) -> &'static str {
         Crop::PineRidge => "OG Kush: pine and pepper, heavy.",
         Crop::Filipino => "Cedar Haze: fresh cut grass, easy.",
         Crop::HangKrarok => "Hang Krarok: citrus and herbs, bright.",
+        Crop::PaleLaurel => "Pale Laurel: bay leaf and cream, soft.",
+        Crop::TealLantern => "Teal Lantern: sea mint, glowing.",
+        Crop::HoneyCrown => "Honey Crown: warm honeycomb, golden.",
+        Crop::LemonGrove => "Lemon Grove: candied peel, sunny.",
+        Crop::EmberMarigold => "Ember Marigold: smoke and orange, toasty.",
+        Crop::OrchidDusk => "Orchid Dusk: vanilla and plum, velvety.",
+        Crop::Firecracker => "Firecracker: ginger and chilli, sparkling.",
+        Crop::Glacier => "Glacier: cold pine, wide awake.",
+        Crop::RoyalViolet => "Royal Violet: violets and cognac, regal.",
+        Crop::MidnightIndigo => "Midnight Indigo: blackcurrant, starlit.",
+        Crop::RubyThistle => "Ruby Thistle: cherry and heather, glowing.",
     }
 }
 
