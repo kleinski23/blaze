@@ -143,7 +143,7 @@ const fn tier(key: &'static str, model: &'static str, name: &'static str, scale:
 }
 
 #[rustfmt::skip]
-pub(super) const CATALOG: [Entry; 213] = [
+pub(super) const CATALOG: [Entry; 220] = [
     e("apple-tree", "apple-tree", "Apple tree", 1.17, 1, 1, 3.4),
     e("pear-tree", "pear-tree", "Pear tree", 1.17, 1, 1, 3.4),
     e("fruit-apple", "apple-tree", "Fruiting apple", 1.3, 1, 1, 3.4),
@@ -351,6 +351,13 @@ pub(super) const CATALOG: [Entry; 213] = [
     e("gift-tower", "yard/gift-tower", "Gift tower", 1.0, 1, 1, 1.9),
     e("santa-sack", "yard/santa-sack", "Santa sack", 1.0, 1, 1, 1.0),
     tier("lab", "home/breeding-table", "Breeding table", 0.8, 2, 1, 1.6, None, 0.0),
+    e("hedge-module-1x1", "yard/hedge-module-1x1", "Boxwood hedge 1×1", 1.0, 1, 1, 1.2),
+    e("hedge-module-1x2", "yard/hedge-module-1x2", "Boxwood hedge 1×2", 1.0, 2, 1, 1.2),
+    e("hedge-module-1x3", "yard/hedge-module-1x3", "Boxwood hedge 1×3", 1.0, 3, 1, 1.2),
+    e("hedge-module-1x4", "yard/hedge-module-1x4", "Boxwood hedge 1×4", 1.0, 4, 1, 1.2),
+    e("hedge-module-wall", "yard/hedge-module-wall", "Boxwood wall", 1.0, 2, 1, 2.2),
+    e("hedge-module-trellis", "yard/hedge-module-trellis", "Boxwood trellis wall", 1.0, 2, 1, 2.2),
+    Entry { through: 1.5, ..e("hedge-module-arch", "yard/hedge-module-arch", "Boxwood archway", 1.0, 4, 1, 3.2) },
     e("pole-festoon", "camp/pole-festoon", "Festoon light pole", 1.0, 1, 1, 2.8),
     e("pole-star", "camp/pole-star", "Star light pole", 1.0, 1, 1, 2.9),
     e("pole-blossom", "camp/pole-blossom", "Blossom light pole", 1.0, 1, 1, 2.85),
@@ -484,6 +491,7 @@ impl Item {
     pub(super) fn of_fences(self) -> bool {
         let entry = self.entry();
         self.joins()
+            || entry.key.starts_with("hedge-module-")
             || entry.through > 0.0 && entry.tab == 0 && self.tier_tab().is_none()
             || entry.key == "garden-door"
     }
@@ -1651,7 +1659,13 @@ impl Yard {
             Some((0.45, 1.6))
         } else {
             // A gatehouse's towers are thicker than an arch's posts.
-            let post = if piece.item.entry().w > 2 { 0.4 } else { 0.18 };
+            let post = if entry.key == "hedge-module-arch" {
+                0.5
+            } else if entry.w > 2 {
+                0.4
+            } else {
+                0.18
+            };
             (through > 0.0).then_some((through, post))
         };
         let pair = pair.map(|(apart, radius)| {
@@ -2845,6 +2859,30 @@ mod tests {
             );
             assert!(matches!(item.entry().w, 1..=5));
             assert!(item.entry().d <= 2 || item.entry().w == item.entry().d);
+        }
+    }
+
+    #[test]
+    fn boxwood_catalogue_survives_saves_and_keeps_the_arch_open() {
+        for key in ["1x1", "1x2", "1x3", "1x4", "wall", "trellis", "arch"] {
+            let key = format!("hedge-module-{key}");
+            let item = Item::named(&key).unwrap();
+            assert!(item.of_fences() && !item.retired());
+            let saved = serde_json::to_string(&item).unwrap();
+            assert_eq!(serde_json::from_str::<Item>(&saved).unwrap(), item);
+            for turn in 0..4 {
+                let piece = Piece::new(item, IVec2::ZERO, turn);
+                let blocks: Vec<_> = Yard::girths(piece).collect();
+                assert!(!blocks.is_empty());
+                if key.ends_with("-arch") {
+                    assert_eq!(blocks.len(), 2);
+                    assert!(
+                        blocks
+                            .iter()
+                            .all(|(at, radius)| at.distance(piece.centre()) - radius >= 0.99)
+                    );
+                }
+            }
         }
     }
 

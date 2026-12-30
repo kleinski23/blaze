@@ -569,8 +569,24 @@ fn housed(town: &Town, name: &str, at: [f32; 2], face: f32) -> ([f32; 2], f32) {
 pub(crate) fn blockers() -> impl Iterator<Item = (Vec2, f32)> {
     TOWN.objects
         .iter()
-        .filter(|o| o.solid > 0.0)
+        .filter(|o| o.solid > 0.0 && super::hedges::parts(&o.model).is_empty())
         .map(|o| (o.at, o.solid))
+}
+
+/// Rotated boxwood cores. Raised pieces clear the walking plane above two metres.
+pub(crate) fn hedge_blockers() -> impl Iterator<Item = (Vec2, Vec2, f32)> {
+    TOWN.objects.iter().filter(|o| o.lift < 2.0).flat_map(|o| {
+        let angle = -o.rot.to_radians();
+        super::hedges::parts(&o.model)
+            .into_iter()
+            .map(move |(at, half)| {
+                (
+                    o.at + Vec2::from_angle(angle).rotate(at * o.scale),
+                    half * o.scale,
+                    angle,
+                )
+            })
+    })
 }
 
 /// Whether the town has set something at `at`, solid or not, so that no wild tree grows into it.

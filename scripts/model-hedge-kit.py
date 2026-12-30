@@ -288,7 +288,7 @@ def main():
                 "assets": [{"key": "hedge-module-" + key, "model": "yard/hedge-module-" + key,
                             "name": name, "footprint": [length, 1], "height": height, "stack_height": height if key == "arch" else height - 0.2, "foliage_overhang": 0.20,
                             "collision_role": "two side piers and curved lintel" if key == "arch" else "full rectangular hedge",
-                            "collision_status": "visual workspace asset; game colliders require integration"}
+                            "collision_status": "game collision: rotated core footprints; arch piers leave the passage open"}
                            for key, (length, height, name) in SPECS.items()]}
     (ROOT / "web/workspace/hedge-kit.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     (REVIEW / "geometry-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

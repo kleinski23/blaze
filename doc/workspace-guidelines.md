@@ -38,7 +38,7 @@ Select a piece and click **Stack** to copy it directly above itself. The copy ke
 
 For a horizontal join, separate centres by half the sum of their lengths: a 1×2 at X = 0 joins a 1×3 at X = 2.5. The editor's 0.25 m movement grid supports these half-metre offsets. Rotate before aligning. Do not stretch a model to close a gap.
 
-The archway has a real opening, 2 m wide at ground level and 2.4 m high at its centre. The trellis wall uses the same foliage with cedar diamond lattice. These are visual workspace props. Per-piece game collision and support physics are not yet integrated; the circular **Blocks** field cannot describe a long hedge or an archway correctly. Leave it at zero while prototyping.
+The archway has a real opening, 2 m wide at ground level and 2.4 m high at its centre. The trellis wall uses the same foliage with cedar diamond lattice. The game uses rotated core footprints for these props; the archway blocks only its two piers. This collision is automatic, independent of the circular **Blocks** field. Pieces raised at least 2 m above ground let walkers pass underneath. All seven pieces are also available in the outdoor building catalogue under fences. Stack support physics are not simulated.
 
 ## Asset authoring contract
 
@@ -60,5 +60,5 @@ Append `-- 1x2` to rebuild only that piece. The editable procedural source is `s
 ## Next workspace priorities
 
 1. A named map library with thumbnails, explicit save status and separate prototype versions.
-2. Edge snapping, measured footprints and collision overlays, followed by matching game colliders and stack-support rules.
+2. Edge snapping, measured footprints and collision overlays, followed by stack-support rules.
 3. Villager spawn points, daily routes and shop schedules so town activity can be prototyped alongside its buildings.

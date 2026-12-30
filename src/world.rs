@@ -6,6 +6,7 @@ mod fire;
 pub(crate) mod flora;
 mod grass;
 mod ground;
+pub(crate) mod hedges;
 mod life;
 mod light;
 

@@ -22,6 +22,7 @@ enum Shape {
     Round(Vec2, f32),
     /// Middle, then half its width and depth.
     Slab(Vec2, Vec2),
+    Oriented(Vec2, Vec2, f32),
     /// An island by its number, with room kept off its ragged shore.
     Isle(usize, f32),
 }
@@ -35,6 +36,10 @@ impl Shape {
                 let out = (at - center).abs() - half;
                 out.max(Vec2::ZERO).length() + out.max_element().min(0.0)
             }
+            Self::Oriented(center, half, angle) => {
+                let local = Vec2::from_angle(-angle).rotate(at - center);
+                Self::Slab(Vec2::ZERO, half).gap(local)
+            }
             Self::Isle(index, room) => relief::off_shore(index, at) - room,
         }
     }
@@ -43,6 +48,7 @@ impl Shape {
         match self {
             Self::Round(center, radius) => Self::Round(center, radius + by),
             Self::Slab(center, half) => Self::Slab(center, half + by),
+            Self::Oriented(center, half, angle) => Self::Oriented(center, half + by, angle),
             Self::Isle(index, room) => Self::Isle(index, room + by),
         }
     }
@@ -51,6 +57,14 @@ impl Shape {
         match self {
             Self::Round(center, radius) => (center - radius, center + radius),
             Self::Slab(center, half) => (center - half, center + half),
+            Self::Oriented(center, half, angle) => {
+                let (sin, cos) = angle.sin_cos();
+                let reach = Vec2::new(
+                    cos.abs() * half.x + sin.abs() * half.y,
+                    sin.abs() * half.x + cos.abs() * half.y,
+                );
+                (center - reach, center + reach)
+            }
             Self::Isle(index, room) => {
                 let (x, z, radius, _) = relief::ISLANDS[index];
                 // The raggedest shore stands this far past the radius.
@@ -200,6 +214,7 @@ fn buildings() -> Vec<Shape> {
     walls.extend(super::lounge::tables().map(|(at, radius)| Shape::Round(at, radius)));
     walls.extend(crate::football::court::slabs().map(|(at, half)| Shape::Slab(at, half)));
     walls.extend(town::blockers().map(|(at, radius)| Shape::Round(at, radius)));
+    walls.extend(town::hedge_blockers().map(|(at, half, angle)| Shape::Oriented(at, half, angle)));
     walls
 }
 
@@ -258,6 +273,25 @@ pub(super) static SEA: LazyLock<Solids> = LazyLock::new(|| {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn boxwood_cores_rotate_and_leave_the_arch_passage_clear() {
+        use super::*;
+        for angle in [0.0_f32, 0.7, std::f32::consts::FRAC_PI_2] {
+            let origin = Vec2::new(30.0, 20.0);
+            let turn = Vec2::from_angle(angle);
+            let shapes = crate::world::hedges::parts("yard/hedge-module-arch")
+                .into_iter()
+                .map(|(at, half)| Shape::Oriented(origin + turn.rotate(at), half, angle));
+            let solids = Solids::new(shapes, BODY);
+            assert!(!solids.covers(origin));
+            assert!(!solids.covers(origin + turn.rotate(Vec2::new(0.7, 0.0))));
+            assert!(solids.covers(origin + turn.rotate(Vec2::new(1.5, 0.0))));
+            let wall = Shape::Oriented(origin, Vec2::new(2.0, 0.5), angle);
+            assert!(wall.gap(origin + turn.rotate(Vec2::new(1.9, 0.4))) < 0.0);
+            assert!(wall.gap(origin + turn.rotate(Vec2::new(2.1, 0.0))) > 0.0);
+        }
+    }
+
     use super::super::{Farm, cooking::COOK_AT, horizontal, house_at, ladder, moored};
     use super::*;
 

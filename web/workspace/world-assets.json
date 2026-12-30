@@ -1168,6 +1168,54 @@
   "d": 1
  },
  {
+  "id": "hedge-module-1x1",
+  "model": "yard/hedge-module-1x1",
+  "name": "Boxwood hedge 1×1",
+  "scale": 1,
+  "w": 1,
+  "d": 1
+ },
+ {
+  "id": "hedge-module-1x2",
+  "model": "yard/hedge-module-1x2",
+  "name": "Boxwood hedge 1×2",
+  "scale": 1,
+  "w": 2,
+  "d": 1
+ },
+ {
+  "id": "hedge-module-1x3",
+  "model": "yard/hedge-module-1x3",
+  "name": "Boxwood hedge 1×3",
+  "scale": 1,
+  "w": 3,
+  "d": 1
+ },
+ {
+  "id": "hedge-module-1x4",
+  "model": "yard/hedge-module-1x4",
+  "name": "Boxwood hedge 1×4",
+  "scale": 1,
+  "w": 4,
+  "d": 1
+ },
+ {
+  "id": "hedge-module-wall",
+  "model": "yard/hedge-module-wall",
+  "name": "Boxwood wall",
+  "scale": 1,
+  "w": 2,
+  "d": 1
+ },
+ {
+  "id": "hedge-module-trellis",
+  "model": "yard/hedge-module-trellis",
+  "name": "Boxwood trellis wall",
+  "scale": 1,
+  "w": 2,
+  "d": 1
+ },
+ {
   "id": "pole-festoon",
   "model": "camp/pole-festoon",
   "name": "Festoon light pole",
