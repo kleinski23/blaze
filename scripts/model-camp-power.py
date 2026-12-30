@@ -1,4 +1,4 @@
-"""Generate the low-poly camp power pieces and isometric build icons without Blender.
+"""The first, low-poly camp power pieces. `model-camp.py` makes them now: running this undoes that.
 
 Uses only Python's standard library for GLB; Pillow is needed for WebP icons.
 Coordinates are metres, Y up, with the same warm wood/teal palette as the camp.

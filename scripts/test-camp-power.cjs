@@ -53,6 +53,46 @@ const circuit = (id, percent, state, runtime = null) => ({
       builder.dataset.solarEnergy = 'Battery 0% · Solar 0 W · Load 0 W · 0/0 circuits powered';
       builder.dataset.solarReport = JSON.stringify({ stage: 1, circuits: [], unconnected_banks: 0, unconnected_panels: 0 });
     });
+    await page.locator('#open-settings').click();
+    await page.locator('#hud-styles summary').click();
+    const styles = page.locator('#hud-styles input');
+    assert.equal(await styles.count(), 11);
+    const rail = () => page.locator('#seeds').evaluate(el => getComputedStyle(el).background);
+    const original = await rail();
+    const designs = new Set();
+    for (let i = 1; i <= 10; i++) {
+      await styles.nth(i).check();
+      const mark = await page.locator('.status').evaluate(async status => {
+        const badge = getComputedStyle(status, '::before');
+        const image = new Image();
+        if (!badge.backgroundSize.includes('contain')) throw new Error('Patch must keep its proportions');
+        image.src = badge.backgroundImage.match(/url\("([^"]+)"/)[1];
+        await image.decode();
+        return image.src;
+      });
+      designs.add(mark);
+      assert.notEqual(await rail(), original);
+    }
+    assert.equal(designs.size, 10);
+    await page.locator('#close-settings').click();
+    await page.locator('#farm-inventory').evaluate(list => {
+      list.dataset.items = Array(44).fill('seeds|0|0|999|Kush|').join('\n');
+    });
+    await page.locator('.bag > summary').click();
+    for (const [width, height] of [[320, 568], [812, 375], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      const slot = await page.locator('#farm-inventory li').first().boundingBox();
+      assert(slot.width >= 44 && Math.abs(slot.width - slot.height) < 1, 'Inventory slots must stay square');
+      const panel = await page.locator('.bag-panel').boundingBox();
+      assert(panel.x >= 0 && panel.y >= 0 && panel.x + panel.width <= width && panel.y + panel.height <= height);
+      await page.locator('#farm-inventory button').last().click();
+      assert.match(await page.locator('#item-name').innerText(), /Kush/);
+    }
+    await page.locator('#close-bag').click();
+    await page.locator('#open-settings').click();
+    await styles.first().check();
+    assert.equal(await rail(), original);
+    await page.locator('#close-settings').click();
     const update = async (report, status = 'Solar connected: new banks start empty.') => {
       await page.evaluate(({ report, status }) => {
         const builder = document.querySelector('#farm-builder');
@@ -65,6 +105,10 @@ const circuit = (id, percent, state, runtime = null) => ({
       await page.waitForFunction(stage => document.querySelector('#farm-solar-status [aria-current="step"]')?.dataset.solarStep === String(stage)
         || (stage === 4 && !document.querySelector('#farm-solar-status [aria-current="step"]')), report.stage);
     };
+    // Build art is lazy-loaded when its category first becomes visible.
+    await page.locator('#farm-builder [data-kind=lights]').click();
+    await page.locator('#farm-builder .pieces button:not([hidden]) img').evaluateAll(imgs =>
+      Promise.all(imgs.map(img => img.decode())));
     await page.locator('#farm-builder [data-kind=solar]').click();
     await page.locator('#farm-solar-status').waitFor({ state: 'visible' });
     for (const [stage, key, command] of [[1, 'array-1', 'build-test2'], [2, 'solar-controller', 'build-test1'], [3, 'bank-1', 'build-test3']]) {
@@ -93,9 +137,9 @@ const circuit = (id, percent, state, runtime = null) => ({
         const rect = (node.matches('details') ? node.querySelector('summary') : node).getBoundingClientRect();
         return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
       }));
-      assert.equal(shortcuts.length, 5);
+      assert.equal(shortcuts.length, 6);
       assert(shortcuts.every(r => Math.abs(r.y - shortcuts[0].y) < 1 && Math.abs(r.width - r.height) < 1 && r.width >= 44), 'Shortcuts must be square, equal-sized and on one baseline');
-      assert(shortcuts[4].x + shortcuts[4].width <= width, 'Shortcut row overflows');
+      assert(shortcuts.at(-1).x + shortcuts.at(-1).width <= width, 'Shortcut row overflows');
       const corner = await page.locator('.corner').boundingBox();
       assert(Math.abs(corner.x - shortcuts[0].x) < 1, 'Shortcut row must share the badge left edge');
       const box = await page.locator('#farm-solar-status').boundingBox();

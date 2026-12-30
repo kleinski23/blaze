@@ -16,6 +16,7 @@ here = Path(__file__)
 base = runpy.run_path(str(here.with_name("model-buildings.py")))
 Kit, material, assets = base["Kit"], base["material"], base["assets"]
 buildings_glow = base["glow"]
+Kit = runpy.run_path(str(here.with_name("craft.py")))["kit"](base)
 
 
 def box(k, at, size, mats, bevel=0.02, yaw=0.0, roll=0.0):
@@ -48,21 +49,76 @@ def flowers(k, at, spread, height, count=9, mats=None):
         k.blob((x, top + 0.03, z), (0.06, 0.04, 0.06), colors, 1, 0.25)
 
 
+def picket(k, x, height=0.86):
+    k.block((x, height / 2, 0.03), (0.095, height, 0.034), k.cream, 0.012)
+    k.lathe((x, height - 0.012, 0.03), [(0, 0.065), (0.09, 0.004)], k.cream, 4, math.pi / 4)
+
+
+def picket_rails(k, length):
+    for y in (0.26, 0.64):
+        k.block((length / 2, y, -0.012), (length, 0.065, 0.04), k.linen[1], 0.012)
+
+
+def fence_post(k, height, size, mat, cap):
+    k.block((0, height / 2, 0), (size, height, size), mat, 0.02)
+    k.block((0, height + 0.015, 0), (size * 1.35, 0.035, size * 1.35), cap, 0.012)
+    k.lathe((0, height + 0.03, 0), [(0, size * 0.35), (0.03, size * 0.28), (0.05, size * 0.42), (0.1, size * 0.44),
+                                    (0.14, size * 0.2), (0.15, 0.004)], cap)
+
+
+def tray(k, at, width, depth, across, down, tall):
+    """A seedling tray: a clay box of cells, a sprout in each."""
+    x, y, z = at
+    k.block((x, y + 0.02, z), (width, 0.04, depth), k.clay, 0.01)
+    for s in (-1, 1):
+        k.block((x + s * width / 2, y + 0.055, z), (0.025, 0.11, depth + 0.02), k.clay, 0.01)
+        k.block((x, y + 0.055, z + s * depth / 2), (width + 0.02, 0.11, 0.025), k.clay, 0.01)
+    soil = soil_mat()
+    for i in range(across):
+        for j in range(down):
+            px = x + (i - (across - 1) / 2) * (width - 0.06) / across
+            pz = z + (j - (down - 1) / 2) * (depth - 0.06) / down
+            k.blob((px, y + 0.065, pz), (width / across * 0.46, 0.03, depth / down * 0.46), soil, 1, 0.1)
+            sprout(k, (px, y + 0.08, pz), tall * k.rng.uniform(0.8, 1.2))
+
+
+def watering_can(k, at, size=1.0, mat=None):
+    x, y, z = at
+    mat = mat or k.teal[0]
+    s = size
+    k.lathe(at, [(h * s, r * s) for h, r in ((0, 0.10), (0.01, 0.108), (0.17, 0.098), (0.19, 0.085), (0.195, 0.05))], mat)
+    k.path([(x + 0.09 * s, y + 0.05 * s, z), (x + 0.18 * s, y + 0.12 * s, z), (x + 0.27 * s, y + 0.22 * s, z)],
+           [0.024 * s, 0.016 * s, 0.013 * s], mat)
+    k.rod((x + 0.262 * s, y + 0.21 * s, z), (x + 0.295 * s, y + 0.25 * s, z), 0.018 * s, k.brass, end=0.036 * s)
+    k.path([(x - 0.08 * s, y + 0.16 * s, z), (x - 0.17 * s, y + 0.17 * s, z), (x - 0.17 * s, y + 0.06 * s, z), (x - 0.10 * s, y + 0.04 * s, z)],
+           [0.011 * s] * 4, k.brass)
+    k.path([(x - 0.06 * s, y + 0.19 * s, z), (x, y + 0.27 * s, z), (x + 0.06 * s, y + 0.19 * s, z)], [0.011 * s] * 3, k.brass)
+
+
 def garden_arch(k):
-    """2 by 1, the walkway runs through along Z."""
-    for x in (-0.82, 0.82):
-        box(k, (x, 1.0, 0), (0.14, 2.0, 0.14), k.pine, 0.02)
-        box(k, (x, 0.04, 0), (0.32, 0.08, 0.5), k.walnut, 0.015)
-    for j in range(11):
-        a = math.pi * j / 10
-        x, y = 0.82 * math.cos(a), 1.98 + 0.5 * math.sin(a)
-        box(k, (x, y, 0), (0.2, 0.12, 0.13), k.pine, 0.02, roll=a)
-        if j % 2:
-            k.blob((x, y + 0.06, 0.08), (0.09, 0.07, 0.09), k.bloom, 1, 0.3)
-    for x in (-0.74, 0.74):
-        for y in (0.5, 1.1, 1.7):
-            k.blob((x, y, 0.1), (0.11, 0.09, 0.08), k.leaf, 1, 0.3)
-    flowers(k, (0, 0.05, 0), 0.7, 0.5, 13)
+    """A lattice arch grown over with roses, its two posts a walk apart."""
+    for side in (-1, 1):
+        x = side * 0.82
+        for z in (-0.2, 0.2):
+            k.block((x, 0.92, z), (0.075, 1.84, 0.075), k.cream, 0.014)
+            k.block((x, 0.05, z), (0.13, 0.1, 0.13), k.stone, 0.025)
+        for i in range(6):
+            k.block((x, 0.3 + i * 0.28, 0), (0.035, 0.035, 0.4), k.cream, 0.008)
+        k.block((x, 1.0, 0), (0.03, 1.5, 0.03), k.cream, 0.006)
+    bow = [(math.cos(a) * 0.82, 1.84 + math.sin(a) * 0.6) for a in (math.pi * i / 14 for i in range(15))]
+    for z in (-0.2, 0.2):
+        k.path([(x, y, z) for x, y in bow], [0.036] * 15, k.cream)
+    for x, y in bow[1:-1]:
+        k.rod((x, y, -0.25), (x, y, 0.25), 0.02, k.cream)
+    for side in (-1, 1):
+        climb = [(side * 0.86, 0.05, 0.18), (side * 0.8, 0.6, 0.24), (side * 0.87, 1.2, 0.17), (side * 0.82, 1.8, 0.23)]
+        over = [(side * x * 1.02, y + 0.03, 0.12) for x, y in bow[:8]]
+        k.creeper(climb, (side * 0.4, 0.2, 1), 0.10, 0, 60, 0.075)
+        k.creeper(over, (side * 0.2, 1, 0.5), 0.13, 0, 70, 0.075)
+    for i in range(16):
+        t = math.pi * (i + 0.5) / 16
+        x, y = math.cos(t) * 0.84, 1.88 + math.sin(t) * 0.62
+        k.flower((x, y, 0.2 + 0.05 * (i % 2)), 0.075, k.bloom[0] if i % 3 else k.linen[2], petals=8)
 
 
 def town_gate(k):
@@ -137,47 +193,46 @@ def town_gate(k):
 
 
 def picket_fence(k):
-    """Half a run, from a hex's middle out to its +X side; `yard.rs` turns one to each
-    neighbour. The post is six sided so that arms sharing it lie exactly over it."""
-    k.rod((0, 0, 0), (0, 0.9, 0), 0.065, k.timber[1], 6)
-    k.lathe((0, 0.9, 0), [(0, 0.08), (0.06, 0.02)], k.timber[1], 6)
-    for y in (0.28, 0.66):
-        box(k, (0.23, y, 0), (0.46, 0.09, 0.06), k.pine, 0.012)
-    for x in (0.153, 0.307, 0.46):
-        box(k, (x, 0.42, 0), (0.1, 0.8, 0.05), k.cream, 0.01)
-        k.lathe((x, 0.82, 0), [(0, 0.06), (0.05, 0.01)], k.cream, 4, yaw=math.pi / 4)
-    flowers(k, (0.27, 0.02, 0.13), 0.1, 0.28, 3)
+    """A post and half a run toward +X."""
+    fence_post(k, 0.94, 0.11, k.cream, k.cream)
+    picket_rails(k, 0.48)
+    for x in (0.12, 0.25, 0.38):
+        picket(k, x)
+    for i, x in enumerate((0.18, 0.31)):
+        k.rod((x, 0, 0.1), (x + 0.01, 0.24 + 0.06 * i, 0.12), 0.007, k.leaf)
+        k.flower((x + 0.01, 0.25 + 0.06 * i, 0.12), 0.06, k.bloom[i * 3])
+        for s in (-1, 1):
+            k.broad((x, 0.03, 0.1), (x + s * 0.09, 0.12, 0.14), 0.018, k.leaf, 0.03)
 
 
 def picket_span(k):
     """The longer run a fence makes to one two hexes off, halfway of it."""
     half = 0.46 * math.sqrt(3)
-    for y in (0.28, 0.66):
-        box(k, (half / 2, y, 0), (half, 0.09, 0.06), k.pine, 0.012)
-    for i in range(1, 6):
-        x = half * i / 5
-        box(k, (x, 0.42, 0), (0.1, 0.8, 0.05), k.cream, 0.01)
-        k.lathe((x, 0.82, 0), [(0, 0.06), (0.05, 0.01)], k.cream, 4, yaw=math.pi / 4)
-    flowers(k, (0.45, 0.02, -0.13), 0.12, 0.26, 4)
+    picket_rails(k, half)
+    for i in range(1, 7):
+        picket(k, half * i / 6 - 0.012)
 
 
 def iron_fence(k):
-    k.rod((0, 0, 0), (0, 0.92, 0), 0.055, k.iron, 8)
-    k.blob((0, 0.94, 0), (0.075, 0.075, 0.075), k.brass, 1)
-    for y in (0.18, 0.72):
-        box(k, (0.23, y, 0), (0.46, 0.055, 0.05), k.iron)
-    for x in (0.15, 0.31):
-        k.rod((x, 0.08, 0), (x, 0.81, 0), 0.022, k.iron)
-        k.lathe((x, 0.8, 0), [(0, 0.02), (0.04, 0.052), (0.13, 0.003)], k.brass, 4)
+    fence_post(k, 0.98, 0.1, k.iron, k.brass)
+    for y in (0.16, 0.74):
+        k.block((0.24, y, 0), (0.48, 0.035, 0.028), k.iron, 0.007)
+    for i, x in enumerate((0.13, 0.26, 0.39)):
+        k.rod((x, 0.05, 0), (x, 0.88, 0), 0.014, k.iron)
+        k.lathe((x, 0.88, 0), [(0, 0.016), (0.02, 0.03), (0.05, 0.026), (0.13, 0.002)], k.brass)
+        # A scroll between each pair of bars.
+        cx = x - 0.065
+        k.path([(cx + math.cos(a) * (0.05 - 0.005 * n), 0.45 + math.sin(a) * (0.075 - 0.007 * n), 0)
+                for n, a in enumerate(i * 0.8 for i in range(9))], [0.008] * 9, k.iron)
 
 
 def ranch_fence(k):
-    box(k, (0, 0.43, 0), (0.12, 0.86, 0.12), k.walnut)
-    box(k, (0, 0.87, 0), (0.15, 0.06, 0.15), k.cream)
-    for y in (0.24, 0.68):
-        box(k, (0.23, y, 0), (0.46, 0.12, 0.065), k.cream)
-    for y, slope in ((0.35, 0.45), (0.57, -0.45)):
-        box(k, (0.23, y, 0), (0.51, 0.065, 0.045), k.teal, roll=slope)
+    k.block((0, 0.5, 0), (0.13, 1.0, 0.13), k.timber[0], 0.025)
+    k.lathe((0, 0.99, 0), [(0, 0.11), (0.07, 0.01)], k.timber[2], 4, math.pi / 4)
+    for y in (0.24, 0.52, 0.80):
+        k.block((0.24, y, 0.045), (0.5, 0.11, 0.035), k.linen[(round(y * 10)) % 3], 0.014)
+        for dy in (-0.025, 0.025):
+            k.blob((0.02, y + dy, 0.066), (0.01, 0.01, 0.006), k.iron, 1, 0)
 
 
 def park_bench(k):
@@ -225,27 +280,46 @@ def bud_counter(k):
 
 
 def kush_planter(k):
-    k.lathe((0, 0, 0), [(0, 0.2), (0.39, 0.31), (0.41, 0.33), (0.46, 0.33)], k.red[0])
-    k.rod((0, 0.45, 0), (0, 1.38, 0), 0.035, k.leaf)
-    for i in range(9):
-        a = i * 2.4
-        h = 0.56 + i * 0.09
-        r = 0.39 - i * 0.034
-        tip = (math.sin(a) * r, h + 0.2, math.cos(a) * r)
-        k.rod((0, h, 0), tip, 0.021, k.leaf)
-        k.blob(tip, (0.075, 0.13, 0.075), k.leaf, 1, 0.38)
-    for i in range(3):
-        emblem(k, 0.62 + i * 0.28, 0.24 - i * 0.06, 0.48 - i * 0.09, k.leaf[i])
+    """A leafy plant in a tall glazed pot, its fan leaves in tiers under a flowering top."""
+    k.vessel((0, 0, 0), [(0, 0.17), (0.02, 0.19), (0.3, 0.27), (0.46, 0.29)], k.clay)
+    k.lathe((0, 0.27, 0), [(0, 0.262), (0.02, 0.275), (0.04, 0.272)], k.linen[1])
+    k.path([(0, 0.42, 0), (0.015, 0.9, 0.01), (0, 1.42, 0)], [0.026, 0.02, 0.01], k.leaf[0])
+    for tier in range(7):
+        h = 0.56 + tier * 0.115
+        reach = 0.36 - tier * 0.034
+        for n in range(4):
+            a = n * math.tau / 4 + tier * 0.8
+            c, s = math.cos(a), math.sin(a)
+            hand = (c * reach * 0.42, h + 0.07, s * reach * 0.42)
+            k.rod((0, h, 0), hand, 0.008, k.leaf)
+            # Seven fingers to a leaf, the middle one longest.
+            for f in range(-3, 4):
+                b = a + f * 0.42
+                far = reach * (0.66 - abs(f) * 0.13)
+                k.broad(hand, (hand[0] + math.cos(b) * far, hand[1] - 0.02 - 0.05 * far, hand[2] + math.sin(b) * far),
+                        0.02 + 0.03 * reach, k.ivy if (n + tier) % 3 else k.leaf, 0.035)
+        if tier > 3:
+            for n in range(3):
+                a = n * math.tau / 3 + tier
+                k.blob((math.cos(a) * 0.08, h + 0.09, math.sin(a) * 0.08), (0.05, 0.085, 0.05), k.leaf, 1)
+    k.blob((0, 1.44, 0), (0.07, 0.15, 0.07), k.leaf, 2)
 
 
 def leaf_lantern(k):
-    k.lathe((0, 0, 0), [(0, 0.26), (0.13, 0.23), (0.23, 0.07), (1.15, 0.065)], k.iron)
-    box(k, (0, 1.45, 0), (0.6, 0.63, 0.28), k.glass)
-    for y in (1.13, 1.78):
-        box(k, (0, y, 0), (0.7, 0.08, 0.36), k.teal)
-    for z in (-0.17, 0.17):
-        emblem(k, 1.36, z, 0.35, k.teal[1])
-    k.blob((0, 1.88, 0), (0.09, 0.1, 0.09), k.brass, 1)
+    """A teal street lantern with a leaf cut in brass on each face."""
+    k.block((0, 0.05, 0), (0.42, 0.1, 0.42), k.stone, 0.03)
+    k.lathe((0, 0.1, 0), [(0, 0.15), (0.05, 0.15), (0.09, 0.09), (0.2, 0.07), (0.24, 0.085), (0.28, 0.05), (0.8, 0.04),
+                          (0.84, 0.06), (0.88, 0.04), (1.0, 0.045), (1.05, 0.09)], k.teal[1])
+    k.block((0, 1.18, 0), (0.36, 0.05, 0.36), k.teal[1], 0.014)
+    k.block((0, 1.43, 0), (0.3, 0.44, 0.3), k.glass, 0.02)
+    for x in (-0.16, 0.16):
+        for z in (-0.16, 0.16):
+            k.block((x, 1.43, z), (0.035, 0.46, 0.035), k.teal[0], 0.008)
+    k.block((0, 1.67, 0), (0.42, 0.045, 0.42), k.teal[1], 0.014)
+    k.lathe((0, 1.69, 0), [(0, 0.29), (0.05, 0.2), (0.12, 0.13), (0.16, 0.05)], k.teal[0], 4, math.pi / 4)
+    k.lathe((0, 1.84, 0), [(0, 0.05), (0.02, 0.055), (0.05, 0.025), (0.08, 0.035), (0.11, 0.004)], k.brass)
+    for z in (-0.165, 0.165):
+        emblem(k, 1.36, z, 0.3, k.teal[1])
 
 
 def stone_column(k):
@@ -269,67 +343,98 @@ def balustrade(k):
 
 
 def clock_post(k):
-    """The police station's clock, on a post."""
-    k.block((0, 0.12, 0), (0.42, 0.24, 0.42), k.stone, 0.06)
-    k.rod((0, 0.2, 0), (0, 1.72, 0), 0.06, k.iron, 8)
-    k.block((0, 2.04, 0), (0.6, 0.66, 0.2), k.teal, 0.05)
+    """The police station's clock, on a fluted post."""
+    k.block((0, 0.06, 0), (0.46, 0.12, 0.46), k.stone, 0.04)
+    k.lathe((0, 0.12, 0), [(0, 0.17), (0.06, 0.17), (0.12, 0.11), (0.3, 0.09), (0.34, 0.11), (0.38, 0.065), (1.35, 0.05),
+                           (1.39, 0.08), (1.43, 0.05), (1.5, 0.06), (1.56, 0.13)], k.iron)
+    for a in range(8):
+        c, s = math.cos(a * math.pi / 4), math.sin(a * math.pi / 4)
+        k.rod((c * 0.062, 0.52, s * 0.062), (c * 0.05, 1.44, s * 0.05), 0.011, k.iron)
     for side in (-1, 1):
-        k.rod((0, 2.04, side * 0.09), (0, 2.04, side * 0.125), 0.25, k.brass, 24)
-        k.rod((0, 2.04, side * 0.12), (0, 2.04, side * 0.14), 0.215, k.cream, 24)
-        k.rod((0, 2.04, side * 0.145), (0, 2.19, side * 0.145), 0.018, k.iron)
-        k.rod((0, 2.04, side * 0.145), (side * 0.11, 2.04, side * 0.145), 0.022, k.iron)
-    k.lathe((0, 2.37, 0), [(0, 0.4), (0.06, 0.4), (0.3, 0.02)], k.tile, 4, math.pi / 4)
-    k.blob((0, 2.72, 0), (0.06, 0.06, 0.06), k.brass)
+        k.path([(side * 0.05, 1.4, 0), (side * 0.2, 1.45, 0), (side * 0.24, 1.58, 0), (side * 0.16, 1.7, 0)], [0.016] * 4, k.brass)
+    k.rod((0, 2.02, -0.11), (0, 2.02, 0.11), 0.33, k.teal[1], 32)
+    for side in (-1, 1):
+        k.rod((0, 2.02, side * 0.1), (0, 2.02, side * 0.13), 0.30, k.brass, 32)
+        k.rod((0, 2.02, side * 0.125), (0, 2.02, side * 0.138), 0.262, k.cream, 32)
+        for hour in range(12):
+            a = hour * math.pi / 6
+            k.block((math.sin(a) * 0.222, 2.02 + math.cos(a) * 0.222, side * 0.141),
+                    (0.018, 0.05 if hour % 3 == 0 else 0.028, 0.006), k.iron, 0.002, roll=a)
+        k.rod((0, 2.02, side * 0.147), (0.01, 2.2, side * 0.147), 0.011, k.iron)
+        k.rod((0, 2.02, side * 0.147), (side * 0.12, 1.98, side * 0.147), 0.014, k.iron)
+        k.blob((0, 2.02, side * 0.15), (0.022, 0.022, 0.008), k.brass, 1, 0)
+    k.lathe((0, 2.33, 0), [(0, 0.17), (0.03, 0.2), (0.06, 0.12), (0.14, 0.07), (0.2, 0.02)], k.teal[0])
+    k.lathe((0, 2.52, 0), [(0, 0.02), (0.03, 0.045), (0.07, 0.045), (0.16, 0.003)], k.brass)
 
 
 def police_lamp(k):
     """The blue lamp that stands outside the police station."""
     blue = buildings_glow("Blue lamp", "6FA8FF", 1.4)
-    k.block((0, 0.1, 0), (0.34, 0.2, 0.34), k.stone, 0.05)
-    k.rod((0, 0.18, 0), (0, 1.5, 0), 0.055, k.iron, 8)
-    k.block((0, 1.7, 0), (0.28, 0.36, 0.28), blue, 0.05)
-    for y in (1.5, 1.9):
-        k.block((0, y, 0), (0.36, 0.06, 0.36), k.iron, 0.015)
-    k.lathe((0, 1.93, 0), [(0, 0.2), (0.18, 0.03)], k.iron, 4, math.pi / 4)
-    k.blob((0, 2.15, 0), (0.05, 0.05, 0.05), k.brass)
+    k.block((0, 0.06, 0), (0.38, 0.12, 0.38), k.stone, 0.04)
+    k.lathe((0, 0.12, 0), [(0, 0.14), (0.05, 0.14), (0.1, 0.08), (0.25, 0.065), (0.29, 0.085), (0.33, 0.045), (1.2, 0.036),
+                           (1.24, 0.06), (1.28, 0.035), (1.36, 0.11), (1.39, 0.13)], k.iron)
+    k.lathe((0, 1.51, 0), [(0, 0.10), (0.36, 0.155)], blue, 6)
+    for i in range(6):
+        a = i * math.tau / 6
+        k.rod((math.cos(a) * 0.105, 1.5, math.sin(a) * 0.105), (math.cos(a) * 0.162, 1.88, math.sin(a) * 0.162), 0.012, k.iron)
+    k.lathe((0, 1.87, 0), [(0, 0.19), (0.03, 0.2), (0.14, 0.09), (0.18, 0.06)], k.iron, 6)
+    k.lathe((0, 2.05, 0), [(0, 0.055), (0.03, 0.06), (0.05, 0.02), (0.08, 0.035), (0.13, 0.003)], k.brass)
 
 
 def flower_pots(k):
-    """The cluster of pots by the town's doorsteps."""
-    k.pot(-0.2, -0.06, 1.25)
-    k.pot(0.2, -0.14, 0.95)
-    k.pot(0.08, 0.2, 0.78)
+    """The cluster of pots by the town's doorsteps, each planted differently."""
+    k.pot(-0.2, -0.08, 1.35)
+    k.vessel((0.2, 0, -0.14), [(0, 0.1), (0.015, 0.115), (0.24, 0.16)], k.teal[2])
+    for i in range(11):
+        a, r = i * 2.4, 0.02 + 0.011 * i
+        tip = (0.2 + math.cos(a) * r * 1.9, 0.5 - 0.012 * i, -0.14 + math.sin(a) * r * 1.9)
+        k.rod((0.2 + math.cos(a) * r, 0.22, -0.14 + math.sin(a) * r), tip, 0.007, k.leaf)
+        k.lathe((tip[0], tip[1] - 0.01, tip[2]), [(0, 0.012), (0.025, 0.024), (0.07, 0.018), (0.1, 0.004)], k.bloom[2], 8)
+    k.vessel((0.08, 0, 0.2), [(0, 0.085), (0.012, 0.095), (0.14, 0.14)], k.linen[1])
+    for i in range(12):
+        a = i * 2.4
+        k.broad((0.08, 0.12, 0.2), (0.08 + math.cos(a) * 0.15, 0.2 + 0.05 * (i % 3), 0.2 + math.sin(a) * 0.15), 0.035, k.leaf, 0.05)
+    for i in range(6):
+        a = i * 1.05
+        k.flower((0.08 + math.cos(a) * 0.08, 0.26, 0.2 + math.sin(a) * 0.08), 0.055, k.bloom[3])
 
 
 def grow_bench(k):
     """2 by 1, a raised bench of seedling trays, for a glass room."""
-    for x in (-0.8, 0.8):
-        for z in (-0.26, 0.26):
-            k.block((x, 0.3, z), (0.09, 0.6, 0.09), k.teal, 0.02)
-    k.block((0, 0.2, 0), (1.7, 0.05, 0.6), k.plank, 0.012)
-    k.block((0, 0.62, 0), (1.84, 0.08, 0.72), k.plank, 0.02)
+    for x in (-0.82, 0.82):
+        for z in (-0.28, 0.28):
+            k.block((x, 0.3, z), (0.075, 0.6, 0.075), k.teal[0], 0.014)
+        k.path([(x, 0.1, -0.24), (x, 0.52, 0.24)], [0.016, 0.016], k.teal[1])
+    k.boards((0, 0.2, 0), (1.66, 0.03, 0.56), k.plank, 5, gap=0.03)
+    k.block((0, 0.57, 0.32), (1.8, 0.07, 0.035), k.timber[2], 0.01)
+    k.block((0, 0.57, -0.32), (1.8, 0.07, 0.035), k.timber[2], 0.01)
+    k.boards((0, 0.62, 0), (1.86, 0.035, 0.74), k.plank, 6, gap=0.018)
     for i in range(3):
-        x = (i - 1) * 0.58
-        k.block((x, 0.73, 0), (0.52, 0.15, 0.62), k.clay, 0.025)
-        k.block((x, 0.81, 0), (0.44, 0.04, 0.54), k.timber[1], 0.008)
-        for u in (-0.11, 0.11):
-            for w in (-0.15, 0.15):
-                high = 0.82 + 0.11 + k.rng.uniform(0, 0.09)
-                k.rod((x + u, 0.82, w), (x + u, high, w), 0.012, k.leaf)
-                for turn in range(5):
-                    a = turn * math.tau / 5 + i
-                    k.leaf_at((x + u, high, w), (math.cos(a), 0.7, math.sin(a)), 0.07, k.ivy)
+        x = (i - 1) * 0.6
+        tray(k, (x, 0.64, 0), 0.52, 0.6, 3, 3, 0.1 + 0.05 * i)
+    for i, x in enumerate((-0.55, -0.3, 0.45)):
+        k.vessel((x, 0.215, 0.02), [(0, 0.07), (0.01, 0.08), (0.15, 0.11)], k.clay, soil=False)
+        if i == 0:
+            k.vessel((x, 0.26, 0.02), [(0, 0.07), (0.01, 0.08), (0.15, 0.11)], k.clay, soil=False)
+    watering_can(k, (0.08, 0.215, 0.05), 0.8)
 
 
 def grow_lamp(k):
-    """2 by 1, a lamp bar on two posts, to stand over a bench."""
+    """2 by 1, two hooded lamps on a bar, to stand over a bench."""
     for x in (-0.9, 0.9):
-        k.block((x, 0.05, 0), (0.18, 0.1, 0.5), k.iron, 0.02)
-        k.rod((x, 0.08, 0), (x, 1.62, 0), 0.028, k.iron, 8)
-    k.rod((-0.9, 1.62, 0), (0.9, 1.62, 0), 0.028, k.iron, 8)
-    for x in (-0.45, 0.45):
-        k.block((x, 1.53, 0), (0.6, 0.09, 0.3), k.cream, 0.025)
-        k.block((x, 1.47, 0), (0.52, 0.04, 0.24), buildings_glow("Grow light", "E9A8FF", 1.6), 0.01)
+        for z in (-1, 1):
+            k.path([(x, 0.02, z * 0.26), (x, 0.06, z * 0.12), (x, 0.14, 0)], [0.022, 0.022, 0.03], k.iron)
+        k.lathe((x, 0.08, 0), [(0, 0.045), (0.05, 0.05), (0.09, 0.028), (1.5, 0.024), (1.55, 0.042), (1.6, 0.03)], k.iron)
+        k.path([(x, 1.36, 0), (x * 0.92, 1.46, 0), (x * 0.78, 1.62, 0)], [0.012] * 3, k.brass)
+    k.rod((-0.94, 1.63, 0), (0.94, 1.63, 0), 0.024, k.iron)
+    light = buildings_glow("Grow light", "E9A8FF", 1.6)
+    for x in (-0.44, 0.44):
+        for dx in (-0.2, 0.2):
+            k.rod((x + dx, 1.62, 0), (x + dx, 1.55, 0), 0.008, k.brass)
+        # A half-round hood, open below, over a glowing tube.
+        k.path([(x - 0.3, 1.49, 0), (x - 0.27, 1.5, 0), (x + 0.27, 1.5, 0), (x + 0.3, 1.49, 0)], [0.06, 0.085, 0.085, 0.06], k.teal[0], 20)
+        k.block((x, 1.46, 0), (0.58, 0.05, 0.22), k.teal[1], 0.016)
+        k.block((x, 1.435, 0), (0.52, 0.03, 0.17), light, 0.01)
 
 
 def soil_mat():
@@ -337,148 +442,237 @@ def soil_mat():
 
 
 def sprout(k, at, height, mats=None):
-    """A seedling: a stem with a pair of leaves."""
+    """A seedling: a stem with a pair of seed leaves and the first true ones."""
     x, y, z = at
-    k.rod((x, y, z), (x, y + height, z), 0.011, k.leaf)
-    for side in (-1, 1):
-        k.leaf_at((x, y + height, z), (side, 0.5, 0.2 * side), 0.06, mats or k.ivy)
+    turn = k.rng.uniform(0, math.pi)
+    k.rod((x, y - 0.01, z), (x, y + height, z), 0.007, k.leaf)
+    for level, (up, reach, wide) in enumerate(((0.55, 0.055, 0.02), (1.0, 0.07, 0.024))):
+        for side in (0, math.pi):
+            a = turn + side + level * math.pi / 2
+            k.broad((x, y + height * up, z), (x + math.cos(a) * reach, y + height * up + 0.03, z + math.sin(a) * reach),
+                    wide, mats or k.leaf, 0.015)
 
 
 def nursery_table(k):
     """2 by 1, a soil trough on legs for seedlings, with pots on the shelf below."""
     soil = soil_mat()
-    for x in (-0.82, 0.82):
-        for z in (-0.28, 0.28):
-            box(k, (x, 0.42, z), (0.09, 0.84, 0.09), k.timber[1], 0.02)
-    box(k, (0, 0.24, 0), (1.74, 0.04, 0.5), k.plank, 0.01)
-    # The trough: a floor, four boards and the soil in it.
-    box(k, (0, 0.78, 0), (1.84, 0.05, 0.74), k.timber[0], 0.015)
+    for x in (-0.84, 0.84):
+        for z in (-0.3, 0.3):
+            k.turned((x, 0, z), 0.8, 0.05, k.timber)
+    k.boards((0, 0.24, 0), (1.72, 0.03, 0.56), k.plank, 4)
+    k.block((0, 0.78, 0), (1.84, 0.05, 0.74), k.timber[0], 0.015)
     for z in (-0.37, 0.37):
-        box(k, (0, 0.9, z), (1.88, 0.2, 0.05), k.timber[1], 0.015)
+        for i in range(2):
+            k.block((0, 0.855 + i * 0.095, z), (1.88, 0.09, 0.04), k.plank[(i + (z > 0)) % 3], 0.012)
     for x in (-0.92, 0.92):
-        box(k, (x, 0.9, 0), (0.05, 0.2, 0.74), k.timber[1], 0.015)
-    box(k, (0, 0.95, 0), (1.76, 0.04, 0.66), soil, 0.01)
-    for row, z in enumerate((-0.17, 0.17)):
-        for i in range(6):
-            sprout(k, ((i - 2.5) * 0.28, 0.97, z), 0.14 + 0.1 * k.rng.random())
-    box(k, (0.55, 1.0, 0.28), (0.04, 0.05, 0.22), k.iron, 0.01, yaw=0.6)
-    for i, x in enumerate((-0.6, -0.2, 0.3, 0.65)):
-        k.pot(x, 0.0, 0.8, 0.0 + 0.26)
+        for i in range(2):
+            k.block((x, 0.855 + i * 0.095, 0), (0.04, 0.09, 0.72), k.plank[(i + 1) % 3], 0.012)
+        for z in (-0.37, 0.37):
+            k.block((x, 0.9, z), (0.065, 0.21, 0.065), k.timber[2], 0.014)
+    k.block((0, 0.935, 0), (1.78, 0.03, 0.68), soil, 0.01)
+    for z in (-0.18, 0.18):
+        # Drilled rows, each heaped a little.
+        k.path([(-0.84, 0.94, z), (-0.3, 0.945, z + 0.01), (0.3, 0.945, z - 0.01), (0.84, 0.94, z)], [0.05] * 4, soil, 10)
+        for i in range(7):
+            sprout(k, ((i - 3) * 0.25, 0.985, z), 0.07 + 0.06 * k.rng.random())
+    for i, x in enumerate((-0.62, -0.3)):
+        k.pot(x, 0.0, 0.8, 0.255)
+    for i in range(3):
+        k.vessel((0.12, 0.255 + i * 0.045, 0), [(0, 0.07), (0.01, 0.08), (0.15, 0.112)], k.clay, soil=False)
+    watering_can(k, (0.52, 0.255, 0), 0.95)
 
 
 def floor_planter(k):
-    """1 by 1, a planter box with tall blue flowers."""
+    """1 by 1, a boarded planter of delphiniums."""
     soil = soil_mat()
-    blue = material("Delphinium", "4C6FE0")
-    box(k, (0, 0.17, 0), (0.78, 0.34, 0.5), k.timber[1], 0.02)
-    box(k, (0, 0.34, 0), (0.7, 0.03, 0.42), soil, 0.008)
-    for i in range(5):
-        x = (i - 2) * 0.15
-        top = 0.8 + 0.2 * k.rng.random()
-        k.rod((x, 0.34, 0.02), (x, top, 0.02), 0.014, k.leaf)
-        for j in range(5):
-            k.blob((x, 0.45 + (top - 0.45) * j / 4, 0.02), (0.045, 0.05, 0.045), blue, 1, 0.3)
-        for turn in range(4):
-            a = turn * math.tau / 4 + i
-            k.leaf_at((x, 0.42, 0.02), (math.cos(a), 0.4, math.sin(a)), 0.09, k.ivy)
+    blues = [material(f"Delphinium {i}", c) for i, c in enumerate(("4C6FD0", "6F8FE0", "7C6CC8"))]
+    for i in range(3):
+        for z in (-0.24, 0.24):
+            k.block((0, 0.1 + i * 0.105, z), (0.76, 0.1, 0.035), k.plank[(i + (z > 0)) % 3], 0.012)
+        for x in (-0.38, 0.38):
+            k.block((x, 0.1 + i * 0.105, 0), (0.035, 0.1, 0.48), k.plank[(i + 1) % 3], 0.012)
+    for x in (-0.38, 0.38):
+        for z in (-0.24, 0.24):
+            k.block((x, 0.19, z), (0.065, 0.38, 0.065), k.timber[0], 0.014)
+            k.blob((x, 0.39, z), (0.035, 0.03, 0.035), k.timber[2], 1, 0)
+    k.block((0, 0.32, 0), (0.72, 0.03, 0.44), soil, 0.008)
+    for i in range(7):
+        x, z = (i - 3) * 0.1, 0.08 if i % 2 else -0.08
+        top = 0.86 + 0.2 * k.rng.random()
+        lean = k.rng.uniform(-0.03, 0.03)
+        k.path([(x, 0.32, z), (x + lean, top, z)], [0.01, 0.005], k.leaf)
+        for n in range(6):
+            a = n * math.tau / 6 + i
+            k.broad((x, 0.34, z), (x + math.cos(a) * 0.12, 0.42 + 0.03 * (n % 2), z + math.sin(a) * 0.12), 0.03, k.ivy, 0.04)
+        # Florets spiralling up the spike, smaller toward the tip.
+        for n in range(17):
+            t = n / 16
+            a, h = n * 2.4, 0.52 + (top - 0.52) * t
+            r = 0.048 * (1 - 0.75 * t)
+            k.blob((x + lean * t + math.cos(a) * r, h, z + math.sin(a) * r), (0.03 - 0.018 * t,) * 3, blues[(i + n // 6) % 3], 1, 0)
 
 
 def seed_shelf(k):
-    """2 by 1, a tall open shelf of jars, pots and seed tins."""
-    for x in (-0.85, 0.85):
-        box(k, (x, 0.78, 0), (0.07, 1.56, 0.34), k.timber[1], 0.015)
-    for y in (0.1, 0.5, 0.9, 1.3, 1.55):
-        box(k, (0, y, 0), (1.78, 0.05, 0.36), k.plank, 0.01)
-    box(k, (0, 0.8, -0.16), (1.7, 1.5, 0.03), k.timber[0], 0.01)
-    jar = material("Seed jar", "D7E4D0", 0.15)
-    for shelf, y in enumerate((0.125, 0.525, 0.925)):
-        for i in range(5):
-            x = (i - 2) * 0.34 + 0.05 * (shelf % 2)
-            k.lathe((x, y, 0.0), [(0, 0.07), (0.16, 0.08), (0.2, 0.05)],
-                    [k.clay if (i + shelf) % 2 else jar], 10)
-            box(k, (x, y + 0.2, 0), (0.09, 0.03, 0.09), k.brass, 0.008)
+    """2 by 1, a tall open shelf of jars, pots and seed packets."""
+    rows = (0.1, 0.5, 0.9, 1.28)
+    for x in (-0.86, 0.86):
+        k.block((x, 0.79, 0), (0.05, 1.56, 0.36), k.timber[2], 0.012)
+    k.boards((0, 0.8, -0.17), (1.68, 1.48, 0.02), k.plank, 9, "y", 0.004, 0.004)
+    for y in rows:
+        k.block((0, y, 0), (1.68, 0.035, 0.35), k.plank[0], 0.008)
+        k.block((0, y, 0.175), (1.66, 0.05, 0.02), k.plank[2], 0.008)
+    k.block((0, 1.575, 0), (1.84, 0.045, 0.42), k.timber[0], 0.014)
+    k.block((0, 0.04, 0), (1.74, 0.08, 0.36), k.timber[1], 0.012)
+    glazes = (k.clay, k.linen[1], k.teal[2], k.clay, k.linen[2], k.tile[1])
+    for i in range(6):
+        k.jar(((i - 2.5) * 0.265, 0.518, 0), 0.26 if i % 2 else 0.3, glazes[i])
+    # Stacked clay pots, a can and a sack of soil at the foot.
+    for i, x in enumerate((-0.66, -0.4)):
+        for n in range(3 - i):
+            k.vessel((x, 0.118 + n * 0.05, 0), [(0, 0.075), (0.01, 0.085), (0.15, 0.115)], k.clay, soil=False)
+    watering_can(k, (-0.02, 0.118, 0.02), 1.0)
+    k.cushion((0.52, 0.24, 0), (0.4, 0.24, 0.26), k.linen[1], 0.4, sag=0.12)
+    # Seedlings, then packets of seed standing in their boxes.
+    for i in range(5):
+        x = (i - 2) * 0.32
+        k.vessel((x, 0.918, 0), [(0, 0.06), (0.01, 0.07), (0.11, 0.095)], glazes[(i + 1) % 6])
+        sprout(k, (x, 1.02, 0), 0.09 + 0.03 * (i % 2))
     for i in range(4):
         x = (i - 1.5) * 0.4
-        box(k, (x, 1.36, 0.02), (0.24, 0.12, 0.2), k.cream, 0.015)
-        box(k, (x, 1.37, 0.125), (0.16, 0.06, 0.01), k.bloom[i % 4], 0.004)
+        k.block((x, 1.33, 0.09), (0.32, 0.07, 0.02), k.timber[2], 0.006)
+        k.block((x, 1.305, 0), (0.32, 0.015, 0.2), k.timber[2], 0.004)
+        for n in range(4):
+            k.block((x - 0.11 + n * 0.073, 1.38, 0.05 - 0.02 * (n % 2)), (0.066, 0.13, 0.008), k.linen[(n + i) % 3], 0.003, pitch=-0.12)
+            k.blob((x - 0.11 + n * 0.073, 1.395, 0.066 - 0.02 * (n % 2)), (0.017, 0.017, 0.004),
+                   (k.bloom[0], k.bloom[3], k.red[0], k.leaf[1])[(n + i) % 4], 1, 0)
 
 
 def potting_bench(k):
-    """2 by 1, a work bench with stacked pots, a bag of soil and a trowel."""
+    """2 by 1, a work bench with a tool rail, soil and pots. Its top stays mostly clear."""
     soil = soil_mat()
-    for x in (-0.82, 0.82):
-        for z in (-0.25, 0.25):
-            box(k, (x, 0.43, z), (0.09, 0.86, 0.09), k.timber[1], 0.02)
-    box(k, (0, 0.88, 0), (1.9, 0.07, 0.68), k.plank, 0.02)
-    box(k, (0, 0.28, 0), (1.74, 0.05, 0.5), k.plank, 0.01)
-    box(k, (-0.66, 0.4, 0), (0.46, 0.2, 0.34), soil, 0.04)
-    for i in range(3):
-        k.pot(-0.25 + i * 0.01, 0.0, 0.85 - 0.1 * i, 0.92 + 0.14 * i)
-    for i, x in enumerate((0.25, 0.5, 0.75)):
-        k.pot(x, 0.1 - 0.1 * (i % 2), 0.7, 0.92)
-    box(k, (-0.62, 1.0, 0.05), (0.42, 0.2, 0.28), material("Soil sack", "B79B6B"), 0.05)
-    box(k, (0.1, 0.93, -0.22), (0.04, 0.02, 0.2), k.iron, 0.005, yaw=0.5)
-    for i in range(3):
-        box(k, (-0.4 + i * 0.4, 0.4, 0.04), (0.1, 0.12, 0.1), k.clay, 0.015)
+    for x in (-0.84, 0.84):
+        for z in (-0.27, 0.27):
+            k.block((x, 0.44, z), (0.08, 0.88, 0.08), k.timber[0], 0.016)
+        k.block((x, 0.2, 0), (0.05, 0.07, 0.5), k.timber[2], 0.012)
+    k.block((0, 0.8, 0.29), (1.6, 0.09, 0.035), k.timber[2], 0.012)
+    k.boards((0, 0.895, 0), (1.9, 0.05, 0.7), k.plank, 5, bevel=0.014)
+    k.boards((0, 0.25, 0), (1.72, 0.03, 0.5), k.plank, 4)
+    k.block((0, 1.0, -0.33), (1.9, 0.16, 0.03), k.timber[2], 0.012)
+    for x in (-0.94, 0.94):
+        k.block((x, 0.98, -0.2), (0.03, 0.12, 0.28), k.timber[2], 0.012)
+    # Hand tools hung on the back board.
+    for i, x in enumerate((-0.2, 0.0, 0.2)):
+        k.lathe((x, 0.98, -0.3), [(0, 0.012), (0.03, 0.017), (0.09, 0.014), (0.1, 0.006)], k.red[0] if i % 2 else k.timber[0])
+        k.block((x, 0.94, -0.3), (0.045 if i % 2 else 0.03, 0.09, 0.01), k.iron, 0.004)
+    # A crate of soil and a scoop at one end, pots at the other.
+    for z in (-0.13, 0.17):
+        k.block((-0.68, 0.98, z), (0.38, 0.12, 0.02), k.plank[2], 0.008)
+    for x in (-0.87, -0.49):
+        k.block((x, 0.98, 0.02), (0.02, 0.12, 0.3), k.plank[2], 0.008)
+    k.blob((-0.68, 1.0, 0.02), (0.18, 0.06, 0.14), soil, 2, 0.16)
+    k.path([(-0.62, 1.05, 0.08), (-0.55, 1.12, 0.14), (-0.5, 1.16, 0.18)], [0.03, 0.012, 0.016], k.iron)
+    for n in range(3):
+        k.vessel((0.72, 0.92 + n * 0.045, -0.1), [(0, 0.075), (0.01, 0.085), (0.15, 0.115)], k.clay, soil=False)
+    k.pot(0.72, 0.17, 0.75, 0.92)
+    k.cushion((-0.5, 0.37, 0), (0.5, 0.22, 0.34), k.linen[1], 0.42, sag=0.1)
+    k.cushion((-0.5, 0.54, 0), (0.44, 0.18, 0.3), k.linen[0], 0.42, sag=0.12)
+    for i, x in enumerate((0.1, 0.38, 0.64)):
+        k.vessel((x, 0.265, 0), [(0, 0.085), (0.01, 0.095), (0.17, 0.13)], (k.clay, k.teal[2], k.clay)[i], soil=i == 1)
 
 
 def herb_cauldron(k):
-    """1 by 1, an iron cauldron planted with herbs."""
-    soil = soil_mat()
-    k.lathe((0, 0.0, 0), [(0, 0.1), (0.07, 0.3), (0.22, 0.42), (0.4, 0.4), (0.46, 0.34)], k.iron, 16)
-    for x in (-0.36, 0.36):
-        box(k, (x, 0.34, 0), (0.06, 0.06, 0.1), k.iron, 0.01)
-    k.lathe((0, 0.44, 0), [(0, 0.34), (0.02, 0.33)], soil, 14)
-    for i in range(7):
-        a = i * 2.4
-        r = 0.05 + 0.04 * i
-        base = (math.sin(a) * r, 0.46, math.cos(a) * r)
-        k.rod(base, (base[0], 0.46 + 0.28 + 0.06 * (i % 3), base[2]), 0.014, k.leaf)
-        k.blob((base[0], 0.8 + 0.04 * (i % 3), base[2]), (0.09, 0.07, 0.09), k.leaf, 1, 0.3)
+    """1 by 1, an iron cauldron on three feet, planted with herbs."""
     for i in range(3):
-        k.blob((math.sin(i * 2.1) * 0.15, 0.9, math.cos(i * 2.1) * 0.15), (0.045,) * 3, k.bloom, 1)
+        a = i * math.tau / 3 + 0.5
+        k.path([(math.sin(a) * 0.3, 0, math.cos(a) * 0.3), (math.sin(a) * 0.24, 0.1, math.cos(a) * 0.24)], [0.03, 0.05], k.iron)
+    k.vessel((0, 0.05, 0), [(0, 0.08), (0.03, 0.2), (0.1, 0.33), (0.2, 0.4), (0.3, 0.39), (0.38, 0.32), (0.44, 0.35)], k.iron)
+    for h in (0.2, 0.26):
+        k.lathe((0, h, 0), [(0, 0.398), (0.008, 0.41), (0.016, 0.398)], k.iron)
+    for s in (-1, 1):
+        k.path([(s * 0.39, 0.36, -0.07), (s * 0.47, 0.34, -0.05), (s * 0.47, 0.34, 0.05), (s * 0.39, 0.36, 0.07)], [0.016] * 4, k.brass)
+    top = 0.47
+    for x, z, size in ((-0.15, 0.05, 0.12), (0.03, 0.18, 0.1)):
+        k.blob((x, top + size * 0.8, z), (size, size * 0.9, size), k.leaf, 2)
+    for n in range(8):
+        a, r = n * 2.4, 0.012 * n
+        foot = (0.14 + math.cos(a) * r, top - 0.02, -0.06 + math.sin(a) * r)
+        k.frond(foot, (foot[0] + math.cos(a) * 0.07, top + 0.33 - 0.015 * n, foot[2] + math.sin(a) * 0.07), 0.045, k.ivy, 0, 9)
+    for n in range(8):
+        a, r = n * 2.4, 0.012 * n
+        foot = (-0.06 + math.cos(a) * r, top - 0.02, -0.17 + math.sin(a) * r)
+        tip = (foot[0] + math.cos(a) * 0.05, top + 0.26 - 0.01 * n, foot[2] + math.sin(a) * 0.05)
+        k.rod(foot, tip, 0.006, k.leaf)
+        k.lathe((tip[0], tip[1] - 0.01, tip[2]), [(0, 0.012), (0.025, 0.022), (0.06, 0.017), (0.09, 0.004)], k.bloom[2], 8)
+    for i in range(3):
+        k.rod((0.16 + i * 0.04, top - 0.02, 0.16 - i * 0.04), (0.2 + i * 0.05, top + 0.13, 0.2 - i * 0.06), 0.006, k.leaf)
+        k.flower((0.2 + i * 0.05, top + 0.14, 0.2 - i * 0.06), 0.06, k.bloom[3])
 
 
 def bulb_lamp(k):
-    """1 by 1, a pole with a woven bulb lantern hung from a hook."""
-    k.lathe((0, 0, 0), [(0, 0.2), (0.07, 0.16), (0.14, 0.05), (1.9, 0.045)], k.iron, 10)
-    k.path([(0, 1.9, 0), (0, 2.1, 0), (0.22, 2.2, 0), (0.3, 2.08, 0)], [0.03, 0.03, 0.03, 0.025], k.iron)
+    """1 by 1, a woven lantern hung from a crook."""
+    k.lathe((0, 0, 0), [(0, 0.2), (0.03, 0.21), (0.06, 0.16), (0.1, 0.07), (0.16, 0.05), (0.2, 0.065), (0.24, 0.035), (1.8, 0.028)], k.timber[0])
+    crook = [(0, 1.78, 0), (0.0, 2.0, 0), (0.06, 2.16, 0), (0.2, 2.21, 0), (0.32, 2.15, 0), (0.34, 2.06, 0)]
+    k.path(crook, [0.028, 0.028, 0.026, 0.023, 0.02, 0.022], k.timber[0])
+    for y in (0.9, 1.7):
+        k.lathe((0, y, 0), [(0, 0.032), (0.01, 0.042), (0.05, 0.042), (0.06, 0.032)], k.brass)
+    k.rod((0.34, 2.06, 0), (0.34, 1.98, 0), 0.007, k.iron)
     amber = buildings_glow("Bulb lamp", "FFC24A", 2.4)
-    k.lathe((0.3, 1.58, 0), [(0, 0.03), (0.1, 0.12), (0.26, 0.16), (0.4, 0.1), (0.5, 0.03)], amber, 12)
-    for i in range(8):
-        a = math.tau * i / 8
-        k.rod((0.3 + math.cos(a) * 0.03, 2.08, math.sin(a) * 0.03),
-              (0.3 + math.cos(a) * 0.14, 1.78, math.sin(a) * 0.14), 0.01, k.iron)
-    k.rod((0.3, 2.08, 0), (0.3, 2.02, 0), 0.02, k.brass)
+    k.lathe((0.34, 1.6, 0), [(0, 0.05), (0.06, 0.11), (0.16, 0.135), (0.27, 0.11), (0.34, 0.05)], amber)
+    # Split cane over the light: hoops round it and ribs down it.
+    cage = ((0, 0.06), (0.06, 0.122), (0.16, 0.148), (0.27, 0.122), (0.35, 0.055))
+    for h, r in cage:
+        k.path([(0.34 + math.cos(a) * r, 1.6 + h, math.sin(a) * r) for a in (i * math.tau / 20 for i in range(21))],
+               [0.008] * 21, k.plank[2])
+    for i in range(10):
+        a = math.tau * i / 10
+        k.path([(0.34 + math.cos(a) * r, 1.6 + h, math.sin(a) * r) for h, r in cage], [0.007] * 5, k.plank[0])
+    k.lathe((0.34, 1.93, 0), [(0, 0.08), (0.012, 0.085), (0.05, 0.03), (0.06, 0.012)], k.timber[2])
+    k.path([(0.34, 1.6, 0), (0.34, 1.52, 0), (0.34, 1.44, 0)], [0.006, 0.016, 0.004], k.red[1])
 
 
 def vine_trellis(k):
-    """1 by 1, a wooden lattice with ivy and pink blooms."""
-    for x in (-0.42, 0.42):
-        box(k, (x, 0.95, 0), (0.07, 1.9, 0.07), k.timber[1], 0.015)
-    for y in (0.15, 0.7, 1.25, 1.85):
-        box(k, (0, y, 0), (0.9, 0.05, 0.05), k.timber[1], 0.01)
-    for i in range(4):
-        box(k, (-0.3 + i * 0.2, 1.0, 0), (0.03, 1.7, 0.03), k.plank, 0.005, roll=0.0)
-    box(k, (0, 0.04, 0), (1.0, 0.08, 0.34), k.stone[0], 0.02)
-    pink = material("Climbing rose", "D8567F")
-    for i in range(14):
-        x = k.rng.uniform(-0.4, 0.4)
-        y = 0.3 + 1.5 * i / 13
-        k.blob((x, y, 0.04), (0.12, 0.09, 0.07), k.ivy, 1, 0.3)
-        if i % 2:
-            k.blob((x + 0.08, y + 0.05, 0.08), (0.05, 0.05, 0.04), pink, 1, 0.2)
+    """1 by 1, a fan trellis in a planter, climbed by ivy and roses."""
+    soil = soil_mat()
+    for z in (-0.13, 0.13):
+        k.boards((0, 0.13, z), (0.92, 0.24, 0.03), k.plank, 1)
+        k.block((0, 0.26, z), (0.98, 0.035, 0.05), k.timber[2], 0.01)
+    for x in (-0.46, 0.46):
+        k.block((x, 0.14, 0), (0.04, 0.28, 0.3), k.timber[2], 0.012)
+    k.block((0, 0.225, 0), (0.9, 0.02, 0.24), soil, 0.006)
+    for i in range(5):
+        x = (i - 2) * 0.1
+        k.path([(x, 0.2, 0), (x * 1.5, 1.0, 0), (x * 2.05, 1.84 - abs(i - 2) * 0.06, 0)], [0.017, 0.016, 0.014], k.timber[i % 3])
+        k.blob((x * 2.05, 1.86 - abs(i - 2) * 0.06, 0), (0.022, 0.026, 0.022), k.timber[2], 1, 0)
+    for y, w in ((0.55, 0.27), (0.9, 0.33), (1.25, 0.38), (1.6, 0.43)):
+        k.path([(-w, y - 0.02, 0.015), (0, y + 0.02, 0.015), (w, y - 0.02, 0.015)], [0.013] * 3, k.plank[1])
+    k.creeper([(-0.2, 0.22, 0.04), (-0.3, 0.7, 0.04), (-0.18, 1.2, 0.04), (-0.32, 1.7, 0.04)], (0, 0.2, 1), 0.11, None, 75, 0.075)
+    k.creeper([(0.2, 0.22, 0.04), (0.12, 0.7, 0.04), (0.3, 1.1, 0.04), (0.16, 1.6, 0.04)], (0, 0.2, 1), 0.11, None, 75, 0.075)
+    rose = material("Climbing rose", "D8567F")
+    for i in range(15):
+        x = (-0.25 if i % 2 else 0.2) + k.rng.uniform(-0.12, 0.12)
+        k.flower((x, 0.42 + i * 0.09, 0.11), 0.07, rose if i % 3 else k.linen[2], petals=8)
 
 
 def glazed_urn(k):
-    """1 by 1, a tall glazed urn with a woven brass band."""
-    glaze = material("Urn glaze", "8E5A3A", 0.4)
-    k.lathe((0, 0, 0), [(0, 0.14), (0.12, 0.22), (0.4, 0.3), (0.62, 0.26), (0.78, 0.14),
-                        (0.88, 0.17), (0.92, 0.2)], glaze, 16)
-    k.lathe((0, 0.36, 0), [(0, 0.302), (0.05, 0.304), (0.1, 0.3)], k.brass, 16)
-    for i in range(16):
-        a = math.tau * i / 16
-        box(k, (math.sin(a) * 0.3, 0.4, math.cos(a) * 0.3), (0.04, 0.04, 0.02), k.brass, 0.004, yaw=a)
+    """1 by 1, a tall two-handled jar, its glaze run over bare clay."""
+    glaze = material("Urn glaze", "3E6F78", 0.35)
+    k.lathe((0, 0, 0), [(0, 0.13), (0.02, 0.145), (0.05, 0.13), (0.16, 0.2), (0.32, 0.265)], k.clay)
+    k.lathe((0, 0.30, 0), [(0, 0.262), (0.02, 0.278), (0.14, 0.292), (0.28, 0.26), (0.4, 0.175), (0.48, 0.13), (0.55, 0.125),
+                           (0.6, 0.165), (0.625, 0.18), (0.64, 0.165), (0.62, 0.135), (0.5, 0.11)], glaze)
+    # Where the glaze ran.
+    for i in range(11):
+        a = i * math.tau / 11 + 0.2 * math.sin(i * 5)
+        long = 0.05 + 0.06 * abs(math.sin(i * 2.3))
+        c, s = math.cos(a), math.sin(a)
+        k.path([(c * 0.262, 0.335, s * 0.262), (c * 0.25, 0.30 - long * 0.4, s * 0.25), (c * (0.255 - long * 0.5), 0.30 - long, s * (0.255 - long * 0.5))],
+               [0.032, 0.024, 0.016], glaze, 10)
+    for y, r in ((0.44, 0.293), (0.5, 0.288)):
+        k.lathe((0, y, 0), [(0, r - 0.004), (0.006, r + 0.006), (0.012, r - 0.004)], k.linen[1])
+    for i in range(14):
+        a = i * math.tau / 14
+        k.blob((math.cos(a) * 0.291, 0.477, math.sin(a) * 0.291), (0.014,) * 3, k.linen[2], 1, 0)
+    for side in (-1, 1):
+        k.path([(side * 0.13, 0.86, 0), (side * 0.24, 0.88, 0), (side * 0.28, 0.78, 0), (side * 0.23, 0.63, 0)], [0.02, 0.022, 0.022, 0.026], glaze)
 
 
 # The rest are made in model-garden.py.

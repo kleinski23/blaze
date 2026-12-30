@@ -15,6 +15,7 @@ import bpy
 
 base = runpy.run_path(str(Path(__file__).with_name("model-buildings.py")))
 Kit, material, assets, glow = base["Kit"], base["material"], base["assets"], base["glow"]
+Kit = runpy.run_path(str(Path(__file__).with_name("craft.py")))["kit"](base)
 
 PLUM = "7C4A5E"
 CORAL = "D35A62"
@@ -64,41 +65,51 @@ def quad(k, a, b, c, d, mat):
 
 
 def tent(k):
-    """A ridge tent, open at the front (+Z), with a porch flag line and a bed inside."""
+    """A ridge tent, open at the front (+Z): canvas that sags between its poles, and a bed inside."""
     wide, tall, front, back = 0.95, 1.45, 0.72, -0.78
-    for side, cloth, hem in ((-1, TEAL, AQUA), (1, TEAL, AQUA)):
-        x = side * wide
-        quad(k, (x, 0.02, front), (x, 0.02, back), (0, tall, back), (0, tall, front), cloth)
-        # A pale band low on each side.
-        lift = 0.012 * side
-        quad(
-            k,
-            (x * 0.86 + lift, 0.15, front + 0.005),
-            (x * 0.86 + lift, 0.15, back - 0.005),
-            (x * 0.7 + lift, 0.4, back - 0.005),
-            (x * 0.7 + lift, 0.4, front + 0.005),
-            hem,
-        )
-    tri(k, (-wide, 0.02, back), (0, tall, back), (wide, 0.02, back), BLUE)
-    # The door flaps, drawn back to either post.
+    P = base["P"]
+    teal, dark, cream, blue = (paint(c) for c in (TEAL, "3F7180", CREAM, BLUE))
     for side in (-1, 1):
-        tri(k, (side * wide, 0.02, front), (0, tall, front), (side * 0.52, 0.02, front + 0.1), CREAM)
-        rod(k, (side * 0.6, 0.4, front + 0.1), (side * 0.7, 0.4, front + 0.06), 0.035, CORAL)
-    rod(k, (0, tall, back - 0.1), (0, tall, front + 0.12), 0.035, BARK)
-    for z in (back - 0.02, front + 0.03):
-        rod(k, (0, 0, z), (0, tall + 0.08, z), 0.032, BARK)
-        blob(k, (0, tall + 0.11, z), (0.05, 0.05, 0.05), APRICOT, 0)
-    # Guy lines and pegs.
-    for z, out in ((back, -0.42), (front, 0.42)):
-        rod(k, (0, tall, z), (0, 0.04, z + out), 0.007, CREAM, 5)
-        rod(k, (0, 0.0, z + out + 0.03), (0, 0.13, z + out - 0.02), 0.022, WOOD, 6)
-    # A groundsheet, a quilt and a pillow.
-    box(k, (0, 0.035, -0.04), (1.5, 0.05, 1.42), CLAY)
-    box(k, (-0.22, 0.11, -0.1), (0.5, 0.1, 1.05), CORAL, 0.045)
-    box(k, (-0.22, 0.17, 0.12), (0.52, 0.03, 0.5), APRICOT, 0.015)
-    box(k, (-0.22, 0.19, -0.5), (0.36, 0.11, 0.24), CREAM, 0.05)
-    # A doormat.
-    box(k, (0, 0.025, front + 0.28), (0.6, 0.035, 0.3), SAGE, 0.012)
+        def slope(u, v, side=side):
+            z = back - 0.03 + (front - back + 0.06) * u
+            belly = math.sin(u * math.pi) * math.sin(v * math.pi)
+            return (side * (wide * v - 0.09 * belly), tall - 0.03 * math.sin(u * math.pi) * (1 - v) - (tall - 0.02) * v - 0.05 * belly, z)
+
+        def panels(u, v):
+            if v > 0.93 or 0.74 < v < 0.79:
+                return cream
+            return dark if abs(u * 4 - round(u * 4)) < 0.045 else teal
+
+        k.cloth(slope, panels, 32, 22, 0.02)
+    k.c.face([P(-wide, 0.02, back), P(0, tall, back), P(wide, 0.02, back)], blue)
+    # The door flaps, gathered and tied to either side.
+    for side in (-1, 1):
+        def flap(u, v, side=side):
+            edge = 1 - v
+            gather = 1 - 0.55 * math.sin(min(1, v * 1.35) * math.pi) ** 0.8
+            x = side * (wide * v - (0.42 * v) * u * gather)
+            return (x, tall * edge + 0.02, front + 0.03 + 0.05 * math.sin(u * 13) * v)
+
+        k.cloth(flap, cream, 14, 14, 0.012)
+        rod(k, (side * 0.36, 0.78, front + 0.1), (side * 0.52, 0.76, front + 0.03), 0.022, CORAL)
+    rod(k, (0, tall + 0.01, back - 0.12), (0, tall + 0.01, front + 0.14), 0.032, WOOD)
+    for z in (back - 0.02, front + 0.05):
+        k.lathe((0, 0, z), [(0, 0.03), (0.04, 0.034), (tall, 0.026)], paint(WOOD))
+        blob(k, (0, tall + 0.09, z), (0.042, 0.05, 0.042), APRICOT, 0)
+    # Guy lines with their runners, and pegs driven in at a slant.
+    for z, out in ((back - 0.05, -0.42), (front + 0.05, 0.42)):
+        for x in (-0.36, 0.36):
+            rod(k, (0, tall, z), (x, 0.05, z + out), 0.006, CREAM, 5)
+            rod(k, (x * 0.6, tall * 0.42, z + out * 0.6), (x * 0.66, tall * 0.36, z + out * 0.66), 0.014, WOOD)
+            rod(k, (x, -0.02, z + out + 0.02), (x * 1.06, 0.12, z + out + 0.06), 0.018, WOOD, 8)
+    box(k, (0, 0.03, -0.04), (1.5, 0.04, 1.42), CLAY)
+    # A made-up bed: a pad, a quilt turned back, and a pillow.
+    k.cushion((-0.24, 0.12, -0.08), (0.58, 0.16, 1.16), paint(CREAM), 0.25)
+    k.cloth(lambda u, v: (-0.24 + (u - 0.5) * 0.68, 0.205 - 0.12 * max(0, abs(u - 0.5) * 2 - 0.8) * 5, -0.28 + v * 0.8),
+            lambda u, v: paint(APRICOT) if (int(u * 5) + int(v * 6)) % 2 else paint(CORAL), 20, 18, 0.018)
+    k.cushion((-0.24, 0.24, -0.48), (0.44, 0.15, 0.26), paint(AQUA), 0.5, pitch=0.2)
+    lantern_body(k, 0.28, 0.16, 0.2, BARK, 0.9)
+    k.woven(0.62, 0.3, lambda x, z: paint(SAGE) if int((x + 1) * 14) % 2 else paint(CREAM), paint(CREAM), 0.04, 0.03)
 
 
 def bunting(k, a, b, count=7):
@@ -131,32 +142,57 @@ def bench(k):
 
 
 def blanket(k):
-    """A picnic spread, walked over."""
-    box(k, (0, 0.018, 0), (1.3, 0.025, 1.05), CREAM, 0.008)
-    for x in (-0.42, 0.0, 0.42):
-        box(k, (x, 0.022, 0), (0.14, 0.026, 1.06), CORAL, 0.006)
-    for z in (-0.32, 0.32):
-        box(k, (0, 0.026, z), (1.31, 0.022, 0.1), APRICOT, 0.006)
-    for x, z, mat, yaw in ((-0.36, -0.2, SAGE, 0.5), (-0.16, 0.26, PLUM, -0.3)):
-        box(k, (x, 0.09, z), (0.34, 0.12, 0.3), mat, 0.055, yaw=yaw)
-    rod(k, (0.3, 0.02, -0.1), (0.3, 0.17, -0.1), 0.17, WOOD, 12, 0.2)
-    for x, z in ((0.23, -0.13), (0.34, -0.06), (0.36, -0.17)):
-        blob(k, (x, 0.19, z), (0.09, 0.055, 0.065), APRICOT, 0.1)
-    rod(k, (0.12, 0.02, 0.22), (0.12, 0.17, 0.22), 0.055, TEAL, 10)
-    for x, z in ((0.3, 0.3), (0.42, 0.22)):
-        rod(k, (x, 0.02, z), (x, 0.1, z), 0.045, CLAY, 10)
+    """A picnic spread, walked over: gingham, a hamper of bread, a flask and two cushions."""
+    red, pink, cream = paint(CORAL), paint("E39A8E"), paint(CREAM)
+
+    def gingham(x, z):
+        if 0.65 - abs(x) < 0.05 or 0.52 - abs(z) < 0.05:
+            return red
+        a, b = int((x + 0.65) / 0.1) % 2, int((z + 0.52) / 0.1) % 2
+        return red if a and b else pink if a or b else cream
+
+    k.woven(1.3, 1.04, gingham, cream, 0.05, 0.022)
+    k.cushion((-0.36, 0.085, -0.2), (0.36, 0.14, 0.32), paint(SAGE), 0.5, sag=0.12, piping=cream)
+    k.cushion((-0.18, 0.085, 0.26), (0.36, 0.14, 0.32), paint(PLUM), 0.5, sag=0.12, piping=cream)
+    # The hamper, woven in rounds, with a cloth and rolls in it.
+    for i in range(5):
+        r = 0.16 + 0.009 * i
+        k.lathe((0.3, 0.02 + i * 0.03, -0.12), [(0, r - 0.006), (0.015, r + 0.006), (0.03, r - 0.003)], paint(WOOD if i % 2 else CLAY))
+    k.path([(0.3 + math.cos(a) * 0.2, 0.17 + math.sin(a) * 0.2, -0.12) for a in (math.pi * i / 10 for i in range(11))], [0.013] * 11, paint(WOOD))
+    k.cushion((0.3, 0.16, -0.12), (0.33, 0.07, 0.33), cream, 0.9, sag=0.3)
+    for x, z, a in ((0.22, -0.15, 0.4), (0.34, -0.06, 1.4), (0.37, -0.19, 2.2)):
+        blob(k, (x, 0.2, z), (0.075, 0.045, 0.05), APRICOT, 0.04)
+        for n in (-1, 0, 1):
+            rod(k, (x + n * 0.03 - 0.01, 0.242, z - 0.025), (x + n * 0.03 + 0.01, 0.242, z + 0.025), 0.005, CREAM)
+    k.lathe((0.12, 0.02, 0.24), [(0, 0.05), (0.01, 0.055), (0.13, 0.055), (0.16, 0.035), (0.17, 0.03)], paint(TEAL))
+    k.lathe((0.12, 0.19, 0.24), [(0, 0.036), (0.04, 0.034), (0.045, 0.02)], paint(CREAM))
+    for x, z, mat in ((0.32, 0.3, CLAY), (0.45, 0.22, AQUA)):
+        k.vessel((x, 0.02, z), [(0, 0.036), (0.01, 0.042), (0.085, 0.048)], paint(mat), soil=False)
+        k.path([(x + 0.045, 0.085, z), (x + 0.08, 0.08, z), (x + 0.075, 0.045, z), (x + 0.043, 0.04, z)], [0.007] * 4, paint(mat))
 
 
 def bedroll(k):
-    """A rolled quilt and a pack leaning on it."""
-    rod(k, (-0.38, 0.15, 0.1), (0.3, 0.15, 0.1), 0.15, SAGE, 14)
+    """A quilt rolled and strapped, against a buckled canvas pack."""
+    quilt, inner = paint(SAGE), paint(CREAM)
+    k.path([(-0.4, 0.15, 0.14), (-0.385, 0.15, 0.14), (0.305, 0.15, 0.14), (0.32, 0.15, 0.14)], [0.13, 0.148, 0.148, 0.13], quilt, 28)
+    # The roll's end, coiled.
+    for side, x in ((-1, -0.402), (1, 0.322)):
+        turns = 40
+        k.path([(x, 0.15 + math.sin(a) * r, 0.14 + math.cos(a) * r) for a, r in
+                ((i * 0.45, 0.014 + 0.115 * i / turns) for i in range(turns + 1))], [0.012] * (turns + 1), inner, 6)
     for x in (-0.24, 0.16):
-        rod(k, (x - 0.03, 0.15, 0.1), (x + 0.03, 0.15, 0.1), 0.158, BARK, 14)
-    box(k, (0.02, 0.26, -0.18), (0.4, 0.5, 0.24), CORAL, 0.09)
-    box(k, (0.02, 0.48, -0.17), (0.42, 0.14, 0.27), PLUM, 0.06)
-    box(k, (0.02, 0.2, -0.03), (0.26, 0.18, 0.08), PLUM, 0.035)
-    for x in (-0.11, 0.15):
-        box(k, (x, 0.34, -0.045), (0.04, 0.3, 0.025), CREAM, 0.006)
+        rod(k, (x - 0.022, 0.15, 0.14), (x + 0.022, 0.15, 0.14), 0.155, BARK, 28)
+        box(k, (x, 0.22, 0.285), (0.06, 0.05, 0.018), APRICOT, 0.006, pitch=-0.5)
+    k.cushion((-0.04, 0.27, -0.16), (0.46, 0.52, 0.28), paint(CORAL), 0.3)
+    k.cushion((-0.04, 0.48, -0.15), (0.48, 0.18, 0.32), paint(PLUM), 0.35)
+    k.cushion((-0.04, 0.2, 0.0), (0.28, 0.2, 0.1), paint(PLUM), 0.32)
+    for x in (-0.16, 0.08):
+        box(k, (x, 0.36, 0.0), (0.035, 0.24, 0.014), CREAM, 0.004)
+        box(k, (x, 0.3, 0.012), (0.055, 0.045, 0.014), APRICOT, 0.005)
+    # A rolled mat across the top.
+    k.path([(-0.3, 0.62, -0.15), (0.22, 0.62, -0.15)], [0.065, 0.065], paint(AQUA), 20)
+    for x in (-0.18, 0.1):
+        rod(k, (x - 0.014, 0.62, -0.15), (x + 0.014, 0.62, -0.15), 0.071, BARK, 20)
 
 
 def woodpile(k):
@@ -376,10 +412,72 @@ def pole_blossom(k):
     lantern_body(k, 0.3, 1.95, 0, PLUM, 0.9)
 
 
+def solar_controller(k):
+    """A weatherproof cabinet on a post: a dial, a charge strip and two cables."""
+    box(k, (0, 0.05, 0), (0.56, 0.1, 0.42), STONE, 0.03)
+    k.block((0, 0.4, -0.05), (0.1, 0.72, 0.09), [paint(WOOD)], 0.018)
+    box(k, (0, 0.59, 0.04), (0.44, 0.46, 0.2), TEAL, 0.03)
+    k.block((0, 0.845, 0.05), (0.52, 0.035, 0.28), [paint(BARK)], 0.012, pitch=0.12)
+    box(k, (0, 0.59, 0.145), (0.38, 0.4, 0.02), AQUA, 0.014)
+    rod(k, (-0.08, 0.67, 0.15), (-0.08, 0.67, 0.17), 0.075, APRICOT, 24)
+    rod(k, (-0.08, 0.67, 0.165), (-0.08, 0.67, 0.175), 0.062, CREAM, 24)
+    rod(k, (-0.08, 0.67, 0.18), (-0.045, 0.71, 0.18), 0.005, CORAL)
+    charge = glow("Camp charge", "9BE07A", 1.2)
+    for i in range(4):
+        k.block((0.09, 0.61 + i * 0.04, 0.16), (0.08, 0.026, 0.012), [charge if i < 3 else paint(BARK)], 0.004)
+    rod(k, (-0.1, 0.49, 0.15), (-0.1, 0.49, 0.18), 0.026, CORAL, 16)
+    box(k, (-0.1, 0.5, 0.185), (0.012, 0.045, 0.014), CREAM, 0.004)
+    for x in (0.05, 0.12):
+        rod(k, (x, 0.49, 0.15), (x, 0.49, 0.168), 0.02, BARK, 14)
+    for y in (0.45, 0.73):
+        box(k, (0.2, y, 0.155), (0.03, 0.05, 0.02), APRICOT, 0.006)
+    for x, mat in ((-0.12, CORAL), (0.12, BARK)):
+        k.path([(x, 0.37, 0.05), (x, 0.24, 0.07), (x * 1.3, 0.14, 0.1), (x * 1.7, 0.1, 0.12)], [0.014] * 4, paint(mat))
+
+
+def solar_path_light(k):
+    """A low wooden post with a lit lantern under a small tilted panel."""
+    foot(k)
+    k.lathe((0, 0, 0), [(0, 0.06), (0.1, 0.055), (1.3, 0.042), (1.34, 0.06), (1.38, 0.06)], paint(WOOD))
+    for y in (0.4, 0.44, 1.2):
+        rod(k, (0, y, 0), (0, y + 0.025, 0), 0.06, CREAM, 14)
+    box(k, (0, 1.4, 0), (0.24, 0.04, 0.24), TEAL, 0.012)
+    box(k, (0, 1.52, 0), (0.17, 0.2, 0.17), CREAM, 0.02)
+    for x in (-0.095, 0.095):
+        for z in (-0.095, 0.095):
+            rod(k, (x, 1.41, z), (x, 1.64, z), 0.011, TEAL)
+    box(k, (0, 1.65, 0), (0.26, 0.035, 0.26), TEAL, 0.012)
+    cell = material("Camp cell", "2B4668", 0.25)
+    k.block((0, 1.73, 0.0), (0.42, 0.035, 0.32), [paint(BARK)], 0.01, pitch=0.3)
+    for i in range(3):
+        for j in range(2):
+            k.block(((i - 1) * 0.128, 1.752 - (j - 0.5) * 0.043, (j - 0.5) * 0.138), (0.118, 0.012, 0.128), [cell], 0.003, pitch=0.3)
+
+
+def torch_post(k):
+    """A bound post with an iron basket of fire."""
+    foot(k)
+    k.lathe((0, 0, 0), [(0, 0.075), (0.2, 0.062), (1.5, 0.05), (1.56, 0.06)], paint(WOOD))
+    for y in (0.5, 0.55, 1.3, 1.35, 1.4):
+        rod(k, (0, y, 0), (0, y + 0.035, 0), 0.068, CREAM, 14)
+    k.lathe((0, 1.54, 0), [(0, 0.05), (0.03, 0.09), (0.05, 0.1), (0.06, 0.06)], paint("4A4644"))
+    for i in range(8):
+        a = math.tau * i / 8
+        c, s = math.cos(a), math.sin(a)
+        k.path([(c * 0.08, 1.58, s * 0.08), (c * 0.13, 1.7, s * 0.13), (c * 0.15, 1.84, s * 0.15), (c * 0.175, 1.88, s * 0.175)],
+               [0.012] * 4, paint("4A4644"))
+    k.path([(math.cos(a) * 0.14, 1.76, math.sin(a) * 0.14) for a in (i * math.tau / 20 for i in range(21))], [0.011] * 21, paint("4A4644"))
+    for i in range(4):
+        a = i * 1.7
+        rod(k, (math.cos(a) * 0.08, 1.64, math.sin(a) * 0.08), (-math.cos(a) * 0.05, 1.82, -math.sin(a) * 0.05), 0.026, BARK, 10)
+    for i, (x, z, h, colour) in enumerate(((0, 0, 0.42, "F08A32"), (0.05, 0.03, 0.28, "FFC05A"), (-0.05, 0.02, 0.3, "FFC05A"), (0.01, -0.05, 0.26, "F08A32"))):
+        k.flame((x, 1.72, z), h, glow(f"Camp torch {i % 2}", colour, 1.6))
+
+
 PIECES = (
     tent, bench, blanket, bedroll, woodpile, chopping_block, camp_table, stump_table,
     ground_lantern, pole_rope, pole_birch, pole_hook, pole_paper, pole_bunting,
-    pole_festoon, pole_star, pole_blossom,
+    pole_festoon, pole_star, pole_blossom, solar_controller, solar_path_light, torch_post,
 )
 
 (assets / "camp").mkdir(exist_ok=True)

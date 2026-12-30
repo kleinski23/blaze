@@ -556,7 +556,13 @@ def tool_rack(k):
         k.block((x, 0.035, -0.02), (0.14, 0.07, 0.42), k.timber, 0.014)
     for y in (0.34, 0.98):
         k.block((0, y, -0.1), (1.66, 0.1, 0.06), k.plank, 0.015)
-    k.block((0, 1.28, -0.08), (1.8, 0.05, 0.34), k.red, 0.015, pitch=0.25)
+    k.block((0, 1.265, -0.08), (1.76, 0.03, 0.36), k.timber[1], 0.008, pitch=0.25)
+    for row in range(4):
+        for i in range(13):
+            # Overlapping tiles, each row set half a tile over.
+            x = (i - 6) * 0.14 + (0.035 if row % 2 else -0.035)
+            z = 0.045 - row * 0.092
+            k.block((x, 1.262 - (z + 0.08) * 0.25 + 0.03, z), (0.132, 0.026, 0.12), k.red, 0.01, pitch=0.31)
     for i, x in enumerate((-0.54, -0.18, 0.18, 0.54)):
         k.rod((x, 0.1, 0.06), (x, 1.05, -0.04), 0.022, k.plank, 7)
         k.blob((x, 1.06, -0.04), (0.028, 0.028, 0.028), k.timber, 2, 0)

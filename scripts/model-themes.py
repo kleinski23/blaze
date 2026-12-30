@@ -39,19 +39,19 @@ def winter():
 
 
 def iron_fence_span(k):
-    for y in (0.18, 0.72):
-        k.block((SPAN / 2, y, 0), (SPAN, 0.055, 0.05), k.iron, 0.01)
-    for i in range(1, 5):
-        x = SPAN * i / 5
-        k.rod((x, 0.08, 0), (x, 0.81, 0), 0.022, k.iron)
-        k.lathe((x, 0.8, 0), [(0, 0.02), (0.04, 0.052), (0.13, 0.003)], k.brass, 4)
+    for y in (0.16, 0.74):
+        k.block((SPAN / 2, y, 0), (SPAN, 0.035, 0.028), k.iron, 0.007)
+    for i in range(1, 7):
+        x = SPAN * i / 6 - 0.01
+        k.rod((x, 0.05, 0), (x, 0.88, 0), 0.014, k.iron)
+        k.lathe((x, 0.88, 0), [(0, 0.016), (0.02, 0.03), (0.05, 0.026), (0.13, 0.002)], k.brass)
+        k.path([(x - 0.065 + math.cos(a) * (0.05 - 0.005 * n), 0.45 + math.sin(a) * (0.075 - 0.007 * n), 0)
+                for n, a in enumerate(i * 0.8 for i in range(9))], [0.008] * 9, k.iron)
 
 
 def ranch_fence_span(k):
-    for y in (0.24, 0.68):
-        k.block((SPAN / 2, y, 0), (SPAN, 0.12, 0.065), k.cream, 0.015)
-    for y, lean in ((0.35, 0.27), (0.57, -0.27)):
-        k.block((SPAN / 2, y, 0), (SPAN * 1.02, 0.065, 0.045), k.teal, 0.012, roll=lean)
+    for y in (0.24, 0.52, 0.80):
+        k.block((SPAN / 2, y, 0.045), (SPAN, 0.11, 0.035), k.linen[round(y * 10) % 3], 0.014)
 
 
 def courses(k, length, mats, block, rows, deep):
@@ -94,7 +94,14 @@ def brick_wall_run(k, length):
 
 
 def brick_wall(k):
-    k.block((0, 0.36, 0), (0.26, 0.72, 0.26), brick, 0.02)
+    k.block((0, 0.36, 0), (0.22, 0.71, 0.22), k.stone[0], 0.01)
+    for row in range(8):
+        y = 0.045 + row * 0.088
+        for side in (-1, 1):
+            # Laid round the corners, each course turned from the last.
+            long, across = ((0.0, side * 0.098), (0.27, 0.078, 0.075)), ((side * 0.098, 0.0), (0.075, 0.078, 0.12))
+            for (x, z), (w, h, d) in (long, across):
+                k.block((x, y, z) if row % 2 else (z, y, x), (w, h, d) if row % 2 else (d, h, w), brick, 0.012)
     k.block((0, 0.75, 0), (0.33, 0.07, 0.33), k.stone[3], 0.022)
     k.blob((0, 0.84, 0), (0.08, 0.08, 0.08), k.stone, 2, 0)
     brick_wall_run(k, 0.46)

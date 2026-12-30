@@ -19,6 +19,8 @@ from mathutils import Matrix, Vector
 here = Path(__file__)
 base = runpy.run_path(str(here.with_name("model-buildings.py")))
 Kit, material, assets, glow, P = (base[n] for n in ("Kit", "material", "assets", "glow", "P"))
+craft = runpy.run_path(str(here.with_name("craft.py")))
+Kit = craft["kit"](base)
 
 SIDE = 128
 # Roughness and metalness of each family.
@@ -147,6 +149,7 @@ def laid(clump, name, mesh_name, pivot, made):
                 uv.data[loop].uv = (u, 1 - v)
             else:
                 uv.data[loop].uv = (corner.dot(along) * scale, corner.dot(across) * scale)
+    craft["finish"](clump, mesh, lambda mat: mat.name.startswith(("Lit", "Water")), clump.wooden)
     mesh.transform(Matrix.Translation(-P(*pivot)))
     piece = bpy.data.objects.new(name, mesh)
     piece.location = P(*pivot)
