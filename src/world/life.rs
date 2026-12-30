@@ -1,6 +1,9 @@
 //! Small answers from the scenery: a breeze, plants brushed aside and butterflies.
 
-use bevy::prelude::*;
+use bevy::{
+    camera::primitives::{Frustum, Sphere},
+    prelude::*,
+};
 
 use crate::{
     character::Player,
@@ -12,6 +15,7 @@ use crate::{
 #[derive(Component)]
 pub(crate) struct Sway {
     foot: Vec3,
+    shadow_reach: f32,
     /// The pose it was planted in, read on the first frame.
     rest: Option<Quat>,
     phase: f32,
@@ -24,9 +28,10 @@ pub(crate) struct Sway {
 }
 
 impl Sway {
-    fn new(foot: Vec3, phase: f32, reach: f32, breeze: f32, give: f32) -> Self {
+    fn new(foot: Vec3, phase: f32, reach: f32, breeze: f32, give: f32, shadow_reach: f32) -> Self {
         Self {
             foot,
+            shadow_reach,
             rest: None,
             phase,
             reach,
@@ -38,11 +43,11 @@ impl Sway {
     }
 
     pub(crate) fn tree(foot: Vec3, phase: f32) -> Self {
-        Self::new(foot, phase, 1.12, 0.012, 0.025)
+        Self::new(foot, phase, 1.12, 0.012, 0.025, 18.0)
     }
 
     pub(crate) fn plant(foot: Vec3, phase: f32) -> Self {
-        Self::new(foot, phase, 0.5, 0.045, 0.42)
+        Self::new(foot, phase, 0.5, 0.045, 0.42, 4.0)
     }
 
     pub(crate) fn shake(&mut self) {
@@ -52,6 +57,7 @@ impl Sway {
 
 pub(crate) fn rustle(
     time: Res<Time>,
+    cameras: Query<&Frustum, With<super::YardCamera>>,
     farmer: Query<(&Transform, &Player), Without<Sway>>,
     mut plants: Query<(&mut Transform, &mut Sway)>,
 ) {
@@ -62,7 +68,24 @@ pub(crate) fn rustle(
         .ok()
         .filter(|(_, player)| player.speed() > 0.2)
         .map(|(transform, _)| transform.translation);
+    let view = cameras.single().ok();
     for (mut transform, mut sway) in &mut plants {
+        // Moving a root propagates to its entire model. Allow for shadows beyond the
+        // frame and finish contact reactions. Wind resumes at the current phase.
+        if sway.shake == 0.0
+            && sway.bend.length_squared() < 1e-6
+            && view.is_some_and(|view| {
+                !view.intersects_sphere(
+                    &Sphere {
+                        center: sway.foot.into(),
+                        radius: sway.shadow_reach,
+                    },
+                    false,
+                )
+            })
+        {
+            continue;
+        }
         let rest = *sway.rest.get_or_insert(transform.rotation);
         let mut away = Vec3::ZERO;
         if let Some(walker) = walker {
@@ -92,7 +115,7 @@ pub(crate) fn rustle(
 
 pub(crate) fn flutter_tips(
     time: Res<Time>,
-    plants: Query<&Sway>,
+    plants: Query<&Sway, Changed<Sway>>,
     mut tips: Query<(&ChildOf, &crate::canopy::Tips, &mut Transform)>,
 ) {
     for (parent, tips, mut transform) in &mut tips {
@@ -381,6 +404,53 @@ mod tests {
     use super::*;
     use bevy::ecs::system::RunSystemOnce;
     use std::time::Duration;
+
+    #[test]
+    fn distant_foliage_rejoins_the_breeze_when_the_camera_turns() {
+        let mut app = App::new();
+        app.init_resource::<Time>()
+            .add_systems(Update, (rustle, flutter_tips).chain());
+        let view = |angle| {
+            Projection::default().compute_frustum(&GlobalTransform::from(Transform::from_rotation(
+                Quat::from_rotation_y(angle),
+            )))
+        };
+        let world = app.world_mut();
+        let camera = world.spawn((super::super::YardCamera, view(0.0))).id();
+        let foot = Vec3::Z * 40.0;
+        let tree = world
+            .spawn((Sway::tree(foot, 1.0), Transform::from_translation(foot)))
+            .id();
+        let tips = world
+            .spawn((
+                crate::canopy::Tips(0.0),
+                ChildOf(tree),
+                Transform::default(),
+            ))
+            .id();
+        let edge = world
+            .spawn((Sway::plant(Vec3::Z, 1.0), Transform::default()))
+            .id();
+        let rotations = |app: &App| {
+            [tree, tips, edge].map(|id| app.world().get::<Transform>(id).unwrap().rotation)
+        };
+        app.update();
+        let before = rotations(&app);
+        assert_eq!(before[0], Quat::IDENTITY);
+        assert_ne!(before[2], Quat::IDENTITY);
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(Duration::from_secs(1));
+        app.update();
+        assert_eq!(rotations(&app)[..2], before[..2]);
+        app.world_mut()
+            .entity_mut(camera)
+            .insert(view(std::f32::consts::PI));
+        app.update();
+        let after = rotations(&app);
+        assert_ne!(after[0], before[0]);
+        assert_ne!(after[1], before[1]);
+    }
 
     #[test]
     fn picking_fruit_moves_the_tips_then_returns_them_to_the_breeze() {

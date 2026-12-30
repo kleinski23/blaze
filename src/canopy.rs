@@ -19,6 +19,8 @@ pub(crate) enum Tree {
 
 /// How many different crowns each kind has in Full.
 const CUTS: usize = 3;
+/// A pine is a deeper, cooler green than the broadleaves.
+const FIR: Vec3 = Vec3::new(0.60, 0.76, 1.25);
 
 impl Tree {
     pub(crate) fn model(path: &Path) -> Option<Self> {
@@ -104,12 +106,16 @@ impl Tree {
             let out = Vec2::from_angle(turn).rotate(Vec2::new(x, z)) * (1.0 + 0.09 * grown);
             let center = scale * Vec3::new(out.x * taper, y, out.y);
             let extent = scale * Vec3::new(taper, flat, 1.0) * size * (1.0 - 0.08 * grown.abs());
-            wood.branch(
-                fork.lerp(scale * Vec3::new(-0.08, 0.83, 0.04), (y - 0.5) * 1.3),
-                center,
-                radius * 0.55,
-                radius * 0.16,
-            );
+            // A low bough leaves the trunk under the fork and bends up into its puff, so that it
+            // never lies flat across the trunk.
+            let root = if y < 0.66 {
+                knee.lerp(fork, 0.62 + (y - 0.5) * 2.0)
+            } else {
+                fork.lerp(scale * Vec3::new(-0.08, 0.83, 0.04), (y - 0.5) * 1.3)
+            };
+            let bend = root + (center - root) * Vec3::new(0.52, 0.36, 0.52);
+            wood.branch(root, bend, radius * 0.60, radius * 0.40);
+            wood.branch(bend, center, radius * 0.40, radius * 0.16);
             let phase = i as f32 * 2.4 + width;
             // Each a little yellower or bluer than the next.
             let tint = Vec3::new(1.0 + 0.12 * phase.sin(), 1.0, 1.0 - 0.10 * phase.sin());
@@ -117,42 +123,76 @@ impl Tree {
             wood.crown(center, extent * 0.92, tint * 0.8, phase);
             let leaves = if y < 0.66 { &mut lower } else { &mut upper };
             leaves.crown(center, extent, tint, phase);
-            leaves.puff(center, extent, scale.y, tint, phase);
+            let count = if crate::quality::low() { 260 } else { 560 };
+            leaves.puff(center, extent, scale.y, tint, phase, count);
         }
         [wood, lower, upper]
     }
 
-    /// Whorls of drooping boughs about a straight trunk, each a spray of needles.
+    /// Tiers of plump boughs about a straight trunk, each a puff like a broadleaf's that droops
+    /// outward and overhangs the tier below.
     fn pine(cut: usize) -> [Geometry; 3] {
-        const WHORLS: usize = 10;
-        let [spread, top] = [[1.0, 3.5], [1.16, 3.15], [0.86, 3.85]][cut];
+        let [spread, top] = [[1.0, 3.5], [1.14, 3.2], [0.88, 3.8]][cut];
         let mut wood = Geometry::default();
         let mut lower = Geometry::default();
         let mut upper = Geometry::default();
-        wood.branch(Vec3::NEG_Y * 0.045, Vec3::Y * top * 0.94, 0.15, 0.025);
-        for whorl in 0..WHORLS {
-            let up = whorl as f32 / (WHORLS - 1) as f32;
-            let foot = Vec3::Y * top * (0.17 + 0.76 * up);
-            let reach = spread * (1.02 - 0.86 * up);
-            // A dark heart behind the needles, which is also what casts the shadow.
-            wood.crown(
-                foot,
-                Vec3::new(reach * 0.62, top * 0.075, reach * 0.62),
-                Vec3::new(0.55, 0.50, 0.75),
-                up * 9.0,
-            );
-            let boughs = 13 - (up * 7.0) as usize;
+        wood.branch(Vec3::NEG_Y * 0.045, Vec3::Y * top * 0.12, 0.34, 0.19);
+        wood.branch(Vec3::Y * top * 0.12, Vec3::Y * top * 0.9, 0.19, 0.03);
+        // How high, how far out and how many boughs.
+        for (tier, (y, reach, boughs)) in [
+            (0.295, 1.22, 7),
+            (0.445, 1.02, 6),
+            (0.585, 0.81, 6),
+            (0.715, 0.60, 5),
+            (0.830, 0.40, 4),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let reach = reach * spread;
+            let middle = Vec3::Y * top * y;
+            let heart = Vec3::new(reach * 0.62, top * 0.105, reach * 0.62);
+            // Only the wood throws a shadow, so there is a smaller tier within to do it.
+            wood.crown(middle, heart, FIR * 0.55, tier as f32);
             for bough in 0..boughs {
-                let phase = whorl as f32 * 1.7 + cut as f32;
-                let key = phase * 7.3 + bough as f32 * 3.1;
-                let turn = phase + TAU * bough as f32 / boughs as f32 + 0.16 * key.sin();
-                let out = Vec3::new(turn.cos(), 0.0, turn.sin());
-                let long = reach * (0.92 + 0.14 * (key * 1.9).sin());
-                let leaves = if up < 0.45 { &mut lower } else { &mut upper };
-                leaves.frond(foot, out, long, up);
+                let key = tier as f32 * 5.3 + bough as f32 * 2.9 + cut as f32 * 1.7;
+                let turn = TAU * (bough as f32 + 0.5 * (tier % 2) as f32) / boughs as f32
+                    + cut as f32
+                    + 0.13 * key.sin();
+                let long = reach * (1.0 + 0.09 * (key * 1.9).sin());
+                let extent = Vec3::new(
+                    long * 0.52,
+                    top * (0.066 + 0.030 * reach),
+                    reach * TAU * 0.40 / boughs as f32,
+                );
+                let center = middle + Vec3::X * long * 0.58;
+                let tint = FIR * (1.0 + 0.10 * (key * 3.1).sin());
+                let leaves = if tier < 2 { &mut lower } else { &mut upper };
+                let start = leaves.positions.len();
+                leaves.crown(center, extent, tint, key);
+                leaves.needles(center, extent, top, tint, key, 160);
+                leaves.taper(start, center, extent);
+                let droop = Quat::from_rotation_y(turn) * Quat::from_rotation_z(-0.46);
+                leaves.turn(start, middle, droop);
             }
         }
-        upper.frond(Vec3::Y * top * 0.93, Vec3::Y, top * 0.07, 1.0);
+        let tip = Vec3::Y * top * 0.895;
+        let extent = Vec3::new(0.24 * spread, top * 0.112, 0.24 * spread);
+        wood.crown(
+            tip - Vec3::Y * extent.y * 0.4,
+            extent * Vec3::new(0.6, 0.5, 0.6),
+            FIR * 0.55,
+            0.0,
+        );
+        let start = upper.positions.len();
+        upper.crown(tip, extent, FIR * 1.06, 0.0);
+        upper.needles(tip, extent, top, FIR * 1.06, 0.0, 150);
+        for p in &mut upper.positions[start..] {
+            // Drawn up to a point.
+            let slim = 1.0 - 0.72 * ((p[1] - tip.y) / extent.y * 0.5 + 0.5).clamp(0.0, 1.0);
+            p[0] *= slim;
+            p[2] *= slim;
+        }
         [wood, lower, upper]
     }
 }
@@ -220,42 +260,54 @@ impl Geometry {
         }
     }
 
-    /// One bough of a pine: pairs of needle sprays along a stem that sags toward its tip.
-    fn frond(&mut self, foot: Vec3, out: Vec3, long: f32, up: f32) {
-        const PAIRS: usize = 8;
-        let across = out.cross(Vec3::Y).try_normalize().unwrap_or(Vec3::X);
-        let sag = if out.y > 0.5 { 0.0 } else { 0.34 };
-        let stem = |t: f32| foot + out * long * t - Vec3::Y * long * sag * t * t;
-        for pair in 0..PAIRS {
-            let t = 0.24 + 0.72 * pair as f32 / (PAIRS - 1) as f32;
-            let root = stem(t);
-            let ahead = (stem(t + 0.05) - root).normalize_or(out);
-            let blade = long.max(0.35) * (0.40 - 0.22 * t);
-            for side in [-1.0, 1.0] {
-                let way = (ahead * 0.8 + across * side * 0.85 - Vec3::Y * 0.12).normalize();
-                let wide = way.cross(Vec3::Y).normalize_or(across) * blade * 0.24;
-                let normal = (Vec3::Y * 0.75 + out * 0.65 + across * side * 0.15).normalize();
-                // Dark by the trunk, fresh at the tips.
-                let color = Vec3::new(0.016, 0.066, 0.034)
-                    .lerp(Vec3::new(0.085, 0.235, 0.070), t * (0.72 + 0.28 * up));
-                let a = self.positions.len() as u32;
-                for (p, shade) in [
-                    (root, 0.75),
-                    (root + way * blade * 0.45 - wide, 0.95),
-                    (root + way * blade - Vec3::Y * blade * 0.12, 1.25),
-                    (root + way * blade * 0.45 + wide, 1.0),
-                ] {
-                    self.vertex(p, normal, color * shade);
-                }
-                self.indices.extend([a, a + 1, a + 2, a, a + 2, a + 3]);
-            }
+    /// Draws a puff from vertex `start` on toward a soft point at its outer end, tip hanging.
+    fn taper(&mut self, start: usize, center: Vec3, extent: Vec3) {
+        for p in &mut self.positions[start..] {
+            let t = ((p[0] - center.x) / extent.x * 0.5 + 0.5).clamp(0.0, 1.0);
+            let slim = 1.12 - 0.62 * t * t;
+            p[1] = center.y + (p[1] - center.y) * slim - extent.y * 0.30 * t * t;
+            p[2] = center.z + (p[2] - center.z) * slim;
+        }
+    }
+
+    /// Turns everything from vertex `start` on about `pivot`.
+    fn turn(&mut self, start: usize, pivot: Vec3, by: Quat) {
+        for p in &mut self.positions[start..] {
+            *p = (pivot + by * (Vec3::from(*p) - pivot)).to_array();
+        }
+        for n in &mut self.normals[start..] {
+            *n = (by * Vec3::from(*n)).normalize().to_array();
         }
     }
 
     /// The leaves of one puff. They take its light and colour, so that its face is smooth and they
     /// show one by one only along its edge.
-    fn puff(&mut self, center: Vec3, extent: Vec3, top: f32, tint: Vec3, phase: f32) {
-        let count = if crate::quality::low() { 260 } else { 560 };
+    fn puff(&mut self, center: Vec3, extent: Vec3, top: f32, tint: Vec3, phase: f32, count: usize) {
+        self.leaves(center, extent, top, tint, [phase, 0.0], count);
+    }
+
+    /// A puff whose leaves are longer, hang down and catch the light one by one.
+    fn needles(
+        &mut self,
+        center: Vec3,
+        extent: Vec3,
+        top: f32,
+        tint: Vec3,
+        phase: f32,
+        count: usize,
+    ) {
+        self.leaves(center, extent, top, tint, [phase, 1.0], count);
+    }
+
+    fn leaves(
+        &mut self,
+        center: Vec3,
+        extent: Vec3,
+        top: f32,
+        tint: Vec3,
+        [phase, hang]: [f32; 2],
+        count: usize,
+    ) {
         for j in 0..count {
             let t = j as f32 * 2.399963 + phase;
             let (s, c) = t.sin_cos();
@@ -268,13 +320,19 @@ impl Geometry {
             let up = side.cross(n);
             let (sin, cos) = (spin * TAU).sin_cos();
             // Half lie on the puff and half stand up from it, to be seen from the side.
-            let along = (side * cos + up * sin + n * (0.15 + 0.95 * lift)).normalize();
+            let along = (side * cos * (1.0 - 0.5 * hang)
+                + up * sin * (1.0 - 0.5 * hang)
+                + n * (0.15 + 0.95 * lift)
+                + (Vec3::X * 0.5 + Vec3::NEG_Y * 0.9) * hang)
+                .normalize();
             let across = along.cross(n).normalize_or(side);
-            let long = 0.19 + 0.07 * hue;
-            let wide = long * 0.36;
+            let long = (0.19 + 0.07 * hue) * (1.0 + 0.75 * hang);
+            let wide = long * (0.36 - 0.10 * hang);
             let root = n * (0.87 + 0.05 * hue);
             // Where light turns to shade it does so leaf by leaf.
-            let color = Self::green(n + Vec3::Y * 0.42 * (spin - 0.5)) * tint * (0.90 + 0.22 * hue);
+            let color = Self::green(n + Vec3::Y * (0.42 + 0.7 * hang) * (spin - 0.5))
+                * tint
+                * (0.90 + 0.22 * hue);
             let a = self.positions.len() as u32;
             // Round at the tip and narrow at the stalk.
             for (far, out) in [

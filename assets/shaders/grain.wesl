@@ -16,7 +16,7 @@ import bevy_pbr::render::{
 struct GrainData {
     wet: vec4<f32>,
     drift: vec4<f32>,
-    /// x: snow cover. y: cloud shadow strength. z: broadleaf foliage lighting.
+    /// x: snow cover. y: cloud shadow strength. z: broadleaf foliage lighting. w: terrain.
     snow: vec4<f32>,
 }
 
@@ -70,7 +70,16 @@ struct Make {
     rough: f32,
 }
 
-fn make_of(paint: vec3<f32>, metallic: f32, ground: bool, foliage: bool) -> Make {
+fn make_of(paint: vec3<f32>, metallic: f32, ground: bool, foliage: bool, terrain: bool) -> Make {
+    if terrain {
+        if !ground {
+            return Make(STONE, 2.2, 0.5, 0.9);
+        }
+        if paint.g > paint.r && paint.g > paint.b {
+            return Make(TURF, 2.2, 0.32, 1.0);
+        }
+        return Make(EARTH, 2.6, 0.7, 1.0);
+    }
     if metallic > 0.4 {
         return Make(METAL, 0.9, 0.55, 0.75);
     }
@@ -243,6 +252,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // `LYING` in `town-finish.py`: logs and boards laid along a wall.
     @if(!LOW_GRAPHICS)
     let lying = !land && pbr_input.material.base_color.a < 0.95;
+    // `CROWN` in `treehouse-crown.py`: a tree that is part of a building.
+    @if(!LOW_GRAPHICS)
+    let crown = pbr_input.material.base_color.a > 0.955 && pbr_input.material.base_color.a < 0.985;
     pbr_input.material.base_color = alpha_discard(
         pbr_input.material.flags,
         pbr_input.material.alpha_cutoff,
@@ -323,8 +335,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     if !glass {
         let face = pbr_input.world_normal;
         let side = abs(face);
-        let ground = face.y > 0.75 && p.y < 0.35;
-        var make = make_of(pbr_input.material.base_color.rgb, pbr_input.material.metallic, ground, data.snow.z > 0.5);
+        let terrain = data.snow.w > 0.5;
+        let ground = face.y > 0.75 && (terrain || p.y < 0.35);
+        var make = make_of(pbr_input.material.base_color.rgb, pbr_input.material.metallic, ground, data.snow.z > 0.5 || crown, terrain);
         // A bank or a cliff is rock and soil, however brown.
         if land && (make.layer == LEAF || make.layer == TURF) {
             make = Make(TURF, 2.2, 0.3, 1.0);

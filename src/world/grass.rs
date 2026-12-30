@@ -822,7 +822,7 @@ fn outlook(camera: &Transform) -> Vec2 {
 /// squares where land has been worked or built over.
 pub(crate) fn tend(
     farm: Res<Farm>,
-    cameras: Query<&Transform, With<super::YardCamera>>,
+    cameras: Query<(&Transform, Option<&Projection>), With<super::YardCamera>>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<Meadow>>,
@@ -830,19 +830,37 @@ pub(crate) fn tend(
     chunks: Query<(Entity, &Chunk)>,
 ) {
     let Sown { drawn, squares } = &mut *sown;
-    let middle_of_view = cameras.single().map_or(Vec2::ZERO, outlook);
+    let camera = cameras.single().ok();
+    let middle_of_view = camera.map_or(Vec2::ZERO, |(at, _)| outlook(at));
+    let frustum = camera
+        .and_then(|(at, lens)| lens.map(|lens| lens.compute_frustum(&GlobalTransform::from(*at))));
     let span = span(crate::quality::low());
     let away = |corner: Vec2| (corner + span / 2.0).distance(middle_of_view);
+    // WebGL prepares bindings even for invisible meshes. Keep a margin for hills,
+    // walking and the next row of chunks, and a wider one before retiring them.
+    let nearby = |corner: Vec2, extra: f32| {
+        away(corner) <= SEEN + extra
+            && frustum.as_ref().is_none_or(|view| {
+                let centre = corner + span / 2.0;
+                view.intersects_sphere(
+                    &bevy::camera::primitives::Sphere {
+                        center: Vec3::new(centre.x, 0.0, centre.y).into(),
+                        radius: span * std::f32::consts::FRAC_1_SQRT_2 + REACH + extra,
+                    },
+                    false,
+                )
+            })
+    };
     if drawn.is_some() {
         for (entity, chunk) in &chunks {
-            if away(chunk.corner) > SEEN + KEPT {
+            if !nearby(chunk.corner, KEPT) {
                 commands.entity(entity).despawn();
             }
         }
-        squares.retain(|corner| away(corner.as_vec2()) <= SEEN + KEPT);
+        squares.retain(|corner| nearby(corner.as_vec2(), KEPT));
     }
     let mut missing: Vec<Vec2> = tiled(span)
-        .filter(|&corner| away(corner) <= SEEN && !squares.contains(&corner.as_ivec2()))
+        .filter(|&corner| !squares.contains(&corner.as_ivec2()) && nearby(corner, 0.0))
         .collect();
     let worked = drawn.is_none() || farm.is_changed();
     if !worked && missing.is_empty() {
@@ -1240,10 +1258,20 @@ mod tests {
             .init_resource::<Farm>()
             .init_resource::<Sown>()
             .add_systems(Update, tend);
-        let over = |x: f32| Transform::from_xyz(x + 15.0, 22.0, 40.0).looking_at(Vec3::new(x, 0.0, 12.0), Vec3::Y);
+        let over = |x: f32| {
+            Transform::from_xyz(x + 15.0, 22.0, 40.0).looking_at(Vec3::new(x, 0.0, 12.0), Vec3::Y)
+        };
         let camera = app
             .world_mut()
-            .spawn((super::super::YardCamera, over(0.0)))
+            .spawn((
+                super::super::YardCamera,
+                over(0.0),
+                Projection::Perspective(PerspectiveProjection {
+                    fov: super::super::FOV,
+                    aspect_ratio: 16.0 / 9.0,
+                    ..default()
+                }),
+            ))
             .id();
         let squares = |app: &mut App, x: f32, frames: usize| {
             *app.world_mut().get_mut::<Transform>(camera).unwrap() = over(x);
@@ -1255,10 +1283,16 @@ mod tests {
                 .iter(app.world())
                 .map(|chunk| chunk.corner.as_ivec2())
                 .collect();
-            assert_eq!(corners.len(), chunks.iter(app.world()).count(), "none twice");
+            assert_eq!(
+                corners.len(),
+                chunks.iter(app.world()).count(),
+                "none twice"
+            );
             corners
         };
         let home = squares(&mut app, 0.0, 1);
+        assert!(home.contains(&IVec2::new(-12, 10)));
+        assert!(!home.contains(&IVec2::new(-44, 34)));
         assert!(home.len() < tiled(CHUNK).count() * 2 / 3, "{}", home.len());
         let town = squares(&mut app, -97.0, 120);
         assert!(town.contains(&IVec2::new(-100, 14)) && !town.contains(&IVec2::new(-12, 10)));

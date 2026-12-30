@@ -280,6 +280,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn turf_has_detail_in_both_directions() {
+        let mut variation = Vec2::ZERO;
+        let step = 1.0 / SIDE as f32;
+        for i in 0..SIDE * SIDE {
+            let u = (i % SIDE) as f32 * step;
+            let v = (i / SIDE) as f32 * step;
+            let height = relief(7, u, v).0;
+            variation.x += (relief(7, u + step, v).0 - height).abs();
+            variation.y += (relief(7, u, v + step).0 - height).abs();
+        }
+        assert!(
+            variation.max_element() < 1.5 * variation.min_element(),
+            "{variation}"
+        );
+    }
+
+    #[test]
     fn every_layer_has_all_its_sizes() {
         let image = maps(SIDE);
         let texels: usize = (0..9).map(|level| (SIDE >> level).pow(2)).sum();

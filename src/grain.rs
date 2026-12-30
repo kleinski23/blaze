@@ -28,7 +28,7 @@ pub(crate) struct Grain {
     /// xyz: how fast the farmer is moving. w: the clock time `wet` was written. The shader
     /// carries the farmer along from there, so a walk does not rewrite every material.
     pub(crate) drift: Vec4,
-    /// x: snow cover. y: cloud shadow strength. z: broadleaf foliage lighting.
+    /// x: snow cover. y: cloud shadow strength. z: broadleaf foliage lighting. w: terrain.
     pub(crate) snow: Vec4,
     /// The normal and roughness maps of `surface.rs`. Low graphics leaves them alone.
     #[texture(51, dimension = "2d_array")]
@@ -46,6 +46,18 @@ pub(crate) fn glowing(color: Color) -> Painted {
             ..default()
         },
         extension: Grain::elsewhere(),
+    }
+}
+
+pub(crate) fn terrain() -> Painted {
+    let mut extension = Grain::elsewhere();
+    extension.snow.w = 1.0;
+    Painted {
+        base: StandardMaterial {
+            perceptual_roughness: 0.95,
+            ..default()
+        },
+        extension,
     }
 }
 
@@ -198,16 +210,14 @@ const RESCAN: f32 = 0.2;
 /// see-through reach, their height, and a margin for the next walk before the next look.
 const HIDES: f32 = 1.15 + 0.7 + 0.5;
 
-/// The Settings switch on the page; always on where there is no page.
+/// The browser settings switch.
+#[cfg(target_arch = "wasm32")]
 fn enabled() -> bool {
-    #[cfg(target_arch = "wasm32")]
-    return web_sys::window()
+    web_sys::window()
         .and_then(|window| window.document())
         .and_then(|document| document.document_element())
         .and_then(|page| page.get_attribute("data-see-through"))
-        .is_none_or(|choice| choice != "off");
-    #[cfg(not(target_arch = "wasm32"))]
-    true
+        .is_none_or(|choice| choice != "off")
 }
 
 /// Whether something within `size` of `center` could be seen through for a farmer at `feet`:
@@ -222,6 +232,7 @@ fn may_hide(center: Vec3, size: f32, feet: Vec3, toward: Vec3) -> bool {
 /// of sight wears are told, and only a turn, a stop or a start is sent; the shader follows a
 /// steady walk by itself.
 pub(crate) fn see_through(
+    #[cfg(not(target_arch = "wasm32"))] settings: Option<Res<crate::desktop_settings::Settings>>,
     farm: Res<crate::farm::Farm>,
     time: Res<Time>,
     player: Query<&GlobalTransform, With<Player>>,
@@ -256,7 +267,10 @@ pub(crate) fn see_through(
     let now = time.elapsed_secs_wrapped();
     if (now - told.polled).rem_euclid(3600.0) > 0.5 {
         told.polled = now;
+        #[cfg(target_arch = "wasm32")]
         let off = !enabled();
+        #[cfg(not(target_arch = "wasm32"))]
+        let off = settings.is_some_and(|prefs| !prefs.transparent);
         if off != told.off {
             told.off = off;
             if off {
