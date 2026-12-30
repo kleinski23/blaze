@@ -1,0 +1,441 @@
+#farm-ui #farm-settings { z-index: 30; }
+#farm-ui #farm-settings > h2 { min-height: 34px; }
+#farm-ui #hud-styles summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 10px;
+}
+#hud-styles strong { margin-left: auto; }
+#hud-styles summary::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; }
+#hud-styles[open] summary::after { rotate: 225deg; }
+#hud-styles > div { max-height: min(264px, 33dvh); overflow-y: auto; overscroll-behavior: contain; }
+#farm-settings #hud-styles label {
+  grid-template-columns: 22px 1fr 56px;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 8px;
+  margin: 0;
+  cursor: pointer;
+}
+#hud-styles label:has(:checked) { background: #67361020; font-weight: bold; }
+#hud-styles input { accent-color: #603724; }
+#hud-styles i { height: 38px; background: var(--patch) center / contain no-repeat; }
+#farm-settings:has(#hud-styles[open]) > :is(label, fieldset, div:not(.settings-actions), p, h3, .keys) { display: none; }
+
+[data-hud=original] { --patch: url('sol-luna/day.webp'); }
+[data-hud=grow] {
+  --patch: url('hud/grow.webp'); --cloth: #20392b; --lining: #16281f; --thread: #f2bf53;
+  --stripe: repeating-linear-gradient(120deg, #fff1 0 1px, transparent 1px 4px);
+}
+[data-hud=creek] {
+  --patch: url('hud/creek.webp'); --cloth: #1e384a; --lining: #112739; --thread: #f5ae89;
+  --stripe: repeating-linear-gradient(0deg, #bed6e615 0 1px, transparent 1px 5px);
+}
+[data-hud=club] {
+  --patch: url('hud/club.webp'); --cloth: #234331; --lining: #132f21; --thread: #ffdf93;
+  --stripe: repeating-linear-gradient(90deg, #ffffff0b 0 18px, transparent 18px 36px);
+}
+[data-hud=harvest] {
+  --patch: url('hud/harvest.webp'); --cloth: #543824; --lining: #362316; --thread: #ffc468;
+  --sheet: #f6e6bb; --type: Georgia, serif;
+}
+[data-hud=float] {
+  --patch: url('hud/float.webp'); --cloth: #293d4b; --lining: #152939; --thread: #ffa587;
+  --stripe: repeating-linear-gradient(90deg, #ffefca55 0 1px, transparent 1px 8px) bottom / 100% 4px no-repeat;
+}
+[data-hud=away] {
+  --patch: url('hud/away.webp'); --cloth: #602b27; --lining: #391e20; --thread: #ffcf91;
+  --stripe: linear-gradient(120deg, transparent 76%, #fff1 76% 79%, transparent 79% 81%, #fff1 81% 84%, transparent 84%);
+}
+[data-hud=nursery] {
+  --patch: url('hud/nursery.webp'); --cloth: #39422c; --lining: #232d1d; --thread: #efcb86;
+  --sheet: #efe1b9; --type: Georgia, serif;
+}
+[data-hud=fm] {
+  --patch: url('hud/fm.webp'); --cloth: #35332d; --lining: #1f1e19; --thread: #ffcc64;
+  --type: Consolas, monospace;
+  --stripe: repeating-linear-gradient(0deg, #0002 0 1px, transparent 1px 3px);
+}
+[data-hud=marsh] {
+  --patch: url('hud/marsh.webp'); --cloth: #25423f; --lining: #142e2b; --thread: #cbdfab;
+  --type: Georgia, serif; --sheet: #e3e4c9;
+}
+[data-hud=camp] {
+  --patch: url('hud/camp.webp'); --cloth: #3c4030; --lining: #262b1d; --thread: #ffad69;
+  --stripe: repeating-linear-gradient(45deg, #fff1 0 1px, transparent 1px 5px);
+}
+
+/* Keep artwork intrinsic. Only the fabric and rules grow with their contents. */
+#farm-ui[data-hud]:where(:not([data-hud=original])) {
+  --fabric: var(--stripe, none), url('hud/weave.webp') repeat, var(--cloth);
+  --seam: color-mix(in srgb, var(--thread) 48%, var(--cloth));
+  --label: #fff5de;
+  --print: var(--type, "Trebuchet MS", sans-serif);
+  --cut: polygon(5px 0,100% 0,100% calc(100% - 5px),calc(100% - 5px) 100%,0 100%,0 5px);
+  & .corner { gap: 3px; --status-width: 265px; }
+  & .corner:has(.bag[open]) { z-index: 25; }
+  &:has(.bag[open]) #farm-build-tools { visibility: hidden; }
+  & .status, & .journal, & #seeds, & .bag-panel, & #farm-store, & #hud-tooltip {
+    color: var(--label);
+    background: var(--fabric);
+    background-blend-mode: normal, soft-light;
+    font-family: var(--print);
+    font-variant-numeric: tabular-nums;
+    border: 0;
+    border-bottom: 2px solid var(--seam);
+    border-radius: 0;
+  }
+  & .status {
+    position: relative;
+    font-size: 14px;
+    padding: 5px 10px 5px 54px;
+    box-sizing: border-box;
+    clip-path: var(--cut);
+  }
+  & .status::before {
+    content: "";
+    position: absolute;
+    inset: 5px auto 5px 5px;
+    width: 44px;
+    background: var(--patch) center / contain no-repeat;
+  }
+  & .emblem, & .purse {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: none;
+    padding: 0;
+    height: auto;
+    min-height: 23px;
+    gap: 4px;
+  }
+  & .emblem::before { content: none; }
+  & #farm-clock-time { font-size: 16px; color: var(--thread); font-weight: bold; }
+  & .purse { font-size: 13px; }
+  & .purse li::before { width: 18px; height: 18px; margin: 0; }
+  & .corner .quick { --shortcut: 44px; gap: 0; background: var(--lining); }
+  & .corner .quick:has(.bag[open]) { background: none; }
+  & .corner .quick > button, & .corner .quick > .bag > summary {
+    background: var(--shortcut-icon, none) center / 26px auto no-repeat;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  & .corner .quick > button:is(:hover, [aria-pressed=true]), & .corner .bag[open] > summary {
+    box-shadow: inset 0 -3px var(--thread);
+  }
+  & .hud-icon-settings { background: url('hud/gear.webp') center / contain no-repeat; width: 24px; height: 24px; }
+  & .journal {
+    width: min(222px, 30vw);
+    padding: 6px 12px;
+    font-size: 14px;
+    border-left: 3px solid var(--thread);
+  }
+  & .journal > summary {
+    padding: 0;
+    color: var(--thread);
+    font: bold 14px/1.2 var(--print);
+    min-height: 30px;
+  }
+  & .journal > summary::before, & #hud-quest::before { content: none; }
+  & #hud-quest { padding: 0 0 4px; line-height: 1.25; text-align: left; }
+  & .bar { flex-wrap: nowrap; gap: 3px; margin-top: 6px; }
+  & #farm-high .gauge, & #farm-stamina {
+    width: clamp(95px, 28vw, 128px);
+    height: 8px;
+    background: linear-gradient(90deg, var(--thread) var(--left, 0%), var(--lining) 0);
+    border: 1px solid var(--seam);
+    border-radius: 0;
+  }
+  & #farm-high::before { width: 22px; height: 22px; border: none; background-size: contain; }
+  & #farm-high img, & .item-use img { object-fit: contain; }
+  & #farm-bed, & #farm-blueprint, & #fish-game-state {
+    background: var(--lining);
+    color: var(--label);
+    padding: 4px 10px;
+    font-family: var(--print);
+  }
+  & #farm-catch {
+    background: var(--sheet, #f4e9cd);
+    border-top: 4px solid var(--cloth);
+    padding: 0 16px 42px;
+    font-family: var(--print);
+  }
+  & #catch-rarity { background: var(--tier); width: 100%; }
+  & #farm-kitchen .slots button[aria-pressed=true] { background-size: contain; }
+  & :is(#farm-solar-status, #farm-lab)::before { border-image-repeat: repeat; }
+  & #seeds {
+    --slot: clamp(44px, 3.8vw, 54px);
+    height: auto;
+    padding: 5px;
+    gap: 2px;
+    scroll-padding-inline: 5px;
+    overscroll-behavior-inline: contain;
+  }
+  & #seeds button, & #farm-inventory li {
+    box-sizing: border-box;
+    background: var(--well, var(--lining));
+    border: 0;
+    box-shadow: inset 0 1px 2px #0004;
+    border-radius: 0;
+  }
+  & #seeds button { width: var(--slot); height: var(--slot); }
+  & #seeds button::before { inset: 5px; }
+  & #seeds button[aria-pressed=true], & #farm-inventory li:has(button:is(:focus,:hover)) {
+    transform: none;
+    filter: none;
+    box-shadow: inset 0 -3px var(--thread), inset 0 0 0 1px var(--thread);
+    background: color-mix(in srgb, var(--thread) 24%, var(--lining));
+  }
+  & #seeds kbd, & #seeds .count { font: bold 11px/1 var(--print); }
+  & #seeds kbd { top: 3px; left: 3px; }
+  & #seeds .count { bottom: 4px; right: 3px; }
+  & .hotbar-nav { gap: 1px; margin: 0; }
+  & .hotbar-nav button { background: var(--lining); color: var(--label); border: 0; border-radius: 0; }
+  & #hud-tooltip { padding: 4px 10px; }
+  & .bag-panel {
+    --rail: 50px;
+    --brass: var(--thread);
+    --tray: var(--lining);
+    --wood: var(--lining);
+    --paper: var(--label);
+    width: min(536px, 100vw - 2 * var(--gap));
+    height: min(404px, 100dvh - 2 * var(--gap));
+    padding: var(--rail) 10px 6px;
+    border-top: 3px solid var(--thread);
+    --edge: var(--seam);
+    filter: drop-shadow(0 4px 5px #15110b66);
+  }
+  & .bag-panel::before { content: none; }
+  & .bag-panel:has(#pack-page:not([hidden])) {
+    height: min(342px, 100dvh - 2 * var(--gap));
+  }
+  & .bag-panel [role=tablist] {
+    inset: 0 0 auto;
+    z-index: 0;
+    background: var(--lining);
+    padding: 0 48px 0 4px;
+    border: none;
+    border-radius: 0;
+    height: var(--rail);
+    gap: 1px;
+  }
+  & .bag-panel [role=tab] {
+    border: none;
+    background: none;
+    border-radius: 0;
+    padding: 8px;
+    flex: 1 1 0;
+  }
+  & .bag-panel [role=tab][aria-selected=true] {
+    background: var(--cloth);
+    box-shadow: inset 0 -3px var(--thread);
+  }
+  & .bag-panel [role=tab]:hover { background-color: var(--cloth); }
+  & #close-bag.hud-close, & #close-settings.hud-close {
+    right: 3px;
+    top: 3px;
+    border: none;
+    background: var(--lining);
+    color: var(--thread);
+  }
+  & .bag-panel [role=tabpanel], & #pack-page {
+    top: 0;
+    height: 100%;
+    margin: 0;
+    padding-top: 8px;
+    font-size: 15px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--seam) transparent;
+  }
+  & #farm-inventory {
+    grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
+    gap: 3px;
+    scrollbar-width: thin;
+    padding: 1px;
+  }
+  & #farm-inventory li { aspect-ratio: 1; }
+  & #farm-inventory li[aria-hidden] { opacity: .52; }
+  & #farm-inventory button { box-shadow: none; }
+  & #farm-inventory i { width: 74%; height: auto; aspect-ratio: 1; }
+  & #farm-inventory b {
+    font: bold 12px/1.2 var(--print);
+    background: var(--lining);
+    color: var(--label);
+    border-radius: 0;
+    padding: 0 2px;
+    bottom: 3px;
+    right: 3px;
+  }
+  & .item-use { border-top: 1px solid var(--seam); margin-top: 6px; justify-content: start; }
+  & .item-use::before { content: ""; flex: none; width: 32px; height: 36px; background: var(--patch) center / contain no-repeat; }
+  & #item-name { font: bold 14px/1.2 var(--print); text-align: left; overflow-wrap: anywhere; }
+  & #item-act { margin-left: auto; }
+  & .bag-panel :is(.balance, .farmer-profile strong), & :is(.angler-show, .angler-rarity) button {
+    background: var(--lining);
+    color: var(--label);
+    border: 1px solid var(--seam);
+    border-radius: 0;
+  }
+  & #item-act, & :is(.angler-show, .angler-rarity) button[aria-pressed=true] {
+    background: var(--thread);
+    color: var(--lining);
+    border: none;
+    border-radius: 0;
+  }
+  & #character-page dl::after { content: none; }
+  & :is(.skill-row, #fishing-page) progress::-webkit-progress-value { background: var(--seam); }
+  & #farm-settings, & #hotbar-picker, & .chat-paper, & .map-panel {
+    background: var(--sheet, #f4e9cd);
+    color: #2c271e;
+    font-family: var(--print);
+    border: 2px solid var(--cloth);
+    border-top: 5px solid var(--cloth);
+    border-radius: 0;
+  }
+  & #hud-styles summary { color: var(--label); background: var(--cloth); border-radius: 0; }
+  & #hud-styles label:has(:checked) { box-shadow: inset 3px 0 var(--cloth); }
+  & #farm-store { --gold: var(--thread); --line: var(--seam); }
+  & #farm-store::before { content: none; }
+  & #farm-build-tools { gap: 2px; }
+  & #farm-build-tools > button, & #bike-controls > button, & #bike-options > summary {
+    background: var(--lining);
+    color: var(--label);
+    font: bold 13px var(--print);
+    border: 0;
+    border-left: 2px solid var(--seam);
+    border-radius: 0;
+  }
+  & #farm-build-tools > button {
+    position: relative;
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+  & #farm-build-tools > button span {
+    position: absolute;
+    right: 100%;
+    white-space: nowrap;
+    padding: 8px;
+    background: var(--lining);
+    color: var(--label);
+    clip-path: inset(50%);
+  }
+  & #farm-build-tools > button:is(:hover,:focus-visible,[aria-pressed=true]) span { clip-path: none; }
+  & #farm-build-tools > button[aria-pressed=true], & #farm-build-tools button:hover { background: var(--thread); color: var(--lining); }
+}
+
+/* Stitched field bags, printed ledgers, kit stripes and hard tackle trays. */
+#farm-ui:is([data-hud=grow], [data-hud=camp]) {
+  & :is(.status, .bag-panel, #seeds) {
+    outline: 1px dashed var(--seam);
+    outline-offset: -4px;
+  }
+  & #seeds button, & #farm-inventory li { border-radius: 2px 2px 10px 10px; }
+  & .bag-panel { border: 5px solid var(--cloth); padding-bottom: 8px; }
+}
+#farm-ui:is([data-hud=creek], [data-hud=marsh]) {
+  & .status { border-radius: 32px 3px 3px 32px; }
+  & #seeds, & .corner .quick { border-radius: 26px; }
+  & #seeds button, & #farm-inventory li { border-radius: 50%; }
+  & .journal { background: var(--lining); border-bottom: none; }
+  & #farm-inventory b { border-radius: 6px; }
+}
+#farm-ui:is([data-hud=club], [data-hud=away]) {
+  & .status, & .bag-panel, & #seeds { border-bottom: 5px double var(--thread); }
+  & .emblem, & .journal > summary, & #item-name { font-style: italic; font-weight: 900; text-transform: uppercase; }
+  & #farm-inventory li, & #seeds button { clip-path: var(--cut); }
+  & #farm-inventory b { color: var(--lining); background: var(--thread); }
+}
+#farm-ui:is([data-hud=harvest], [data-hud=nursery]) {
+  --well: #f8edce;
+  & .journal, & .status, & #farm-inventory, & #seeds {
+    background: url('growers-journal-paper.webp') center / 320px auto repeat var(--sheet);
+    color: var(--lining);
+    border-left: 4px double var(--cloth);
+  }
+  & .journal > summary, & #farm-clock-time { color: var(--cloth); }
+  & #seeds, & #farm-inventory { gap: 0; }
+  & #seeds button, & #farm-inventory li { background: transparent; box-shadow: inset 0 0 0 1px #6e512630; }
+  & #farm-inventory li:has(button:is(:hover,:focus)), & #seeds button[aria-pressed=true] {
+    background: var(--thread);
+    box-shadow: inset 0 0 0 2px var(--cloth);
+  }
+  & #farm-inventory b { background: var(--sheet); color: var(--lining); }
+  & #farm-inventory li[aria-hidden] { opacity: .7; }
+}
+#farm-ui[data-hud=nursery] #farm-inventory li { border: 2px dashed #88744866; }
+#farm-ui:is([data-hud=fm], [data-hud=float]) {
+  & #seeds button, & #farm-inventory li { border: 2px solid var(--cloth); box-shadow: inset 1px 2px 2px #0006; }
+  & #seeds button[aria-pressed=true], & #farm-inventory li:has(button:is(:hover,:focus)) { border-color: var(--thread); }
+  & .emblem { background: var(--lining); padding: 0 5px; color: var(--thread); }
+  & #farm-inventory { gap: 1px; }
+}
+#farm-ui[data-hud=fm] .bag-panel [role=tab][aria-selected=true] { background: var(--thread); }
+#farm-ui[data-hud=camp] :is(.status, #seeds) { border-left: 4px solid var(--thread); }
+#farm-ui[data-hud=away] .status { border-right: 6px double var(--thread); }
+#farm-ui[data-hud=marsh] .journal { border-radius: 0 0 22px; font-style: italic; }
+
+@media (min-width: 760px) {
+  #farm-ui:is([data-hud=club],[data-hud=fm],[data-hud=creek]) .status {
+    width: max-content;
+    grid-template-columns: auto auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 46px;
+    padding-left: 48px;
+  }
+  #farm-ui:is([data-hud=club],[data-hud=fm],[data-hud=creek]) .emblem { gap: 8px; }
+  #farm-ui:is([data-hud=club],[data-hud=fm],[data-hud=creek]) .purse { gap: 12px; }
+  #farm-ui:is([data-hud=club],[data-hud=fm],[data-hud=creek]) .status::before { width: 36px; }
+  #farm-ui:is([data-hud=club],[data-hud=fm],[data-hud=creek])[data-dev] .status::after { grid-column: 1 / -1; }
+  #farm-ui:is([data-hud=harvest],[data-hud=marsh]) .corner .quick { grid-row: 1; }
+}
+@media (min-width: 600px) and (min-height: 350px) {
+  #farm-ui:is([data-hud=creek],[data-hud=harvest],[data-hud=away],[data-hud=camp]) {
+    & .bag-panel { padding: 6px 10px 6px 62px; }
+    & .bag-panel [role=tablist] {
+      inset: 0 auto 0 0;
+      width: 52px;
+      height: auto;
+      flex-direction: column;
+      padding: 50px 0 0;
+    }
+    & .bag-panel [role=tab] { max-height: 58px; min-height: 44px; }
+    & #close-bag.hud-close { left: 4px; right: auto; }
+  }
+}
+@media (max-width: 540px) {
+  #farm-ui[data-hud]:where(:not([data-hud=original])) {
+    & .corner { --status-width: min(204px, 54vw); }
+    & .status { padding: 4px 5px; font-size: 12px; clip-path: none; border-radius: 0; }
+    & .status::before { width: 21px; height: 21px; }
+    & .emblem { padding-left: 25px; }
+    & #farm-clock-time { font-size: 13px; }
+    & .purse { font-size: 12px; gap: 1px; }
+    & .purse li::before { width: 14px; height: 14px; }
+    & .journal { width: 39vw; font-size: 12px; padding: 2px 6px; }
+    & .journal > summary { font-size: 13px; min-height: 26px; }
+    & .status { min-height: 70px; }
+    & .journal { max-height: 70px; overflow: auto; }
+    & .bag-panel [role=tabpanel] { font-size: 13px; }
+    & #farm-inventory { grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); }
+    & #farm-log { bottom: 90px; }
+  }
+}
+
+#football-ui[data-hud]:where(:not([data-hud=original])) {
+  & .fb-flip { min-width: 44px; padding: 3px; box-shadow: none; }
+  & .fb-flip b { font-size: clamp(24px, 2.3vw, 34px); }
+  & #fb-clock:not([data-urgent=true]) {
+    color: var(--thread);
+    background: var(--lining);
+    border: 0;
+    border-radius: 0;
+    padding: 6px 9px;
+    font: bold 15px var(--type, "Trebuchet MS", sans-serif);
+    font-variant-numeric: tabular-nums;
+  }
+  & .fb-keys kbd { background: var(--cloth); }
+}

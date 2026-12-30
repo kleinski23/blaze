@@ -120,6 +120,7 @@
   <link rel="stylesheet" href="assets/farm/ui/football.css?v=27">
   <link rel="stylesheet" href="assets/farm/ui/opening.css?v=10">
   <link rel="stylesheet" href="assets/farm/ui/creator.css?v=2">
+  <link rel="stylesheet" href="assets/farm/ui/hud-styles.css">
   <link rel="preload" as="image" href="assets/farm/ui/farm-icons.webp" fetchpriority="low">
 </head>
 <body>
@@ -368,6 +369,10 @@
       </details>
       <section id="farm-settings" aria-labelledby="settings-heading" hidden>
         <h2 id="settings-heading">Settings</h2>
+        <details id="hud-styles">
+          <summary>HUD style <strong>Original</strong></summary>
+          <div role="radiogroup" aria-label="HUD style"></div>
+        </details>
         <label>Music <output id="music-volume-value">30%</output><input id="music-volume" type="range" min="0" max="100" value="30"></label>
         <label>Master <output id="master-volume-value">80%</output><input id="master-volume" type="range" min="0" max="100" value="80"></label>
         <label id="replay-choice">Goal replay <select id="football-replay"><option value="turns">Take turns</option><option value="camcorder">Camcorder</option><option value="tv">Television</option></select></label>
@@ -1238,6 +1243,44 @@
     });
     const chat = controls.querySelector(".farm-chat");
     const settings = controls.querySelector("#farm-settings");
+    const styles = settings.querySelector("#hud-styles");
+    const styleList = styles.querySelector("div");
+    const styleKey = "orchard-hud-preview";
+    const football = document.querySelector("#football-ui");
+    const preview = (radio) => {
+      controls.dataset.hud = football.dataset.hud = radio.value;
+      styles.querySelector("strong").textContent = radio.parentElement.textContent;
+    };
+    const savedStyle = sessionStorage.getItem(styleKey);
+    const hudStyles = {
+      original: "Original", grow: "Grow Club", creek: "Creekside", club: "Sunday League",
+      harvest: "Harvest Log", float: "Tackle Box", away: "Away Kit", nursery: "Seed Co.",
+      fm: "Valley FM", marsh: "Reed Bank", camp: "Trail Crew",
+    };
+    for (const [id, name] of Object.entries(hudStyles)) {
+      const label = document.createElement("label");
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "hud-style";
+      radio.value = label.dataset.hud = id;
+      radio.checked = id === savedStyle;
+      label.append(radio, name, document.createElement("i"));
+      styleList.append(label);
+      radio.addEventListener("change", () => {
+        preview(radio);
+        sessionStorage.setItem(styleKey, radio.value);
+      });
+    }
+    const initialStyle = styleList.querySelector(":checked") ?? styleList.querySelector("input");
+    initialStyle.checked = true;
+    preview(initialStyle);
+    styles.addEventListener("toggle", () => {
+      if (styles.open) {
+        settings.scrollTop = 0;
+        styleList.querySelector(":checked").focus({ preventScroll: true });
+        styleList.querySelector(":checked").scrollIntoView({ block: "nearest" });
+      }
+    });
     const haze = document.querySelector("#farm-haze");
     const softView = document.querySelector("#soft-view");
     softView.checked = localStorage.getItem("orchard-soft-view") !== "off";
@@ -1396,7 +1439,10 @@
     document.querySelector("#open-settings").addEventListener("click", () => {
       bag.open = chat.open = map.open = false;
       settings.hidden = !settings.hidden;
-      if (!settings.hidden) settings.querySelector("input").focus();
+      if (!settings.hidden) {
+        settings.scrollTop = 0;
+        styles.querySelector(styles.open ? ":checked" : "summary").focus();
+      }
     });
     // Football hides the farm's page, so its menu has the same panel moved over for as long as it is open.
     const footballUi = document.querySelector("#football-ui");
@@ -1809,7 +1855,6 @@
     });
 
     // Football takes the keys straight away, even when nothing was clicked to get there.
-    const football = document.querySelector("#football-ui");
     new MutationObserver(() => {
       if (!football.hidden) canvas.focus({ preventScroll: true });
     }).observe(football, { attributes: true, attributeFilter: ["hidden"] });
