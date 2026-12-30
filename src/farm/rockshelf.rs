@@ -36,7 +36,10 @@ fn noise(at: Vec2, salt: u32) -> f32 {
         let t = p - p.floor();
         let t = t * t * (3.0 - 2.0 * t);
         let v = |x, y| hash(cell.x + x, cell.y + y, salt + octave);
-        sum += weight * v(0, 0).lerp(v(1, 0), t.x).lerp(v(0, 1).lerp(v(1, 1), t.x), t.y);
+        sum += weight
+            * v(0, 0)
+                .lerp(v(1, 0), t.x)
+                .lerp(v(0, 1).lerp(v(1, 1), t.x), t.y);
         p = turn.rotate(p) * 2.13;
         weight *= 0.5;
     }
@@ -103,11 +106,23 @@ impl Shelf {
             Vec3::new(0.58, 0.64, 0.27),
             smooth(0.35, 0.65, noise(at * 1.1, 17)),
         );
-        color = mix(color, Vec3::new(0.93, 0.80, 0.55), smooth(-0.52, -0.42, outside));
+        color = mix(
+            color,
+            Vec3::new(0.93, 0.80, 0.55),
+            smooth(-0.52, -0.42, outside),
+        );
         color *= 0.94 + 0.12 * noise(at * 7.0, 31);
         // Wet at the waterline, and green with the sea below it.
-        color = mix(color, Vec3::new(0.66, 0.52, 0.32), smooth(WATER_LEVEL + 0.06, WATER_LEVEL, y));
-        color = mix(color, Vec3::new(0.30, 0.36, 0.28), smooth(WATER_LEVEL - 0.05, -0.55, y));
+        color = mix(
+            color,
+            Vec3::new(0.66, 0.52, 0.32),
+            smooth(WATER_LEVEL + 0.06, WATER_LEVEL, y),
+        );
+        color = mix(
+            color,
+            Vec3::new(0.30, 0.36, 0.28),
+            smooth(WATER_LEVEL - 0.05, -0.55, y),
+        );
         Color::srgb(color.x, color.y, color.z)
             .to_linear()
             .to_f32_array()
@@ -162,7 +177,9 @@ fn draft(footings: &[(Vec2, f32)]) -> (Draft, Draft, Vec<Plant>) {
     }
     let (mut ground, mut foam) = (Draft::default(), Draft::default());
     let mut points = BTreeMap::new();
-    let white = Color::srgba(0.93, 0.97, 0.94, 0.8).to_linear().to_f32_array();
+    let white = Color::srgba(0.93, 0.97, 0.94, 0.8)
+        .to_linear()
+        .to_f32_array();
     let surf = WATER_LEVEL + 0.012;
     for &(x, y) in &cells {
         // Round the cell, so that where it crosses the sea can be traced.
@@ -171,9 +188,14 @@ fn draft(footings: &[(Vec2, f32)]) -> (Draft, Draft, Vec<Plant>) {
             *points.entry(key).or_insert_with(|| {
                 let at = IVec2::from(key).as_vec2() * STEP;
                 let height = shelf.height(at);
-                let slope = |way: Vec2| shelf.height(at + way * 0.07) - shelf.height(at - way * 0.07);
+                let slope =
+                    |way: Vec2| shelf.height(at + way * 0.07) - shelf.height(at - way * 0.07);
                 let normal = Vec3::new(-slope(Vec2::X), 0.14, -slope(Vec2::Y)).normalize();
-                ground.point(Vec3::new(at.x, height, at.y), normal, shelf.color(at, height))
+                ground.point(
+                    Vec3::new(at.x, height, at.y),
+                    normal,
+                    shelf.color(at, height),
+                )
             })
         });
         let [a, b, c, d] = ids;
@@ -181,8 +203,8 @@ fn draft(footings: &[(Vec2, f32)]) -> (Draft, Draft, Vec<Plant>) {
 
         let mut crossings = Vec::new();
         for i in 0..4 {
-            let [from, to] = [ids[i], ids[(i + 1) % 4]]
-                .map(|id| Vec3::from(ground.positions[id as usize]));
+            let [from, to] =
+                [ids[i], ids[(i + 1) % 4]].map(|id| Vec3::from(ground.positions[id as usize]));
             if (from.y > WATER_LEVEL) != (to.y > WATER_LEVEL) {
                 crossings.push(from.lerp(to, (WATER_LEVEL - from.y) / (to.y - from.y)));
             }

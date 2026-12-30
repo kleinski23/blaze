@@ -1,5 +1,35 @@
 # Multiplayer design
 
+## Optional MMORPG expansion
+
+Design proposal only. Blaze Valley stays playable offline. **Continue farm** opens the existing local save without an account or network check. **Play online** creates or resumes a separate farmer on a persistent server. Starting online never uploads a solo farm. If the server is unavailable, offer **Retry** and **Continue farm**. Keep items, coins and progression separate in both directions.
+
+### A day in the valley
+
+Start at your own farmhouse. Invite a friend to water the beds while you pick the first crop. Pack the harvest for a town order, then ride into town. At the noticeboard outside the market, see what other farms have delivered and what the town still needs. Meet up for a kickabout while the last deliveries come in. Return home to plan tomorrow’s planting.
+
+The town order gives strangers a reason to cooperate without opening their farms to one another. For example, the football club needs produce for a match-day supper. Every farm can contribute part of the order. When it fills, the club sets out the supper and contributing farmers earn a commemorative shirt. A farmer who logs off can collect it on their next visit. No required daily streaks or exclusive crop upgrades.
+
+### Who controls what
+
+| Place | Proposed rules |
+|---|---|
+| Home farm | The owner controls invitations, spending, building, sales and ending the day. Crops advance on farm days. Time away costs no crops. |
+| Invited farm | Helpers can plant, water and harvest using the host’s shared stock. Produce stays in the host’s barn. Helpers keep personal skill progress. Leaving or losing access returns them home. |
+| Town | Farmers share public spaces and orders. Only owners can pledge their farm’s produce. The server accepts up to the remaining quantity and leaves any surplus in the barn. Town events run independently of farm days. |
+
+Before advancing a farm day, ask connected helpers to agree. The owner can end the visit first. End visits when the owner disconnects, save committed changes and let everyone rejoin by invitation. On reconnect, show the server’s latest state before accepting new actions.
+
+## First playable test
+
+Build one private farm with one bed, a shared seed supply and a barn count. Use two fresh online farmers, one in the browser and one on desktop. Defer public matchmaking, chat, trading and town travel.
+
+1. The owner invites a helper. Both see the same bed. A third farmer without an invitation cannot enter or change it.
+2. The owner plants and the helper waters. Both agree to advance enough days for harvest. Verify one seed was spent.
+3. Both pick at once. Drop the winning response and retry the action. Both see an empty bed and exactly one harvest in the barn.
+4. Restart the session server and rejoin. Verify the same stock and bed state. Revoke the invitation and confirm the former helper cannot modify the farm.
+5. Return to solo play on each device. Verify both original saves are unchanged.
+
 ## Roadmap from co-op to a shared world
 
 Keep client performance as the immediate priority. Record frame time, draw calls, memory and startup on the current solo farm before adding remote players. Use the same camera routes, device settings and visual references for online comparisons so player load can be measured independently of art changes.
@@ -14,6 +44,15 @@ Keep client performance as the immediate priority. Record frame time, draw calls
 For shared zones, replicate nearby players and relevant objects through spatial interest management. Use bounded updates and interpolation for remote movement. Keep simulation and replication rates independent of client rendering. Profile the busiest camera view with remote characters and effects before raising population caps. Preserve local character detail and scenery quality through culling, batching and screen-space detail selection.
 
 Use the existing client, server and recovery budgets in the [project plan](plan.md). Set shared-town population and per-client bandwidth budgets from the pilot results. Benchmark browser and native clients independently. Advance to connected regions after the pilot meets those budgets and demonstrates consistent persistence under load.
+
+### Expansion gates
+
+Track implementation in [Phase 4](farm-performance-tasks.md#phase-4--co-op-and-shared-world-scaling). Each stage adds one player-facing goal alongside the performance checks above.
+
+- **P4.1 · Private visits.** Pass the [first playable test](#first-playable-test) before expanding the farm simulation.
+- **P4.2 · Four-person workdays.** Split a planting and harvest cycle among four farmers. Verify a disconnected helper cannot stall bedtime or spend the owner’s coins.
+- **P4.3 · Town orders.** Open one market square. Test two farms delivering the final crate at once, a disconnect during delivery and repeat reward claims. Stock deductions, order progress and reward eligibility must agree after recovery. Require block, report and moderation tools before public access. Start with gestures and preset invitations.
+- **P4.4 · Connected regions.** Add a second destination, such as a fishing lake. Travel there and back with a catch. Interrupt each crossing and verify one active farmer and one copy of the catch. Defer direct trading until ownership and dispute recovery are proven.
 
 The endless tower is a planned expansion on top of these milestones: [breeding lab, gear cards and tower](tower-expansion.md).
 

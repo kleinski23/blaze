@@ -29,7 +29,10 @@ fn edges(sculpt: &Sculpt) -> Vec<(Vec2, Vec2, u32)> {
     let mut seen = BTreeSet::new();
     let mut edges = Vec::new();
     let dry = |cell| super::SHOAL && sculpt.rock(cell) || !water(sculpt, cell);
-    let shaped = sculpt.cells().map(|(cell, _)| cell).chain(sculpt.rocks().filter(|_| super::SHOAL));
+    let shaped = sculpt
+        .cells()
+        .map(|(cell, _)| cell)
+        .chain(sculpt.rocks().filter(|_| super::SHOAL));
     for cell in shaped {
         let middle = PLOT_ORIGIN + grid::center(cell);
         for side in grid::SIDES {
@@ -78,7 +81,14 @@ pub(crate) fn shorefill(
         .filter(|_| super::SHOAL)
         .map(|cell| (PLOT_ORIGIN + grid::center(cell), grid::WIDTH * 0.66))
         .collect();
-    rockshelf::spawn(&mut commands, &assets, &mut meshes, &mut materials, root, &footings);
+    rockshelf::spawn(
+        &mut commands,
+        &assets,
+        &mut meshes,
+        &mut materials,
+        root,
+        &footings,
+    );
     let mut model = |path: &str, at: Vec3, size: Vec3, turn: f32| {
         visual::scene(
             &mut commands,
@@ -107,7 +117,12 @@ pub(crate) fn shorefill(
         model(path, spot(reach, y), Vec3::splat(size), turn);
         // Lily pads keep to still water inland.
         if n % 11 == 0 && at.x < coast(at.y) - 1.0 {
-            model("world/lilies", spot(0.45, WATER_LEVEL), Vec3::splat(0.8), turn * 1.7);
+            model(
+                "world/lilies",
+                spot(0.45, WATER_LEVEL),
+                Vec3::splat(0.8),
+                turn * 1.7,
+            );
         }
     }
 }

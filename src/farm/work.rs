@@ -266,7 +266,14 @@ impl Farm {
             .obstacle
             .filter(|_| job.tool == Tool::Hoe)
             // A better hoe needs fewer swings.
-            .map(|kind| (kind, kind.swings().saturating_sub(self.gear.clearing_tier()).max(1)))
+            .map(|kind| {
+                (
+                    kind,
+                    kind.swings()
+                        .saturating_sub(self.gear.clearing_tier())
+                        .max(1),
+                )
+            })
             .filter(|&(_, swings)| job.dealt + 1 < swings);
         if !job.landed && elapsed >= lands {
             if let Some((kind, _)) = more {

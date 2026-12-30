@@ -133,11 +133,7 @@ const LAMPS: usize = 9;
 /// Where each lantern over the sea hangs.
 fn sea_lamps() -> [Vec4; LAMPS] {
     let mut heads = super::port::lamp_heads().chain(super::marina::lamp_heads());
-    std::array::from_fn(|_| {
-        heads
-            .next()
-            .map_or(Vec4::ZERO, |(at, _)| at.extend(1.0))
-    })
+    std::array::from_fn(|_| heads.next().map_or(Vec4::ZERO, |(at, _)| at.extend(1.0)))
 }
 
 #[derive(Asset, TypePath, AsBindGroup, Clone, Default)]

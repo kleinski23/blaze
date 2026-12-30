@@ -251,9 +251,7 @@ impl Farm {
     pub(super) fn short_of_anything(&self) -> bool {
         const PLENTY: u32 = 999;
         self.market.coins != DEV_COINS
-            || self
-                .market
-                .seeds[..super::Crop::SOLD]
+            || self.market.seeds[..super::Crop::SOLD]
                 .iter()
                 .any(|seeds| u32::from(*seeds) != PLENTY)
             || self.gear != Gear::BEST

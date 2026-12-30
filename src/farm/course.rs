@@ -54,8 +54,7 @@ fn roomy(at: Vec2) -> bool {
 impl Chart {
     /// Measured outwards from the dock, so every square knows its way there.
     fn new() -> Self {
-        let size =
-            ((horizontal(BOAT_MAX) - horizontal(BOAT_MIN)) / STEP).as_ivec2() + IVec2::ONE;
+        let size = ((horizontal(BOAT_MAX) - horizontal(BOAT_MIN)) / STEP).as_ivec2() + IVec2::ONE;
         let mut chart = Self {
             size,
             way: vec![(u32::MAX, IVec2::ZERO); (size.x * size.y) as usize],
@@ -114,7 +113,8 @@ impl Chart {
     }
 
     fn far(&self, square: IVec2) -> u32 {
-        self.index(square).map_or(u32::MAX, |index| self.way[index].0)
+        self.index(square)
+            .map_or(u32::MAX, |index| self.way[index].0)
     }
 }
 
