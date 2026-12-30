@@ -2880,6 +2880,97 @@
   "group": "Yard"
  },
  {
+  "id": "yard/hedge-module-1x1",
+  "name": "Boxwood hedge 1×1",
+  "group": "Yard",
+  "footprint": [
+   1,
+   1
+  ],
+  "height": 1,
+  "foliage_overhang": 0.2,
+  "stack_height": 0.8,
+  "picture": "../assets/farm/ui/build/hedge-module-1x1.webp"
+ },
+ {
+  "id": "yard/hedge-module-1x2",
+  "name": "Boxwood hedge 1×2",
+  "group": "Yard",
+  "footprint": [
+   2,
+   1
+  ],
+  "height": 1,
+  "foliage_overhang": 0.2,
+  "stack_height": 0.8,
+  "picture": "../assets/farm/ui/build/hedge-module-1x2.webp"
+ },
+ {
+  "id": "yard/hedge-module-1x3",
+  "name": "Boxwood hedge 1×3",
+  "group": "Yard",
+  "footprint": [
+   3,
+   1
+  ],
+  "height": 1,
+  "foliage_overhang": 0.2,
+  "stack_height": 0.8,
+  "picture": "../assets/farm/ui/build/hedge-module-1x3.webp"
+ },
+ {
+  "id": "yard/hedge-module-1x4",
+  "name": "Boxwood hedge 1×4",
+  "group": "Yard",
+  "footprint": [
+   4,
+   1
+  ],
+  "height": 1,
+  "foliage_overhang": 0.2,
+  "stack_height": 0.8,
+  "picture": "../assets/farm/ui/build/hedge-module-1x4.webp"
+ },
+ {
+  "id": "yard/hedge-module-arch",
+  "name": "Boxwood archway",
+  "group": "Yard",
+  "footprint": [
+   4,
+   1
+  ],
+  "height": 3,
+  "foliage_overhang": 0.2,
+  "stack_height": 3,
+  "picture": "../assets/farm/ui/build/hedge-module-arch.webp"
+ },
+ {
+  "id": "yard/hedge-module-trellis",
+  "name": "Boxwood trellis wall",
+  "group": "Yard",
+  "footprint": [
+   2,
+   1
+  ],
+  "height": 2,
+  "foliage_overhang": 0.2,
+  "stack_height": 1.8,
+  "picture": "../assets/farm/ui/build/hedge-module-trellis.webp"
+ },
+ {
+  "id": "yard/hedge-module-wall",
+  "name": "Boxwood wall",
+  "group": "Yard",
+  "footprint": [
+   2,
+   1
+  ],
+  "height": 2,
+  "foliage_overhang": 0.2,
+  "stack_height": 1.8,
+  "picture": "../assets/farm/ui/build/hedge-module-wall.webp"
+ },
+ {
   "id": "yard/hedge-span",
   "name": "Hedge span",
   "group": "Yard"

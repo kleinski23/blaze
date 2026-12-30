@@ -1,6 +1,6 @@
 // Editing state for the town (town.json): moves, additions and removals with undo.
 // No DOM and no three.js, so Node tests drive it directly.
-import { LIMITS, pointsOf } from './town-schema.js';
+import { LIMITS, pointsOf, isModularHedge, retiredTownModel } from './town-schema.js';
 import { across, nearLine, off } from './town-land.js';
 
 export const snap = (value, step = 0.25) => Math.round(value / step) * step + 0;
@@ -86,6 +86,7 @@ export function createTownEditor(initial, builtInLand = {}) {
   const fill = next => {
     town = copy(next);
     for (const list of ['objects', 'trees', 'paths', 'lanterns']) town[list] ??= [];
+    town.fields ??= [{ at: [-8, 11.25], width: 15, depth: 6.5 }, { at: [-8, 20], width: 15, depth: 7 }];
     town.structures = { ...DEFAULTS, ...town.structures };
     town.land ??= copy(builtInLand);
     for (const list of LAND_LISTS) town.land[list] ??= [];
@@ -142,7 +143,7 @@ export function createTownEditor(initial, builtInLand = {}) {
     toTown() { return copy(town); },
     load(next) { fill(next); undoStack.length = 0; redoStack.length = 0; open = undefined; changed(); },
     // Another town in place of this one, which undo brings back.
-    replace(next, label) { open = undefined; run(label, () => fill(next)); },
+    replace(next, label) { open = undefined; run(label, () => { fill(next); town.objects = town.objects.filter(o => !retiredTownModel(o.model)); }); },
     // The steps taken, to pick up after the page was left; only good for the town they led to.
     steps(most = 40) { return { town: text(), undo: undoStack.slice(-most), redo: redoStack.slice(-most) }; },
     resume(steps) {
@@ -195,6 +196,10 @@ export function createTownEditor(initial, builtInLand = {}) {
       });
       return true;
     },
+    removeRetired() {
+      run('remove town trees and hedges', () => { town.objects = town.objects.filter(o => !retiredTownModel(o.model)); });
+    },
+    addField: (x, z) => add('field', 'fields', { at: place(x, z), width: 15, depth: 7 }),
     addObject: (model, x, z, rot = 0, scale = 1) => add('placing', 'objects', { model, at: place(x, z), rot, scale }),
     // A building is a street frontage, so it brings its door and its sign key.
     addBuilding(model, x, z, halfWidth = 2) {
@@ -284,6 +289,17 @@ export function createTownEditor(initial, builtInLand = {}) {
       if (JSON.stringify({ ...town, ...next }) === before) return false;
       run('erasing', () => Object.assign(town, next));
       return true;
+    },
+    stack(ref, height) {
+      const found = ref?.list === 'objects' && item(ref);
+      if (!found || !isModularHedge(found.model) || !Number.isFinite(height) || height <= 0) return undefined;
+      const above = round((found.y ?? 0) + height * (found.scale ?? 1));
+      if (above > 20) return undefined;
+      return run('stack hedge', () => {
+        const made = api.duplicate(ref, 0, 0);
+        if (made) api.set(made, { y: above });
+        return made;
+      });
     },
     duplicate(ref, dx = 1, dz = 1) {
       const found = item(ref);

@@ -15,6 +15,8 @@
 //   people:    where villagers live, by their name in people/cast.json: [x, z, degrees from south]. Left out, they
 //              stand where the cast has them.
 export const VERSION = 1;
+export const isModularHedge = model => typeof model === 'string' && model.startsWith('yard/hedge-module-');
+export const retiredTownModel = model => !isModularHedge(model) && /hedge|^oak-tree$/.test(model);
 export const STRUCTURES = ['farmhouse', 'stand', 'tower', 'coop', 'lighthouse', 'campfire', 'dock', 'greenhouse', 'nursery', 'shed', 'terrace', 'lounge', 'oak'];
 export const LIMITS = { extent: 400, buildings: 200, objects: 2000, trees: 500, paths: 200, pathPoints: 64, lanterns: 500, land: 200, radius: [0.5, 20], height: [-1.6, 6], scale: [0.1, 5], halfWidth: [0.5, 8] };
 
@@ -93,6 +95,20 @@ export function validateTown(town, models) {
       else if (!STRUCTURES.includes(name)) bad(`structures.${name}`, `unknown; use ${STRUCTURES.join(', ')}`);
       else if (!spot(value)) bad(`structures.${name}`, 'must be [x, z]');
     }
+  }
+  const fields = town.fields ?? [];
+  if (!Array.isArray(fields) || fields.length > 100) bad('fields', 'must be a list of at most 100 areas');
+  else {
+    let area = 0;
+    fields.forEach((field, i) => {
+      if (!spot(field?.at) || !num(field.width) || !num(field.depth) || field.width < 1 || field.depth < 1 || field.width > 100 || field.depth > 100) bad(`fields[${i}]`, 'needs a position and width and depth from 1 to 100 m');
+      else {
+        area += field.width * field.depth;
+        const [x, z] = field.at;
+        if (x - field.width / 2 < -140 || x + field.width / 2 > 28 || z - field.depth / 2 < -46 || z + field.depth / 2 > 58) bad(`fields[${i}]`, 'must fit inside the current world (X −140 to 28, Z −46 to 58 m)');
+      }
+    });
+    if (area > 10000) bad('fields', 'total planting area must be at most 10000 square metres');
   }
   spots('trees', LIMITS.trees, 5);
   spots('lanterns', LIMITS.lanterns, 2);

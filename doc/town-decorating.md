@@ -2,6 +2,8 @@
 
 **In the game (web build):** open Build and press **Town editor**. The editor opens over the game with every building, shop, decor piece, boat, tree, lantern and path. Edit, then press **Back to game**: the game reloads with your town, and keeps using it on later visits. **Built-in** in the editor goes back to the original.
 
+**In the native game (Vulkan or DirectX 12):** press Build, then **Town editor**. The same editor opens in its own window. **Back to game**, or closing it, starts the game again in your town.
+
 **In the workspace:** open **Town Editor** (desktop or `workspace/#town`). Your last draft comes back on its own.
 
 1. Open the Town Editor.

@@ -74,3 +74,38 @@ test('a tile set that cannot fit is reported instead of looping', async () => {
   assert.throws(() => collapse({ width: 2, height: 1, next: () => 0, fixed: () => undefined,
     tiles: { alone: { weight: 1, near: [] } } }), /cannot fill/);
 });
+
+test('vertical sockets propagate in both directions and reject unsupported stacks', async () => {
+  const { collapseVolume } = await import('../web/workspace/wfc.js');
+  const tiles = {
+    base: { weight: 1, near: [], above: ['roof'] },
+    roof: { weight: 1, near: [], above: [] },
+  };
+  const solve = fixed => collapseVolume({ width: 1, height: 1, depth: 2, tiles, fixed, next: () => 0 });
+  assert.deepEqual(solve(() => undefined), [[['base']], [['roof']]]);
+  assert.throws(() => solve(() => 'roof'), /cannot fill/);
+});
+
+test('sculpted terrain is seeded, supported and keeps routes level across biomes', async () => {
+  const { generateLayout } = await import('../web/workspace/layout.js');
+  const { biomes } = await import('../web/workspace/biomes.js');
+  const { terrainLevels } = await import('../web/workspace/terrain.js');
+  for (const biome of Object.keys(biomes)) {
+    const map = generateLayout('terrace', 'ravine', biome, 24, 15);
+    map.levels = terrainLevels(map);
+    assert.deepEqual(map.levels, terrainLevels(map));
+    assert.ok(map.levels.flat().some(n => n > 0));
+    assert.equal(terrainLevels(map, { x: 2, y: 2, tool: 'Raise' }), map.levels);
+    for (const tool of ['Erase', 'Draw', 'Raise', 'Lower', 'Erase']) {
+      map.levels = terrainLevels(map, { x: 0, y: 0, tool });
+      if (tool === 'Erase') assert.equal(map.levels[0][0], 0);
+      if (tool === 'Draw' && !['pond', 'water'].includes(map.tiles[0][0])) assert.equal(map.levels[0][0], 1);
+      map.levels.forEach((row, y) => row.forEach((n, x) => {
+        assert.ok(n >= 0 && n <= 4);
+        if (x) assert.ok(Math.abs(row[x - 1] - n) <= 1);
+        if (y) assert.ok(Math.abs(map.levels[y - 1][x] - n) <= 1);
+        if (['water', 'pond', 'house', 'coop', 'garden', 'path', 'dock'].includes(map.tiles[y][x])) assert.equal(n, 0);
+      }));
+    }
+  }
+});

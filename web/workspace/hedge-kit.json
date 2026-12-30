@@ -1,0 +1,111 @@
+{
+  "version": 2,
+  "blender": "5.3",
+  "source": "scripts/model-hedge-kit.py",
+  "units": "metres",
+  "origin": "footprint centre, ground level",
+  "up": "+Y in GLB",
+  "run": "+X",
+  "joins": "Nominal metre grid with up to 0.20 m of soft foliage overlap",
+  "provenance": "Original procedural geometry authored in headless Blender; no external models or textures.",
+  "assets": [
+    {
+      "key": "hedge-module-1x1",
+      "model": "yard/hedge-module-1x1",
+      "name": "Boxwood hedge 1\u00d71",
+      "footprint": [
+        1,
+        1
+      ],
+      "height": 1,
+      "stack_height": 0.8,
+      "foliage_overhang": 0.2,
+      "collision_role": "full rectangular hedge",
+      "collision_status": "visual workspace asset; game colliders require integration"
+    },
+    {
+      "key": "hedge-module-1x2",
+      "model": "yard/hedge-module-1x2",
+      "name": "Boxwood hedge 1\u00d72",
+      "footprint": [
+        2,
+        1
+      ],
+      "height": 1,
+      "stack_height": 0.8,
+      "foliage_overhang": 0.2,
+      "collision_role": "full rectangular hedge",
+      "collision_status": "visual workspace asset; game colliders require integration"
+    },
+    {
+      "key": "hedge-module-1x3",
+      "model": "yard/hedge-module-1x3",
+      "name": "Boxwood hedge 1\u00d73",
+      "footprint": [
+        3,
+        1
+      ],
+      "height": 1,
+      "stack_height": 0.8,
+      "foliage_overhang": 0.2,
+      "collision_role": "full rectangular hedge",
+      "collision_status": "visual workspace asset; game colliders require integration"
+    },
+    {
+      "key": "hedge-module-1x4",
+      "model": "yard/hedge-module-1x4",
+      "name": "Boxwood hedge 1\u00d74",
+      "footprint": [
+        4,
+        1
+      ],
+      "height": 1,
+      "stack_height": 0.8,
+      "foliage_overhang": 0.2,
+      "collision_role": "full rectangular hedge",
+      "collision_status": "visual workspace asset; game colliders require integration"
+    },
+    {
+      "key": "hedge-module-arch",
+      "model": "yard/hedge-module-arch",
+      "name": "Boxwood archway",
+      "footprint": [
+        4,
+        1
+      ],
+      "height": 3,
+      "stack_height": 3,
+      "foliage_overhang": 0.2,
+      "collision_role": "two side piers and curved lintel",
+      "collision_status": "visual workspace asset; game colliders require integration"
+    },
+    {
+      "key": "hedge-module-wall",
+      "model": "yard/hedge-module-wall",
+      "name": "Boxwood wall",
+      "footprint": [
+        2,
+        1
+      ],
+      "height": 2,
+      "stack_height": 1.8,
+      "foliage_overhang": 0.2,
+      "collision_role": "full rectangular hedge",
+      "collision_status": "visual workspace asset; game colliders require integration"
+    },
+    {
+      "key": "hedge-module-trellis",
+      "model": "yard/hedge-module-trellis",
+      "name": "Boxwood trellis wall",
+      "footprint": [
+        2,
+        1
+      ],
+      "height": 2,
+      "stack_height": 1.8,
+      "foliage_overhang": 0.2,
+      "collision_role": "full rectangular hedge",
+      "collision_status": "visual workspace asset; game colliders require integration"
+    }
+  ]
+}

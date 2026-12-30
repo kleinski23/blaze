@@ -30,14 +30,14 @@ const pick = (town, mine) => ({
 export function split(town, name) {
   const part = pick(town, item => partOf(item) === name);
   if (name === 'town' && partOf(town.fountain) === 'town') part.fountain = town.fountain;
-  if (name === 'farm') part.structures = town.structures;
+  if (name === 'farm') { part.structures = town.structures; part.fields = town.fields; }
   return part;
 }
 
 export function join(...parts) {
   const last = key => parts.reduce((found, part) => part[key] ?? found, undefined);
   return structuredClone({
-    version: 1, fountain: last('fountain'), structures: last('structures'),
+    version: 1, fountain: last('fountain'), structures: last('structures'), ...(last('fields') !== undefined ? { fields: last('fields') } : {}),
     ...Object.fromEntries(LISTS.map(name => [name, parts.flatMap(part => part[name])])),
     people: Object.assign({}, ...parts.map(part => part.people)),
     land: Object.fromEntries(LAND.map(name => [name, parts.flatMap(part => part.land[name])])),
@@ -50,8 +50,8 @@ export function layOut(now, name, part, { towns, countryside, farms }) {
   const north = item => spotOf(item)[1] < YARD_SOUTH && partOf(item) === 'farm';
   if (now.fountain && partOf(now.fountain) !== 'town') {
     const south = item => !north(item);
-    if (name === 'farm') return { ...join(pick(now, south), { ...pick(part, north), structures: part.structures }), fountain: now.fountain };
-    const yard = { ...pick(now, north), structures: now.structures };
+    if (name === 'farm') return { ...join(pick(now, south), { ...pick(part, north), structures: part.structures, fields: now.fields }), fountain: now.fountain };
+    const yard = { ...pick(now, north), structures: now.structures, fields: now.fields };
     const parts = { town: towns[0].part, countryside: countryside[0].part, [name]: part };
     return join(yard, pick(farms[0].part, south), parts.countryside, parts.town);
   }

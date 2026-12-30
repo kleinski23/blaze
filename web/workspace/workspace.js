@@ -44,20 +44,6 @@ const briefs = {
 
 const links = [...document.querySelectorAll('.app-bar nav a')];
 const sections = links.map(link => document.querySelector(link.hash));
-const boardPreview = document.querySelector('#board-preview');
-const boardKind = document.querySelector('#board-kind');
-function previewBoard() {
-  boardPreview.dataset.board = boardKind.value;
-  boardPreview.querySelector('.board-title span').textContent = boardKind.selectedOptions[0].textContent;
-  for (const guide of boardPreview.querySelectorAll('[data-guide]')) {
-    guide.hidden = guide.dataset.guide !== boardKind.value;
-  }
-  for (const axis of ['width', 'height']) {
-    boardPreview.style[axis] = document.querySelector('#board-' + axis).value + 'px';
-  }
-}
-document.querySelector('.board-controls').addEventListener('input', previewBoard);
-previewBoard();
 let enterStudio = () => {};
 let initialModel = false;
 function showPage() {

@@ -7,20 +7,31 @@
 // fixed(x, y): a tile id pins the cell, null leaves it out altogether, undefined frees it.
 // next(limit): a seeded integer below `limit`.
 export function collapse({ width, height, tiles, fixed, next, attempts = 20 }) {
+  return collapseVolume({ width, height, depth: 1, tiles, fixed, next, attempts })[0];
+}
+
+// Layers run bottom to top. Each tile lists what can rest directly above it.
+export function collapseVolume({ width, height, depth, tiles, fixed, next, attempts = 20 }) {
+  const area = width * height;
   const ids = Object.keys(tiles);
   if (ids.length > 31) throw new Error('A tile set holds at most 31 tiles.');
   const allowed = ids.map(a => ids.reduce((mask, b, i) =>
     tiles[a].near.includes(b) || tiles[b].near.includes(a) ? mask | 1 << i : mask, 0));
   const free = ids.reduce((mask, id, i) => tiles[id].weight > 0 ? mask | 1 << i : mask, 0);
+  const above = ids.map(a => ids.reduce((mask, b, i) =>
+    tiles[a].above?.includes(b) ? mask | 1 << i : mask, 0));
+  const below = ids.map((_, i) => above.reduce((mask, up, j) => up & 1 << i ? mask | 1 << j : mask, 0));
   const options = mask => ids.map((_, i) => i).filter(i => mask & 1 << i);
   const around = cell => {
     const x = cell % width;
     return [x > 0 && cell - 1, x < width - 1 && cell + 1,
-      cell >= width && cell - width, cell < width * (height - 1) && cell + width]
+      cell % area >= width && cell - width, cell % area < area - width && cell + width,
+      cell >= area && cell - area, cell < area * (depth - 1) && cell + area]
       .filter(at => at !== false);
   };
-  const start = Array.from({ length: width * height }, (_, cell) => {
-    const id = fixed(cell % width, Math.floor(cell / width));
+  const start = Array.from({ length: area * depth }, (_, cell) => {
+    const id = fixed(cell % width, Math.floor(cell % area / width), Math.floor(cell / area));
+    if (Array.isArray(id)) return ids.reduce((mask, name, i) => id.includes(name) ? mask | 1 << i : mask, 0);
     return id === null ? 0 : id === undefined ? free : 1 << ids.indexOf(id);
   });
 
@@ -28,8 +39,10 @@ export function collapse({ width, height, tiles, fixed, next, attempts = 20 }) {
     while (stack.length) {
       const cell = stack.pop();
       if (!domains[cell]) continue;
-      const support = options(domains[cell]).reduce((mask, i) => mask | allowed[i], 0);
+      const choices = options(domains[cell]);
       for (const beside of around(cell)) {
+        const edges = beside === cell + area ? above : beside === cell - area ? below : allowed;
+        const support = choices.reduce((mask, i) => mask | edges[i], 0);
         const narrowed = domains[beside] & support;
         if (narrowed === domains[beside]) continue;
         if (!narrowed) return false;
@@ -40,10 +53,14 @@ export function collapse({ width, height, tiles, fixed, next, attempts = 20 }) {
     return true;
   }
 
+  const entropies = new Map();
   function entropy(mask) {
+    if (entropies.has(mask)) return entropies.get(mask);
     const weights = options(mask).map(i => tiles[ids[i]].weight);
     const total = weights.reduce((sum, w) => sum + w, 0);
-    return Math.log(total) - weights.reduce((sum, w) => sum + w * Math.log(w), 0) / total;
+    const value = Math.log(total) - weights.reduce((sum, w) => sum + w * Math.log(w), 0) / total;
+    entropies.set(mask, value);
+    return value;
   }
 
   function attempt() {
@@ -70,10 +87,11 @@ export function collapse({ width, height, tiles, fixed, next, attempts = 20 }) {
   for (let i = 0; i < attempts; i++) {
     const domains = attempt();
     if (domains) {
-      return Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => {
-        const mask = domains[y * width + x];
+      return Array.from({ length: depth }, (_, z) =>
+        Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => {
+        const mask = domains[z * area + y * width + x];
         return mask ? ids[31 - Math.clz32(mask)] : null;
-      }));
+      })));
     }
   }
   throw new Error('These tiles cannot fill the map. Loosen their neighbours.');

@@ -77,43 +77,13 @@ test('the held item tooltip expires and only a new selection restarts it', () =>
   assert.equal(timeout, undefined);
 });
 
-test('Bible previews switch structure and dimensions independently', () => {
-  const read = file => readFileSync(join(__dirname, '..', file), 'utf8');
-  const html = read('web/workspace/index.html');
-  const source = read('web/workspace/workspace.js');
-  const css = read('assets/farm/ui/structures/board.css');
-  const guides = [...html.matchAll(/data-guide="([^"]+)"/g)].map(([, guide]) => ({ dataset: { guide } }));
-  const title = {};
-  const board = {
-    dataset: {}, style: {},
-    querySelector: selector => {
-      assert.equal(selector, '.board-title span');
-      return title;
-    },
-    querySelectorAll: () => guides,
-  };
-  const kind = { value: 'nursery', selectedOptions: [{ textContent: 'Nursery' }] };
-  let update;
-  const controls = {
-    '#board-preview': board, '#board-kind': kind,
-    '#board-width': { value: '720' }, '#board-height': { value: '224' },
-    '.board-controls': { addEventListener: (event, fn) => { if (event === 'input') update = fn; } },
-  };
-  vm.runInNewContext(source.slice(source.indexOf('const boardPreview'), source.indexOf('previewBoard();') + 15),
-    { document: { querySelector: key => controls[key] } });
-  assert.deepEqual(board.style, { width: '720px', height: '224px' });
-  assert.equal(title.textContent, 'Nursery');
-  controls['#board-width'].value = '224';
-  controls['#board-height'].value = '480';
-  const options = [...html.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)];
-  for (const [, name, label] of options.filter(([, name]) => guides.some(g => g.dataset.guide === name))) {
-    assert.ok(css.includes(`[data-board="${name}"]`));
-    kind.value = name;
-    kind.selectedOptions[0].textContent = label;
-    update();
-    assert.equal(title.textContent, label);
-    assert.equal(board.dataset.board, name);
-    assert.deepEqual(guides.filter(g => !g.hidden).map(g => g.dataset.guide), [name]);
-    assert.deepEqual(board.style, { width: '224px', height: '480px' });
-  }
+test('the design document opens with an undecided story and no board editor', () => {
+  const html = readFileSync(join(__dirname, '../web/workspace/index.html'), 'utf8');
+  const bible = html.slice(html.indexOf('<section id="bible"'), html.indexOf('<div class="desk-links bible-drafts"'));
+  assert.match(bible, /Game Design Document/);
+  assert.match(bible, /<h2>Main story<\/h2>/);
+  assert.match(bible, /Undecided/);
+  assert.match(bible, /earlier proposal, not an approved direction/);
+  assert.doesNotMatch(bible, /board-preview|board-controls|Structure boards/);
+  assert.match(html, /<title>Blaze Workspace<\/title>/);
 });

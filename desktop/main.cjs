@@ -38,7 +38,9 @@ function protectStudio(contents) {
   contents.on('did-create-window', popup => protectStudio(popup.webContents));
 }
 
-app.setName('Orchard Farm Workspace');
+// Keep existing chats, preferences and the Studio session across the display rename.
+app.setPath('userData', path.join(app.getPath('appData'), 'Orchard Farm Workspace'));
+app.setName('Blaze Workspace');
 let window;
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -71,7 +73,7 @@ if (!app.requestSingleInstanceLock()) {
     function authorizeInbox(event) {
       if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame ||
           event.senderFrame.url.split('#')[0] !== workspace) {
-        throw new Error('This action is available only in the Orchard Farm workspace.');
+        throw new Error('This action is available only in Blaze Workspace.');
       }
     }
     ipcMain.handle('asset-tool:open', (event, tool) => {
@@ -134,7 +136,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     return window.loadURL(workspace);
   }).catch(error => {
-    console.error('Could not open Orchard Farm Workspace:', error.message);
+    console.error('Could not open Blaze Workspace:', error.message);
     app.quit();
   });
   app.on('window-all-closed', () => app.quit());

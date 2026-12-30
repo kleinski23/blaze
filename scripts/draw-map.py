@@ -70,8 +70,8 @@ def rows(x0,z0,x1,z1,step,soil,crop,dot):  # a worked field, seen as its rows
         while x<b[0]-7:
             r=dot*random.uniform(.8,1.2); dr.ellipse((x-r,y-r*.8,x+r,y+r*.8),fill=tuple(int(c*random.uniform(.86,1.1)) for c in crop)); x+=dot*1.55
         y+=step
-rows(-15.5,8,-.5,14.5,17,(150,112,70,215),(98,132,58),4.4)
-rows(-15.5,16.5,-.5,23.5,17,(160,122,76,205),(196,164,74),4.2)
+if not BARE: rows(-15.5,8,-.5,14.5,17,(150,112,70,215),(98,132,58),4.4)
+if not BARE: rows(-15.5,16.5,-.5,23.5,17,(160,122,76,205),(196,164,74),4.2)
 def icon(p):
     i=Image.open(p).convert('RGBA'); return i.crop(i.getbbox())
 B='assets/farm/ui/build/'

@@ -38,7 +38,7 @@ const commands = [
   ['World Editor', 'build paint terrain props hex world', () => go('world', () => focus('#world-name'))],
   ['Town Editor', 'town buildings shops decor boats move place', () => go('town', () => focus('#town-filter'))],
   ['Module Lab', 'layouts terrain map seed', () => go('lab', () => focus('#lab-layout'))],
-  ['Game Bible', 'story quest npc', () => go('bible')],
+  ['Game Design Document', 'bible story quest npc', () => go('bible')],
   ['Agents', 'codex claude cli terminal', () => {
     const agents = document.querySelector('#agents-toggle');
     if (agents.getAttribute('aria-expanded') !== 'true') agents.click();

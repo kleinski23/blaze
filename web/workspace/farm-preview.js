@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from './vendor/three/addons/controls/OrbitControls.js';
+import { modules } from './layout.js';
 
-export function createFarm(stage, map, select) {
+export function createFarm(stage, bindBrush) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const canvas = renderer.domElement;
@@ -18,10 +19,9 @@ export function createFarm(stage, map, select) {
   controls.maxZoom = 6;
   const light = new THREE.DirectionalLight(0xffedd2, 2);
   light.position.set(-6, 10, 5);
-  const texture = new THREE.CanvasTexture(map);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }));
-  ground.rotation.x = -Math.PI / 2;
+  const cube = new THREE.BoxGeometry();
+  const material = new THREE.MeshLambertMaterial();
+  const ground = new THREE.Group();
   const objects = new THREE.Group();
   scene.add(light, new THREE.HemisphereLight(0xffffff, 0xb9ab95, 1.7), ground, objects);
   const draw = () => renderer.render(scene, camera);
@@ -29,7 +29,8 @@ export function createFarm(stage, map, select) {
     const { clientWidth: w, clientHeight: h } = stage;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
-    camera.right = Math.max(10.5, 6.5 * w / h);
+    const radius = displayed ? Math.hypot(displayed.width, displayed.height) / 2 : 10.5;
+    camera.right = Math.max(radius, (displayed ? displayed.height / 2 + displayed.width * .11 : 7) * w / h);
     camera.left = -camera.right;
     camera.top = camera.right * h / w;
     camera.bottom = -camera.top;
@@ -39,18 +40,16 @@ export function createFarm(stage, map, select) {
   controls.addEventListener('change', draw);
   new ResizeObserver(resize).observe(stage);
   const ray = new THREE.Raycaster();
-  let start;
-  canvas.addEventListener('pointerdown', e => { start = [e.clientX, e.clientY]; });
-  canvas.addEventListener('click', e => {
-    if (!start || Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 5) return;
+  bindBrush(canvas, e => {
     ray.setFromCamera({ x: 2 * e.offsetX / canvas.clientWidth - 1, y: 1 - 2 * e.offsetY / canvas.clientHeight }, camera);
     const hit = ray.intersectObjects([objects, ground])[0];
     if (!hit) return;
+    if (hit.instanceId !== undefined && hit.object.parent === ground)
+      return [hit.instanceId % displayed.width, Math.floor(hit.instanceId / displayed.width)];
     let node = hit.object;
-    while (node !== ground && node.parent !== objects) node = node.parent;
-    if (node === ground) select(Math.floor(hit.uv.x * ground.scale.x), Math.floor((1-hit.uv.y) * ground.scale.y));
-    else select(node.userData.x, node.userData.y);
-  });
+    while (node.parent !== objects) node = node.parent;
+    return [node.userData.x, node.userData.y];
+  }, enabled => { controls.enabled = enabled; });
 
   const loader = new GLTFLoader();
   const cache = new Map();
@@ -71,24 +70,41 @@ export function createFarm(stage, map, select) {
   }
   let displayed;
   return {
-    async prepare(layout) {
+    async prepare(layout, selected) {
       const { width, height, models } = layout;
       const ids = [...new Set(models.flat().filter(Boolean))];
       const assets = new Map(await Promise.all(ids.map(async id => [id, await load(id)])));
       return () => {
         if (displayed !== layout) {
-          objects.clear();
-          ground.scale.set(width, height, 1);
+          if (displayed?.models !== models) objects.clear();
+          for (const mesh of ground.children) mesh.dispose();
+          ground.clear();
+          const earth = new THREE.InstancedMesh(cube, material, width * height);
+          const surface = new THREE.InstancedMesh(cube, material, width * height);
+          ground.add(earth, surface);
+          let index = 0;
           models.forEach((row, y) => row.forEach((id, x) => {
+            const i = y * width + x;
+            const h = layout.levels[y][x] * .42;
+            const px = x - width/2 + .5, pz = y - height/2 + .5;
+            earth.setMatrixAt(i, new THREE.Matrix4().makeScale(1, h + .32, 1).setPosition(px, h/2 - .25, pz));
+            earth.setColorAt(i, new THREE.Color('#815d40'));
+            surface.setMatrixAt(i, new THREE.Matrix4().makeScale(.995, .1, .995).setPosition(px, h - .05, pz));
             if (!id) return;
-            const instance = assets.get(id).clone();
-            instance.position.set(x - width/2 + .5, 0, y - height/2 + .5);
+            const instance = objects.children[index++] ?? assets.get(id).clone();
+            instance.position.set(px, h, pz);
             instance.userData = { x, y };
-            objects.add(instance);
+            if (!instance.parent) objects.add(instance);
           }));
           displayed = layout;
         }
-        texture.needsUpdate = true;
+        const surface = ground.children[1];
+        layout.tiles.forEach((row, y) => row.forEach((tile, x) => {
+          const color = new THREE.Color(modules[tile][1]);
+          if (tile === selected) color.lerp(new THREE.Color('#f5e7bd'), .35);
+          surface.setColorAt(y * width + x, color);
+        }));
+        surface.instanceColor.needsUpdate = true;
         resize();
       };
     },

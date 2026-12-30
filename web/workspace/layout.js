@@ -96,17 +96,20 @@ function settle(tiles, biome, next) {
   }));
 }
 
-export function generateLayout(preset, seed, biome = 'farm') {
-  const width = 18, height = 11;
-  const plan = presets[preset];
+export function seededRandom(seed) {
   let random = 2166136261;
   for (const letter of seed) random = Math.imul(random ^ letter.codePointAt(0), 16777619) >>> 0;
-  const next = limit => {
+  return limit => {
     random = (Math.imul(random, 1664525) + 1013904223) >>> 0;
     return Math.floor(random / 4294967296 * limit);
   };
+}
+
+export function generateLayout(preset, seed, biome = 'farm', width = 18, height = 11) {
+  const plan = presets[preset];
+  const next = seededRandom(seed);
   const coast = Array.from({ length: height }, (_, y) =>
-    13 + Math.round(Math.sin((y + plan.bend) * .45) * plan.bend / 2) + next(2));
+    width - 5 + Math.round(Math.sin((y + plan.bend) * .45) * plan.bend / 2) + next(2));
   const tiles = coast.map(shore => Array.from({ length: width }, (_, x) => x < shore ? 'meadow' : 'water'));
   const dockY = 5 + next(3);
   const dockX = coast[dockY];

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from './vendor/three/addons/controls/OrbitControls.js';
 import { createTownEditor, nearRoad } from './town-edit.js';
-import { validateTown, pointsOf, ROAD_KINDS } from './town-schema.js';
+import { validateTown, pointsOf, ROAD_KINDS, isModularHedge, retiredTownModel } from './town-schema.js';
 import { layOut } from './town-parts.js';
 import { BRIDGE, across, featureAt, lift } from './town-land.js';
 import { createHistory } from './town-history.js';
@@ -15,12 +15,14 @@ const DRAFT = 'orchard-town-draft';
 const LIVE = 'orchard-town-live';
 const embedded = new URLSearchParams(location.search).has('embed');
 if (embedded) document.documentElement.classList.add('embed');
+// The native game opens the editor in a window of its own, and keeps its town in a file.
+const native = window.orchardTown;
 const GRID = 0.25;
 const STEPS = 'orchard-town-steps';
 const ERASER = 'eraser';
 const RUB = 0.8;
 const BUILD = '../assets/farm/ui/build/';
-const drawn = body => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" fill="none" stroke-linecap="round">${body}</svg>`)}`;
+const drawn = body => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" fill="none" stroke-linecap="butt">${body}</svg>`)}`;
 const LAYOUT = [
   { id: 'road/', name: 'Country path', group: 'Roads', picture: drawn('<path d="M12 62C12 34 60 40 60 10" stroke="#9a7a4c" stroke-width="19"/><path d="M12 62C12 34 60 40 60 10" stroke="#d9ba85" stroke-width="15"/>') },
   ...Object.entries(ROAD_KINDS).map(([kind, [name, picture]]) => ({ id: `road/${kind}`, name, group: 'Roads', picture: `${BUILD}ground-${picture}.webp` })),
@@ -31,7 +33,7 @@ const LAYOUT = [
   { id: 'land/ravine', name: 'Ravine', group: 'Land', picture: drawn('<path d="M10 60C16 34 52 42 62 12" stroke="#7f9150" stroke-width="26"/><path d="M10 60C16 34 52 42 62 12" stroke="#8a7355" stroke-width="17"/><path d="M10 60C16 34 52 42 62 12" stroke="#54452f" stroke-width="9"/>') },
   { id: 'land/bridge', name: 'Bridge', group: 'Land', url: 'bridge' },
   { id: 'land/boulder', name: 'Boulder', group: 'Land', model: 'flora/boulder' },
-  { id: 'layout/tree', name: 'Town tree', group: 'Flora', model: 'oak-tree' },
+  { id: 'layout/field', name: 'Planting area', group: 'Land', picture: `${BUILD}ground-dirt.webp` },
 ];
 const isRoad = id => Boolean(id?.startsWith('road/'));
 const isDrawn = id => isRoad(id) || id === 'land/ravine';
@@ -66,7 +68,7 @@ let editor;
 let view;
 let builtIn;
 let templates = { towns: [], countryside: [], farms: [] };
-const say = text => { status.textContent = text; };
+const say = text => { status.textContent = text.replace(/\bfields\[(\d+)\]/g, (_, index) => `Planting area ${Number(index) + 1}`).replace(/\bfields:/g, 'Planting areas:'); };
 const modelUrl = (item, list) => `../assets/farm/${list === 'objects' ? item.model : `town/${item.model}`}.glb`;
 
 function createView() {
@@ -281,15 +283,15 @@ function createView() {
         const corner = (along, side) => {
           const [x, z] = [from[0] + ax * along - az * side, from[1] + az * along + ax * side];
           corners.push(x - ox, up(x, z) + above, z - oz);
-          spots.push(side / (half * 2) + 0.5, run + along);
+          spots.push(x, z);
         };
         const steps = Math.ceil(length / 0.4);
         for (let s = 0; s < steps; s++) {
           const [a, b] = [s, s + 1].map(n => n / steps * length);
           for (const [along, side] of [[a, -half], [a, half], [b, half], [a, -half], [b, half], [b, -half]]) corner(along, side);
         }
-        // Rounded at both ends, which closes the bends.
-        for (const [end, way] of [[0, -1], [length, 1]]) for (let s = 0; s < 8; s++) {
+        // Fill interior bends; the road endpoints stay flat.
+        for (const [end, way] of [[0, -1], [length, 1]].filter((_, end) => end === 0 ? i > 0 : i < points.length - 2)) for (let s = 0; s < 8; s++) {
           const [a, b] = [s, s + 1].map(n => n * Math.PI / 8);
           corner(end, 0);
           for (const t of way > 0 ? [a, b] : [b, a]) corner(end + way * half * Math.sin(t), half * Math.cos(t));
@@ -302,9 +304,26 @@ function createView() {
       geometry.setAttribute('normal', new THREE.Float32BufferAttribute(corners.map((_, i) => i % 3 === 1 ? 1 : 0), 3));
       const mesh = new THREE.Mesh(geometry, material);
       mesh.receiveShadow = true;
-      if (!(material === verge && ['SteppingStones', 'LogRounds'].includes(kind))) root.add(mesh);
+      if (material !== verge) root.add(mesh);
     }
     root.position.set(ox, 0, oz);
+    return root;
+  }
+  const fieldSoil = surface('Dirt').clone();
+  fieldSoil.polygonOffset = false;
+  const furrow = new THREE.MeshStandardMaterial({ color: '#755536', roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  function fieldArea({ at: [x, z], width, depth }) {
+    const root = new THREE.Group();
+    const soil = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), fieldSoil);
+    soil.rotation.x = -Math.PI / 2;
+    root.add(soil);
+    for (let row = -depth / 2 + 0.5; row < depth / 2; row += 0.85) {
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(0.2, width - 0.6), 0.18), furrow);
+      strip.rotation.x = -Math.PI / 2;
+      strip.position.set(0, 0.006, row);
+      root.add(strip);
+    }
+    root.position.set(x, up(x, z) + 0.04, z);
     return root;
   }
   async function rebuild(town) {
@@ -314,7 +333,7 @@ function createView() {
     const planted = await Promise.all(town.trees.map(async (tree, index) => ({ tree, index, source: await template(`../assets/farm/${treeModel(tree)}.glb`) })));
     const [houseT, towerT, coopT, beaconT] = await Promise.all(['farmhouse', 'world/water-tower', 'coop-wood', 'cape-beacon'].map(name => template(`../assets/farm/${name}.glb`)));
     const [rockT, bridgeT] = await Promise.all([template('../assets/farm/flora/boulder.glb'), template('bridge')]);
-    const [lampT, glassT, nurseryT, shedT, terraceT, shopT, fireT, oakT, ...seats] = await Promise.all(['yard/lamp-post', 'world/greenhouse', 'world/nursery-1', 'world/drying-station', 'world/terrace-1', 'upgrades/shop-apothecary', 'yard/fire-pit', 'oak-tree', ...LOUNGE.map(([model]) => `yard/${model}`)].map(name => template(`../assets/farm/${name}.glb`)));
+    const [lampT, glassT, nurseryT, shedT, terraceT, shopT, fireT, ...seats] = await Promise.all(['yard/lamp-post', 'world/greenhouse', 'world/nursery-1', 'world/drying-station', 'world/terrace-1', 'upgrades/shop-apothecary', 'yard/fire-pit', ...LOUNGE.map(([model]) => `yard/${model}`)].map(name => template(`../assets/farm/${name}.glb`)));
     if (mine !== revision) return;
     if (JSON.stringify(lie) !== JSON.stringify(town.land)) shape(JSON.parse(JSON.stringify(town.land)));
     things.clear();
@@ -363,10 +382,6 @@ function createView() {
     paving.receiveShadow = true;
     lounge.add(paving, ...seats.map((source, i) => { const [, x, z, spin] = LOUNGE[i]; const seat = source.clone(); seat.position.set(x, 0.03, z); seat.rotation.y = spin; return seat; }));
     add(lounge, { list: 'structures', key: 'lounge' });
-    const oak = oakT.clone();
-    oak.position.set(structures.oak[0], 0, structures.oak[1]);
-    oak.scale.set(1.72, 2.35, 1.72);
-    add(oak, { list: 'structures', key: 'oak' });
     const [dx, dz] = structures.dock;
     const pier = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.3, 11).translate(0, 0.15, 0), new THREE.MeshStandardMaterial({ color: '#8a6a45' }));
     pier.position.set(dx, 0, dz);
@@ -374,6 +389,7 @@ function createView() {
     town.lanterns.forEach(([x, z], index) => { const root = lampT.clone(); settle(root, x, z); add(root, { list: 'lanterns', index }); });
     town.land.boulders.forEach(([x, z, size], index) => { const root = rockT.clone(); settle(root, x, z, -0.06 * size); root.rotation.y = index * 2.4; root.scale.setScalar(size); add(root, { list: 'boulders', index }); });
     town.land.bridges.forEach(([x, z, way], index) => { const root = bridgeT.clone(); settle(root, x, z, 0, false); root.rotation.y = -THREE.MathUtils.degToRad(way); add(root, { list: 'bridges', index }); });
+    town.fields.forEach((field, index) => add(fieldArea(field), { list: 'fields', index }));
     town.paths.forEach((path, index) => add(road(pointsOf(path), path.kind, index), { list: 'paths', index }));
     outline();
     draw();
@@ -487,6 +503,7 @@ function createView() {
       ghost.rotation.y = THREE.MathUtils.degToRad(degrees);
       frame(ghost);
     },
+    previewField(x, z) { ghost.clear(); ghost.position.set(0, 0, 0); ghost.rotation.y = 0; ghost.scale.setScalar(1); ghost.add(fieldArea({ at: [x, z], width: 15, depth: 7 })); draw(); },
     previewRing(x, z, radius) { ghost.clear(); ghost.userData.url = undefined; ghost.position.set(0, 0, 0); ghost.rotation.y = 0; ghost.scale.setScalar(1); ghost.add(circle(x, z, radius)); draw(); },
     previewRoad(points, kind) {
       ghost.clear();
@@ -573,8 +590,8 @@ function select(ref) {
   form.hidden = !item || !at;
   if (item && at) {
     const line = ref.list === 'paths' || ref.list === 'ravines';
-    const kind = { paths: 'road', ravines: 'ravine', buildings: 'building', objects: 'object', trees: 'tree', hills: 'hill', plateaus: 'plateau', bridges: 'bridge', boulders: 'boulder' }[ref.list] ?? (ref.key === 'tower' ? 'tower' : 'plain');
-    const names = { trees: 'Tree', lanterns: 'Street lamp', paths: 'Road', ravines: 'Ravine', hills: item[3] < 0 ? 'Hollow' : 'Hill', plateaus: 'Plateau', bridges: 'Bridge', boulders: 'Boulder', structures: { farmhouse: 'Farmhouse', stand: 'Farm stand and shop', tower: 'Water tower', coop: 'Chicken coop', lighthouse: 'Lighthouse', campfire: 'Campfire', dock: 'Harbour dock', greenhouse: 'Greenhouse', nursery: 'Nursery', shed: 'Shed', terrace: 'Stone Terrace', lounge: 'Shop terrace', oak: 'Great oak' }[ref.key] };
+    const kind = { fields: 'field', paths: 'road', ravines: 'ravine', buildings: 'building', objects: 'object', trees: 'tree', hills: 'hill', plateaus: 'plateau', bridges: 'bridge', boulders: 'boulder' }[ref.list] ?? (ref.key === 'tower' ? 'tower' : 'plain');
+    const names = { fields: 'Planting area', trees: 'Tree', lanterns: 'Street lamp', paths: 'Road', ravines: 'Ravine', hills: item[3] < 0 ? 'Hollow' : 'Hill', plateaus: 'Plateau', bridges: 'Bridge', boulders: 'Boulder', structures: { farmhouse: 'Farmhouse', stand: 'Farm stand and shop', tower: 'Water tower', coop: 'Chicken coop', lighthouse: 'Lighthouse', campfire: 'Campfire', dock: 'Harbour dock', greenhouse: 'Greenhouse', nursery: 'Nursery', shed: 'Shed', terrace: 'Stone Terrace', lounge: 'Shop terrace', oak: 'Great oak' }[ref.key] };
     const name = names[ref.list] ?? assets.find(a => a.id === (ref.list === 'objects' ? item.model : `town/${item.model}`))?.name ?? item.model;
     $('#town-selected').textContent = name;
     $('#town-x').value = at[0];
@@ -585,15 +602,18 @@ function select(ref) {
     $('#town-solid').value = item.solid ?? 0;
     $('#town-width').value = item.half_width ?? '';
     $('#town-entry').value = item.entry ?? '';
+    $('#town-field-width').value = item.width ?? 15;
+    $('#town-field-depth').value = item.depth ?? 7;
     $('#town-radius').value = item[2];
     $('#town-raise').min = kind === 'plateau' ? 0.3 : -1.5;
     $('#town-raise').value = item[3];
     if (kind === 'road') $('#town-kind').value = editor.kind(ref);
     form.querySelectorAll('[data-for]').forEach(label => { label.hidden = !label.dataset.for.split(' ').includes(kind); });
-    $('#town-rot').step = kind === 'building' ? 90 : 15;
+    $('#town-rot').step = kind === 'building' || isModularHedge(item.model) ? 90 : 15;
     $('#town-delete').textContent = line ? `Delete ${name.toLowerCase()}` : 'Delete';
     $('#town-delete').disabled = ref.list === 'fountain' || ref.list === 'structures';
     $('#town-delete-point').hidden = !line || ref.point === undefined || item.length === 2;
+    $('#town-stack').hidden = !(ref.list === 'objects' && isModularHedge(item.model));
     $('#town-copy').disabled = ref.list === 'fountain' || ref.list === 'structures';
   }
   view.outline();
@@ -641,7 +661,7 @@ function buildPanel() {
   }), { root: list, rootMargin: '200px' });
   const show = () => {
     const text = filter.value.trim().toLowerCase();
-    const found = [...LAYOUT, ...assets].filter(a => (text ? `${a.name} ${a.id}`.toLowerCase().includes(text) : SHELVES[shelf](a)));
+    const found = [...LAYOUT, ...assets].filter(a => !retiredTownModel(a.id)).filter(a => (text ? `${a.name} ${a.id}`.toLowerCase().includes(text) : SHELVES[shelf](a)));
     shelves.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(!text && button.textContent === shelf)));
     seen.disconnect();
     list.scrollTop = 0;
@@ -685,7 +705,7 @@ function buildPanel() {
 }
 
 function put(asset, x, z, size = 1) {
-  if (asset.id === 'layout/tree') return editor.addTree(x, z, size, 0, 0);
+  if (asset.id === 'layout/field') return editor.addField(x, z);
   if (asset.id === 'land/hill') return editor.addHill(x, z);
   if (asset.id === 'land/hollow') return editor.addHill(x, z, 3.5, -0.7);
   if (asset.id === 'land/plateau') return editor.addPlateau(x, z);
@@ -733,6 +753,7 @@ function wire() {
     if (!point) return;
     if (armed === ERASER) return view.previewRing(point.x, point.z, RUB);
     const asset = find(armed);
+    if (asset.id === 'layout/field') return view.previewField(point.x, point.z);
     if (asset.radius) return view.previewRing(point.x, point.z, asset.radius);
     const [x, z] = [snap(point.x), snap(point.z)];
     const seat = asset.id === 'land/bridge' && across(editor.town.land, [x, z]);
@@ -871,6 +892,8 @@ function wire() {
     select(selected);
   });
   const at = () => editor.at(selected);
+  field('#town-field-width', value => editor.set(selected, { width: Math.min(100, Math.max(1, value)) }));
+  field('#town-field-depth', value => editor.set(selected, { depth: Math.min(100, Math.max(1, value)) }));
   field('#town-x', value => editor.move(selected, value, at()[1]));
   field('#town-z', value => editor.move(selected, at()[0], value));
   field('#town-rot', value => editor.set(selected, selected.list === 'structures' ? { turn: value * Math.PI / 180 } : ['bridges', 'plateaus'].includes(selected.list) ? { turn: (value % 360 + 360) % 360 } : { rot: selected.list === 'buildings' ? quarter(value) : value }));
@@ -893,6 +916,12 @@ function wire() {
   $('#town-smooth').addEventListener('click', () => { select({ list: selected.list, index: selected.index }); editor.smooth(selected); });
   $('#town-straighten').addEventListener('click', () => { select({ list: selected.list, index: selected.index }); editor.straighten(selected); });
   $('#town-inspector').addEventListener('submit', event => event.preventDefault());
+  $('#town-stack').addEventListener('click', () => {
+    const asset = selected && assets.find(a => a.id === editor.get(selected)?.model);
+    const made = asset && editor.stack(selected, asset.stack_height);
+    if (made) { select(made); say('Stacked.'); }
+    else say('Cannot stack higher. The editor supports up to 20 m.');
+  });
   $('#town-copy').addEventListener('click', () => { const made = selected && editor.duplicate(selected); if (made) select(made); });
   const remove = ref => {
     if (!ref || !editor.remove(ref)) return;
@@ -915,9 +944,9 @@ function wire() {
     else if (event.key === 'Delete' || event.key === 'Backspace') remove(selected);
     else if (event.key.toLowerCase() === 'e' && !mod) arm(armed === ERASER ? undefined : ERASER);
     else if (event.key === 'Escape') { const held = armed; arm(undefined); if (!held) select(undefined); }
-    else if (event.key.toLowerCase() === 'r' && armed && armed !== ERASER && !isDrawn(armed)) { turn = (turn + (isBuilding(find(armed)) ? 90 : 45)) % 360; view.turnPreview(turn); }
+    else if (event.key.toLowerCase() === 'r' && armed && armed !== ERASER && !isDrawn(armed)) { turn = (turn + (isBuilding(find(armed)) || isModularHedge(armed) ? 90 : 45)) % 360; view.turnPreview(turn); }
     else if (event.key.toLowerCase() === 'r' && selected?.list === 'buildings') { editor.set(selected, { rot: quarter((editor.get(selected).rot ?? 0) + 90) }); }
-    else if (event.key.toLowerCase() === 'r' && selected?.list === 'objects') { editor.set(selected, { rot: ((editor.get(selected).rot ?? 0) + 45) % 360 }); select(selected); }
+    else if (event.key.toLowerCase() === 'r' && selected?.list === 'objects') { editor.set(selected, { rot: ((editor.get(selected).rot ?? 0) + (isModularHedge(editor.get(selected).model) ? 90 : 45)) % 360 }); select(selected); }
     else if (event.key.startsWith('Arrow') && selected) {
       event.preventDefault();
       const [x, z] = editor.at(selected) ?? [0, 0];
@@ -983,7 +1012,7 @@ function wire() {
     link.download = 'town.json';
     link.click();
     URL.revokeObjectURL(link.href);
-    say('Exported town.json.');
+    say('Saved town.json. Open it to resume this map.');
   });
   $('#town-open').addEventListener('change', async event => {
     const [file] = event.target.files;
@@ -1013,10 +1042,14 @@ function wire() {
   const back = $('#town-back');
   back.hidden = !embedded;
   $('#town-play').hidden = embedded;
-  back.addEventListener('click', () => {
+  back.addEventListener('click', async () => {
     const problems = validateTown(editor.toTown(), ids);
     if (problems.length) return say(`Cannot go back: ${problems[0]}`);
     try { localStorage.setItem(DRAFT, JSON.stringify(editor.toTown())); localStorage.setItem(LIVE, '1'); keepSteps(); } catch { return say('Cannot go back: the browser would not save the town.'); }
+    if (native) {
+      try { await native.save(editor.toTown()); } catch (error) { return say(`Cannot go back: ${error.message}`); }
+      return native.done();
+    }
     parent.postMessage('town-done', location.origin);
   });
   const play = $('#town-play');
@@ -1054,7 +1087,7 @@ function wire() {
     try { localStorage.setItem(DRAFT, JSON.stringify(editor.toTown())); } catch { return say('Cannot play: the browser would not save the draft.'); }
     game.hidden = false;
     frame.classList.add('playing');
-    game.src = '../?town=draft';
+    game.src = '../?dev&town=draft';
     play.textContent = 'Stop';
     view.resize();
     say('Loading the game beside the editor. It reloads after each edit. Walk south of the fields to the town.');
@@ -1078,7 +1111,8 @@ function saveDraft() {
     try {
       localStorage.setItem(DRAFT, JSON.stringify(town));
       localStorage.setItem(LIVE, '1');
-      if (!status.textContent) say('Saved. The game uses this town next time it loads.');
+      native?.save(town).catch(error => say(`Not saved: ${error.message}`));
+      if (!status.textContent || status.textContent.startsWith('Not saved:')) say('Saved. The game uses this town next time it loads.');
       keepSteps();
     } catch { say('Not saved: the browser would not store the town.'); }
   }, 300);
@@ -1142,7 +1176,7 @@ async function start() {
   templates = await (await fetch('town-templates.json', { cache: 'no-cache' })).json();
   let town = builtIn;
   try {
-    const saved = JSON.parse(localStorage.getItem(DRAFT));
+    const saved = JSON.parse(native ? await native.read() : localStorage.getItem(DRAFT));
     if (saved && !validateTown(saved, ids).length) town = saved;
   } catch { /* no draft */ }
   editor = createTownEditor(town, builtIn.land);
@@ -1159,6 +1193,7 @@ async function start() {
     saveDraft();
     townChanged();
   });
+  editor.removeRetired();
   view.rebuild(editor.town);
   view.resize();
   showHistory();

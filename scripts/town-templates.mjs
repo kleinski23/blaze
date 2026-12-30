@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FARM_WEST, FIELDS_NORTH, GATE, join as joined, partOf } from '../web/workspace/town-parts.js';
 import { lift, nearLine } from '../web/workspace/town-land.js';
-import { pointsOf } from '../web/workspace/town-schema.js';
+import { pointsOf, retiredTownModel } from '../web/workspace/town-schema.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const templatesFile = join(root, 'web/workspace/town-templates.json');
@@ -337,7 +337,7 @@ const gateway = t => {
 const EDGES = [[-137, -43, -62, -27, 26], [-137, -26, -133, 54, 14], [-131, 53, -62, 55.4, 14], [-68, -26, -61, 8, 6], [-68, 28, -61, 54, 7]];
 
 // A ring road about the square and a round park, houses set well back round it.
-function roundGreen() {
+function roundGreen(market = false) {
   const t = site(37, 'town');
   const [cx, cz, r, side] = [-98, 18, 17, 'Brick'];
   t.way(circle(cx, cz, r, 0, 360, 10), 2, side);
@@ -356,6 +356,13 @@ function roundGreen() {
   t.shop('apothecary', -77.4, 24, 90); t.shop('honeybell', -98, -18.8); t.shop('bloom', -64.4, 42.6);
   t.way([[-74, 46.1], [-61, 46.1]], 1, side);
   avenue(t, [-61, cz], [-82, cz], 3); 
+  if (market) {
+    for (const [i, model] of ['yard/farm-cart', 'yard/cocoa-stand', 'yard/cider-barrels', 'yard/parasol-table', 'yard/park-bench', 'yard/clock-post'].entries()) {
+      for (let z = 3; z <= 46; z += 3) {
+        if (t.put(model, -114 + i * 5.2, z, { room: 0.7 })) break;
+      }
+    }
+  }
   return settle(t, {
     kind: side,
     streets: [[[-118, -14], [-78, -14], 2], [[-118, 50], [-78, 50], 2], [[-126, -6], [-126, 42], 2], [[-70, -6], [-70, 42], 2], [[cx, 36], [cx, 49], 2]],
@@ -818,7 +825,7 @@ const horseshoe = () => newYard(173, {
 });
 
 export const TOWNS = [
-  ['round-green', 'Round Green', roundGreen], ['octagon', 'Octagon Town', octagonTown], ['long-park', 'Long Park', longPark],
+  ['market-town', 'Market town', () => roundGreen(true)], ['round-green', 'Round Green', roundGreen], ['octagon', 'Octagon Town', octagonTown], ['long-park', 'Long Park', longPark],
   ['crescent', 'Crescent', crescent], ['garden-squares', 'Garden Squares', gardenSquares],
 ];
 export const COUNTRYSIDE = [
@@ -829,7 +836,7 @@ export const FARMS = [
   ['original', 'Original farm', firstFarm], ['courtyard', 'Courtyard', courtyard], ['avenue', 'Avenue', avenueFarm], ['round-yard', 'Round Yard', roundYard], ['seaside', 'Seaside', seaside],
   ['main-street', 'Main Street', mainStreet], ['kitchen-garden', 'Kitchen Garden', kitchenGarden], ['orchard-house', 'Orchard House', orchardHouse], ['crossroads', 'Crossroads', crossroads], ['paddock', 'Paddock', paddockYard], ['horseshoe', 'Horseshoe', horseshoe],
 ];
-const drawn = plans => plans.map(([id, name, plan]) => ({ id, name, part: plan() }));
+const drawn = plans => plans.map(([id, name, plan]) => { const part = plan(); part.objects = part.objects.filter(o => !retiredTownModel(o.model)); return { id, name, part }; });
 export const templates = () => ({ towns: drawn(TOWNS), countryside: drawn(COUNTRYSIDE), farms: drawn(FARMS) });
 // Whole valleys with every template in at least one of them.
 export const valleys = ({ towns, countryside, farms }) => Array.from({ length: Math.max(towns.length, countryside.length, farms.length) }, (_, i) => {

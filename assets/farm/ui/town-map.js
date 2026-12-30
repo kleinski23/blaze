@@ -72,7 +72,7 @@ export function drawTown(layer, town) {
     for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
     return node;
   };
-  const line = (points, stroke, width) => make("polyline", { points: points.map((point) => place(point).join(" ")).join(" "), fill: "none", stroke, "stroke-width": width, "stroke-linecap": "round", "stroke-linejoin": "round" });
+  const line = (points, stroke, width) => make("polyline", { points: points.map((point) => place(point).join(" ")).join(" "), fill: "none", stroke, "stroke-width": width, "stroke-linecap": "butt", "stroke-linejoin": "round" });
   const roads = (town.paths ?? []).map((path) => [path.points ?? path, SURFACES[path.kind] ?? "#e2c48d"]);
   const { plateaus = [], hills = [], ravines = [], bridges = [] } = town.land ?? {};
   // Light from the north-west, a dark side that fades into the meadow, and short strokes of ink down it.

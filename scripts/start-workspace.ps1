@@ -35,7 +35,7 @@ if (!(Get-NetTCPConnection -LocalPort 8037 -State Listen -ErrorAction SilentlyCo
 for ($attempt = 0; $attempt -lt 10; $attempt++) {
     try {
         $page = Invoke-WebRequest 'http://127.0.0.1:8037/workspace/' -UseBasicParsing -TimeoutSec 2
-        if ($page.Content.Contains('<title>Orchard Farm Workspace</title>')) {
+        if ($page.Content.Contains('<title>Blaze Workspace</title>')) {
             Start-Process -FilePath $electron -ArgumentList '.' -WorkingDirectory $desktop
             return
         }

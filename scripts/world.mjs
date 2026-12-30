@@ -47,6 +47,8 @@ const EXCLUDED = /^(reef|home|crops|plants|strains|catch)\/|^(farmer-|supplier|s
 export function townAssets() {
   const catalogue = JSON.parse(readFileSync(join(root, 'web/workspace/shop-catalog.json'), 'utf8'));
   const names = new Map();
+  const hedgeFile = join(root, 'web/workspace/hedge-kit.json');
+  const hedges = new Map((existsSync(hedgeFile) ? JSON.parse(readFileSync(hedgeFile, 'utf8')).assets : []).map(item => [item.model, item]));
   for (const [, id, name] of catalogue.shops) names.set(`upgrades/shop-${id}`, name);
   for (const [key, group, ...items] of catalogue.decor) items.forEach((item, i) => names.set(`upgrades/decor-${key}-${String(i + 1).padStart(2, '0')}`, `${group}: ${item}`));
   const found = [];
@@ -61,7 +63,7 @@ export function townAssets() {
   const group = id => id.startsWith('town/') ? 'Town buildings' : id.startsWith('upgrades/shop-') ? 'Shops' : id.startsWith('upgrades/decor-') ? 'Decor'
     : /^upgrades\/(boat|bow)-|^(sailboat|lantern-outrigger)$/.test(id) ? 'Boats' : id.startsWith('upgrades/') ? 'Structures'
     : id.startsWith('yard/') ? 'Yard' : id.startsWith('flora/') ? 'Flora' : id.startsWith('sdf/') ? 'SDF props' : id.startsWith('world/') ? 'World' : 'Farm';
-  return found.sort().map(id => ({ id, name: names.get(id) ?? prettify(id.split('/').pop()), group: group(id) }));
+  return found.sort().map(id => ({ id, name: hedges.get(id)?.name ?? names.get(id) ?? prettify(id.split('/').pop()), group: group(id), ...(hedges.has(id) ? { footprint: hedges.get(id).footprint, height: hedges.get(id).height, foliage_overhang: hedges.get(id).foliage_overhang, stack_height: hedges.get(id).stack_height, picture: `../assets/farm/ui/build/${hedges.get(id).key}.webp` } : {}) }));
 }
 export const townAssetsFile = join(root, 'web/workspace/town-assets.json');
 

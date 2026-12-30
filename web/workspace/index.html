@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Orchard Farm Workspace</title>
+  <title>Blaze Workspace</title>
   <link rel="stylesheet" href="workspace.css">
   <link rel="stylesheet" href="tripo-prompt-plugin/style.css">
   <link rel="stylesheet" href="../assets/farm/ui/structures/board.css">
@@ -20,7 +20,7 @@
 </head>
 <body>
   <header class="app-bar">
-    <a class="brand" href="#home"><span aria-hidden="true">OF</span> Orchard Farm</a>
+    <a class="brand" href="#home"><span aria-hidden="true">BW</span> Blaze Workspace</a>
     <nav aria-label="Workspace">
       <a href="#home">Home</a>
       <a href="#assets">Assets</a>
@@ -29,7 +29,7 @@
       <a href="#lab">Module Lab</a>
       <a href="#world">World Editor</a>
       <a href="#town">Town Editor</a>
-      <a href="#bible">Game Bible</a>
+      <a href="#bible">Game Design Document</a>
     </nav>
     <div class="app-actions">
       <button class="button" id="commands-open" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k">Commands <kbd>Ctrl K</kbd></button>
@@ -51,7 +51,7 @@
             <p>Till a bed with the hoe <kbd>1</kbd>, plant Blue Dream <kbd>4</kbd>, then water it <kbd>2</kbd>.</p>
             <p>Press <kbd>N</kbd> at the farmhouse door. Water the bed again and sleep a second night.</p>
             <p>At the shop beside the farmhouse, press <kbd>M</kbd> to trade, <kbd>B</kbd> to decorate or <kbd>X</kbd> to sell the basket.</p>
-            <a class="button primary" href="#bible">Explore structures and prices</a>
+            <a class="button primary" href="#bible">Game Design Document</a>
           </article>
         </div>
         <section class="production" aria-labelledby="production-title">
@@ -250,15 +250,37 @@
       </section>
       <section id="lab" class="page" hidden>
         <header class="page-head"><h1>Module Lab</h1></header>
+        <div class="lab-bar">
+          <select id="lab-maps" aria-label="Saved maps"></select>
+          <button class="button" id="lab-new">New map</button>
+          <button class="button" id="lab-copy">Duplicate</button>
+          <button class="button" id="lab-rename">Rename</button>
+          <button class="button" id="lab-delete">Delete</button>
+        </div>
+        <dialog id="lab-dialog">
+          <form id="lab-name-form">
+            <label>Map name <input id="lab-name" required maxlength="48" autofocus></label>
+            <button class="button primary" id="lab-accept">Save</button>
+            <button class="button" type="button" id="lab-cancel">Cancel</button>
+          </form>
+        </dialog>
+        <p id="lab-error" role="alert" hidden></p>
         <div class="lab-layout">
           <article>
             <form id="lab-form">
               <label>Layout <select id="lab-layout"><option value="orchard">Orchard lane</option><option value="harbor">Harbor bend</option><option value="terrace">Shore terrace</option></select></label>
               <label>Biome <select id="lab-biome"></select></label>
               <label>Seed <input id="lab-seed" value="lantern-shoal" maxlength="80" required></label>
+              <label>Width <input type="number" id="lab-width" min="18" max="36" value="18" required></label>
+              <label>Depth <input type="number" id="lab-height" min="11" max="24" value="11" required></label>
               <button class="button primary">Generate</button>
-              <label>View <select id="lab-view"><option>3D</option><option>Map</option></select></label>
             </form>
+            <div class="lab-bar">
+              <label>View <select id="lab-view"><option>3D</option><option>Map</option></select></label>
+              <label>Tool <select id="lab-tool"><option>Inspect</option><option>Draw</option><option>Raise</option><option>Lower</option><option>Erase</option></select></label>
+              <button class="button" id="lab-undo">Undo</button>
+              <button class="button" id="lab-redo">Redo</button>
+            </div>
             <div id="lab-stage" hidden></div>
             <canvas id="lab-map" width="900" height="540" aria-label="Top-down layout preview of the farm, orchard, and dock"></canvas>
             <p id="lab-status" class="result" role="status"></p>
@@ -334,12 +356,12 @@
               <button type="button" class="button" id="town-view-town">Town</button>
               <button type="button" class="button" id="town-view-pond">Pond</button>
               <button type="button" class="button" id="town-history-toggle">History</button>
+              <button type="button" class="button" id="town-save">Save map</button>
               <details class="town-files">
                 <summary class="button">File</summary>
                 <div>
                   <label class="button" for="town-open">Open</label>
                   <input id="town-open" type="file" accept="application/json,.json" hidden>
-                  <button type="button" class="button" id="town-save">Export</button>
                   <button type="button" class="button" id="town-reset">Built-in town</button>
                 </div>
               </details>
@@ -350,13 +372,15 @@
             <div id="town-view"><div id="town-stage" tabindex="0" aria-label="Town. Drag a model to move it, drag the ground to look around, right-drag to orbit, scroll to zoom."></div></div>
             <form id="town-inspector" class="world-bar" hidden>
               <strong id="town-selected"></strong>
+              <label data-for="field">Width <input id="town-field-width" type="number" min="1" max="100" step="0.5"></label>
+              <label data-for="field">Depth <input id="town-field-depth" type="number" min="1" max="100" step="0.5"></label>
               <label data-for="road">Type <select id="town-kind"></select></label>
               <button type="button" class="button" id="town-smooth" data-for="road ravine">Round bends</button>
               <button type="button" class="button" id="town-straighten" data-for="road ravine">Straighten</button>
               <label data-for="hill plateau">Size <input id="town-radius" type="range" step="0.25" min="1" max="20"></label>
               <label data-for="hill plateau">Height <input id="town-raise" type="range" step="0.1" min="-1.5" max="6"></label>
-              <label data-for="building object tree tower plain boulder bridge">X <input id="town-x" type="number" step="0.25"></label>
-              <label data-for="building object tree tower plain boulder bridge">Z <input id="town-z" type="number" step="0.25"></label>
+              <label data-for="building object tree tower plain boulder bridge field">X <input id="town-x" type="number" step="0.25"></label>
+              <label data-for="building object tree tower plain boulder bridge field">Z <input id="town-z" type="number" step="0.25"></label>
               <label data-for="object building tower bridge plateau">Turn <input id="town-rot" type="number" step="15"></label>
               <label data-for="object">Height <input id="town-y" type="number" step="0.1" min="-5" max="20"></label>
               <label data-for="object">Blocks <input id="town-solid" type="number" step="0.1" min="0" max="6"></label>
@@ -364,6 +388,7 @@
               <label data-for="building">Width <input id="town-width" type="number" step="0.05" min="0.5" max="8"></label>
               <label data-for="building">Door <input id="town-entry" type="number" step="0.05"></label>
               <button type="button" class="button" id="town-copy">Duplicate</button>
+              <button type="button" class="button" id="town-stack" hidden>Stack</button>
               <button type="button" class="button" id="town-delete-point">Delete bend</button>
               <button type="button" class="button" id="town-delete">Delete</button>
             </form>
@@ -373,33 +398,12 @@
         </div>
       </section>
       <section id="bible" class="page" hidden>
-        <header class="page-head"><h1>Game Bible</h1></header>
+        <header class="page-head"><h1>Game Design Document</h1></header>
         <article class="bible">
-          <h2>Structure boards</h2>
-          <div class="board-controls">
-            <select id="board-kind" aria-label="Structure">
-              <option value="nursery">Nursery</option>
-              <option value="shop">Farm stand</option>
-              <option value="coop">Chicken coop</option>
-              <option value="workshop">Workshop</option>
-              <option value="terrace">Terrace</option>
-              <option value="harbor">Harbor</option>
-            </select>
-            <label>Width <input type="range" id="board-width" min="224" max="800" value="520"></label>
-            <label>Height <input type="range" id="board-height" min="180" max="540" value="240"></label>
-          </div>
-          <div id="board-preview" class="structure-board" data-board="nursery">
-            <h3 class="board-title"><span>Nursery</span></h3>
-            <div class="board-body">
-            <p data-guide="nursery">Sow a seed, expand the nursery as the farm levels up, or change the roof, trim and fixtures.</p>
-            <p data-guide="shop" hidden>Browse seed packs and garden supplies by thumbnail. Choose a strain to pack, sell the basket or edit the display.</p>
-            <p data-guide="coop" hidden>Check the flock, feed the hens and collect eggs. The three actions use hen, corn and egg icons.</p>
-            <p data-guide="workshop" hidden>Choose a category at the workbench and pick a piece. Turn it with R or put it away with X. Outdoors lets you carry a piece into the yard.</p>
-            <p data-guide="terrace" hidden>Check the next expansion and add a step when it becomes available.</p>
-            <p data-guide="harbor" hidden>The lighthouse and sailboat mark the harbor concept.</p>
-            </div>
-          </div>
-          <p>The original Sol Luna <a href="../assets/farm/ui/sol-luna/frame-time.webp">clock</a> and <a href="../assets/farm/ui/sol-luna/frame-resources.webp">resource bar</a> set the wood color and bevel. Keep those assets intact. Use matching <a href="../assets/farm/ui/structures/badge-rails.png">rails</a> around paper panels and one frame per shortcut.</p>
+          <h2>Main story</h2>
+          <p><strong>Undecided.</strong> Blaze Valley is set in 1998. The premise, protagonist, central conflict and ending are open for discussion. The Lantern Bay story below is an earlier proposal, not an approved direction.</p>
+          <h2>Design scope</h2>
+          <p>This document covers the gameplay loop, features, progression, setting and future expansion. Playable systems and planned features are distinguished below; the feature list needs review against the current game.</p>
           <h2>Core loop</h2>
           <p>Tend the farm, take the boat out, come home, sell, sleep. The farm is the steady income and the sea is the change of pace. Coins go back into seeds, growing space and the shop.</p>
           <ol>
@@ -445,7 +449,7 @@
           <h2>East dock and Lantern Shoal</h2>
           <p>Press <kbd>B</kbd> to board or moor. Tap W/S to change speed, steer with A/D and use Space to stop. Row into headwinds. Cast with <kbd>F</kbd> and press it again at the bite. Look for perch at Reed Inlet, mackerel at Lantern Shoal and snapper at Oyster Rocks.</p>
           <p>At Lantern Shoal, dive with <kbd>V</kbd>. Swim with WASD and collect shells, sea glass and kelp with <kbd>F</kbd>. Follow the ladder bearing and press <kbd>V</kbd> to climb aboard.</p>
-          <h2>Setting</h2>
+          <h2>Earlier setting proposal</h2>
           <p>In the coastal village of Lantern Bay, an eighteen-year-old arrives with a suitcase, a few savings and the keys to a neglected family plot. Their dream is to earn enough to open a shop of their own. As the farm grows, they become part of a community working to keep its harbor and local businesses alive.</p>
           <h2>The village <small>Story draft</small></h2>
           <p>Lantern Bay once shared a thriving growers’ market with the neighboring islands. A damaged jetty and the closure of the old market have made deliveries unreliable. The village is still full of people who care about it, but each has a different idea of what should come next.</p>
