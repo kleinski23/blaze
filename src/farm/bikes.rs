@@ -69,26 +69,36 @@ impl Bikes {
         ]
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub(super) fn display(self, doc: &web_sys::Document, coins: u32) {
+    /// What each part of the bike is now, what it changes, and whether it can be changed.
+    pub(super) fn parts_on(self, coins: u32) -> [(&'static str, String, Change, bool); 4] {
         let next = GEARS.get(self.gear + 1);
         let upgrade = next.map_or_else(
             || "7-speed fitted".to_owned(),
             |(name, _, cost)| format!("Fit {name} · {cost} coins"),
         );
-        for (id, value) in [
-            ("bike-frame", FRAMES[self.frame].0),
-            ("bike-paint", PAINTS[self.paint[self.frame]].0),
-            ("bike-basket", BASKETS[self.basket[self.frame]].0),
-            ("bike-upgrade", upgrade.as_str()),
-        ] {
+        let paint = PAINTS[self.paint[self.frame]].0;
+        let basket = BASKETS[self.basket[self.frame]].0;
+        let fits = next.is_some_and(|&(_, _, price)| coins >= price);
+        [
+            (
+                "bike-frame",
+                FRAMES[self.frame].0.into(),
+                Change::Frame,
+                true,
+            ),
+            ("bike-paint", paint.into(), Change::Paint, true),
+            ("bike-basket", basket.into(), Change::Basket, true),
+            ("bike-upgrade", upgrade, Change::Upgrade, fits),
+        ]
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn display(self, doc: &web_sys::Document, coins: u32) {
+        for (id, value, _, open) in self.parts_on(coins) {
             if let Some(element) = doc.get_element_by_id(id) {
-                element.set_text_content(Some(value));
+                element.set_text_content(Some(&value));
                 if id == "bike-upgrade" {
-                    super::scenery::set_disabled(
-                        &element,
-                        next.is_none_or(|&(_, _, price)| coins < price),
-                    );
+                    super::scenery::set_disabled(&element, !open);
                 }
             }
         }

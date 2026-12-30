@@ -71,7 +71,7 @@ impl Cook {
         self.elapsed >= WARM_UP
     }
 
-    fn prompt(&self) -> &'static str {
+    pub(super) fn prompt(&self) -> &'static str {
         match (self.stage, self.method, self.ready()) {
             (_, Method::Grill, false) => "Grilling",
             (_, Method::Soup, false) => "Simmering",

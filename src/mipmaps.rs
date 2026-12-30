@@ -5,6 +5,7 @@ use bevy::{
     image::{ImageFilterMode, ImageSampler, ImageSamplerDescriptor},
     prelude::*,
     render::render_resource::{TextureDimension, TextureFormat},
+    text::FontAtlasSet,
 };
 
 /// The next level down: each texel is the average of the four above it.
@@ -91,12 +92,23 @@ fn narrow(image: &mut Image) {
 pub(crate) fn mipmap(
     mut events: MessageReader<AssetEvent<Image>>,
     mut images: ResMut<Assets<Image>>,
+    fonts: Option<Res<FontAtlasSet>>,
 ) {
     for event in events.read() {
         // A model's own textures announce themselves only once the model has loaded.
         let (&AssetEvent::Added { id } | &AssetEvent::LoadedWithDependencies { id }) = event else {
             continue;
         };
+        // Letters are added to a font's sheet as they are first needed, at full size only, and
+        // would be blended with the empty smaller copies.
+        if fonts.as_ref().is_some_and(|fonts| {
+            fonts
+                .values()
+                .flatten()
+                .any(|sheet| sheet.texture.id() == id)
+        }) {
+            continue;
+        }
         if images
             .get(id)
             .is_some_and(|image| image.texture_descriptor.format == TextureFormat::Rgba16Unorm)
@@ -125,6 +137,38 @@ pub(crate) fn mipmap(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bevy::text::{FontAtlas, FontAtlasKey, FontSmoothing};
+
+    #[test]
+    fn font_sheets_are_left_at_full_size() {
+        let mut app = App::new();
+        app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()))
+            .init_asset::<Image>()
+            .init_resource::<FontAtlasSet>()
+            .add_systems(Last, mipmap);
+        let mut images = app.world_mut().resource_mut::<Assets<Image>>();
+        let sheet = FontAtlas::new(&mut images, UVec2::splat(8), FontSmoothing::AntiAliased);
+        let letters = sheet.texture.clone();
+        let mut picture = images.get(&letters).unwrap().clone();
+        picture.sampler = ImageSampler::Default;
+        let picture = images.add(picture);
+        let key = FontAtlasKey {
+            id: 0,
+            index: 0,
+            font_size_bits: 0,
+            variations_hash: 0,
+            hinting: default(),
+            font_smoothing: FontSmoothing::AntiAliased,
+        };
+        app.world_mut()
+            .resource_mut::<FontAtlasSet>()
+            .insert(key, vec![sheet]);
+        app.update();
+        app.update();
+        let images = app.world().resource::<Assets<Image>>();
+        let levels = |id| images.get(id).unwrap().texture_descriptor.mip_level_count;
+        assert_eq!((levels(&letters), levels(&picture)), (1, 4));
+    }
 
     #[test]
     fn each_level_uses_the_previous_level() {

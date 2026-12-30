@@ -37,7 +37,7 @@ pub(crate) fn calm() -> bool {
             .is_some_and(|root| root.get_attribute("data-calm").as_deref() == Some("true"))
     }
     #[cfg(not(target_arch = "wasm32"))]
-    false
+    crate::desktop_settings::calm()
 }
 
 #[derive(Clone, Copy)]
@@ -172,7 +172,11 @@ impl Helm {
         now: f32,
         dt: f32,
     ) -> Vec3 {
-        let turn = if self.pilot { self.steer_home(*rotation, position, true) } else { 0.0 };
+        let turn = if self.pilot {
+            self.steer_home(*rotation, position, true)
+        } else {
+            0.0
+        };
         self.wind = wind(now);
         self.advance(rotation, turn, dt)
     }

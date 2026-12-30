@@ -47,19 +47,23 @@ mod fishing;
 pub(crate) mod grid;
 mod habitat;
 pub(crate) use habitat::breezy;
+mod gather;
 pub(crate) mod hex;
 mod high;
-mod gather;
 mod home;
-mod house;
 mod hotbar;
+mod house;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod hud;
 pub(crate) mod joint;
 mod lab;
 mod leisure;
 mod level;
 mod nursery;
-mod tables;
 mod paint;
+mod tables;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod town_desk;
 use crate::world::sculpt::{self, Sculpt};
 pub(crate) use paint::{Painted, Tile};
 mod pipes;
@@ -77,7 +81,7 @@ pub(crate) mod road;
 mod rockshelf;
 mod route;
 mod solar;
-pub(crate) use solar::{tick as solar_tick, lights as solar_lights};
+pub(crate) use solar::{lights as solar_lights, tick as solar_tick};
 mod soil;
 mod solid;
 mod species;
@@ -118,29 +122,33 @@ pub(crate) use bikes::{identify_enamel, paint_bike, show_bike};
 pub(crate) use boats::{decorate_boat, identify_finishes, paint_boat};
 pub(crate) use lounge::{REACH as LOUNGE_REACH, build_lounge, middle as lounge_at};
 pub(crate) use nursery::{build_nursery, dress_nursery, identify_nursery};
-pub(crate) use tables::show_greenhouses;
 pub(crate) use shop::display_shop;
 pub(crate) use sites::{Movable, Site, Sites, place_buildings};
+pub(crate) use tables::show_greenhouses;
 pub(crate) use terrace::build_terrace;
+mod angler;
 mod marina;
 mod ripples;
 mod shore;
 mod shorefill;
 pub(crate) mod signs;
 mod skills;
-mod angler;
+mod strain;
 mod tideflat;
 mod undersea;
-mod strain;
 mod wild;
 mod work;
 mod yard;
+#[cfg(target_arch = "wasm32")]
+pub(crate) use angler::angler_hud;
 pub(crate) use effects::{
-    Burst, Felled, Shake, ambient, bow_spray, burst, collect, contact_material, contact_shadow, drift,
-    equip_tools, pop, prepare, ripen, show_tools, splash, stream, topple,
+    Burst, Felled, Shake, ambient, bow_spray, burst, collect, contact_material, contact_shadow,
+    drift, equip_tools, pop, prepare, ripen, show_tools, splash, stream, topple,
 };
+pub(crate) use gather::{numbers as damage_numbers, rim, shudder, strike};
 pub(crate) use habitat::{Wildlife, covers};
 pub(crate) use home::{choose, furnish};
+pub(crate) use house::{Houses, WindowShaft, mark_windows, show as show_houses};
 pub(crate) use planting::grow;
 use pointer::{Pick, Place};
 pub(crate) use pointer::{point, spawn_markers};
@@ -148,19 +156,17 @@ pub(crate) use pond::{stock as stock_pond, swim};
 pub(crate) use reward::{announce, follow_farmer, say};
 pub(crate) use ripples::{Ripples, ripple};
 use route::{THICKET, built};
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use save::town_file;
 pub(crate) use save::{FarmSave, autosave, cheat, load, outfit_json};
 pub(crate) use scenery::{beckon, present, ride_deck, select_bed, select_boat, spawn, sprinklers};
-pub(crate) use shore::{Water, WATER_LEVEL as SEA_LEVEL, coast, float};
+pub(crate) use shore::{WATER_LEVEL as SEA_LEVEL, Water, coast, float};
 pub(crate) use undersea::Undersea;
-#[cfg(target_arch = "wasm32")]
-pub(crate) use angler::angler_hud;
 #[cfg(target_arch = "wasm32")]
 pub(crate) use wild::wild_hud;
 pub(crate) use wild::{sniff, sprout};
 pub(crate) use work::Acting;
 pub(crate) use yard::catalog_model;
-pub(crate) use gather::{numbers as damage_numbers, rim, shudder, strike};
-pub(crate) use house::{Houses, WindowShaft, mark_windows, show as show_houses};
 pub(crate) use yard::show as show_yard;
 pub(crate) use yard::{Pole, Strand};
 pub(crate) use aquarium::{Tank, stock as stock_tanks};
@@ -347,10 +353,13 @@ fn raised(index: usize) -> bool {
 /// Whether `at` is on or right beside any bed or planter.
 #[cfg(test)]
 pub(crate) fn on_beds(at: Vec2) -> bool {
-    (0..BEDS).any(|index| (at - plot_center(index)).abs().max_element() < 0.6)
+    (0..bed_count()).any(|index| (at - plot_center(index)).abs().max_element() < 0.6)
 }
 
 pub(crate) fn in_field(at: Vec2) -> bool {
+    if let Some(areas) = crate::world::town::fields() {
+        return areas.iter().any(|area| area.contains(at));
+    }
     [(CORNER, SIDE), (MEADOW_CORNER, MEADOW_ROWS)]
         .into_iter()
         .any(|(corner, rows)| {
@@ -436,6 +445,13 @@ impl Crop {
 
     fn name(self) -> &'static str {
         self.strain().name
+    }
+
+    /// Its seed packet on the `kush-rarity` sheet, by row and column from one.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn seed_art(self) -> (usize, usize) {
+        let (across, down) = scenery::packet(self as usize);
+        (down + 1, across + 1)
     }
 
     fn days(self) -> u8 {
@@ -672,7 +688,7 @@ pub(crate) struct Farm {
     errands: errands::Errands,
     /// Whether evening has come.
     late: bool,
-    plots: [Plot; BEDS],
+    plots: Vec<Plot>,
     /// Raised beds bought beside the garden.
     planters: u8,
     /// Bought planter beds since taken down, a bit each, to be put back for nothing.
@@ -761,6 +777,7 @@ pub(crate) struct Farm {
     terrace: terrace::Terrace,
     /// Earned from harvests and sales; `level` reads it.
     xp: u32,
+    extra_bag_rows: u8,
     gear: skills::Gear,
     /// Developer mode: its own save, with everything kept full.
     pub(crate) dev: bool,
@@ -884,6 +901,7 @@ impl Default for Farm {
             lab: default(),
             terrace: default(),
             xp: 0,
+            extra_bag_rows: 0,
             gear: default(),
             dev: false,
             sites: default(),
@@ -1126,7 +1144,7 @@ impl Farm {
         if crate::weather::at(time.elapsed_secs_wrapped()).rain <= 0.01 {
             return;
         }
-        for index in 0..BEDS {
+        for index in 0..bed_count() {
             if farm.has_bed(index)
                 && (farm.plots[index].tilled || farm.plots[index].crop.is_some())
                 && farm.plots[index].moisture < SOAKED
@@ -1145,7 +1163,7 @@ impl Farm {
                 plot.moisture = SOAKED;
             }
         }
-        for stand in 0..BEDS {
+        for stand in 0..bed_count() {
             if !self.plots[stand].irrigator {
                 continue;
             }
@@ -1249,17 +1267,19 @@ impl Farm {
         self.late = false;
         self.errands.next_day(self.day);
         let before = self.habitat_stage();
-        let alive = self.plots.map(Plot::alive);
+        let alive: Vec<_> = self.plots.iter().copied().map(Plot::alive).collect();
         let breezy = habitat::breezy(self.day);
         let boons = self.boons();
-        let nights: [(u8, bool, bool); BEDS] = std::array::from_fn(|bed| {
-            let shade = neighbours(bed).filter(|beside| alive[*beside]).count();
-            (
-                shade as u8,
-                self.in_triangle(bed),
-                breezy && !self.hedge_beside(bed) && boons[bed] & boons::SHELTER == 0,
-            )
-        });
+        let nights: Vec<_> = (0..bed_count())
+            .map(|bed| {
+                let shade = neighbours(bed).filter(|beside| alive[*beside]).count();
+                (
+                    shade as u8,
+                    self.in_triangle(bed),
+                    breezy && !self.hedge_beside(bed) && boons[bed] & boons::SHELTER == 0,
+                )
+            })
+            .collect();
         for (bed, (shade, close, windy)) in nights.into_iter().enumerate() {
             let plot = &mut self.plots[bed];
             let ripe = plot.ready();
@@ -1309,9 +1329,10 @@ impl Farm {
     }
 
     pub(crate) fn has_bed(&self, index: usize) -> bool {
-        (index < FIELD_BEDS + usize::from(self.planters)
-            && !(raised(index) && self.planters_gone & (1 << (index - FIELD_BEDS)) != 0))
-            || (BASE_BEDS..BEDS).contains(&index)
+        FIELD.active.get(index).copied().unwrap_or(false)
+            && ((index < FIELD_BEDS + usize::from(self.planters)
+                && !(raised(index) && self.planters_gone & (1 << (index - FIELD_BEDS)) != 0))
+                || ((BASE_BEDS..bed_count()).contains(&index) && FIELD.active[index]))
     }
 
     pub(crate) fn daily_recap(&self, today: u64) -> Option<String> {
@@ -1385,17 +1406,23 @@ impl Farm {
             let walls = walls.filter(|i| self.plots[*i].blocks()).map(plot_center);
             let free = |at: &Vec3| {
                 !solid::LAND.stops(horizontal(from), horizontal(*at))
-                    && !self.folk.iter().any(|villager| {
-                        gets_in(|d| d.length(), *villager, route::ELBOW_ROOM, *at)
-                    })
+                    && !self
+                        .folk
+                        .iter()
+                        .any(|villager| gets_in(|d| d.length(), *villager, route::ELBOW_ROOM, *at))
                     && (!crate::world::relief::steep(horizontal(*at))
                         || crate::world::relief::steep(horizontal(from)))
                     && !self.sites.stops(horizontal(from), horizontal(*at))
                     && !self.houses.stops(horizontal(from), horizontal(*at), height)
-                    && (!sculpt::wet(horizontal(*at)) || sculpt::wet(horizontal(from)))
+                    && (!sculpt::wet(horizontal(*at))
+                        || crate::world::crossing::on_deck(horizontal(*at))
+                        || (sculpt::wet(horizontal(from))
+                            && !crate::world::crossing::on_deck(horizontal(from))))
                     && !(pond::water(horizontal(*at))
                         && pond::within(horizontal(*at)) > pond::within(horizontal(from)))
-                    && !self.yard.blocks(horizontal(*at))
+                    && !self
+                        .yard
+                        .blocks_with_roads(horizontal(*at), self.paint.roads())
                     && !clutter
                         .iter()
                         .any(|(center, girth)| gets_in(|d| d.length(), *center, *girth, *at))
@@ -1489,12 +1516,16 @@ fn legacy_cell(index: usize) -> IVec2 {
 
 // Old snapshots are indexed by planting order. Append unused cells without renumbering any bed.
 struct Field {
-    cells: [IVec2; BEDS],
-    beds: [usize; HOME_BEDS],
+    cells: Vec<IVec2>,
+    by_cell: std::collections::HashMap<IVec2, usize>,
+    active: Vec<bool>,
 }
 
-static FIELD: std::sync::LazyLock<Field> = std::sync::LazyLock::new(|| {
-    let mut cells = [IVec2::ZERO; BEDS];
+static FIELD: std::sync::LazyLock<Field> =
+    std::sync::LazyLock::new(|| make_field(crate::world::town::fields()));
+
+fn make_field(areas: Option<&[crate::world::town::PlantingArea]>) -> Field {
+    let mut cells = vec![IVec2::ZERO; BEDS];
     let mut beds = [usize::MAX; HOME_BEDS];
     for (i, cell) in cells.iter_mut().take(LEGACY_BEDS).enumerate() {
         *cell = legacy_cell(i);
@@ -1512,22 +1543,68 @@ static FIELD: std::sync::LazyLock<Field> = std::sync::LazyLock::new(|| {
     for (slot, cell) in cells.iter_mut().skip(HOME_BEDS).enumerate() {
         *cell = MEADOW_CORNER + IVec2::new((slot % SIDE) as i32, (slot / SIDE) as i32);
     }
-    Field { cells, beds }
-});
+    if let Some(areas) = areas {
+        let mut used: std::collections::HashSet<_> = cells.iter().copied().collect();
+        for area in areas {
+            let half = Vec2::new(area.width, area.depth) / 2.0;
+            let low = grid::cell_at(Vec2::from(area.at) - half - PLOT_ORIGIN) - IVec2::ONE;
+            let high = grid::cell_at(Vec2::from(area.at) + half - PLOT_ORIGIN) + IVec2::ONE;
+            for y in low.y..=high.y {
+                for x in low.x..=high.x {
+                    let cell = IVec2::new(x, y);
+                    let at = PLOT_ORIGIN + grid::center(cell);
+                    if area.contains(at)
+                        && at.cmpge(LAND_MIN.xz()).all()
+                        && at.cmple(LAND_MAX.xz()).all()
+                        && at.x < bank(at.y) - 0.8
+                        && at.distance(POND) > POND_RADIUS + 0.6
+                        && used.insert(cell)
+                    {
+                        cells.push(cell);
+                    }
+                }
+            }
+        }
+    }
+    let active = cells
+        .iter()
+        .enumerate()
+        .map(|(i, cell)| {
+            raised(i)
+                || areas.is_none_or(|areas| {
+                    areas
+                        .iter()
+                        .any(|a| a.contains(PLOT_ORIGIN + grid::center(*cell)))
+                })
+        })
+        .collect();
+    let by_cell = cells
+        .iter()
+        .copied()
+        .enumerate()
+        .map(|(i, c)| (c, i))
+        .collect();
+    Field {
+        cells,
+        by_cell,
+        active,
+    }
+}
 
 fn plot_cell(index: usize) -> IVec2 {
     FIELD.cells[index]
 }
 
+fn bed_count() -> usize {
+    FIELD.cells.len()
+}
+
 fn bed_at(cell: IVec2) -> Option<usize> {
-    let within = |corner: IVec2, rows: usize| {
-        let at = cell - corner;
-        (at.min_element() >= 0 && at.x < SIDE as i32 && at.y < rows as i32)
-            .then(|| at.y as usize * SIDE + at.x as usize)
-    };
-    within(CORNER, SIDE)
-        .map(|slot| FIELD.beds[slot])
-        .or_else(|| within(MEADOW_CORNER, MEADOW_ROWS).map(|slot| HOME_BEDS + slot))
+    FIELD
+        .by_cell
+        .get(&cell)
+        .copied()
+        .filter(|i| FIELD.active[*i])
 }
 
 fn plot_center(index: usize) -> Vec2 {
@@ -1949,6 +2026,7 @@ fn take_bench(
 // A Bevy system takes each thing it touches as an argument.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn interact(
+    #[cfg(not(target_arch = "wasm32"))] hud: Option<Res<hud::Hud>>,
     mut farm: ResMut<Farm>,
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
@@ -1970,7 +2048,17 @@ pub(crate) fn interact(
         return;
     };
     let mut location = horizontal(transform.translation);
-    let web = web_command().or_else(|| keys.just_pressed(KeyCode::KeyR).then_some(Command::Camera));
+    let web = web_command();
+    #[cfg(not(target_arch = "wasm32"))]
+    let web = if let Some(hud) = hud.as_deref().filter(|h| h.captured) {
+        *queued = None;
+        queued_button.0 = None;
+        let Some(action) = hud.action else { return };
+        Some(action)
+    } else {
+        web
+    };
+    let web = web.or_else(|| keys.just_pressed(KeyCode::KeyR).then_some(Command::Camera));
     if farm.day_ending {
         let choice = web.or_else(|| {
             if cfg!(target_arch = "wasm32") {
@@ -2424,9 +2512,12 @@ pub(crate) fn interact(
     }
     if farm.is_working() {
         // One click made during the swing is kept and acted on when it lands, so it is not dropped.
-        let touched = touches
-            .as_ref()
-            .and_then(|touches| touches.iter_just_pressed().next().map(|touch| touch.position()));
+        let touched = touches.as_ref().and_then(|touches| {
+            touches
+                .iter_just_pressed()
+                .next()
+                .map(|touch| touch.position())
+        });
         if web.is_some() {
             queued_button.0 = web;
         }
@@ -2923,9 +3014,7 @@ pub(crate) fn interact(
             }
         }
         Command::Visit(_) | Command::Work => farm.message = "Move closer to the garden.",
-        Command::Sleep if farm.at_home_door(location) => {
-            farm.day_ending = true
-        }
+        Command::Sleep if farm.at_home_door(location) => farm.day_ending = true,
         Command::Rest | Command::StayUp => (),
         Command::Sleep => farm.message = "Go to the farmhouse door to end the day.",
         Command::Forage
@@ -3102,7 +3191,10 @@ mod tests {
             .add_systems(Update, kick_off);
         app.update();
         app.update();
-        assert_eq!(app.world().resource::<State<Session>>().get(), &Session::Pitch);
+        assert_eq!(
+            app.world().resource::<State<Session>>().get(),
+            &Session::Pitch
+        );
         assert!(!app.world().resource::<Farm>().kickoff);
     }
 
@@ -3682,8 +3774,35 @@ mod tests {
 
     #[test]
     fn every_bed_has_a_hex_of_its_own() {
-        for bed in 0..BEDS {
+        for bed in 0..bed_count() {
             assert_eq!(plot_at(plot_center(bed)), Some(bed));
         }
+    }
+}
+
+#[cfg(test)]
+mod map_fields_tests {
+    use super::*;
+    use crate::world::town::PlantingArea;
+
+    #[test]
+    fn map_areas_add_unique_beds_outside_the_original_fields() {
+        let area = PlantingArea {
+            at: [-35.0, 14.0],
+            width: 12.0,
+            depth: 9.0,
+        };
+        let field = make_field(Some(&[area.clone(), area.clone()]));
+        assert!(field.cells.len() > BEDS + 100);
+        assert_eq!(field.by_cell.len(), field.cells.len());
+        assert!(!field.active[0]);
+        assert!(field.active[FIELD_BEDS]);
+        for cell in &field.cells[BEDS..] {
+            assert!(area.contains(PLOT_ORIGIN + grid::center(*cell)));
+        }
+        assert_eq!(
+            make_field(Some(&[])).active.iter().filter(|&&v| v).count(),
+            PLANTERS as usize
+        );
     }
 }

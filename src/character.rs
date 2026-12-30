@@ -98,7 +98,6 @@ impl Player {
         self.velocity
     }
 
-    #[cfg(any(target_arch = "wasm32", test))]
     pub(crate) fn stamina(&self) -> f32 {
         1.0 - self.spent
     }
@@ -427,6 +426,7 @@ fn movement_direction(keys: &ButtonInput<KeyCode>) -> Vec3 {
 }
 
 pub(crate) fn move_player(
+    #[cfg(not(target_arch = "wasm32"))] hud: Option<Res<crate::farm::hud::Hud>>,
     keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
     farm: Option<Res<crate::farm::Farm>>,
@@ -434,6 +434,10 @@ pub(crate) fn move_player(
     mut snow: Option<ResMut<crate::world::Snowpack>>,
     mut players: Query<(&mut Transform, &mut Player)>,
 ) {
+    #[cfg(not(target_arch = "wasm32"))]
+    if hud.is_some_and(|hud| hud.captured) {
+        return;
+    }
     if farm
         .as_deref()
         .is_some_and(|farm| farm.boat_camera().is_some())

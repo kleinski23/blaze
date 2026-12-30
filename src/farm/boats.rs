@@ -84,7 +84,6 @@ impl Preview {
         }
     }
 
-    #[cfg(target_arch = "wasm32")]
     pub(super) fn original(self) -> bool {
         self.style[self.slot] == 0
     }

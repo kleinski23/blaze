@@ -3,7 +3,6 @@ use super::habitat::{Cover, FLOWER_PRICE, HEDGE_PRICE};
 use super::high::Perk;
 #[cfg(target_arch = "wasm32")]
 use super::market::PLANTER_PRICE;
-#[cfg(target_arch = "wasm32")]
 use super::nursery::{ADDONS, ROOFS, TRIMS};
 use super::soil;
 use super::species::SPECIES;
@@ -146,9 +145,9 @@ pub(crate) fn sync_soil(
     if !farm.is_changed() {
         return;
     }
-    state.resize_with(BEDS, Surface::default);
+    state.resize_with(super::bed_count(), Surface::default);
     for (i, (plot, surface)) in farm.plots.iter().zip(state.iter_mut()).enumerate() {
-        let visible = (raised(i) || plot.mulched) && plots::soiled(&farm, i);
+        let visible = (raised(i) || i >= BEDS || plot.mulched) && plots::soiled(&farm, i);
         let color = usize::from(plot.tilled) + usize::from(plot.watered());
         if let Some((entity, old, mulch)) = surface.active {
             if visible && old == color && mulch == plot.mulched {
@@ -166,8 +165,9 @@ pub(crate) fn sync_soil(
             Transform::from_xyz(at.x, bed_top(i) - 0.052, at.y).with_scale(Vec3::new(fit, 1., fit)),
             Visibility::default(),
         ));
-        if raised(i) {
-            let (rough, turned) = &soils.patches[i - FIELD_BEDS];
+        if raised(i) || i >= BEDS {
+            let slot = if raised(i) { i - FIELD_BEDS } else { 0 };
+            let (rough, turned) = &soils.patches[slot];
             root.insert((
                 Mesh3d(if plot.tilled { turned } else { rough }.clone()),
                 MeshMaterial3d(soils.colors[color].clone()),
@@ -626,7 +626,7 @@ pub(crate) fn present(
             let active = match *layer {
                 Layer::Grid => farm.building.is_some(),
                 Layer::Planter(i) => farm.has_bed(i),
-                Layer::Debris(i, kind) => farm.plots[i].obstacle == Some(kind),
+                Layer::Debris(i, kind) => farm.has_bed(i) && farm.plots[i].obstacle == Some(kind),
                 Layer::Fruit(i) => farm.yard.fruit_tree(i).is_some_and(|at| {
                     // Grown with the tree, about its foot.
                     let foot = crate::world::relief::lift(at.x, at.y);
@@ -707,45 +707,6 @@ pub(crate) fn present(
         boat.rotation =
             lean * boat.rotation * Quat::from_rotation_y(swing) * Quat::from_rotation_z(heel);
     }
-    let plot = farm.plots[farm.target];
-    let bed = if let Some(kit) = plot.fixture {
-        if kit == Kit::Led && !farm.powered(farm.target) {
-            "LED needs an adjacent battery".into()
-        } else {
-            kit.name().into()
-        }
-    } else if let Some(kind) = plot.obstacle {
-        format!("{kind:?}")
-    } else if plot.irrigator {
-        "Irrigator".into()
-    } else if let Some(cover) = plot.cover {
-        cover.name().into()
-    } else if let Some(crop) = plot.crop {
-        let state = if plot.premium {
-            "Premium".to_owned()
-        } else if plot.ready() {
-            "Ripe".to_owned()
-        } else if plot.watered() {
-            format!("Watered {}%", plot.moisture)
-        } else {
-            format!("Needs water {}%", plot.moisture)
-        };
-        format!("{} · {state}", crop.name())
-    } else if plot.tilled {
-        format!("Tilled soil {}%", plot.moisture)
-    } else {
-        "Untilled soil".into()
-    };
-    let bed = if plot.alive() {
-        format!("{bed} · Patch of {}", farm.patch_at(farm.target))
-    } else {
-        bed
-    };
-    let bed = if plot.mulched {
-        format!("{bed} · Mulched")
-    } else {
-        bed
-    };
     let day = format!("Day {}", farm.day);
     let counts = inventory(&farm);
     let stock = format!(
@@ -775,63 +736,7 @@ pub(crate) fn present(
         }
     }
     let at_coop = visiting_coop(&farm, position);
-    let bed = if !farm.sailing && position.distance(dock_at()) < 1.25 {
-        #[cfg(target_arch = "wasm32")]
-        let label = format!("Boat A{}", farm.fleet.selected + 1);
-        #[cfg(not(target_arch = "wasm32"))]
-        let label = format!("Boat A{} · U change · L edit", farm.fleet.selected + 1);
-        label
-    } else if let Some(stop) = seed_stop(&farm.sites, position) {
-        if stop == 0 {
-            let steps = format!("{}/{}", farm.terrace.sown_count(), farm.terrace.steps());
-            let action = match farm.terrace_label() {
-                "Harvest buds" => "F to harvest buds".into(),
-                "Collect seed" => "F to collect seed".into(),
-                "Sow step" => format!("F to sow a {} step", farm.seed.name()),
-                label => label.to_string(),
-            };
-            format!("Stone Terrace {steps} · {action}")
-        } else if farm.collected_seeds[stop] {
-            "Lantern Cape · Collected today".into()
-        } else {
-            "Lantern Cape · F to collect seed".into()
-        }
-    } else if near_shed(&farm.sites, position) {
-        match farm.shed_label() {
-            label @ ("Hang harvest" | "Collect cured") => {
-                format!("Drying shed · F to {}", label.to_lowercase())
-            }
-            label => format!("Drying shed · {label}"),
-        }
-    } else if farm.near_lab(position) {
-        format!("Breeding table · F · {}", farm.lab_label())
-    } else if near_nursery(&farm.sites, position) {
-        let trays = format!("{}/{}", farm.nursery.sown_count(), farm.nursery.trays());
-        match farm.nursery_label() {
-            "Sow seed" => format!("Nursery {trays} · F to sow a {} seed", farm.seed.name()),
-            "Collect seeds" => format!("Nursery {trays} · F to collect seeds"),
-            label => format!("Nursery {trays} · {label}"),
-        }
-    } else if near_pond(position) {
-        let action = if farm.can < CAN {
-            "refill the can"
-        } else {
-            "fish"
-        };
-        if pond::in_cove(position) {
-            format!("Hidden jetty · F to {action}")
-        } else {
-            format!("Lily pond · F to {action}")
-        }
-    } else if near_tower(position) {
-        "Water tower · F to refill the can".to_owned()
-    } else if near_greenhouse(&farm.sites, position) {
-        "Greenhouse · M for supplies".to_owned()
-    } else if position.distance(stand_at()) < 1.5 {
-        "M to trade or decorate".to_owned()
-    } else {
-        bed
-    };
+    let bed = spot(&farm, position);
     let voyage = if farm.is_diving() {
         Some((
             "Lantern Reef",
@@ -1047,7 +952,7 @@ fn bench_state(farm: &Farm) -> String {
 }
 
 /// Where a strain's seed packet is on its sheet, across and down from nothing.
-fn packet(strain: usize) -> (usize, usize) {
+pub(super) fn packet(strain: usize) -> (usize, usize) {
     const BRED: [(usize, usize); Crop::COUNT - Crop::SOLD] = [
         (4, 3),
         (5, 0),
@@ -1078,8 +983,110 @@ pub(super) fn buds(strain: usize) -> (usize, usize) {
     (down + 5, across + 1)
 }
 
-/// What the backpack holds, one `sheet|column|row|count|name` line per kind for the page to draw.
-fn inventory(farm: &Farm) -> String {
+/// The place or bed beside the farmer, and what can be done there.
+fn spot(farm: &Farm, position: Vec2) -> String {
+    let plot = farm.plots[farm.target];
+    let bed = if let Some(kit) = plot.fixture {
+        if kit == Kit::Led && !farm.powered(farm.target) {
+            "LED needs an adjacent battery".into()
+        } else {
+            kit.name().into()
+        }
+    } else if let Some(kind) = plot.obstacle {
+        format!("{kind:?}")
+    } else if plot.irrigator {
+        "Irrigator".into()
+    } else if let Some(cover) = plot.cover {
+        cover.name().into()
+    } else if let Some(crop) = plot.crop {
+        let state = if plot.premium {
+            "Premium".to_owned()
+        } else if plot.ready() {
+            "Ripe".to_owned()
+        } else if plot.watered() {
+            format!("Watered {}%", plot.moisture)
+        } else {
+            format!("Needs water {}%", plot.moisture)
+        };
+        format!("{} · {state}", crop.name())
+    } else if plot.tilled {
+        format!("Tilled soil {}%", plot.moisture)
+    } else {
+        "Untilled soil".into()
+    };
+    let bed = if plot.alive() {
+        format!("{bed} · Patch of {}", farm.patch_at(farm.target))
+    } else {
+        bed
+    };
+    let bed = if plot.mulched {
+        format!("{bed} · Mulched")
+    } else {
+        bed
+    };
+    if !farm.sailing && position.distance(dock_at()) < 1.25 {
+        #[cfg(target_arch = "wasm32")]
+        let label = format!("Boat A{}", farm.fleet.selected + 1);
+        #[cfg(not(target_arch = "wasm32"))]
+        let label = format!("Boat A{} · U change · L edit", farm.fleet.selected + 1);
+        label
+    } else if let Some(stop) = seed_stop(&farm.sites, position) {
+        if stop == 0 {
+            let steps = format!("{}/{}", farm.terrace.sown_count(), farm.terrace.steps());
+            let action = match farm.terrace_label() {
+                "Harvest buds" => "F to harvest buds".into(),
+                "Collect seed" => "F to collect seed".into(),
+                "Sow step" => format!("F to sow a {} step", farm.seed.name()),
+                label => label.to_string(),
+            };
+            format!("Stone Terrace {steps} · {action}")
+        } else if farm.collected_seeds[stop] {
+            "Lantern Cape · Collected today".into()
+        } else {
+            "Lantern Cape · F to collect seed".into()
+        }
+    } else if near_shed(&farm.sites, position) {
+        match farm.shed_label() {
+            label @ ("Hang harvest" | "Collect cured") => {
+                format!("Drying shed · F to {}", label.to_lowercase())
+            }
+            label => format!("Drying shed · {label}"),
+        }
+    } else if farm.near_lab(position) {
+        format!("Breeding table · F · {}", farm.lab_label())
+    } else if near_nursery(&farm.sites, position) {
+        let trays = format!("{}/{}", farm.nursery.sown_count(), farm.nursery.trays());
+        match farm.nursery_label() {
+            "Sow seed" => format!("Nursery {trays} · F to sow a {} seed", farm.seed.name()),
+            "Collect seeds" => format!("Nursery {trays} · F to collect seeds"),
+            label => format!("Nursery {trays} · {label}"),
+        }
+    } else if near_pond(position) {
+        let action = if farm.can < CAN {
+            "refill the can"
+        } else {
+            "fish"
+        };
+        if pond::in_cove(position) {
+            format!("Hidden jetty · F to {action}")
+        } else {
+            format!("Lily pond · F to {action}")
+        }
+    } else if near_tower(position) {
+        "Water tower · F to refill the can".to_owned()
+    } else if near_greenhouse(&farm.sites, position) {
+        "Greenhouse · M for supplies".to_owned()
+    } else if position.distance(stand_at()) < 1.5 {
+        "M to trade or decorate".to_owned()
+    } else {
+        bed
+    }
+}
+
+/// What the backpack holds: a sheet, the column and row on it, how many and the name.
+pub(super) fn contents(
+    farm: &Farm,
+) -> impl Iterator<Item = (&'static str, usize, usize, u32, String)> + '_ {
     // Strain art is a 3×3 sheet in `Crop::ALL` order; everything else is on the 10×10 icon sheet.
     let strains = Crop::ALL.into_iter().enumerate().flat_map(|(i, crop)| {
         let name = crop.name();
@@ -1090,11 +1097,7 @@ fn inventory(farm: &Farm) -> String {
             ("jars", farm.packed[i].jars, format!("{name} Jar")),
             ("joints", farm.joints[i], format!("{name} Joint")),
         ]
-        .map(|(sheet, count, name)| match sheet {
-            "pouches" if i >= Crop::SOLD => (sheet, packet(i).0, packet(i).1, count, name),
-            "jars" => (sheet, i % Crop::SOLD % 3, i % Crop::SOLD / 3, count, name),
-            _ => (sheet, i % 3, i / 3, count, name),
-        })
+        .map(|(sheet, count, name)| (sheet, i % 3, i / 3, count, name))
     });
     let goods = [
         (0, 3, farm.fruit[0], "Apple"),
@@ -1110,7 +1113,7 @@ fn inventory(farm: &Farm) -> String {
     .map(|(column, row, count, name)| ("icons", column, row, count, name.to_string()));
     // Fish art is a 8×6 sheet in species order. The first three also count the unweighed ones.
     let unweighed = [farm.fish, farm.waters.mackerel, farm.waters.snapper];
-    let fish = SPECIES.iter().enumerate().map(|(i, species)| {
+    let fish = SPECIES.iter().enumerate().map(move |(i, species)| {
         let count = farm.waters.basket[i] + unweighed.get(i).copied().unwrap_or(0);
         ("fish", i % 8, i / 8, count, species.name.to_string())
     });
@@ -1143,11 +1146,23 @@ fn inventory(farm: &Farm) -> String {
         .chain(goods)
         .chain(dishes)
         .filter(|item| item.3 > 0)
+}
+
+/// The same, one `sheet|column|row|count|name|perk` line per kind for the page to draw.
+fn inventory(farm: &Farm) -> String {
+    contents(farm)
         .map(|(sheet, column, row, count, name)| {
             // Weed and joints also say which perk they lend.
             let perk = match sheet {
                 "buds" | "joints" => Perk::of(Crop::ALL[row * 3 + column]).key(),
                 _ => "",
+            };
+            // The bred strains have pouches of their own, and share the jars of the rest.
+            let strain = row * 3 + column;
+            let (column, row) = match sheet {
+                "pouches" if strain >= Crop::SOLD => packet(strain),
+                "jars" => (strain % Crop::SOLD % 3, strain % Crop::SOLD / 3),
+                _ => (column, row),
             };
             format!("{sheet}|{column}|{row}|{count}|{name}|{perk}")
         })
@@ -1175,6 +1190,156 @@ pub(crate) fn sprinklers(
         transform.set_if_neq(Transform::from_xyz(at.x, 0.0, at.y).with_scale(Vec3::splat(0.45)));
         visibility.set_if_neq(Visibility::Inherited);
     }
+}
+
+/// What F would do where the farmer stands.
+fn forage_label(farm: &Farm, position: Vec2) -> &'static str {
+    if farm.table_near(position).is_some() {
+        farm.table_label(position)
+    } else if farm.by_captain(position) {
+        "Play football"
+    } else if farm.wild_near(position).is_some() {
+        "Harvest wild plant"
+    } else if let Some(stop) = seed_stop(&farm.sites, position) {
+        if stop == 0 {
+            farm.terrace_label()
+        } else {
+            "Collect seed"
+        }
+    } else if farm.near_lab(position) {
+        farm.lab_label()
+    } else if near_shed(&farm.sites, position) {
+        farm.shed_label()
+    } else if near_nursery(&farm.sites, position) {
+        farm.nursery_label()
+    } else if near_tower(position) || near_pond(position) && farm.can < CAN {
+        "Refill can"
+    } else if water_at(position, false).is_some() {
+        "Fish"
+    } else {
+        "Pick fruit"
+    }
+}
+
+/// The native prompt for where the farmer stands: its name, then each thing to press, what it
+/// sends and whether it can be done.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn prompts(farm: &Farm, position: Vec2) -> (String, Vec<(String, Command, bool)>) {
+    use super::nursery::Action;
+    let offers = offers(farm, position);
+    let coins = farm.market.coins;
+    let mut acts = Vec::new();
+    let mut add = |text: String, command, open| acts.push((text, command, open));
+    let ashore = !farm.sailing && !farm.is_diving() && !farm.is_indoors();
+    if farm.at_door(position) {
+        let way = if farm.is_indoors() {
+            "outside"
+        } else {
+            "inside"
+        };
+        add(format!("F  Go {way}"), Command::Forage, true);
+    }
+    if farm.at_home_door(position) {
+        add("N  End day".into(), Command::Sleep, true);
+    }
+    if farm.is_indoors() {
+        if farm.table_near(position).is_some() {
+            let label = farm.table_label(position);
+            add(format!("F  {label}"), Command::Forage, true);
+        }
+        add("L  Decorate".into(), Command::Decorate, true);
+        // The button says the rest.
+        let title = farm.table_prompt(position).unwrap_or_default();
+        let name = title.split(" · ").next().unwrap_or_default().to_string();
+        return (name, acts);
+    }
+    if farm.is_diving() {
+        add("V  Climb out".into(), Command::Dive, true);
+    } else if farm.sailing {
+        add("B  Moor boat".into(), Command::Sail, true);
+    } else if position.distance(dock_at()) < 1.25 {
+        add("B  Board".into(), Command::Sail, true);
+        add("U  Next boat".into(), Command::NextBoat, true);
+        add("L  Edit boat".into(), Command::EditBoat, true);
+    } else if marina::slip_near(position, marina::boarding).is_some() {
+        add("B  Board".into(), Command::Sail, true);
+    }
+    if ashore && offers.forage && !offers.name && !farm.at_door(position) {
+        let label = farm
+            .order_label()
+            .unwrap_or_else(|| forage_label(farm, position).to_string());
+        add(format!("F  {label}"), Command::Forage, true);
+    }
+    if visiting_coop(farm, position) {
+        let coop = farm.coop;
+        let (price, feed) = (coop::CHICKEN_PRICE, coop.feed_cost());
+        add(
+            format!("C  Chicken / {price} coins"),
+            Command::Coop(coop::CoopAction::Buy),
+            coop.hens < coop::CAPACITY && coins >= price,
+        );
+        add(
+            format!("G  Feed / {feed} coins"),
+            Command::Coop(coop::CoopAction::Feed),
+            feed > 0 && coins >= feed,
+        );
+        add(
+            "H  Collect eggs".into(),
+            Command::Coop(coop::CoopAction::Collect),
+            coop.nest > 0,
+        );
+        let title = format!(
+            "Coop {}/{} · Fed {} · Nest {}",
+            coop.hens,
+            coop::CAPACITY,
+            coop.fed,
+            coop.nest
+        );
+        return (title, acts);
+    }
+    if ashore && near_nursery(&farm.sites, position) {
+        let nursery = farm.nursery;
+        let (bigger, can) = farm.bigger_offer();
+        add(bigger, Command::Nursery(Action::Upgrade), can);
+        let roof = ROOFS[usize::from(nursery.roof)].0;
+        add(
+            format!("Roof: {roof}"),
+            Command::Nursery(Action::Roof),
+            true,
+        );
+        let trim = TRIMS[usize::from(nursery.trim)].0;
+        add(
+            format!("Frame: {trim}"),
+            Command::Nursery(Action::Trim),
+            true,
+        );
+        for (i, (name, price, _)) in ADDONS.iter().enumerate() {
+            if !nursery.has(i) {
+                add(
+                    format!("{name} / {price} coins"),
+                    Command::Nursery(Action::Addon(i)),
+                    coins >= *price,
+                );
+            }
+        }
+    } else if ashore && seed_stop(&farm.sites, position) == Some(0) {
+        let (label, can) = farm.step_offer();
+        add(label, Command::AddStep, can);
+    }
+    let title = if farm.is_diving() {
+        "Lantern Reef".into()
+    } else if farm.sailing {
+        fishing::water_at(position, true)
+            .map_or("", fishing::Water::name)
+            .into()
+    } else if position.distance(dock_at()) < 1.25 {
+        format!("Boat A{}", farm.fleet.selected + 1)
+    } else if offers.name {
+        spot(farm, position)
+    } else {
+        String::new()
+    };
+    (title, acts)
 }
 
 /// Which of the prompts that depend on where the farmer stands have something to offer.
@@ -1289,33 +1454,7 @@ fn update_web(
         ("trust-news", &farm.trust_lines()),
         (
             "farm-forage",
-            if let Some(give) = &give {
-                give
-            } else if farm.table_near(position).is_some() {
-                farm.table_label(position)
-            } else if farm.by_captain(position) {
-                "Play football"
-            } else if farm.wild_near(position).is_some() {
-                "Harvest wild plant"
-            } else if let Some(stop) = seed_stop(&farm.sites, position) {
-                if stop == 0 {
-                    farm.terrace_label()
-                } else {
-                    "Collect seed"
-                }
-            } else if farm.near_lab(position) {
-                farm.lab_label()
-            } else if near_shed(&farm.sites, position) {
-                farm.shed_label()
-            } else if near_nursery(&farm.sites, position) {
-                farm.nursery_label()
-            } else if near_tower(position) || near_pond(position) && farm.can < CAN {
-                "Refill can"
-            } else if water_at(position, false).is_some() {
-                "Fish"
-            } else {
-                "Pick fruit"
-            },
+            &give.unwrap_or_else(|| forage_label(farm, position).to_string()),
         ),
         ("farm-stock", &farm.market.coins.to_string()),
         ("hud-coins", &farm.market.coins.to_string()),

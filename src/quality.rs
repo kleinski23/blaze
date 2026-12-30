@@ -57,5 +57,5 @@ fn chosen() -> bool {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn chosen() -> bool {
-    std::env::var("ORCHARD_GRAPHICS").is_ok_and(|choice| choice == "low")
+    crate::desktop_settings::initial().low
 }

@@ -318,6 +318,46 @@ impl Farm {
         self.preview = Some(p);
     }
 
+    /// The native display editor: what is shown, then each button and whether it can be pressed.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn design_card(&self) -> (String, Vec<(String, Action, bool)>) {
+        if let Some(p) = self.boat_preview {
+            let mut acts = vec![("Apply".into(), Action::Install, true)];
+            if !p.original() {
+                acts.push(("Reset".into(), Action::Store, true));
+            }
+            let boat = self.fleet.selected + 1;
+            return (
+                format!("Boat A{boat} · {} · {}", p.category(), p.label()),
+                acts,
+            );
+        }
+        let Some(p) = self.preview else {
+            return default();
+        };
+        let ready =
+            self.shop.installed[p.slot] != p.item && self.market.coins >= self.design_price(p);
+        let mut acts = vec![(self.install_label(p), Action::Install, ready)];
+        if self.tradable(p) {
+            acts.push((
+                "Trade shell + glass".into(),
+                Action::Trade,
+                self.can_trade(),
+            ));
+        }
+        if p.slot != 0 && self.shop.installed[p.slot] != 0 {
+            acts.push(("Put away".into(), Action::Store, true));
+        }
+        let title = format!(
+            "{} · {} {}/{}",
+            category(p.slot),
+            p.name(),
+            p.item,
+            count(p.slot)
+        );
+        (title, acts)
+    }
+
     #[cfg(target_arch = "wasm32")]
     pub(super) fn shop_web(&self, doc: &web_sys::Document) {
         let text = |id: &str, value: &str| {

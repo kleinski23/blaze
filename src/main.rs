@@ -7,12 +7,20 @@ mod audio;
 mod canopy;
 mod character;
 mod custom_world;
+#[cfg(target_os = "windows")]
+mod dx12;
 mod farm;
 mod football;
+#[cfg(not(target_arch = "wasm32"))]
+mod desktop_settings;
 mod grade;
 mod grain;
 mod heavens;
 mod mipmaps;
+#[cfg(not(target_arch = "wasm32"))]
+mod native_bench;
+#[cfg(not(target_arch = "wasm32"))]
+mod native_tour;
 mod optics;
 mod perf;
 mod quality;
@@ -31,6 +39,8 @@ fn main() {
     #[cfg(target_arch = "wasm32")]
     startup::mark("orchard:rust-main");
     let plugins = DefaultPlugins;
+    #[cfg(target_os = "windows")]
+    let plugins = plugins.set(dx12::renderer());
     // The web bundle contains no .meta files. Avoid a failed request per asset.
     #[cfg(target_arch = "wasm32")]
     let plugins = plugins.set(AssetPlugin {
@@ -477,5 +487,17 @@ fn main() {
     startup::mark("orchard:bevy-run");
     #[cfg(target_arch = "wasm32")]
     app.add_systems(Update, resolution::apply);
+    #[cfg(not(target_arch = "wasm32"))]
+    desktop_settings::install(&mut app);
+    #[cfg(not(target_arch = "wasm32"))]
+    native_bench::install(&mut app);
+    #[cfg(not(target_arch = "wasm32"))]
+    native_tour::install(&mut app);
+    #[cfg(not(target_arch = "wasm32"))]
+    farm::town_desk::install(&mut app);
+    #[cfg(not(target_arch = "wasm32"))]
+    app.init_resource::<perf::Shown>();
+    #[cfg(not(target_arch = "wasm32"))]
+    farm::hud::install(&mut app);
     app.run();
 }

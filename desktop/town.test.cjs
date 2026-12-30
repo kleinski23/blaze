@@ -99,6 +99,29 @@ test('publishing writes a valid town, keeps the old one, and refuses a bad one',
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'assets/farm/town.json'), 'utf8')).buildings[0].model, 'cabin');
 });
 
+test('the native game keeps its town in a file of its own, and a bad one is refused', async () => {
+  const os = require('node:os');
+  const { keepTown } = require('./town-file.cjs');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'town-')), 'town.json');
+  const edited = town();
+  edited.fountain.at = [-9, 35];
+  await keepTown(edited, file);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), edited);
+  await assert.rejects(keepTown({ ...edited, buildings: [{ ...edited.buildings[0], model: 'ufo' }] }, file), /unknown model/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), edited);
+});
+
+test('the native Town editor is served its own files and nothing else', () => {
+  const { servedFile } = require('./town-served.cjs');
+  for (const page of ['/workspace/', '/workspace/town-editor.js', '/workspace/town-assets.json', '/assets/farm/town.json']) {
+    assert.ok(fs.existsSync(servedFile(page)), page);
+  }
+  assert.match(servedFile('/workspace/vendor/three/three.module.js'), /three.build.three\.module\.js$/);
+  for (const page of ['/', '/desktop/main.cjs', '/assets/../Cargo.toml', '/assets/%2e%2e%2fCargo.toml', '/assets/..%5CCargo.toml', '/%zz']) {
+    assert.equal(servedFile(page), undefined, page);
+  }
+});
+
 test('trees, paths and lanterns are part of the town, validated and editable', async () => {
   const { createTownEditor } = await edit();
   assert.deepEqual([town().trees.length, town().paths.length, town().lanterns.length], [36, 27, 28]);

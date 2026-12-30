@@ -9,9 +9,10 @@ bevy = { version = "=0.20.1", default-features = false, features = ["3d", "jpeg"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 
-# Native only: in a browser the page streams the music, off the game's thread.
+# Native only: in a browser the page streams the music, off the game's thread, and draws the
+# menus' WebP pictures.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-bevy = { version = "=0.20.1", default-features = false, features = ["bevy_audio", "vorbis"] }
+bevy = { version = "=0.20.1", default-features = false, features = ["bevy_audio", "vorbis", "webp"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-sys = { version = "=0.3.107", features = ["Window", "Document", "Element", "Location", "MediaQueryList", "Performance", "PerformanceMark", "Storage", "HtmlAudioElement", "HtmlMediaElement"] }

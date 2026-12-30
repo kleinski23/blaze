@@ -4,6 +4,39 @@ The [performance task tracker](farm-performance-tasks.md) records completed chan
 
 ## Baseline
 
+### Native desktop, 2026-12-28
+
+On Windows with an RTX 3060 Ti, the [native benchmark](native-desktop.md) uses the dev farm, Full graphics, a fixed noon sun and uncapped presentation. Each view gets 60 seconds after warmup. The weather continues to advance, so compare wide against wide and close against close. The native game lacks the browser HUD.
+
+The comparison binary used the release profile with ThinLTO and eight code generation units for the final crate. The ordinary release profile is unchanged. To reproduce the binary from the repository root, use the following PowerShell commands in a new session.
+
+```powershell
+cargo rustc --locked --release --bin bevy-horde -- -C lto=thin -C codegen-units=8
+$env:BEVY_ASSET_ROOT = $PWD.Path
+$env:ORCHARD_TIME = '3'
+$env:WGPU_BACKEND = 'vulkan'
+.\target\release\bevy-horde.exe --dev --bench
+```
+
+| Renderer | Canvas | Wide FPS | Wide p95 ms | Close FPS | Close p95 ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Electron WebGL 2 | 1920 × 1050 | 29.1 | 48.8 | 31.3 | 69.7 |
+| Chrome WebGL 2 | 1920 × 1080 | 38.4 | 37.8 | — | — |
+| Vulkan, builds finished | 1920 × 1080 | 85.8 | 12.61 | 116.4 | 9.61 |
+| DirectX 12, FXC, builds finished | 1920 × 1080 | 28.0 | 42.78 | 32.6 | 47.80 |
+| DirectX 12, DXC, indirect draws, builds finished | 1920 × 1080 | 36.6 | 32.97 | 50.8 | 27.11 |
+| DirectX 12, DXC, direct draws, builds finished | 1920 × 1080 | 83.0 | 13.46 | 112.1 | 9.99 |
+| Vulkan | 1920 × 1080 | 62.9 | 31.44 | 82.3 | 31.94 |
+| DirectX 12 | 1920 × 1080 | 27.0 | 48.97 | 45.8 | 29.94 |
+| Vulkan | 1536 × 864 | 105.6 | 10.44 | 121.8 | 11.38 |
+| DirectX 12 | 1536 × 864 | 34.3 | 39.28 | 54.0 | 23.60 |
+
+Each row is one run. The 1080p Vulkan repeat after compilation met the 16.7 ms p95 target in both views, with p99 of 13.21 ms wide and 11.24 ms close. Switching the same native executable from FXC to DXC improved both DirectX 12 views but missed the target. The rebuilt DXC release with direct draws met the p95 target in both views, with p99 of 18.14 ms wide and 17.94 ms close. The unlabeled 1080p native runs overlapped compilation. The 864p Vulkan close view still spiked to 62.39 ms at p99.
+
+Browser samples used the earlier release web build before the foliage change and football merge. These are directional comparisons, not an isolated measurement of the cost of WebGL. Without a backend override Bevy selected Vulkan on this machine. Keep the default and verify the adapter on other hardware.
+
+**What changed.** The old wind system changed all 2,883 plant roots per frame. With the new camera test, 1,104 changed in the wide sample and 591 in the close sample. The margin covers nearby plants and allows extra room for trees casting shadows into view. Contact reactions settle even outside the frame. Wind resumes at the current time when the camera returns. These counts measure avoided transform work. They cannot establish how much of a frame-rate difference comes from animation alone.
+
 ### Where the frame goes, 2026-12-17
 
 Named release build, headless Chrome, RTX 3060 Ti, noon, uncapped.

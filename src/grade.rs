@@ -108,29 +108,27 @@ impl Grade {
 }
 
 /// The grade picked on the page: 0 is the game's own colours.
+#[cfg(target_arch = "wasm32")]
 fn chosen() -> usize {
-    #[cfg(target_arch = "wasm32")]
-    return web_sys::window()
+    web_sys::window()
         .and_then(|window| window.document())
         .and_then(|document| document.document_element())
         .and_then(|page| page.get_attribute("data-grade"))
-        .and_then(|choice| choice.parse().ok())
-        .unwrap_or(0);
-    // Natively there is no Settings panel; the choice comes from the environment.
-    #[cfg(not(target_arch = "wasm32"))]
-    std::env::var("ORCHARD_GRADE")
-        .ok()
         .and_then(|choice| choice.parse().ok())
         .unwrap_or(0)
 }
 
 fn apply(
+    #[cfg(not(target_arch = "wasm32"))] settings: Res<crate::desktop_settings::Settings>,
     mut commands: Commands,
     mut cameras: Query<(Entity, Option<&mut Grade>), With<YardCamera>>,
     vignette: Res<Vignette>,
     mut shown: Local<Option<usize>>,
 ) {
+    #[cfg(target_arch = "wasm32")]
     let choice = chosen();
+    #[cfg(not(target_arch = "wasm32"))]
+    let choice = settings.grade;
     for (camera, graded) in &mut cameras {
         let mut wanted = choice
             .checked_sub(1)

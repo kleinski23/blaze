@@ -300,7 +300,7 @@ fn sign_in(
 ) {
     time.pause();
     // A building moved in build mode loads the game again, straight back to the yard.
-    if resumed() {
+    if !*asked && resumed() {
         next.set(Session::LoadingSave);
     } else if curtain.is_none() && !*asked && wants_football() {
         // Only the first time, or there would be no leaving the pitch.
@@ -343,8 +343,12 @@ fn resumed() -> bool {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn resumed() -> bool {
-    false
+    std::env::args().any(|arg| arg == RESUME)
 }
+
+/// Goes straight back into the yard, without signing in again.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) const RESUME: &str = "--resume";
 
 /// Whether the address, or the environment of a native run, asks for the pitch.
 #[cfg(target_arch = "wasm32")]

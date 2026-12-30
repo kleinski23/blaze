@@ -90,10 +90,6 @@ fn phase(minutes: u32) -> &'static str {
 pub(crate) fn campfire_at() -> Vec2 {
     super::town::structure("campfire")
 }
-/// The great oak.
-pub(crate) fn camp_oak() -> Vec2 {
-    super::town::structure("oak")
-}
 /// The swept-earth lawn that carries the camp south from the fire, leaving a clear plot
 /// for a house between the south bench and the west path.
 pub(crate) fn camp_lawn() -> Vec2 {
@@ -253,11 +249,8 @@ fn held_time() -> Option<(u32, Sky)> {
         .and_then(|document| document.document_element())
         .and_then(|page| page.get_attribute("data-time"))
         .and_then(|choice| choice.parse().ok());
-    // Natively there is no Settings panel; the choice comes from the environment.
     #[cfg(not(target_arch = "wasm32"))]
-    let choice: Option<usize> = std::env::var("ORCHARD_TIME")
-        .ok()
-        .and_then(|choice| choice.parse().ok());
+    let choice = Some(crate::desktop_settings::time());
     let (_, minutes, sky) = times().get(choice?.checked_sub(1)?).copied()?;
     Some((minutes, sky))
 }

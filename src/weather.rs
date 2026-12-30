@@ -94,7 +94,10 @@ pub(crate) fn winter() -> bool {
 }
 
 /// Reads the switch: the Settings box on the page, or `ORCHARD_WINTER` without one.
-fn season(farm: Option<Res<farm::Farm>>) {
+fn season(
+    farm: Option<Res<farm::Farm>>,
+    #[cfg(not(target_arch = "wasm32"))] settings: Res<crate::desktop_settings::Settings>,
+) {
     TODAY.store(farm.map_or(0, |farm| farm.day()), Ordering::Relaxed);
     #[cfg(target_arch = "wasm32")]
     let on = web_sys::window()
@@ -103,7 +106,7 @@ fn season(farm: Option<Res<farm::Farm>>) {
         .and_then(|page| page.get_attribute("data-winter"))
         .is_some_and(|choice| choice == "on");
     #[cfg(not(target_arch = "wasm32"))]
-    let on = std::env::var_os("ORCHARD_WINTER").is_some();
+    let on = settings.season == 2;
     WINTER.store(on, Ordering::Relaxed);
     #[cfg(target_arch = "wasm32")]
     let autumn = web_sys::window()
@@ -112,7 +115,7 @@ fn season(farm: Option<Res<farm::Farm>>) {
         .and_then(|page| page.get_attribute("data-autumn"))
         .is_some_and(|choice| choice == "on");
     #[cfg(not(target_arch = "wasm32"))]
-    let autumn = std::env::var_os("ORCHARD_AUTUMN").is_some();
+    let autumn = settings.season == 1;
     AUTUMN.store(autumn && !on, Ordering::Relaxed);
 }
 

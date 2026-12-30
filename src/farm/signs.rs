@@ -180,7 +180,7 @@ impl Sign {
 }
 
 /// Averia Serif Libre, by Dan Sayers. Its licence is in `lettering-licence.txt`.
-const LETTERS: &[u8] = include_bytes!("lettering.ttf");
+pub(crate) const LETTERS: &[u8] = include_bytes!("lettering.ttf");
 /// The paints a wooden shop sign may have.
 const BOARDS: [[u8; 3]; 5] = [
     [74, 44, 34],

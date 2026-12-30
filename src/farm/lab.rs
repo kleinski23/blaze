@@ -183,18 +183,15 @@ pub(super) struct Lab {
     pub(super) shown: Option<Outcome>,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Action {
     /// Puts a strain in a free pot, or takes it out again.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     Seed(usize),
     /// Puts a strain in one of the pots.
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     Put(usize, usize),
     /// Empties a pot or a dish.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     Pot(usize),
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     Dish(usize),
     /// Mixes something in, or takes it out again.
     Mix(usize),

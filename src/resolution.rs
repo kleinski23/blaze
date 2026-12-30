@@ -6,6 +6,7 @@ use bevy::{anti_alias::contrast_adaptive_sharpening::ContrastAdaptiveSharpening,
 /// Apply to every farm camera, including cameras created when changing areas.
 /// Removing the component while disabled avoids running the sharpening pass.
 pub(crate) fn sharpen(
+    #[cfg(not(target_arch = "wasm32"))] settings: Res<crate::desktop_settings::Settings>,
     mut commands: Commands,
     cameras: Query<(Entity, Has<ContrastAdaptiveSharpening>), With<crate::world::YardCamera>>,
 ) {
@@ -16,7 +17,7 @@ pub(crate) fn sharpen(
         .and_then(|root| root.get_attribute("data-sharpen"))
         .is_some_and(|value| value == "on");
     #[cfg(not(target_arch = "wasm32"))]
-    let enabled = std::env::var("ORCHARD_SHARPEN").is_ok_and(|value| value == "1");
+    let enabled = settings.sharpen;
     for (entity, present) in &cameras {
         if enabled && !present {
             commands.entity(entity).insert(ContrastAdaptiveSharpening {
