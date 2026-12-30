@@ -211,7 +211,7 @@ pub(super) struct Build {
     /// Where the pipe being stretched out from starts.
     pub(super) from: Option<IVec2>,
     /// With the arrow in hand: the decoration, or the building, under the pointer.
-    target: Option<yard::Piece>,
+    pub(super) target: Option<yard::Piece>,
     site: Option<Site>,
     /// The town thing under the pointer, an index into [`PLACES`].
     town: Option<usize>,

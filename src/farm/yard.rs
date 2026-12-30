@@ -2152,7 +2152,7 @@ fn ground_point(ray: Ray3d) -> Option<Vec2> {
 
 /// A decoration model standing on the farm, with the piece and fence rails it shows.
 #[derive(Component)]
-pub(crate) struct YardProp(Piece, u16);
+pub(crate) struct YardProp(pub(super) Piece, u16);
 
 /// A light carried by a decoration, kept with its model.
 #[derive(Component)]
@@ -2386,7 +2386,7 @@ pub(crate) fn show(
         let entity = model(&mut commands, &assets, held.item, Transform::IDENTITY, 0);
         commands
             .entity(entity)
-            .insert((Ghost(None), Visibility::Hidden))
+            .insert((Ghost(None), super::gather::Chosen, Visibility::Hidden))
             // A piece still in hand is not yet something to sit on.
             .remove::<crate::visual::Seat>();
         let cells = Piece::new(held.item, IVec2::ZERO, held.turn)

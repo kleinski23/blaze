@@ -1670,6 +1670,7 @@
     const tabs = decor.querySelector(".tabs");
     const pieces = decor.querySelector(".pieces");
     let kind = 2;
+    let inHand;
     function showKind() {
       [...tabs.children].forEach((tab, index) => tab.setAttribute("aria-pressed", index === kind));
       for (const piece of pieces.children) piece.hidden = Number(piece.dataset.kind) !== kind;
@@ -1703,6 +1704,13 @@
       for (const piece of pieces.children) {
         piece.setAttribute("aria-pressed", chosen.includes(piece.dataset.action));
       }
+      // The first two are the floor and walls; a third is the piece in hand.
+      const taken = pieces.querySelector(`[data-action="${chosen[2]}"]`);
+      if (taken && chosen[2] !== inHand) {
+        if (taken.hidden) { kind = Number(taken.dataset.kind); showKind(); }
+        taken.scrollIntoView({ block: "nearest" });
+      }
+      inHand = chosen[2];
     }).observe(decor, { attributes: true, attributeFilter: ["data-catalogue", "data-chosen"] });
     // Each kind of fish in the basket, as a slot to pick it from.
     const kitchen = controls.querySelector("#farm-kitchen");

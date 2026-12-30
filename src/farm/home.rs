@@ -1,11 +1,14 @@
 //! The farmhouse workshop.
 
+use std::{collections::HashMap, sync::LazyLock};
+
 use bevy::{prelude::*, window::PrimaryWindow};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use super::{
     Command, Farm,
     catalogue::{CATALOG, Entry, FINISHES, Layer},
+    gather::Chosen,
     house_at, pointer, yard,
 };
 use crate::{character::Player, visual, world::YardCamera};
@@ -25,6 +28,12 @@ const WALL: f32 = 2.1;
 const AT_DOOR: f32 = 2.3;
 /// The same for the big greenhouse, whose corner is close to other things to do.
 const AT_GREENHOUSE: f32 = 1.6;
+
+/// Half the width, the height and half the depth of each model, from
+/// `scripts/measure-furniture.py`.
+static SIZES: LazyLock<HashMap<&str, [f32; 3]>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("furniture-sizes.json")).expect("the sizes are valid")
+});
 
 /// An entry of the catalogue, saved by its key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -609,14 +618,39 @@ impl Home {
         }
     }
 
+    /// The nearest piece on the floor or a table that `ray` strikes, among those `wanted`.
+    pub(super) fn struck(
+        &self,
+        room: Layout,
+        ray: Ray3d,
+        wanted: impl Fn(Piece) -> bool,
+    ) -> Option<Piece> {
+        self.pieces()
+            .filter(|piece| piece.layer() != Layer::Wall && wanted(*piece))
+            .filter_map(|piece| {
+                let [x, height, z] = *SIZES.get(piece.item.entry().model)?;
+                let at = self.placed(room, piece);
+                let half = if piece.turn.is_multiple_of(2) {
+                    Vec2::new(x, z)
+                } else {
+                    Vec2::new(z, x)
+                };
+                // As if whatever it stands on were the ground.
+                let ray = Ray3d::new(ray.origin - Vec3::Y * at.translation.y, ray.direction);
+                let (half, height) = (half * at.scale.x, height * at.scale.x);
+                let far = pointer::entry(ray, horizontal(at.translation), half, height)?;
+                Some((far, piece))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, piece)| piece)
+    }
+
     /// The piece a pointer along `ray` is on.
     fn under(&self, room: Layout, ray: Ray3d) -> Option<Piece> {
-        room.wall_under(ray)
-            .filter(|(cell, side)| self.hung(*cell, *side).is_some())
-            .and_then(|(cell, side)| self.hung(cell, side))
+        self.struck(room, ray, |_| true)
             .or_else(|| {
-                let cell = self.top_under(room, ray, |cell| self.on(cell, Layer::Top).is_some())?;
-                self.on(cell, Layer::Top)
+                let (cell, side) = room.wall_under(ray)?;
+                self.hung(cell, side)
             })
             .or_else(|| self.at(room.floor_cell(ray)?))
     }
@@ -987,6 +1021,21 @@ impl Farm {
         self.indoors.held.is_some_and(|held| held.aim.is_some())
     }
 
+    /// The piece to rim: the one the pointer would take or go to, or else the table in reach.
+    fn chosen_piece(&self, ray: Option<Ray3d>, farmer: Vec2) -> Option<Piece> {
+        if !self.is_indoors() || self.indoors.held.is_some() {
+            return None;
+        }
+        ray.and_then(|ray| {
+            if self.decorating() {
+                self.room_home().under(self.layout(), ray)
+            } else {
+                self.table_under(ray)
+            }
+        })
+        .or_else(|| self.table_near(farmer))
+    }
+
     fn walkable_floor(&self, cell: IVec2) -> bool {
         let room = self.layout();
         room.floor(cell) && !self.room_home().blocked(cell)
@@ -1193,7 +1242,7 @@ impl Farm {
 
 /// A furniture model standing in the room.
 #[derive(Component)]
-pub(crate) struct Furnishing;
+pub(crate) struct Furnishing(Piece);
 
 /// The walls and lights of the greenhouse room the farmer is in.
 #[derive(Component)]
@@ -1309,7 +1358,7 @@ pub(crate) fn furnish(
                 piece.item.path(),
                 farm.room_home().placed(layout, piece),
             );
-            commands.entity(entity).insert(Furnishing);
+            commands.entity(entity).insert(Furnishing(piece));
             if before
                 .as_ref()
                 .is_some_and(|before| !before.contains(&piece))
@@ -1351,7 +1400,7 @@ pub(crate) fn furnish(
         let entity = model(&mut commands, held.item.path(), Transform::IDENTITY);
         commands
             .entity(entity)
-            .insert((Ghost(None), Visibility::Hidden))
+            .insert((Ghost(None), Chosen, Visibility::Hidden))
             // A piece still in hand is not yet something to sit on.
             .remove::<crate::visual::Seat>();
         let mut tile =
@@ -1428,6 +1477,44 @@ pub(crate) fn furnish(
     }
 }
 
+/// Marks the piece indoors or out that is pointed at or in reach, to be rimmed.
+#[allow(clippy::type_complexity)]
+pub(crate) fn choose(
+    mut commands: Commands,
+    farm: Res<Farm>,
+    windows: Query<&Window, With<PrimaryWindow>>,
+    cameras: Query<(&Camera, &GlobalTransform), With<YardCamera>>,
+    players: Query<&Transform, With<Player>>,
+    furniture: Query<(Entity, &Furnishing, Has<Chosen>)>,
+    props: Query<(Entity, &yard::YardProp, Has<Chosen>)>,
+) {
+    let ray = windows
+        .single()
+        .ok()
+        .zip(cameras.single().ok())
+        .and_then(|(window, (camera, at))| pointer::ray(window, camera, at, None));
+    let inside = players
+        .single()
+        .ok()
+        .and_then(|farmer| farm.chosen_piece(ray, horizontal(farmer.translation)));
+    let outside = farm.building.and_then(|build| build.target);
+    let marks = furniture
+        .iter()
+        .map(|(entity, piece, marked)| (entity, inside == Some(piece.0), marked))
+        .chain(
+            props
+                .iter()
+                .map(|(entity, prop, marked)| (entity, outside == Some(prop.0), marked)),
+        );
+    for (entity, wanted, marked) in marks {
+        if wanted && !marked {
+            commands.entity(entity).insert(Chosen);
+        } else if marked && !wanted {
+            commands.entity(entity).remove::<Chosen>();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1482,6 +1569,33 @@ mod tests {
     }
 
     #[test]
+    fn the_piece_pointed_at_or_the_table_in_reach_is_rimmed() {
+        let mut farm = Farm::default();
+        let door = farm.sites.door(super::super::Site::Greenhouse);
+        let mut farmer = Transform::from_xyz(door.x, 0.0, door.y);
+        assert!(farm.pass_door(&mut farmer));
+        let find = |farm: &Farm, key: &str| {
+            let mut pieces = farm.breeding_room.pieces();
+            pieces.find(|piece| piece.item == item(key)).unwrap()
+        };
+        let (table, urn) = (find(&farm, "breeding-table"), find(&farm, "glazed-urn"));
+        let near = table.centre(BREEDING) + Vec2::new(0.0, 1.1);
+        let at = urn.centre(BREEDING);
+        let over = Some(from_camera(Vec3::new(at.x, 0.0, at.y)));
+        assert_eq!(farm.chosen_piece(None, near), Some(table));
+        assert_eq!(farm.chosen_piece(over, BREEDING.entry()), None);
+        farm.toggle_workshop();
+        assert_eq!(farm.chosen_piece(over, near), Some(urn));
+        farm.pick_up(urn, false);
+        assert_eq!(farm.chosen_piece(over, near), None, "the one in hand is");
+        farm.cancel();
+        // Anywhere up its height, not only at its feet.
+        let top = table.centre(BREEDING);
+        let over = Some(from_camera(Vec3::new(top.x, 1.2, top.y - 0.2)));
+        assert_eq!(farm.chosen_piece(over, BREEDING.entry()), Some(table));
+    }
+
+    #[test]
     fn everything_in_the_catalogue_has_a_model_and_its_own_key() {
         let check_icon = |key: &str| {
             let path = format!("assets/farm/ui/build/{key}.webp");
@@ -1489,6 +1603,14 @@ mod tests {
         };
         for entry in yard::CATALOG {
             check_icon(entry.key);
+        }
+        for entry in CATALOG {
+            let sized = SIZES.contains_key(entry.model);
+            assert!(
+                sized,
+                "run scripts/measure-furniture.py for {}",
+                entry.model
+            );
         }
         for index in 0..CATALOG.len() {
             let item = Item::at(index).unwrap();

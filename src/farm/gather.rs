@@ -14,6 +14,11 @@ use super::{Farm, Obstacle, bed_top, horizontal, plot_center};
 const DAMAGE: u32 = 18;
 /// How wide the rim is, in metres.
 const RIM: f32 = 0.045;
+/// How far back a chosen piece's rim is drawn, some 3% of the way from the camera, so that it
+/// only shows around the piece and not between its drawers and shelves.
+const BEHIND: f32 = -250_000.0;
+/// Such a rim has to be seen from across a room.
+const CHOSEN_RIM: f32 = 0.07;
 /// How near the farmer has to stand for the bed ahead to be rimmed.
 const NEAR: f32 = 1.3;
 /// How long a number stays up, and how far it climbs in pixels.
@@ -46,9 +51,13 @@ pub(crate) struct Shudder {
     rest: Quat,
 }
 
-/// The white shell drawn behind a rimmed mesh.
+/// The white shell drawn behind a rimmed mesh, and the model it rims.
 #[derive(Component)]
-pub(crate) struct Rim(usize);
+pub(crate) struct Rim(Entity);
+
+/// A model to rim: the furniture or decoration pointed at, in reach or in hand.
+#[derive(Component)]
+pub(crate) struct Chosen;
 
 /// Answers a swing that has just landed. Runs before [`effects::burst`] takes the news.
 pub(crate) fn strike(
@@ -61,7 +70,11 @@ pub(crate) fn strike(
         .job
         .zip(burst.cleared)
         .map(|((_, bed), kind)| (bed, kind, true));
-    let Some((bed, kind, felled)) = burst.struck.take().map(|(bed, kind)| (bed, kind, false)).or(landed)
+    let Some((bed, kind, felled)) = burst
+        .struck
+        .take()
+        .map(|(bed, kind)| (bed, kind, false))
+        .or(landed)
     else {
         return;
     };
@@ -128,7 +141,8 @@ pub(crate) fn numbers(
             commands.entity(entity).despawn();
             continue;
         }
-        let Some(spot) = camera.and_then(|(camera, at)| camera.world_to_viewport(at, number.at).ok())
+        let Some(spot) =
+            camera.and_then(|(camera, at)| camera.world_to_viewport(at, number.at).ok())
         else {
             continue;
         };
@@ -161,8 +175,7 @@ pub(crate) fn shudder(
 
 /// The mesh pushed out along its averaged normals, so hard edges do not split the rim.
 fn shell(mesh: &Mesh, by: f32) -> Option<Mesh> {
-    let Ok(VertexAttributeValues::Float32x3(points)) =
-        mesh.try_attribute(Mesh::ATTRIBUTE_POSITION)
+    let Ok(VertexAttributeValues::Float32x3(points)) = mesh.try_attribute(Mesh::ATTRIBUTE_POSITION)
     else {
         return None;
     };
@@ -187,7 +200,8 @@ fn shell(mesh: &Mesh, by: f32) -> Option<Mesh> {
     Some(shell)
 }
 
-/// Rims the tree, stump, log or rock being worked, or else the one just ahead of the farmer.
+/// Rims the tree, stump, log or rock being worked, or else the one just ahead of the farmer,
+/// and whatever is [`Chosen`].
 // A Bevy system takes each thing it touches as an argument.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn rim(
@@ -195,13 +209,14 @@ pub(crate) fn rim(
     farm: Res<Farm>,
     players: Query<&Transform, With<crate::character::Player>>,
     roots: Query<(Entity, &Layer)>,
+    chosen: Query<Entity, With<Chosen>>,
     children: Query<&Children>,
     parts: Query<(&Mesh3d, &GlobalTransform), Without<Rim>>,
     rims: Query<(Entity, &Rim, &ChildOf)>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut shells: Local<HashMap<AssetId<Mesh>, Handle<Mesh>>>,
-    mut white: Local<Option<Handle<StandardMaterial>>>,
+    mut shells: Local<HashMap<(AssetId<Mesh>, bool), Handle<Mesh>>>,
+    mut whites: Local<Option<[Handle<StandardMaterial>; 2]>>,
 ) {
     let bed = farm.job_bed().or_else(|| {
         let at = horizontal(players.single().ok()?.translation);
@@ -212,30 +227,37 @@ pub(crate) fn rim(
         let kind = farm.plots[bed].obstacle?;
         (kind.swings() > 1).then_some((bed, kind))
     });
+    let roots: Vec<Entity> = roots
+        .iter()
+        .filter(|(_, layer)| matches!(layer, Layer::Debris(i, of) if target == Some((*i, *of))))
+        .map(|(root, _)| root)
+        .chain(&chosen)
+        .collect();
     for (entity, rim, _) in &rims {
-        if target.is_none_or(|(bed, _)| bed != rim.0) {
-            commands.entity(entity).despawn();
+        if !roots.contains(&rim.0) {
+            commands.entity(entity).try_despawn();
         }
     }
-    let Some((bed, kind)) = target else {
+    if roots.is_empty() {
         return;
-    };
-    let white = white.get_or_insert_with(|| {
-        materials.add(StandardMaterial {
-            // Glowing black reads as flat white, and being "lit" it is painted like the
-            // thing itself, so it thins out with it in front of the farmer.
-            base_color: Color::BLACK,
-            emissive: LinearRgba::WHITE,
-            reflectance: 0.0,
-            // Only the far side shows, peeping out around the thing itself.
-            cull_mode: Some(Face::Front),
-            ..default()
+    }
+    let whites = whites.get_or_insert_with(|| {
+        [0.0, BEHIND].map(|depth_bias| {
+            materials.add(StandardMaterial {
+                // Glowing black reads as flat white, and being "lit" it is painted like the
+                // thing itself, so it thins out with it in front of the farmer.
+                base_color: Color::BLACK,
+                emissive: LinearRgba::WHITE,
+                reflectance: 0.0,
+                // Only the far side shows, peeping out around the thing itself.
+                cull_mode: Some(Face::Front),
+                depth_bias,
+                ..default()
+            })
         })
     });
-    for (root, layer) in &roots {
-        if !matches!(layer, Layer::Debris(i, of) if (*i, *of) == (bed, kind)) {
-            continue;
-        }
+    for root in roots {
+        let picked = chosen.contains(root);
         // A model can still be on its way, so its meshes are looked for every frame.
         for part in children.iter_descendants(root) {
             let Ok((mesh, place)) = parts.get(part) else {
@@ -244,22 +266,23 @@ pub(crate) fn rim(
             if rims.iter().any(|(.., parent)| parent.parent() == part) {
                 continue;
             }
-            let shell = match shells.get(&mesh.id()) {
+            let shell = match shells.get(&(mesh.id(), picked)) {
                 Some(shell) => shell.clone(),
                 None => {
-                    let by = RIM / place.scale().x.abs().max(0.001);
+                    let rim = if picked { CHOSEN_RIM } else { RIM };
+                    let by = rim / place.scale().x.abs().max(0.001);
                     let Some(made) = meshes.get(&mesh.0).and_then(|mesh| shell(mesh, by)) else {
                         continue;
                     };
                     let handle = meshes.add(made);
-                    shells.insert(mesh.id(), handle.clone());
+                    shells.insert((mesh.id(), picked), handle.clone());
                     handle
                 }
             };
             commands.spawn((
-                Rim(bed),
+                Rim(root),
                 Mesh3d(shell),
-                MeshMaterial3d(white.clone()),
+                MeshMaterial3d(whites[usize::from(picked)].clone()),
                 ChildOf(part),
                 NotShadowCaster,
             ));
@@ -281,6 +304,11 @@ mod tests {
             .as_float3()
             .unwrap();
         let out = 0.5 + 0.1 / 3f32.sqrt();
-        assert!(points.iter().flatten().all(|v| (v.abs() - out).abs() < 1e-5));
+        assert!(
+            points
+                .iter()
+                .flatten()
+                .all(|v| (v.abs() - out).abs() < 1e-5)
+        );
     }
 }

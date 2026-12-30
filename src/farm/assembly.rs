@@ -91,7 +91,10 @@ pub(crate) fn tint(
     mut commands: Commands,
     ghosts: Query<(Entity, &Tint)>,
     children: Query<&Children>,
-    meshes: Query<Option<&MeshMaterial3d<StandardMaterial>>, With<Mesh3d>>,
+    meshes: Query<
+        Option<&MeshMaterial3d<StandardMaterial>>,
+        (With<Mesh3d>, Without<super::gather::Rim>),
+    >,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut paints: Local<Option<[Handle<StandardMaterial>; 2]>>,
 ) {

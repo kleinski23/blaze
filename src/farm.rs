@@ -137,7 +137,7 @@ pub(crate) use effects::{
     equip_tools, pop, prepare, ripen, show_tools, splash, stream, topple,
 };
 pub(crate) use habitat::{Wildlife, covers};
-pub(crate) use home::furnish;
+pub(crate) use home::{choose, furnish};
 pub(crate) use planting::grow;
 use pointer::{Pick, Place};
 pub(crate) use pointer::{point, spawn_markers};

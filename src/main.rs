@@ -239,7 +239,12 @@ fn main() {
     )
     .add_systems(
         Update,
-        (farm::furnish, farm::show_yard, farm::show_greenhouses)
+        (
+            farm::furnish,
+            farm::show_yard,
+            farm::show_greenhouses,
+            farm::choose,
+        )
             .chain()
             .after(farm::interact)
             .in_set(YardSystems),
@@ -412,7 +417,8 @@ fn main() {
         Update,
         (
             farm::strike.after(farm::interact).before(farm::burst),
-            (farm::damage_numbers, farm::shudder, farm::rim).after(farm::strike),
+            (farm::damage_numbers, farm::shudder, farm::rim.after(farm::choose))
+                .after(farm::strike),
         )
             .in_set(YardSystems),
     );

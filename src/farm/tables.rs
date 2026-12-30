@@ -120,19 +120,8 @@ impl Farm {
 
     /// The table under the pointer, anywhere on it.
     pub(super) fn table_under(&self, ray: Ray3d) -> Option<Piece> {
-        let room = self.layout();
         self.room_home()
-            .pieces()
-            .filter(|piece| self.is_table(*piece))
-            .filter_map(|piece| {
-                let half = piece.span().as_vec2() / 2.0;
-                Some((
-                    super::pointer::entry(ray, piece.centre(room), half, 1.05)?,
-                    piece,
-                ))
-            })
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|(_, piece)| piece)
+            .struck(self.layout(), ray, |piece| self.is_table(piece))
     }
 
     /// A click on a table: tend it if it is at hand, or else walk over and then tend it.
