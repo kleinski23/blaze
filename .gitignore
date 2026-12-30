@@ -6,3 +6,5 @@ __pycache__/
 /save-backup.json
 # Raw Mixamo downloads may not be passed on; see scripts/mixamo.py.
 /doc/art-reference/mixamo/
+# A frame from the reel the trees follow, which is not ours to pass on.
+/doc/art-reference/trees.jpg

@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Blaze Valley · Field Notes 02</title>
+<style>
+*{box-sizing:border-box}body{background:#201c13;margin:0;overflow:hidden;color:#422716;font:23px Georgia,serif}main{width:1920px;height:1080px;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--s,1));overflow:hidden}
+canvas,section,nav,#mini,#world,.leaf,.pin{position:absolute}button{cursor:pointer;color:inherit;font:inherit;background:none;border:0;padding:0;transition:background-color .15s,box-shadow .15s,transform .15s}button:focus-visible{outline:4px solid #90341f;outline-offset:-4px}button:hover{background-color:#ffd69477}button:active{transform:translateY(2px)}[hidden]{display:none!important}
+nav{bottom:22px;display:flex;gap:8px}#belt{left:30px}#menu{right:30px}nav button{width:86px;height:86px;border-radius:14px;position:relative;background:#ffebc9 url(../../../assets/farm/ui/field-notes/journal.png) 23% 24%/1750px auto;border:3px double #926337;box-shadow:0 2px 4px #2c160866}nav img,nav i{width:74px;height:74px;display:block;margin:auto;object-fit:contain}nav i{background:url(../../../assets/farm/ui/field-notes/tools.png) 0 0/400%}nav b{position:absolute;top:-7px;left:-5px;font:bold 20px Georgia;padding:2px 8px;border-radius:7px;background:#ffebc9;border:1px solid #866340}nav button:hover{transform:translateY(-6px)}nav .active{outline:4px solid #b53623;outline-offset:-5px}
+#book{background:url(../../../assets/farm/ui/field-notes/journal.png) center/contain no-repeat;left:95px;bottom:4px;width:1730px;height:707px;filter:drop-shadow(0 5px 10px #20160666);animation:appear .18s ease-out}
+@keyframes appear{from{opacity:0;transform:translateY(14px)}}
+.left,.right{position:absolute;top:69px}.left{left:116px;width:686px}.right{left:918px;width:649px}header,footer,#tabs,.line{display:flex;align-items:center;justify-content:space-between}
+header{height:80px;padding:0 21px 14px 40px;border-bottom:2px solid #a3774966}h1{font:italic bold 48px Georgia;color:#972c1a;margin:0}small{font:italic 21px Georgia;line-height:1.2;text-align:center}
+#grid{display:grid;grid-template-columns:repeat(6,1fr);grid-auto-rows:94px;gap:9px;height:415px;overflow-y:auto;overscroll-behavior:contain;padding:6px 12px 6px 4px;margin:12px 0;scrollbar-gutter:stable}
+#grid::-webkit-scrollbar{width:7px}#grid::-webkit-scrollbar-thumb{background:#93663e;border-radius:7px}#grid::-webkit-scrollbar-track{background:#90633125;border-radius:7px}
+.cell{border:2px solid #95612d55;background:#fcdea52b;border-radius:11px;position:relative;display:grid;place-items:center;min-width:0}
+.cell img{width:78px;height:78px;object-fit:contain;transition:transform .17s;filter:drop-shadow(0 3px 2px #51341232)}
+.cell:hover,.cell:focus-visible{background:#fff5cdaa;box-shadow:inset 0 0 0 2px #b88a41}
+.cell:hover img,.cell:focus-visible img{transform:translateY(-3px) scale(1.07)}
+.cell[aria-pressed=true]{background:#fff3d1;border-color:#b03b21;box-shadow:inset 0 0 0 2px #b03b21}
+.cell b{position:absolute;bottom:2px;right:3px;background:#ffefcbec;border-radius:6px;padding:0 5px;font:bold 21px Georgia}
+footer{padding-right:14px;font-size:22px}footer button,.line button{background:#ffeecb70;border:1px solid #9c723f;border-radius:8px;padding:8px 15px;font-weight:bold}#more{color:#354623}#tabs{border-bottom:2px solid #876236;gap:4px}#tabs button{flex:auto;height:58px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:bold;font-size:21px;border:1px solid #ad895c;border-bottom:none;border-radius:14px 14px 0 0}#tabs img{width:34px;height:34px;object-fit:contain}#tabs .chosen{box-shadow:inset 0 -6px #af3320;background:#fff2d6}
+#detail{display:flex;gap:26px;align-items:flex-start;margin-top:42px;animation:appear .18s ease-out}#detail img{width:211px;height:232px;object-fit:contain;transform:rotate(-8deg);margin:22px 0 0 4px;filter:drop-shadow(4px 9px 6px #573c1c44)}article{width:358px}h2{font-size:31px;margin:0;padding-bottom:15px;border-bottom:1px solid #a8804d}p{line-height:1.35}.line{padding:8px 0;border-bottom:1px solid #9f785750;font-size:21px}#equip{font-weight:bold;background:#425328;color:#ffefd1;padding:12px 49px;margin-top:28px;border-radius:12px;border:4px double #fff1cb;outline:2px solid #465630}#equip:hover{background:#5f712f}
+.leaf{top:45px;width:783px;height:572px;z-index:4;pointer-events:none;backface-visibility:visible;border-radius:20px;background:linear-gradient(90deg,#73502e30,transparent 11%,#ffedc130 86%,#92642938),url(../../../assets/farm/ui/field-notes/journal.png) 20% 26%/3600px auto;box-shadow:0 10px 28px #32190844}
+#mini{right:37px;top:20px;width:243px;height:243px;border:5px double #664a28;outline:4px solid #f3d7a3;border-radius:18px;overflow:hidden;background:#89afaf}#mini canvas{inset:0}
+#world{inset:0;background:#1d1809aa;display:grid;place-items:center}#panel{background:#ffedcb;border:7px double #79562e;padding:16px;border-radius:20px;box-shadow:0 6px 26px #120f07aa}#panel canvas{position:static;display:block;cursor:crosshair;border-radius:8px}#panel .line{padding:0 0 12px;gap:20px}#panel strong{font:italic bold 36px Georgia;color:#952d1b;margin-right:auto}#distance{font-weight:bold}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style><link rel="stylesheet" href="utilities.css">
+<link rel="stylesheet" href="profile.css">
+<main data-phase="day"><div id="farmView"></div><canvas id="scene" width="1920" height="1080"></canvas>
+<div id="playerHUD">
+  <button id="calendar" aria-label="Day 8, 10:20 AM. Advance to sunset">
+    <span class="paperDay"><b id="dayCount">Day 8</b><span id="clock"><time>10:20 AM</time><i></i></span></span>
+  </button>
+  <div id="stats">
+    <button id="badge" aria-label="Customize character badge" aria-expanded="false" aria-controls="customize">
+      <span class="portrait"><img class="farmer" src="../../../assets/farm/ui/field-notes/farmer.png" alt=""><i class="rim"></i><b>Lv. 4</b></span>
+    </button>
+    <div id="meters">
+      <div><b>Stamina</b><b>124 / 124</b></div>
+      <meter aria-label="Stamina" min="0" max="124" value="124"></meter>
+      <div><b>XP</b><b>28%</b></div>
+      <meter aria-label="Experience" min="0" max="100" value="28"></meter>
+    </div>
+    <div id="wallet"><i></i><b id="purse">1,240</b></div>
+  </div>
+  <div id="customize" hidden>
+    <div class="catalog">
+ <h1>Badge collection</h1>
+ <div class="filters"><select aria-label="Rarity" id="rarity"></select><select aria-label="Theme" id="theme"></select><span id="earned"></span></div>
+ <div id="frames"></div>
+</div>
+<div class="fitting">
+ <h2 id="frameName"></h2>
+ <div class="portrait"><img class="farmer" src="../../../assets/farm/ui/field-notes/farmer.png" alt=""><i class="rim"></i><b>Lv. 4</b></div>
+ <div id="paints"></div>
+ <div id="record">Day 8 · 56 harvests · 14 fish landed</div>
+ <div id="award"></div>
+ <button id="wear">Equip</button>
+</div><button id="doneBadge" aria-label="Close badge editor"></button>
+  </div>
+</div>
+<button id="mini" aria-label="Open valley map" title="Map (M)"><canvas width="233" height="233"></canvas></button>
+<nav id="belt"></nav><nav id="menu"></nav>
+<section id="book" hidden><div class="left"><header><h1>Field Notes</h1><small>A Pocket Field Guide<br>— 1998 —</small></header>
+<div id="grid"></div><footer><b id="capacity" aria-live="polite"></b><button id="more">+ 6 slots</button><button id="sort">Sort</button><button id="closeBook">Esc · Close</button></footer></div>
+<div class="right"><div id="tabs"></div><div id="detail"></div></div></section>
+<section id="world" hidden><div id="panel"><div class="line"><strong>Blaze Valley</strong><span id="distance" aria-live="polite"></span><button id="clearPin">Clear pin</button><button id="closeMap">Esc · Close</button></div><canvas width="1400" height="780" aria-label="Valley map. Click to set a waypoint."></canvas></div></section></main>
+<script type="importmap">{"imports":{"three":"../../../desktop/node_modules/three/build/three.module.js"}}</script><script src="town.js"></script><script src="review.js"></script><script src="profile.js"></script><script src="utilities.js"></script></html>
+
+
+
+
+

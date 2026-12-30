@@ -1,0 +1,66 @@
+<!doctype html><meta charset=utf-8><title>Blaze Valley · Field Notes preview</title>
+<style>body{margin:0;background:#181f14;display:grid;place-items:center;height:100vh}canvas{width:min(100vw,177.77778vh)}</style>
+<canvas width="1920" height="1080"></canvas>
+<script>
+const canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),imgs={},ink='#402518',red='#9c3220',paper='#ffeac6',dark='#251709d9';
+let bag=location.hash==='#inventory',selected=0,tab=1;
+function box(x,y,w,h,fill=dark,line='#dbbc82',r=14,b=2){
+ c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill();c.lineWidth=b;c.strokeStyle=line;c.stroke()
+}
+function text(s,x,y,size=23,color=ink,align='left',style='bold'){
+ c.font=style+' '+size+'px Georgia';c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';c.fillText(s,x,y)
+}
+function icon(key,x,y,size){
+ const im=imgs[key[0]],n=Number(key.slice(1)),w=im.width/4,h=im.height/(key[0]==='s'?2:4);
+ c.drawImage(im,n%4*w,Math.floor(n/4)*h,w,h,x-size/2,y-size/2,size,size)
+}
+const groups=['Tools','Seeds','Harvest','Fish','Materials'],items=[
+ ['Watering can','Pickaxe','Sickle','Hoe','Axe','Basket'].map((n,i)=>['t'+i,n,1]),
+ ['Blue Dream','Acapulco Gold','Purple Haze','Sour Diesel','Strawberry Cough','OG Kush','Cedar Haze','Hang Krarok'].map((n,i)=>['s'+i,n+' Seeds',[12,8,7,9,4,5,3,6][i]]),
+ [['t11','Apple',17],['e8','Dried buds',9],['e9','Sealed jar',2],['e10','Pouch',7]],
+ [['t12','Trout',2]],[['t10','Wood',84],['e12','Stone',22],['e13','Fiber',13]]];
+let held='t3';
+function draw(){
+ c.drawImage(imgs.f,0,-24,1920,1104);
+ icon('h0',103,79,182);text('Day 8',120,63,30,red,'center','italic bold');text('10:20 AM',47,113,19);icon('t15',160,112,32);
+ box(232,28,385,98);icon('h1',263,72,111);box(225,108,77,29,paper,'#9d7243',7);text('Lv. 6',263,123,20,ink,'center');
+ text('Stamina',329,53,21,paper);text('124 / 124',596,53,20,paper,'right');
+ box(328,72,268,11,'#1a1209','#a27c53',6);box(329,73,265,9,'#a5ce56','#badd7e',5);
+ text('XP',328,105,20,paper);box(371,99,163,11,'#231a10','#ac895a',6);box(372,100,46,9,'#77b5dd','#a6c9db',5);text('28%',595,105,20,paper,'right');
+ box(640,29,150,55);icon('t14',674,57,42);text('1,240',707,58,24,paper);
+ icon('h2',1706+56,141,294);box(1831,36,39,37,paper,ink,19);text('N',1851,56,21,ink,'center');text('▲',1760,147,24,'white','center');
+ box(1597,281,298,47,paper,'#ba9469',7);icon('h3',1621,281,34);icon('h9',1628,307,26);text('Water the beds',1652,306,19);text('3/6',1876,306,22,ink,'right');
+ if(!bag){
+ box(994,538,137,43);box(1005,545,28,29,paper,ink,6);text('E',1019,561,20,ink,'center');text('Water',1048,559,21,paper);
+ for(let i=0;i<10;i++){
+ let x=i<6?85+i*94:1570+(i-6)*94;icon(i===3?'h5':'h4',x,1008,108);icon(i===3?held:'t'+i,x,1008,72);
+ if(i<6){box(x-47,959,28,28,paper,'#815831',6);text(i+1,x-33,974,20,ink,'center')}
+ }return}
+ c.fillStyle='#160f0938';c.fillRect(0,0,1920,1080);c.drawImage(imgs.j,95,373,1730,707);
+ text('Field Notes',250,500,47,red,'left','italic bold');text('A Pocket Field Guide',786,485,21,ink,'right','italic');text('— 1998 —',762,511,20,ink,'right');c.fillStyle='#94724288';c.fillRect(216,540,600,2);
+ for(let i=0;i<15;i++){
+ let x=215+i%5*124,y=565+Math.floor(i/5)*125,it=items[tab][i];
+ box(x,y,114,113,'#ffedca35',i===selected?'#be3926':'#a5895a8a',13,i===selected?5:2);
+ if(it){icon(it[0],x+55,y+52,95);if(it[2]>1){box(x+76,y+81,34,27,'#fae6bfef','transparent',5);text(it[2],x+93,y+96,21,ink,'center')}}}
+ box(365,962,114,40,'#f9e3c5','#b19067',7);text('Sort',422,983,22,ink,'center');text('Esc   Close',526,983,22);
+ let x=1007;groups.forEach((name,i)=>{let w=[114,118,142,102,166][i];box(x,456,w-3,61,'#ffeac577','#ad8961',11);icon(['t3','h9','t11','t12','t10'][i],x+24,487,35);text(name,x+45,488,21);if(i===tab){c.fillStyle=red;c.fillRect(x+6,511,w-15,6)}x+=w});
+ const [id,name,count]=items[tab][selected];c.save();c.translate(1130,704);c.rotate(-.13);icon(id,0,0,251);c.restore();
+ text(name,1263,592,name.length>18?28:33);c.fillStyle='#95714199';c.fillRect(1264,622,332,2);
+ if(tab===1){text('Plant in tilled soil and',1264,663,25,ink,'left','normal');text('water each day.',1264,695,25,ink,'left','normal')}
+ text('In backpack',1264,754,22);text('× '+count,1579,754,23,ink,'right');
+ text('Category',1264,798,22);text(groups[tab],1579,798,22,ink,'right');
+ if(tab<2){box(1262,844,213,57,'#3f5229','#806233',12);text('Equip',1368,874,28,paper,'center')}
+}
+canvas.onclick=e=>{
+ let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*1920/r.width,y=(e.clientY-r.top)*1080/r.height;
+ if(!bag){if(x>1617&&x<1711&&y>950)bag=true;else if(y>950&&x>38&&x<602)held='t'+Math.floor((x-38)/94)}
+ else if(y<386||y>950&&x>490&&x<690)bag=false;
+ else if(y>950&&x>360&&x<480){items[tab].sort((a,b)=>a[1].localeCompare(b[1]));selected=0}
+ else if(y>455&&y<520&&x>=1007&&x<1649){tab=[1121,1239,1381,1483,1649].findIndex(n=>x<n);selected=0}
+ else if(x>=215&&x<835&&y>=565&&y<940){let n=Math.floor((y-565)/125)*5+Math.floor((x-215)/124);if(items[tab][n])selected=n}
+ else if(tab<2&&x>1260&&x<1477&&y>840&&y<906){held=items[tab][selected][0];bag=false}
+ draw()
+};
+onkeydown=e=>{if(e.key.toLowerCase()==='i')bag=!bag;if(e.key==='Escape')bag=false;draw()};
+Promise.all(Object.entries({f:'farm.webp',j:'../../../assets/farm/ui/field-notes/journal.png',t:'../../../assets/farm/ui/field-notes/tools.png',s:'art/seeds.webp',h:'../../../assets/farm/ui/field-notes/hud.png',e:'art/extras.webp'}).map(([key,path])=>{let im=imgs[key]=new Image;im.src=path;return im.decode()})).then(draw)
+</script>

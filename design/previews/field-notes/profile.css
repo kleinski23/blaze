@@ -1,0 +1,68 @@
+#farmView{position:absolute;inset:0;background:url(farm.webp) center bottom/1920px 1104px no-repeat;transition:filter .65s}
+#farmView::after{content:"";position:absolute;inset:0;transition:opacity .55s;opacity:0;background:linear-gradient(125deg,#ffab53aa,#9d30251a 62%,#54244777)}
+[data-phase=dawn] #farmView{filter:brightness(.92) saturate(.9)}
+[data-phase=dawn] #farmView::after{opacity:.4}
+[data-phase=dusk] #farmView{filter:brightness(.8) saturate(1.15)}
+[data-phase=dusk] #farmView::after{opacity:.95}
+[data-phase=night] #farmView{filter:brightness(.59) saturate(.8)}
+[data-phase=night] #farmView::after{opacity:1;background:radial-gradient(ellipse at 54% 36%,#ffa4456b,transparent 10%),linear-gradient(#223677a6,#161747b3)}
+#playerHUD{position:absolute;top:12px;left:15px;display:flex;align-items:center;gap:8px;--trim:#32442a;--pin:url(../../../assets/farm/ui/field-notes/hud.png);--pos:0 66.6667%;filter:drop-shadow(0 3px 4px #150f0740)}
+#playerHUD button:hover{background-color:transparent;filter:brightness(1.08)}
+#calendar,.paperDay,.portrait{display:block;position:relative;width:166px;height:166px}
+#calendar{perspective:650px}
+.paperDay,.portrait{background:url(../../../assets/farm/ui/field-notes/profile.png) left center/200% 100% no-repeat}
+.paperDay{transform-origin:50% 15%;color:#462517}
+#dayCount{position:absolute;top:54px;left:20px;width:126px;font:italic bold 32px/1 Georgia;color:#922c18;letter-spacing:-1px;white-space:nowrap}
+#clock{position:absolute;top:92px;left:26px;width:114px;padding-top:6px;display:flex;align-items:center;justify-content:center;gap:3px;border-top:1px solid #8f6438ab;font:bold 18px Georgia;white-space:nowrap;font-variant-numeric:tabular-nums}
+#clock i,#wallet i{display:block;content:"";background:url(../../../assets/farm/ui/field-notes/tools.png) 100% 100%/400% 400%;width:30px;height:30px}
+[data-phase=night] #clock i{background-image:url(../../../assets/farm/ui/field-notes/hud.png);background-position:0 100%}
+[data-phase=dusk] #clock i{background-image:url(../../../assets/farm/ui/field-notes/hud.png);background-position:66.6667% 66.6667%}
+#stats{position:relative;display:flex;align-items:center;background:#281c11e6;border:2px solid #d7b47c;border-radius:18px;height:120px;padding:0 20px 0 168px;margin-left:12px;color:#fff2d5;gap:21px}
+#badge{position:absolute;left:-21px;top:50%;margin-top:-83px;border-radius:25px}
+.portrait{background:none;container-type:inline-size}
+.farmer,.rim,.portrait b{position:absolute}
+.farmer{width:67%;height:67%;left:16.5%;top:16.5%;background:linear-gradient(#fcdf93,#ba9052);border-radius:16%}
+.rim,#frames i{background:url(../../../assets/farm/ui/field-notes/badge-frames-8x8.png) var(--col,0%) var(--row,0%)/800% 800%;inset:0}
+.portrait b{left:28%;bottom:2%;width:44%;padding:1% 0;color:#422617;font:bold 11cqw Georgia;border-radius:6px;background:#f9e5bd;border:2px solid #925d29;text-align:center}
+#customize{position:absolute;left:204px;top:150px;width:1460px;height:878px;background:#f6e6c3 url(../../../assets/farm/ui/field-notes/journal.png) 13% 24%/3700px auto;border:9px double #594527;border-radius:30px;display:flex;padding:38px 75px;gap:100px;box-shadow:0 12px 34px #160b0566;animation:appear .18s ease-out}
+main:has(#customize:not([hidden])) #playerHUD{z-index:6}
+main:has(#customize:not([hidden])) #customize{left:230px;top:186px}
+main:has(#customize:not([hidden])) :is(#belt,#menu,#utilities,#mini){visibility:hidden}
+.catalog{width:680px}
+.filters,#paints{display:flex;gap:14px;align-items:center;margin:16px 0}
+.filters select,#wear{font:bold 22px Georgia;color:inherit;border:1px solid #946232;border-radius:6px;padding:10px;background:#fff2d2}
+#earned{margin-left:auto}
+#frames{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+#frames button{position:relative;width:77px;height:77px;border-radius:8px}
+#frames i{display:block;width:100%;height:100%}
+#frames .locked i{filter:saturate(.3);opacity:.68}
+#frames .locked:after{content:"";position:absolute;width:14px;height:13px;background:#593822;border:2px solid #f7dfac;bottom:4px;right:4px;border-radius:4px}
+#frames .locked:before{content:"";position:absolute;width:9px;height:10px;border:3px solid #593822;border-radius:8px;bottom:12px;right:6px;z-index:2}
+#frames [aria-pressed=true]{box-shadow:0 0 0 3px #ac331d;background:#fff5d6}
+#frames .worn{background:#a0bd79}
+.fitting{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:14px;flex:1}
+.fitting .portrait{width:340px;height:340px}
+.fitting h2{font:italic bold 37px Georgia;color:#94331b}
+#paints label{display:grid;text-align:center;gap:6px;font-size:21px}
+#paints input{width:85px;height:45px;border:1px solid #a78a52;background:none;cursor:pointer}
+#award{font-weight:bold}
+#wear{background:#435628;color:#fff7dc;padding:14px 54px}
+#wear:disabled{opacity:.55;cursor:default}
+#doneBadge{position:absolute;top:5px;right:5px;width:58px;height:58px;background:url(../../../assets/farm/ui/field-notes/keys.png) 0 0/400% 400%}
+@media(prefers-reduced-motion:reduce){#farmView,#farmView::after{transition:none}}
+#meters{width:244px;display:grid;gap:6px;font:bold 20px/1 Georgia}
+#meters div{display:flex;justify-content:space-between}
+#meters meter{width:100%;height:11px;appearance:none;padding:0;background:#180e0799;border:1px solid #ad8959;border-radius:8px;overflow:hidden}
+meter::-webkit-meter-inner-element{display:block;height:100%}meter::-webkit-meter-bar{background:none;border:none;height:100%}
+meter::-webkit-meter-optimum-value{background:#b2ce69;border-radius:6px}
+meter:last-child::-webkit-meter-optimum-value{background:#75bce0}
+#wallet{display:flex;align-items:center;gap:5px;padding-left:16px;border-left:1px solid #bb9c6b91;height:64px;font-size:24px}
+#wallet i{width:43px;height:43px;background-position:66.6667% 100%}
+
+#styles{display:flex;gap:10px}
+#styles label{display:grid;text-align:center;gap:5px;font-size:19px}
+#styles select{font:19px Georgia;background:#fff3d6;color:#462719;padding:7px;border:1px solid #ad8b59;border-radius:6px}
+#styles select[aria-invalid=true]{border-color:#a22218}
+.fitting:has(#styles) .portrait{width:305px;height:305px}
+.fitting:has(#styles){gap:10px}
+#paints:empty{display:none}
