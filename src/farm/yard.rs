@@ -1474,8 +1474,7 @@ impl Yard {
     }
 
     fn clear_for_tree(at: Vec2, sites: &Sites) -> bool {
-        at.distance(crate::world::camp_oak()) > 2.7
-            && !crate::world::camp_covers(at, 0.55)
+        !crate::world::camp_covers(at, 0.55)
             && at.distance(coop::run()) > 2.4
             && sites.tree_clear(at)
             && [
@@ -1591,6 +1590,31 @@ impl Yard {
         grid::arms(grid::links(cell, fenced), heading(turn))
     }
 
+    // A gate replaces only the middle picket of a straight run. Keep the
+    // original piece for picking, saving and restoring the fence on road removal.
+    fn gate_turn(&self, piece: Piece, roads: &[super::road::Road]) -> Option<u8> {
+        if piece.item.entry().key != FENCE || roads.is_empty() {
+            return None;
+        }
+        let at = piece.centre();
+        let links = grid::links(piece.cell(), |cell| self.fence_on(piece.item, cell));
+        let turn = match links {
+            0x11 => 0,
+            0x44 => 1,
+            _ => return None,
+        };
+        let normal = if turn == 0 { Vec2::Y } else { Vec2::X };
+        roads
+            .iter()
+            .any(|road| {
+                road.covers(at)
+                    && [-0.6, 0.6]
+                        .into_iter()
+                        .all(|d| road.covers(at + normal * d))
+            })
+            .then_some(turn)
+    }
+
     /// The hexes a picket fence leaps, which block like the fence itself.
     fn spans(&self) -> impl Iterator<Item = (Vec2, f32)> + '_ {
         self.pieces()
@@ -1644,18 +1668,29 @@ impl Yard {
     }
 
     /// Every solid hex a walker has to go round, as circles.
+    #[cfg(test)]
     pub(super) fn blockers(&self) -> Vec<(Vec2, f32)> {
+        self.blockers_with_roads(&[])
+    }
+
+    pub(super) fn blockers_with_roads(&self, roads: &[super::road::Road]) -> Vec<(Vec2, f32)> {
         self.pieces()
+            .filter(|piece| self.gate_turn(*piece, roads).is_none())
             .flat_map(Self::girths)
             .chain(self.spans())
             .collect()
     }
 
     pub(super) fn blocks(&self, at: Vec2) -> bool {
+        self.blocks_with_roads(at, &[])
+    }
+
+    pub(super) fn blocks_with_roads(&self, at: Vec2, roads: &[super::road::Road]) -> bool {
         // Walking asks this often, so only what stands near is measured.
         let near = |piece: &Piece| middle(piece.cell()).distance_squared(at) < 36.0;
         self.pieces()
             .filter(near)
+            .filter(|piece| self.gate_turn(*piece, roads).is_none())
             .flat_map(Self::girths)
             .chain(self.spans())
             .any(|(center, radius)| at.distance_squared(center) < radius * radius)
@@ -2214,6 +2249,7 @@ pub(super) fn model(
 #[derive(Default)]
 pub(crate) struct Shown {
     yard: Option<Yard>,
+    roads: Vec<super::road::Road>,
     held: Option<(Item, u8)>,
 }
 
@@ -2251,7 +2287,10 @@ pub(crate) fn show(
 ) {
     // Pieces stand on the shaped land, which a loaded farm may not have shown yet.
     crate::world::sculpt::show(farm.sculpt());
-    if shown.yard.as_ref() != Some(&farm.yard) {
+    let roads = farm.painted().roads();
+    const GATE: u16 = 1 << 8;
+    if shown.yard.as_ref() != Some(&farm.yard) || shown.roads != roads {
+        roads.clone_into(&mut shown.roads);
         let loading = shown.yard.is_none();
         shown.yard = Some(farm.yard.clone());
         // Only what changed is rebuilt, so placing a piece never blinks the rest.
@@ -2259,7 +2298,9 @@ pub(crate) fn show(
             .yard
             .pieces()
             .map(|piece| {
-                let reach = if piece.item.joins() {
+                let reach = if let Some(turn) = farm.yard.gate_turn(piece, roads) {
+                    GATE | u16::from(turn)
+                } else if piece.item.joins() {
                     farm.yard
                         .fence_arms(piece.item, piece.cell(), piece.turn, &[])
                 } else {
@@ -2309,7 +2350,14 @@ pub(crate) fn show(
                 .total_cmp(&b.centre().distance_squared(farmer))
         });
         for (piece, reach) in wanted {
-            let entity = model(&mut commands, &assets, piece.item, piece.transform(), reach);
+            let mut transform = piece.transform();
+            let item = if reach & GATE != 0 {
+                transform.rotate_y(f32::from(reach & 1) * std::f32::consts::FRAC_PI_2);
+                Item::named("picket-gate").expect("picket gate in catalogue")
+            } else {
+                piece.item
+            };
+            let entity = model(&mut commands, &assets, item, transform, reach);
             commands.entity(entity).insert(YardProp(piece, reach));
             if let Some(order) = rising.iter().position(|other| *other == piece) {
                 let under = piece
@@ -2967,6 +3015,26 @@ mod tests {
             farm.rotate_yard(1);
         }
         assert_eq!(farm.carried_yard_turn(), Some(0));
+    }
+
+    #[test]
+    fn road_crossing_opens_a_picket_run_only_across_it() {
+        use crate::farm::{Tile, road};
+        let mut yard = Yard::default();
+        let cell = IVec2::new(-12, -20);
+        let centre = middle(cell);
+        for dx in -1..=1 {
+            yard.add(Piece::new(item(FENCE), cell + IVec2::X * dx, 0));
+        }
+        let path = |d| road::Road {
+            from: road::stored(centre - d),
+            to: road::stored(centre + d),
+            sweep: 0,
+            tile: Tile::Brick,
+        };
+        assert!(yard.blocks_with_roads(centre, &[path(Vec2::X)]));
+        assert!(!yard.blocks_with_roads(centre, &[path(Vec2::Y)]));
+        assert!(yard.blocks(centre));
     }
 
     #[test]

@@ -50,7 +50,7 @@ impl Farm {
     fn walls(&self) -> Walls {
         let mut walls = Walls {
             girths: vec![0.0; self.plots.len()],
-            decor: self.yard.blockers(),
+            decor: self.yard.blockers_with_roads(self.paint.roads()),
             sites: self.sites,
             houses: self.houses.clone(),
             low_tide: self.low_tide,
@@ -58,6 +58,9 @@ impl Farm {
         };
         walls.decor.extend(self.fence_spans());
         for (bed, plot) in self.plots.iter().enumerate() {
+            if !self.has_bed(bed) {
+                continue;
+            }
             if plot.blocks() {
                 walls.hexes.push(plot_center(bed));
             } else if let Some(girth) = plot.obstacle.and_then(|it| it.girth()) {
@@ -201,7 +204,7 @@ fn open(walls: &Walls, at: Vec2) -> bool {
             || super::on_quay(at)
             || crate::world::sculpt::rock(at)
             || crate::world::sculpt::dry(at) > 0.6)
-        && (!crate::world::sculpt::wet(at) || crate::world::sculpt::rock(at))
+        && (!crate::world::sculpt::wet(at) || crate::world::crossing::on_deck(at) || crate::world::sculpt::rock(at))
         && built()
             .iter()
             .all(|(center, radius)| at.distance(*center) >= *radius)

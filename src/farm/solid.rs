@@ -212,7 +212,6 @@ fn greenery() -> Vec<Shape> {
     shapes.extend(shore::boulders().map(|(at, size)| Shape::Round(at, size * 0.3)));
     shapes.extend(super::port::bench_slabs().map(|(at, half)| Shape::Slab(at, half)));
     shapes.extend(super::port::rocks().map(|(at, size)| Shape::Round(at, size * 0.45)));
-    shapes.push(Shape::Round(crate::world::camp_oak(), 0.63));
     // The long fire pit; the furniture about it is the yard's, and moves.
     shapes.push(Shape::Slab(
         campfire_at() + Vec2::X * 0.04,
@@ -263,10 +262,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_great_oak_and_coop_leave_the_farm_accessible() {
+    fn removing_the_town_tree_opens_its_site_and_keeps_the_coop_accessible() {
         let farm = Farm::default();
-        let oak = crate::world::camp_oak();
-        assert!(!farm.walkable(oak));
+        let oak = crate::world::town::structure("oak");
+        assert!(farm.walkable(oak));
         assert!(oak.y > 0.0 && crate::world::path_distance(oak) > 0.9);
         assert!(!crate::farm::on_beds(oak));
         assert!(!farm.walkable(coop::run()));

@@ -107,7 +107,37 @@ impl Road {
         from + chord * share.clamp(0.0, 1.0)
     }
 
+    /// Which way the road leads out of each end.
+    pub(crate) fn outward(self) -> [Vec2; 2] {
+        self.arc().map_or_else(
+            || {
+                let way = (point(self.to) - point(self.from)).normalize_or(Vec2::X);
+                [-way, way]
+            },
+            |arc| {
+                let way = |angle: f32| Vec2::from_angle(angle).perp() * arc.turn.signum();
+                [-way(arc.start), way(arc.start + arc.turn)]
+            },
+        )
+    }
+
+    /// The end `at` lies beyond, if any, and how far past its face.
+    pub(crate) fn past(self, at: Vec2) -> Option<(usize, f32)> {
+        let nearest = self.nearest(at);
+        let ends = [point(self.from), point(self.to)];
+        (0..2)
+            .filter(|&end| nearest.distance_squared(ends[end]) < 1e-6)
+            .map(|end| (end, (at - ends[end]).dot(self.outward()[end])))
+            .find(|&(_, by)| by > 0.001)
+    }
+
+    /// Whether the road lies over `at`, between its flat end faces.
     pub(crate) fn covers(self, at: Vec2) -> bool {
+        self.reaches(at) && self.past(at).is_none()
+    }
+
+    /// The same with both ends rounded off, as they are where roads meet.
+    pub(crate) fn reaches(self, at: Vec2) -> bool {
         let (from, to) = self.ends();
         // An arc of half a turn at most stays within half its chord of the chord's box.
         let reach = HALF
@@ -217,4 +247,18 @@ mod tests {
         assert_eq!(bend(a, b, Vec2::new(0.0, 1.0), false), 180);
         assert_eq!(bend(a, b, Vec2::new(0.0, -0.4), false) % 15, 0);
     }
+}
+
+#[test]
+fn straight_roads_stop_at_flat_end_faces() {
+    let road = Road {
+        tile: Tile::Brick,
+        from: stored(Vec2::ZERO),
+        to: stored(Vec2::new(4.0, 0.0)),
+        sweep: 0,
+    };
+    assert!(road.covers(Vec2::new(0.0, 0.49)));
+    assert!(road.covers(Vec2::new(4.0, 0.49)));
+    assert!(!road.covers(Vec2::new(-0.01, 0.0)));
+    assert!(!road.covers(Vec2::new(4.01, 0.0)));
 }

@@ -6,10 +6,10 @@ use crate::world::town;
 use bevy::prelude::*;
 use serde::{Deserialize, Deserializer, Serialize, de::Error};
 
-/// 24 added solar storage; 25 keys strain tables by strain ID instead of listing them in order.
-const VERSION: u32 = 25;
+/// 26 allows map-defined planting capacity; 25 keys strain tables by strain ID.
+const VERSION: u32 = 26;
 const TOWN_CROWDED: &str = "Some town edits did not fit on your farm. What stood there was kept.";
-const MAX_BYTES: usize = 196_608;
+const MAX_BYTES: usize = 8_388_608;
 const STORAGE_UNAVAILABLE: &str = "Autosave is unavailable. Progress is kept for this session.";
 const INVALID_SAVE: &str = "This farm save could not be loaded. The original save is still stored.";
 const SAVE_FAILED: &str = "Progress is unsaved. Keep this window open while saving retries.";
@@ -23,7 +23,9 @@ pub(super) struct Snapshot {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     recap_day: Option<u64>,
     #[serde(serialize_with = "save_beds", deserialize_with = "every_bed")]
-    plots: [Plot; BEDS],
+    plots: Vec<Plot>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    field_layout: Option<String>,
     #[serde(default)]
     planters: u8,
     #[serde(default)]
@@ -134,6 +136,8 @@ pub(super) struct Snapshot {
     #[serde(default)]
     xp: u32,
     #[serde(default)]
+    extra_bag_rows: u8,
+    #[serde(default)]
     gear: super::skills::Gear,
     #[serde(default)]
     sites: super::Sites,
@@ -150,21 +154,24 @@ fn full_can() -> u8 {
 }
 
 /// Saves up to version 6 list only the nine garden beds.
-fn save_beds<S: serde::Serializer>(beds: &[Plot; BEDS], serializer: S) -> Result<S::Ok, S::Error> {
-    beds.as_slice().serialize(serializer)
+fn save_beds<S: serde::Serializer>(beds: &[Plot], serializer: S) -> Result<S::Ok, S::Error> {
+    beds.serialize(serializer)
 }
 
-fn every_bed<'de, D: Deserializer<'de>>(deserializer: D) -> Result<[Plot; BEDS], D::Error> {
+fn every_bed<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Plot>, D::Error> {
     let stored = Vec::<Plot>::deserialize(deserializer)?;
     const FIRST: usize = BASE_BEDS + FIRST_FIELD;
-    if !matches!(
-        stored.len(),
-        FIELD_BEDS | BASE_BEDS | FIRST | super::LEGACY_BEDS | super::HOME_BEDS | BEDS
-    ) {
+    if !(BEDS..=16000).contains(&stored.len())
+        && !matches!(
+            stored.len(),
+            FIELD_BEDS | BASE_BEDS | FIRST | super::LEGACY_BEDS | super::HOME_BEDS | BEDS
+        )
+    {
         return Err(D::Error::custom("unexpected bed count"));
     }
     let mut plots = super::new_plots();
-    plots[..stored.len()].copy_from_slice(&stored);
+    let count = plots.len().min(stored.len());
+    plots[..count].copy_from_slice(&stored[..count]);
     Ok(plots)
 }
 
@@ -174,7 +181,8 @@ impl Snapshot {
             version: VERSION,
             day: farm.day,
             recap_day: farm.recap_day,
-            plots: farm.plots,
+            plots: farm.plots.clone(),
+            field_layout: town::field_key(),
             planters: farm.planters,
             planters_gone: farm.planters_gone,
             can: farm.can,
@@ -223,6 +231,7 @@ impl Snapshot {
             dishes: farm.dishes.clone(),
             terrace: farm.terrace,
             xp: farm.xp,
+            extra_bag_rows: farm.extra_bag_rows,
             gear: farm.gear,
             sites: farm.sites,
             high: farm.high.kept(),
@@ -234,7 +243,11 @@ impl Snapshot {
     pub(super) fn restore(self, farm: &mut Farm) {
         farm.day = self.day;
         farm.recap_day = self.recap_day;
-        farm.plots = self.plots;
+        farm.plots = if self.field_layout == town::field_key() {
+            self.plots
+        } else {
+            super::new_plots()
+        };
         farm.planters = self.planters;
         farm.planters_gone = self.planters_gone;
         farm.can = self.can;
@@ -302,6 +315,7 @@ impl Snapshot {
             .retain(|dish| dish.species < super::species::COUNT);
         farm.terrace = self.terrace.clamped();
         farm.xp = self.xp;
+        farm.extra_bag_rows = self.extra_bag_rows;
         farm.gear = self.gear.clamped();
         farm.sites = self.sites.clamped();
         if !self.homestead {
@@ -376,7 +390,7 @@ impl Snapshot {
             && irrigators <= usize::from(super::MAX_IRRIGATORS)
             && snapshot.flowers <= super::habitat::MAX_COVER
             && snapshot.hedges <= super::habitat::MAX_COVER
-            && snapshot.meadow.is_none_or(|bed| bed < super::BEDS)
+            && snapshot.meadow.is_none_or(|bed| bed < super::bed_count())
             && snapshot.plots.iter().all(|plot| {
                 plot.cover.is_none()
                     || (!plot.tilled
@@ -582,6 +596,11 @@ pub(crate) fn outfit_json() -> Option<String> {
     storage::outfit()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn town_file() -> Option<std::path::PathBuf> {
+    storage::town()
+}
+
 #[cfg(target_arch = "wasm32")]
 mod storage {
     use super::Commit;
@@ -659,6 +678,12 @@ mod storage {
             .map(PathBuf::from)
             .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
             .map(|directory| directory.join("BevyHorde"))
+    }
+
+    /// The town this farm is played in, once it has been edited.
+    pub(super) fn town() -> Option<PathBuf> {
+        let name = if dev() { "town-dev.json" } else { "town.json" };
+        Some(directory()?.join(name))
     }
 
     pub(super) fn outfit() -> Option<String> {
@@ -769,6 +794,25 @@ mod storage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn backpack_expansion_survives_loading_and_defaults_to_four_rows() {
+        let mut farm = Farm {
+            extra_bag_rows: 3,
+            ..default()
+        };
+        let mut json = serde_json::to_value(Snapshot::capture(&farm)).unwrap();
+        farm.extra_bag_rows = 0;
+        Snapshot::decode(&json.to_string())
+            .unwrap()
+            .restore(&mut farm);
+        assert_eq!(farm.extra_bag_rows, 3);
+        json.as_object_mut().unwrap().remove("extra_bag_rows");
+        Snapshot::decode(&json.to_string())
+            .unwrap()
+            .restore(&mut farm);
+        assert_eq!(farm.extra_bag_rows, 0);
+    }
+
     #[test]
     fn solar_charge_round_trips_and_legacy_solar_banks_start_empty() {
         let mut farm = Farm {
@@ -987,27 +1031,29 @@ mod tests {
     fn round_trip_restores_progress_and_leaves_session_state_at_defaults() {
         let mut farm = Farm {
             day: 7,
-            plots: std::array::from_fn(|index| match index {
-                2 => Plot {
-                    obstacle: None,
-                    tilled: true,
-                    moisture: 100,
-                    crop: Some(Crop::Bean),
-                    growth: 1,
-                    plants: 3,
-                    ..default()
-                },
-                6 => Plot {
-                    obstacle: None,
-                    tilled: true,
-                    moisture: 40,
-                    crop: Some(Crop::Radish),
-                    growth: 1,
-                    plants: 2,
-                    ..default()
-                },
-                _ => default(),
-            }),
+            plots: (0..BEDS)
+                .map(|index| match index {
+                    2 => Plot {
+                        obstacle: None,
+                        tilled: true,
+                        moisture: 100,
+                        crop: Some(Crop::Bean),
+                        growth: 1,
+                        plants: 3,
+                        ..default()
+                    },
+                    6 => Plot {
+                        obstacle: None,
+                        tilled: true,
+                        moisture: 40,
+                        crop: Some(Crop::Radish),
+                        growth: 1,
+                        plants: 2,
+                        ..default()
+                    },
+                    _ => default(),
+                })
+                .collect(),
             harvest: crate::farm::sold([4, 2, 1, 5, 0, 2, 0, 0]),
             materials: super::super::clearing::Materials {
                 wood: 6,
@@ -1502,4 +1548,17 @@ mod tests {
         );
         assert_eq!(loaded.wild.found[18], 10);
     }
+}
+
+#[test]
+fn changing_the_prototype_field_layout_resets_beds_without_moving_crops() {
+    let mut original = Farm::default();
+    original.plots[2].obstacle = None;
+    original.plots[2].tilled = true;
+    original.plots[2].crop = Some(Crop::Bean);
+    let mut snapshot = Snapshot::capture(&original);
+    snapshot.field_layout = Some("a different prototype map".into());
+    let mut restored = Farm::default();
+    snapshot.restore(&mut restored);
+    assert_eq!(restored.plots, super::new_plots());
 }

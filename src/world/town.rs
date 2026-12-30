@@ -2,7 +2,7 @@
 //!
 //! The layout is data: `assets/farm/town.json`, which the workspace's World Editor edits. It is
 //! read once, from the copy built into the game, or from the editor's draft when the page asks
-//! for `?town=draft` (a desktop run reads the file named by `ORCHARD_TOWN`).
+//! for `?town=draft` (a desktop run reads its own file, or the one named by `ORCHARD_TOWN`).
 use std::sync::LazyLock;
 
 use bevy::{platform::collections::HashMap, prelude::*};
@@ -73,6 +73,7 @@ struct Town {
     structures: Structures,
     land: Land,
     people: HashMap<String, [f32; 3]>,
+    fields: Option<Vec<PlantingArea>>,
 }
 
 /// What a farm takes over from the town as pieces of its own. A farm set out from an edited
@@ -239,9 +240,25 @@ impl Default for Structures {
     }
 }
 
+/// Rectangular planting zones from the town editor; absent in older maps.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub(crate) struct PlantingArea {
+    pub(crate) at: [f32; 2],
+    pub(crate) width: f32,
+    pub(crate) depth: f32,
+}
+
+impl PlantingArea {
+    pub(crate) fn contains(&self, point: Vec2) -> bool {
+        let delta = (point - Vec2::from(self.at)).abs();
+        delta.x <= self.width / 2.0 && delta.y <= self.depth / 2.0
+    }
+}
+
 #[derive(Deserialize)]
 struct File {
     version: u32,
+    fields: Option<Vec<PlantingArea>>,
     fountain: Placed,
     buildings: Vec<Placed>,
     #[serde(default)]
@@ -322,6 +339,24 @@ fn parse(text: &str) -> Result<Town, String> {
     if file.version != 1 {
         return Err("version must be 1".into());
     }
+    if let Some(fields) = &file.fields {
+        let valid = fields.len() <= 100
+            && fields.iter().all(|f| {
+                f.at.iter().all(|v| v.is_finite() && v.abs() <= 400.0)
+                    && f.width.is_finite()
+                    && f.depth.is_finite()
+                    && (1.0..=100.0).contains(&f.width)
+                    && (1.0..=100.0).contains(&f.depth)
+                    && f.at[0] - f.width / 2.0 >= -140.0
+                    && f.at[0] + f.width / 2.0 <= 28.0
+                    && f.at[1] - f.depth / 2.0 >= -46.0
+                    && f.at[1] + f.depth / 2.0 <= 58.0
+            })
+            && fields.iter().map(|f| f.width * f.depth).sum::<f32>() <= 10000.0;
+        if !valid {
+            return Err("fields must contain at most 100 bounded planting areas, totalling at most 10000 square metres".into());
+        }
+    }
     let buildings = file
         .buildings
         .into_iter()
@@ -376,6 +411,7 @@ fn parse(text: &str) -> Result<Town, String> {
         }
     }
     Ok(Town {
+        fields: file.fields,
         trees: file.trees,
         paths,
         laid,
@@ -437,7 +473,15 @@ fn draft() -> Option<String> {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn draft() -> Option<String> {
-    std::fs::read_to_string(std::env::var_os("ORCHARD_TOWN")?).ok()
+    std::fs::read_to_string(kept()?).ok()
+}
+
+/// The file a native game reads its town from and the Town editor writes it to.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn kept() -> Option<std::path::PathBuf> {
+    let named = std::env::var_os("ORCHARD_TOWN").map(Into::into);
+    // Tests are about the built-in town, not the one played on this computer.
+    named.or_else(|| (!cfg!(test)).then(crate::farm::town_file).flatten())
 }
 
 static TOWN: LazyLock<Town> = LazyLock::new(|| {
@@ -481,6 +525,14 @@ pub(crate) fn paths() -> &'static [Vec<(f32, f32)>] {
 /// The roads of the town that have a surface of their own.
 pub(crate) fn laid() -> &'static Painted {
     &TOWN.laid
+}
+
+pub(crate) fn field_key() -> Option<String> {
+    fields().map(|areas| serde_json::to_string(areas).expect("validated planting areas serialize"))
+}
+
+pub(crate) fn fields() -> Option<&'static [PlantingArea]> {
+    TOWN.fields.as_deref()
 }
 
 pub(crate) fn land() -> &'static Land {
@@ -666,6 +718,33 @@ pub(crate) fn relocate(key: &str, at: Vec2) -> Option<()> {
         let _ = session.set_item("orchard-resume", "1");
     }
     window.location().reload().ok()
+}
+
+/// Writes the town with `key` stood at `at` into `file`, for the next start to build.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn relocate(file: &std::path::Path, key: &str, at: Vec2) -> std::io::Result<()> {
+    // A town that cannot be played is not built on either.
+    let base = draft().filter(|text| parse(text).is_ok());
+    let town = moved(base.as_deref().unwrap_or(EMBEDDED), key, at)
+        .ok_or_else(|| std::io::Error::other("the town file has no place for it"))?;
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let temporary = file.with_extension("tmp");
+    std::fs::write(&temporary, town)?;
+    std::fs::rename(temporary, file)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_building_moved_in_the_native_game_is_kept_in_its_town_file() {
+    let folder = std::env::temp_dir().join(format!("bevyhorde-town-test-{}", std::process::id()));
+    let file = folder.join("town.json");
+    relocate(&file, "tower", Vec2::new(-6.0, -9.0)).unwrap();
+    let town = parse(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    std::fs::remove_dir_all(folder).unwrap();
+    assert_eq!(town.structures.tower, [-6.0, -9.0]);
+    assert_eq!(town.buildings.len(), BUILT_IN.buildings.len());
 }
 
 #[test]
@@ -1043,4 +1122,17 @@ fn every_template_of_the_town_editor_is_a_town_the_game_can_build() {
             );
         }
     }
+}
+
+#[test]
+fn planting_areas_are_optional_bounded_and_preserved() {
+    let mut file: serde_json::Value = serde_json::from_str(EMBEDDED).unwrap();
+    assert!(parse(EMBEDDED).unwrap().fields.is_none());
+    file["fields"] = serde_json::json!([{ "at": [-35, 14], "width": 12, "depth": 9 }]);
+    let town = parse(&file.to_string()).unwrap();
+    assert!(town.fields.unwrap()[0].contains(Vec2::new(-35.0, 14.0)));
+    file["fields"][0]["width"] = serde_json::json!(101);
+    assert!(parse(&file.to_string()).is_err());
+    file["fields"] = serde_json::json!([]);
+    assert!(parse(&file.to_string()).unwrap().fields.unwrap().is_empty());
 }

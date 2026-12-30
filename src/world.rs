@@ -1,5 +1,6 @@
 mod bank;
 mod countryside;
+pub(crate) mod crossing;
 mod ecotope;
 mod fire;
 pub(crate) mod flora;
@@ -7,6 +8,14 @@ mod grass;
 mod ground;
 mod life;
 mod light;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn time_name(index: usize) -> &'static str {
+    index
+        .checked_sub(1)
+        .and_then(|i| light::times().get(i).map(|t| t.0))
+        .unwrap_or("Live")
+}
 mod paths;
 mod paving;
 pub(crate) mod relief;
@@ -22,8 +31,8 @@ pub(crate) use grass::{
 };
 pub(crate) use life::{Sway, flutter, flutter_tips, hop, rustle, wildlife};
 pub(crate) use light::{
-    Daylight, FirePit, GRILL_AT, Glow, POT_AT, StreetLamp, camp_covers, camp_depth, camp_oak,
-    campfire_at, fill, fire_pits, hour, in_camp, lantern, minutes, small_lantern, street_lamps,
+    Daylight, FirePit, GRILL_AT, Glow, POT_AT, StreetLamp, camp_covers, camp_depth, campfire_at,
+    fill, fire_pits, hour, in_camp, lantern, minutes, small_lantern, street_lamps,
 };
 pub(crate) use fire::flicker;
 pub(crate) use light::{Embers, halo, hearth_fire};
@@ -190,10 +199,7 @@ pub(crate) fn spawn(
     ));
     let sites = Sites::default();
     let ground = ground::Ground::new(&sites);
-    let soil = materials.add(StandardMaterial {
-        perceptual_roughness: 0.95,
-        ..default()
-    });
+    let soil = painted.add(crate::grain::terrain());
     let spurs = paths::spurs(&sites);
     for zone in zones() {
         let mesh = terrain_zone(zone, &spurs);
@@ -267,14 +273,6 @@ pub(crate) fn spawn(
     let shade = crate::farm::contact_material(&mut materials, &mut images);
     flora::contact(&mut commands, &mut meshes, shade, &ground);
     town::spawn(&mut commands, &assets);
-    let oak = camp_oak();
-    visual::scene(
-        &mut commands,
-        &assets,
-        "farm/oak-tree.glb#Scene0",
-        Transform::from_xyz(oak.x, 0.0, oak.y).with_scale(Vec3::new(1.72, 2.35, 1.72)),
-        None,
-    );
     for (model, site, turn) in [
         (
             "farm/cape-beacon.glb#Scene0",
@@ -593,6 +591,7 @@ pub(crate) fn reshape_ground(
         return;
     }
     sculpt::show(farm.sculpt());
+    crossing::show(farm.sculpt(), farm.painted().roads());
     let reshaped: Vec<IVec2> = farm.sculpt().changes(&drawn.2).collect();
     // The worn tiles and stones are only laid again for a change where some lie.
     let restone = moved || {
@@ -1265,7 +1264,8 @@ mod tests {
 #[test]
 fn recoloring_a_moved_path_matches_a_full_terrain_rebuild() {
     let old = Sites::default();
-    let new = serde_json::from_str("[[-144,-44],[-174,-74],[-104,-98],[-212,14]]").unwrap();
+    // The greenhouse goes far enough off the lane for its own path to show.
+    let new = serde_json::from_str("[[-180,-10],[-174,-74],[-104,-98],[-212,14]]").unwrap();
     let mut updated = terrain(&old);
     let original_colors = updated.attribute(Mesh::ATTRIBUTE_COLOR).unwrap().clone();
     assert!(recolor_moved_paths(&mut updated, &old, &new));

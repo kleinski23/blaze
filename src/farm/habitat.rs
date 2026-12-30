@@ -3,7 +3,7 @@
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use super::{BEDS, Farm, Plot, Tool, neighbours, plot_center, raised};
+use super::{Farm, Plot, Tool, neighbours, plot_center, raised};
 use crate::visual;
 
 /// Coins each.
@@ -57,10 +57,10 @@ pub(crate) fn breezy(day: u32) -> bool {
 }
 
 /// The joined runs of living hexes.
-fn patches(plots: &[Plot; BEDS]) -> Vec<Vec<usize>> {
-    let mut seen = [false; BEDS];
+fn patches(plots: &[Plot]) -> Vec<Vec<usize>> {
+    let mut seen = vec![false; super::bed_count()];
     let mut found = Vec::new();
-    for start in 0..BEDS {
+    for start in 0..super::bed_count() {
         if seen[start] || !plots[start].alive() {
             continue;
         }
@@ -353,7 +353,7 @@ mod tests {
     #[test]
     fn wildlife_returns_as_the_patch_grows_and_the_meadow_stays() {
         let mut farm = Farm {
-            plots: [Plot::default(); BEDS],
+            plots: vec![Plot::default(); super::super::BEDS],
             ..default()
         };
         // Eighteen field hexes, each touching one before it.

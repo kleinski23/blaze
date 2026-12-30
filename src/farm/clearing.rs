@@ -104,50 +104,55 @@ fn outer(index: usize) -> Obstacle {
     }
 }
 
-pub(super) fn new_plots() -> [Plot; BEDS] {
+pub(super) fn new_plots() -> Vec<Plot> {
     use Obstacle::*;
-    std::array::from_fn(|i| {
-        let obstacle = match i {
-            4 | FIELD_BEDS..BASE_BEDS => None,
-            12 | 17 | 29 | 39 | 44 | 50 | 57 => Some(Tree),
-            0 | 15 | 26 | 31 | 42 | 55 => Some(Stump),
-            2 | 14 | 24 | 33 | 37 | 46 | 53 => Some(Log),
-            6 | 8 | 13 | 19 | 23 | 28 | 34 | 40 | 47 | 52 | 58 => Some(Rock),
-            // The south meadow lies wild from fence to fence.
-            _ if i >= HOME_BEDS => match (i * 71 + i / 5 * 29) % 41 {
-                0 => Some(Tree),
-                1 => Some(Log),
-                2 => Some(Stump),
-                3 => Some(Rock),
-                4..=7 => Some(Weeds),
-                8..=19 => Some(TallGrass),
-                _ => None,
-            },
-            _ if i >= LEGACY_BEDS => {
-                let at = plot_cell(i) - CORNER;
-                if let Some(wild) = fringe(at, i) {
-                    wild
-                } else {
-                    match (i * 71 + i / 7 * 23) % 53 {
-                        0 | 1 => Some(Tree),
-                        2 => Some(Log),
-                        3 => Some(Stump),
-                        4 | 5 => Some(Rock),
-                        6..=7 => Some(Weeds),
-                        8..=11 => Some(TallGrass),
-                        _ => None,
+    (0..super::bed_count())
+        .map(|i| {
+            if i >= BEDS {
+                return Plot::default();
+            }
+            let obstacle = match i {
+                4 | FIELD_BEDS..BASE_BEDS => None,
+                12 | 17 | 29 | 39 | 44 | 50 | 57 => Some(Tree),
+                0 | 15 | 26 | 31 | 42 | 55 => Some(Stump),
+                2 | 14 | 24 | 33 | 37 | 46 | 53 => Some(Log),
+                6 | 8 | 13 | 19 | 23 | 28 | 34 | 40 | 47 | 52 | 58 => Some(Rock),
+                // The south meadow lies wild from fence to fence.
+                _ if i >= HOME_BEDS => match (i * 71 + i / 5 * 29) % 41 {
+                    0 => Some(Tree),
+                    1 => Some(Log),
+                    2 => Some(Stump),
+                    3 => Some(Rock),
+                    4..=7 => Some(Weeds),
+                    8..=19 => Some(TallGrass),
+                    _ => None,
+                },
+                _ if i >= LEGACY_BEDS => {
+                    let at = plot_cell(i) - CORNER;
+                    if let Some(wild) = fringe(at, i) {
+                        wild
+                    } else {
+                        match (i * 71 + i / 7 * 23) % 53 {
+                            0 | 1 => Some(Tree),
+                            2 => Some(Log),
+                            3 => Some(Stump),
+                            4 | 5 => Some(Rock),
+                            6..=7 => Some(Weeds),
+                            8..=11 => Some(TallGrass),
+                            _ => None,
+                        }
                     }
                 }
+                _ if i >= BASE_BEDS + FIRST_FIELD => Some(outer(i)),
+                _ if i % 3 != 2 => Some(TallGrass),
+                _ => Some(Weeds),
+            };
+            Plot {
+                obstacle,
+                ..default()
             }
-            _ if i >= BASE_BEDS + FIRST_FIELD => Some(outer(i)),
-            _ if i % 3 != 2 => Some(TallGrass),
-            _ => Some(Weeds),
-        };
-        Plot {
-            obstacle,
-            ..default()
-        }
-    })
+        })
+        .collect()
 }
 
 /// The wild ring around the home field. The cleared ground is a rounded, uneven shape rather
@@ -218,6 +223,9 @@ const THICKET_GROWTH: [Clump; 5] = [
 pub(super) fn scatter(farm: &Farm, assets: &AssetServer, commands: &mut Commands) {
     use Obstacle::*;
     for (i, plot) in farm.plots.iter().enumerate() {
+        if !farm.has_bed(i) {
+            continue;
+        }
         let at = plot_center(i);
         let turn = i as f32 * 2.4;
         let pose = Transform::from_xyz(at.x, 0.0, at.y)
@@ -304,7 +312,7 @@ fn reclaim_before_tilling_and_planting() {
         ..default()
     };
     assert!(!farm.has_bed(FIELD_BEDS));
-    for i in BASE_BEDS..BEDS {
+    for i in BASE_BEDS..super::bed_count() {
         assert!(farm.has_bed(i));
         assert_eq!(plot_at(plot_center(i)), Some(i));
     }

@@ -54,7 +54,7 @@ impl Tiers {
 
 /// The plot a bed belongs to; raised planters belong to none.
 pub(super) fn of(bed: usize) -> Option<usize> {
-    if raised(bed) {
+    if raised(bed) || bed >= super::BEDS {
         return None;
     }
     let cell = plot_cell(bed);
@@ -198,7 +198,9 @@ pub(crate) fn show(
             tier,
             beds: [soil::Earth::Grass; 16],
         };
-        for (slot, bed) in beds(plot).enumerate() {
+        for bed in beds(plot) {
+            let relative = plot_cell(bed) - corner(plot);
+            let slot = relative.y as usize * BEDS_ACROSS + relative.x as usize;
             if !raised(bed) && soiled(&farm, bed) {
                 let state = &farm.plots[bed];
                 field.beds[slot] = if state.watered() {

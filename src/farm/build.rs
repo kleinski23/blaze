@@ -55,7 +55,10 @@ impl Plot {
 // A single ground mesh marks the buildable lots, including the two outer rings.
 /// The hexes of the two lanes round the fields, where fences, lights and structures go.
 pub(super) fn lanes() -> Vec<IVec2> {
-    let mut seen: std::collections::HashSet<IVec2> = (0..BEDS).map(plot_cell).collect();
+    let mut seen: std::collections::HashSet<IVec2> = (0..super::bed_count())
+        .filter(|&i| super::FIELD.active[i])
+        .map(plot_cell)
+        .collect();
     let mut edge: Vec<IVec2> = seen.iter().copied().collect();
     let mut lanes = Vec::new();
     for _ in 0..2 {
@@ -151,7 +154,7 @@ impl Farm {
     /// A hex save ran upright cedar fences every other row; the rows between join them.
     pub(super) fn join_upright_fences(&mut self) {
         let fenced = |farm: &Self, bed: usize| farm.plots[bed].fixture == Some(Kit::Fence);
-        let gaps: Vec<usize> = (0..BEDS)
+        let gaps: Vec<usize> = (0..super::bed_count())
             .filter(|&bed| fenced(self, bed))
             .filter_map(|bed| {
                 let [middle, far] = [1, 2].map(|row| bed_at(plot_cell(bed) + IVec2::Y * row));
@@ -177,7 +180,7 @@ impl Farm {
     pub(super) fn fence_spans(&self) -> Vec<(Vec2, f32)> {
         let fenced =
             |cell| bed_at(cell).is_some_and(|bed| self.plots[bed].fixture == Some(Kit::Fence));
-        (0..BEDS)
+        (0..super::bed_count())
             .filter(|bed| self.plots[*bed].fixture == Some(Kit::Fence))
             .flat_map(|bed| {
                 let links = grid::links(plot_cell(bed), fenced);
@@ -287,12 +290,13 @@ pub(crate) fn fixtures(
             || solar.contains(&plot_cell(bed))
     };
     let loading = !std::mem::replace(&mut *shown, true);
-    let mut present = [false; BEDS];
+    let mut present = vec![false; super::bed_count()];
     // Beds whose structure is only being redrawn, as when a fence gains a rail.
-    let mut stood = [None; BEDS];
+    let mut stood = vec![None; super::bed_count()];
     for (entity, &Fixture(i, kit, powered, arms)) in &existing {
         stood[i] = Some(kit);
-        if farm.plots[i].fixture == Some(kit)
+        if farm.has_bed(i)
+            && farm.plots[i].fixture == Some(kit)
             && (kit != Kit::Led || supplied(i) == powered)
             && (kit != Kit::Fence || farm.fence_arms(plot_cell(i), &[]) == arms)
         {
@@ -302,11 +306,14 @@ pub(crate) fn fixtures(
         }
     }
     let new = |i: usize| !loading && farm.plots[i].fixture != stood[i];
-    let crowd = (0..BEDS)
+    let crowd = (0..super::bed_count())
         .filter(|&i| farm.plots[i].fixture.is_some() && new(i))
         .count();
     let mut order = 0;
     for (i, plot) in farm.plots.iter().enumerate() {
+        if !farm.has_bed(i) {
+            continue;
+        }
         let Some(kit) = plot.fixture else { continue };
         if present[i] {
             continue;
@@ -378,7 +385,7 @@ mod tests {
     #[test]
     fn structures_cannot_overwrite_beds_or_spend_missing_coins() {
         let mut farm = Farm::default();
-        let before = farm.plots;
+        let before = farm.plots.clone();
         let coins = farm.market.coins;
         farm.build(0, Kit::Fence, Vec2::ZERO);
         farm.plots[4].tilled = true;

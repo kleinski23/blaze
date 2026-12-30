@@ -62,11 +62,12 @@ pub(super) fn changed_spur_bounds(old: &Sites, new: &Sites) -> impl Iterator<Ite
 
 /// Sample the lane across terrain triangles, independently of the plot centres.
 pub(super) fn wear(at: Vec2, spurs: &[[(f32, f32); 2]]) -> f32 {
-    let near = spurs
+    let fixed = fixed().iter().flat_map(|path| path.windows(2));
+    let legs = spurs
         .iter()
-        .map(|leg| along(at, leg).distance(at))
-        .fold(distance(at), f32::min);
-    lane_wear(at, near)
+        .copied()
+        .chain(fixed.map(|leg| [leg[0], leg[1]]));
+    lane_wear(at, lane_distance(at, legs))
 }
 
 /// Only segments that can affect a grass sample anywhere in this chunk.
@@ -87,11 +88,39 @@ pub(super) fn chunk_legs(min: Vec2, max: Vec2, spurs: &[[(f32, f32); 2]]) -> Vec
 }
 
 pub(super) fn chunk_wear(at: Vec2, legs: &[[(f32, f32); 2]]) -> f32 {
+    lane_wear(at, lane_distance(at, legs.iter().copied()))
+}
+
+/// Metres to the middle of the nearest leg. Paths stop flat at their ends, and are rounded
+/// where legs meet, so no bend is notched.
+fn lane_distance(at: Vec2, legs: impl Iterator<Item = [(f32, f32); 2]> + Clone) -> f32 {
     let near = legs
-        .iter()
-        .map(|leg| along(at, leg).distance(at))
+        .clone()
+        .map(|leg| flat_distance(at, &leg))
         .fold(f32::MAX, f32::min);
-    lane_wear(at, near)
+    let ends = legs.clone().filter(|leg| leg[0] != leg[1]).flatten();
+    ends.clone()
+        .filter(|&end| {
+            let far = Vec2::from(end).distance(at);
+            far < near.min(LANE_RADIUS) && ends.clone().filter(|&other| other == end).count() > 1
+        })
+        .map(|end| Vec2::from(end).distance(at))
+        .fold(near, f32::min)
+}
+
+fn flat_distance(at: Vec2, leg: &[(f32, f32); 2]) -> f32 {
+    let start = Vec2::from(leg[0]);
+    let delta = Vec2::from(leg[1]) - start;
+    let length = delta.length();
+    if length <= f32::EPSILON {
+        return f32::MAX;
+    }
+    let way = delta / length;
+    let along = (at - start).dot(way);
+    if along < -0.0001 || along > length + 0.0001 {
+        return f32::MAX;
+    }
+    (at - start).dot(way.perp()).abs()
 }
 
 fn lane_wear(at: Vec2, near: f32) -> f32 {
@@ -155,4 +184,21 @@ mod tests {
             assert!(!crate::farm::on_beds(at), "{at}");
         }
     }
+}
+
+#[test]
+fn a_bend_is_filled_on_its_outer_side() {
+    let legs = [[(0.0, 0.0), (4.0, 0.0)], [(4.0, 0.0), (4.0, 4.0)]];
+    let outer = Vec2::new(4.2, -0.2);
+    assert!(lane_distance(outer, legs.into_iter()) < 0.3);
+    assert!(lane_distance(Vec2::new(-0.2, 0.0), legs.into_iter()) > LANE_RADIUS);
+}
+
+#[test]
+fn flat_paths_fill_the_join_without_extending_their_ends() {
+    let leg = [(0.0, 0.0), (4.0, 0.0)];
+    assert_eq!(flat_distance(Vec2::ZERO, &leg), 0.0);
+    assert_eq!(flat_distance(Vec2::new(4.0, 0.0), &leg), 0.0);
+    assert_eq!(flat_distance(Vec2::new(-0.01, 0.0), &leg), f32::MAX);
+    assert_eq!(flat_distance(Vec2::new(4.01, 0.0), &leg), f32::MAX);
 }

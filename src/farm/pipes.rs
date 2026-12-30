@@ -10,8 +10,7 @@ use bevy::{
 use serde::{Deserialize, Serialize};
 
 use super::{
-    BEDS, Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, SOAKED, grid, plot_cell, pond, tower_at,
-    tower_turn,
+    Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, SOAKED, grid, plot_cell, pond, tower_at, tower_turn,
 };
 use crate::{visual, world::relief};
 
@@ -159,7 +158,7 @@ impl Farm {
         if covered.is_empty() {
             return;
         }
-        for bed in 0..BEDS {
+        for bed in 0..super::bed_count() {
             if !self.has_bed(bed) || !covered.contains(&key(plot_cell(bed))) {
                 continue;
             }

@@ -219,7 +219,7 @@ impl Farm {
 
     /// The benefits each bed has, from what stands around it. They do not stack.
     pub(super) fn boons(&self) -> Vec<u8> {
-        let mut boons = vec![0; BEDS];
+        let mut boons = vec![0; super::bed_count()];
         let mut spread = |cells: Vec<IVec2>, reach: u8, boon: u8| {
             for bed in around(cells, reach).into_iter().filter_map(bed_at) {
                 boons[bed] |= boon;

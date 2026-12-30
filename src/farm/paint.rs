@@ -285,7 +285,29 @@ impl Painted {
 
     /// The topmost road over `at`.
     pub(crate) fn road_at(&self, at: Vec2) -> Option<usize> {
-        self.roads.iter().rposition(|road| road.covers(at))
+        (0..self.roads.len()).rposition(|index| self.road_covers(index, at))
+    }
+
+    /// Whether road `index` meets another at `end`. It is rounded there, to fill the turn
+    /// at any angle, and cut off flat where it does not.
+    pub(crate) fn joined(&self, index: usize, end: usize) -> bool {
+        let road = self.roads[index];
+        let at = super::road::point([road.from, road.to][end]);
+        self.roads
+            .iter()
+            .enumerate()
+            .any(|(other, way)| other != index && way.nearest(at).distance(at) < super::road::HALF)
+    }
+
+    /// The flat end of road `index` that `at` lies beyond, and how far.
+    pub(crate) fn past_end(&self, index: usize, at: Vec2) -> Option<(usize, f32)> {
+        self.roads[index]
+            .past(at)
+            .filter(|&(end, _)| !self.joined(index, end))
+    }
+
+    pub(crate) fn road_covers(&self, index: usize, at: Vec2) -> bool {
+        self.roads[index].reaches(at) && self.past_end(index, at).is_none()
     }
 
     pub(super) fn remove_road(&mut self, index: usize) {
@@ -296,6 +318,10 @@ impl Painted {
 impl Farm {
     /// Whether the hex can take a ground tile: dry, level land with no bed in use on it.
     pub(super) fn paintable(&self, cell: IVec2) -> bool {
+        self.surface_fits(cell, false)
+    }
+
+    fn surface_fits(&self, cell: IVec2, road: bool) -> bool {
         let worked = bed_at(cell)
             .filter(|&bed| self.has_bed(bed))
             .is_some_and(|bed| {
@@ -315,7 +341,7 @@ impl Farm {
             && at.y <= LAND_MAX.z - 0.5
             && !worked
             && !pond::water(at)
-            && !relief::uneven(at)
+            && (!relief::uneven(at) || road && self.sculpt.flat_bank(cell))
     }
 
     pub(crate) fn paint_tile(&mut self, cell: IVec2, tile: Tile) {
@@ -330,9 +356,12 @@ impl Farm {
         }
     }
 
-    /// Whether every hex under the road can take a ground tile.
+    /// Cross dug water only between dry ends.
     pub(super) fn road_fits(&self, road: Road) -> bool {
-        road.cells().all(|cell| self.paintable(cell))
+        [road.along(0.0), road.along(1.0)]
+            .into_iter()
+            .all(|at| !self.sculpt.dug(at))
+            && road.cells().all(|cell| self.surface_fits(cell, true))
     }
 
     pub(crate) fn painted(&self) -> &Painted {
@@ -343,6 +372,57 @@ impl Farm {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn roads_end_flat_alone_and_round_off_where_they_meet() {
+        use crate::farm::road;
+        let run = |from: (f32, f32), to: (f32, f32), sweep| Road {
+            tile: Tile::Brick,
+            from: road::stored(from.into()),
+            to: road::stored(to.into()),
+            sweep,
+        };
+        let mut painted = Painted::default();
+        painted.add_road(run((0.0, 0.0), (4.0, 0.0), 0));
+        let corner = Vec2::new(4.3, -0.3);
+        assert_eq!(painted.road_at(Vec2::new(4.05, 0.0)), None);
+        assert_eq!(painted.road_at(corner), None);
+        painted.add_road(run((4.0, 0.0), (4.0, 4.0), 0));
+        assert!(painted.road_at(corner).is_some(), "the outside of the turn");
+        assert_eq!(painted.road_at(Vec2::new(-0.05, 0.0)), None);
+        for sweep in [90, -90, 180] {
+            let mut bent = Painted::default();
+            let road = run((0.0, 0.0), (4.0, 0.0), sweep);
+            bent.add_road(road);
+            for (end, out) in [road.along(0.0), road.along(1.0)]
+                .into_iter()
+                .zip(road.outward())
+            {
+                assert!(bent.road_at(end - out * 0.05).is_some(), "{sweep}");
+                assert_eq!(bent.road_at(end + out * 0.05), None, "{sweep}");
+            }
+        }
+    }
+
+    #[test]
+    fn road_crosses_dug_water_but_cannot_end_in_it() {
+        use crate::farm::road;
+        let mut farm = Farm::default();
+        let cell = IVec2::new(6, -6);
+        let at = PLOT_ORIGIN + grid::center(cell);
+        let path = Road {
+            tile: Tile::Brick,
+            from: road::stored(at - Vec2::X * 2.0),
+            to: road::stored(at + Vec2::X * 2.0),
+            sweep: 0,
+        };
+        farm.sculpt.set(cell, Some(crate::world::sculpt::WATER));
+        assert!(farm.road_fits(path));
+        assert!(!farm.road_fits(Road {
+            to: road::stored(at),
+            ..path
+        }));
+    }
 
     #[test]
     fn painted_ground_survives_a_save() {

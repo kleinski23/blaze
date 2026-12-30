@@ -62,17 +62,20 @@ pub(crate) fn grow(
     if !farm.is_changed() {
         return;
     }
-    let mut by_bed = [None; super::BEDS];
+    let mut by_bed = vec![None; super::bed_count()];
     for (entity, planting) in &standing {
         by_bed[planting.bed] = Some((entity, planting));
     }
     for (bed, plot) in farm.plots.iter().enumerate() {
-        let wanted = plot.crop.map(|crop| Planting {
-            bed,
-            crop,
-            stage: plot.growth,
-            plants: plot.count(),
-        });
+        let wanted = plot
+            .crop
+            .filter(|_| farm.has_bed(bed))
+            .map(|crop| Planting {
+                bed,
+                crop,
+                stage: plot.growth,
+                plants: plot.count(),
+            });
         let current = by_bed[bed];
         if current.map(|(_, planting)| *planting) == wanted {
             continue;

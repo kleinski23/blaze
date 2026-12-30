@@ -120,8 +120,10 @@ impl Sculpt {
     /// Sets the hex's level, or gives it back to nature. Says whether there was room.
     pub(crate) fn set(&mut self, cell: IVec2, level: Option<i8>) -> bool {
         match level {
-            Some(level) if self.levels.len() + self.rocks.len() < MOST
-                || self.levels.contains_key(&key(cell)) => {
+            Some(level)
+                if self.levels.len() + self.rocks.len() < MOST
+                    || self.levels.contains_key(&key(cell)) =>
+            {
                 self.levels.insert(key(cell), level.clamp(WATER, HIGHEST));
                 true
             }
@@ -189,6 +191,24 @@ impl Sculpt {
     }
 
     /// How much of the ground at `at` is raised or, for `water`, dug.
+    pub(crate) fn dug(&self, at: Vec2) -> bool {
+        self.share(at, true) > 0.45
+    }
+
+    pub(crate) fn flat_bank(&self, cell: IVec2) -> bool {
+        let mut water = false;
+        for near in std::iter::once(cell).chain(grid::around(cell)) {
+            let p = PLOT_ORIGIN + grid::center(near);
+            water |= self.level(near) == Some(WATER);
+            if self.level(near).is_some_and(|h| h > 0)
+                || super::relief::natural_lift(p.x, p.y).abs() > 0.03
+            {
+                return false;
+            }
+        }
+        water
+    }
+
     fn share(&self, at: Vec2, water: bool) -> f32 {
         about(at)
             .into_iter()
@@ -259,7 +279,7 @@ pub(crate) fn rock(at: Vec2) -> bool {
 
 /// Whether `at` is in dug water.
 pub(crate) fn wet(at: Vec2) -> bool {
-    read(false, |shown| shown.share(at, true) > 0.45)
+    read(false, |shown| shown.dug(at))
 }
 
 /// Whether anything was raised or dug next to `at`.

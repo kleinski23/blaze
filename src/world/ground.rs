@@ -495,6 +495,14 @@ fn courses(
     let tile = road.tile;
     let width = trim(tile).map_or(0.06, |(width, _)| width);
     let field = road::HALF - width;
+    // Courses run on into a turn, and stop short of the border at a flat end.
+    let [low, high] = [0, 1].map(|end| {
+        if painted.joined(order, end) {
+            -field
+        } else {
+            width
+        }
+    });
     // Courses across, the step along, each piece's length and half its width, and colour.
     let (lanes, step, long, half, color) = match tile {
         Tile::Decking => (1, 0.13, 0.118, field - 0.006, WOOD),
@@ -505,11 +513,11 @@ fn courses(
     let lift = 0.043 + (order % 16) as f32 * 0.0001;
     for lane in 0..lanes {
         let across = -field + (lane as f32 + 0.5) * field * 2.0 / lanes as f32;
-        let mut from = -field - if lane % 2 == 0 { 0.0 } else { step / 2.0 };
+        let mut from = low - if lane % 2 == 0 { 0.0 } else { step / 2.0 };
         let mut index = 0;
-        while from < length + field {
+        while from < length - high {
             let corner = |along: f32, side: f32| {
-                let share = along / length;
+                let share = along.clamp(low, (length - high).max(low)) / length;
                 let way = (road.along(share + 0.002) - road.along(share - 0.002))
                     .normalize_or(Vec2::X)
                     .perp();
@@ -558,41 +566,58 @@ fn frame(
         return;
     };
     let length = road.length().max(0.01);
-    let cap = std::f32::consts::PI * road::HALF;
-    let around = 2.0 * (length + cap);
+    // Round the turn where another road meets this one, straight across where none does.
+    let round = [0, 1].map(|end| painted.joined(order, end));
+    let [near, far] = round.map(|round| {
+        if round {
+            std::f32::consts::PI * road::HALF
+        } else {
+            2.0 * road::HALF
+        }
+    });
+    let around = 2.0 * length + near + far;
     let normal = |share: f32| {
         (road.along(share + 0.002) - road.along(share - 0.002))
             .normalize_or(Vec2::X)
             .perp()
     };
-    // Up one side, round the far end, back down the other and round the near end.
+    let cap = |end: usize, side: Vec2, share: f32, deep: f32| {
+        let out = road::HALF - deep;
+        let middle = road.along(end as f32);
+        if round[end] {
+            middle + Vec2::from_angle(-share * std::f32::consts::PI).rotate(side) * out
+        } else {
+            middle + side * out * (1.0 - 2.0 * share) + side.perp() * deep
+        }
+    };
+    // Up one side, across the far end, back down the other and across the near end.
     let edge = |u: f32, deep: f32| {
         let u = u.rem_euclid(around);
         let out = road::HALF - deep;
-        let turned = |way: Vec2, by: f32| Vec2::from_angle(-by / road::HALF).rotate(way);
         if u < length {
             road.along(u / length) + normal(u / length) * out
-        } else if u < length + cap {
-            road.along(1.0) + turned(normal(1.0), u - length) * out
-        } else if u < 2.0 * length + cap {
-            let share = 1.0 - (u - length - cap) / length;
+        } else if u < length + far {
+            cap(1, normal(1.0), (u - length) / far, deep)
+        } else if u < 2.0 * length + far {
+            let share = 1.0 - (u - length - far) / length;
             road.along(share) - normal(share) * out
         } else {
-            road.along(0.0) + turned(-normal(0.0), u - 2.0 * length - cap) * out
+            cap(0, -normal(0.0), (u - 2.0 * length - far) / near, deep)
         }
     };
     let open = |u: f32, deep: f32| {
         let at = edge(u, deep);
         let inner = road::HALF - deep;
         let hidden = roads.iter().enumerate().any(|(other, way)| {
+            if painted.past_end(other, at).is_some() {
+                return false;
+            }
             let far = way.nearest(at).distance(at);
             // Where two share an edge, the earlier one keeps it.
             (other > order && far < inner - 0.005)
                 || (other < order && way.tile == tile && far <= inner + 0.005)
         });
-        let middle = road.nearest(at);
-        let outside = middle + (at - middle).normalize_or_zero() * (road::HALF + 0.03);
-        !hidden && painted.surface(outside) != Some(tile)
+        !hidden && painted.surface(edge(u, -0.03)) != Some(tile)
     };
     // Where the border stops near `from`, at one depth; `out` leads away from the run.
     let stop = |from: f32, out: f32, deep: f32| {
@@ -688,7 +713,8 @@ pub(super) fn painted(painted: &Painted, spurs: &[[(f32, f32); 2]]) -> Mesh {
         let points = road.points();
         let kerbed = kerb(tile);
         let edge = road::HALF + if kerbed.is_some() { 0.07 } else { 0.0 };
-        // A strip out from the middle line on both sides, rounded off at both ends.
+        // A strip out from the middle line on both sides, rounded off where another road
+        // meets it and square where none does.
         let mut band = |from: f32, to: f32, high: [f32; 2], color: [Option<[f32; 4]>; 2]| {
             let mut quad = |corners: [Vec2; 4]| {
                 let [a, b, c, d] = std::array::from_fn(|i| {
@@ -720,7 +746,29 @@ pub(super) fn painted(painted: &Painted, spurs: &[[(f32, f32); 2]]) -> Mesh {
                     ]);
                 }
             }
-            for end in [points[0], points[points.len() - 1]] {
+            let ends = [points[0], points[points.len() - 1]];
+            for (i, (end, out)) in ends.into_iter().zip(road.outward()).enumerate() {
+                if !painted.joined(order, i) {
+                    if from >= road::HALF {
+                        let [near, far] = [from, to].map(|deep| end + out * (deep - road::HALF));
+                        let side = out.perp();
+                        quad([
+                            near - side * from,
+                            near + side * from,
+                            far - side * to,
+                            far + side * to,
+                        ]);
+                        for side in [side, -side] {
+                            quad([
+                                end + side * from,
+                                near + side * from,
+                                end + side * to,
+                                far + side * to,
+                            ]);
+                        }
+                    }
+                    continue;
+                }
                 for step in 0..24 {
                     let [a, b] = [step, step + 1]
                         .map(|step| Vec2::from_angle(step as f32 * std::f32::consts::TAU / 24.0));
@@ -737,6 +785,7 @@ pub(super) fn painted(painted: &Painted, spurs: &[[(f32, f32); 2]]) -> Mesh {
     }
     pieces(painted, &shapes, &mut vertex, &mut indices);
     dress_roads(painted, &mut vertex, &mut indices);
+    super::crossing::draw(&mut positions, &mut colors, &mut indices);
     land_mesh(positions, colors, indices)
 }
 
@@ -1003,7 +1052,8 @@ fn pieces(
                 let random = |salt: f32| mottle(grid.x * 17.0 + salt, grid.y * 13.0);
                 let at = grid + (Vec2::new(random(1.3), random(7.9)) - 0.5) * stray * 2.0;
                 laid.insert((rank(tile), column, row));
-                let road = painted.road_at(at).map(|index| painted.roads()[index]);
+                let over = painted.road_at(at);
+                let road = over.map(|index| painted.roads()[index]);
                 // Courses that turn with a road are laid along it instead.
                 if road.is_some_and(|road| road.tile != tile || follows(tile)) {
                     continue;
@@ -1028,13 +1078,22 @@ fn pieces(
                 } else {
                     continue;
                 };
+                let parts = if crate::quality::low() {
+                    parts
+                } else {
+                    worked(tile, parts, random(9.0))
+                };
                 for (layer, (mut piece, color)) in parts.into_iter().enumerate() {
                     let lift = lift + layer as f32 * 0.0007;
                     let mut lay = |points: &[Vec2]| {
                         let corners: Vec<u32> =
                             points.iter().map(|&at| vertex(at, lift, color)).collect();
                         for i in 1..corners.len().saturating_sub(1) {
-                            indices.extend([corners[0], corners[i + 1], corners[i]]);
+                            // Trimming to a bend can fold a sliver over.
+                            let [out, along] = [i, i + 1].map(|i| points[i] - points[0]);
+                            if out.perp_dot(along) > 0.0 {
+                                indices.extend([corners[0], corners[i + 1], corners[i]]);
+                            }
                         }
                     };
                     // Keep flags whole along open verges, with smaller stones beyond.
@@ -1059,14 +1118,17 @@ fn pieces(
                         }
                         continue;
                     }
-                    if let Some(road) = road {
+                    if let Some((index, road)) = over.zip(road) {
                         // The road's sides trim its pieces, but not where another joins it.
                         for point in &mut piece {
-                            let inside = painted
-                                .roads()
-                                .iter()
-                                .any(|way| way.tile == tile && way.covers(*point));
+                            let inside =
+                                painted.roads().iter().enumerate().any(|(i, way)| {
+                                    way.tile == tile && painted.road_covers(i, *point)
+                                });
                             if !inside {
+                                if let Some((end, by)) = painted.past_end(index, *point) {
+                                    *point -= road.outward()[end] * by;
+                                }
                                 let middle = road.nearest(*point);
                                 *point = middle + (*point - middle).clamp_length_max(road::HALF);
                             }
@@ -1089,15 +1151,84 @@ fn pieces(
     }
 }
 
+/// A piece's outline and colour.
+type Part = (Vec<Vec2>, [f32; 4]);
+
+/// The same pieces with softened corners, a worn edge in shade round each and light
+/// along the far side. Boards also show their grain.
+fn worked(tile: Tile, mut parts: Vec<Part>, roll: f32) -> Vec<Part> {
+    // How far the corners are rounded, and how wide the edge is.
+    let (soft, edge) = match tile {
+        Tile::Cobble | Tile::Stone | Tile::SteppingStones => (0.05, 0.016),
+        Tile::Gravel => (0.02, 0.008),
+        Tile::CrazyPaving => (0.035, 0.012),
+        Tile::Sand => return parts,
+        _ => (0.012, 0.007),
+    };
+    if parts.is_empty() {
+        return parts;
+    }
+    let (outline, color) = parts.remove(0);
+    let outline = rounded(&outline, soft);
+    let face = inset(&outline, edge);
+    let away = Vec2::new(-0.3, -0.95) * edge * 0.45;
+    let lit = face.iter().map(|&at| at + away).collect();
+    let mut worked = vec![
+        (outline.clone(), shaded(color, 0.6)),
+        // Pale stone has little room to brighten.
+        (lit, shaded(color, 1.28 - 0.22 * color[0].min(1.0))),
+        (face, color),
+    ];
+    if matches!(tile, Tile::Planks | Tile::Decking | Tile::Sleepers) {
+        let low = outline.iter().copied().reduce(Vec2::min).unwrap();
+        let size = outline.iter().copied().reduce(Vec2::max).unwrap() - low;
+        for (from, to, across) in [(0.06, 0.62, 0.3), (0.34, 0.94, 0.66)] {
+            let across = across + (roll - 0.5) * 0.24;
+            let streak = [(from, 0.0), (to, 0.02), (to, 0.05), (from, 0.06)]
+                .map(|(x, y)| low + Vec2::new(x, across + y) * size);
+            worked.push((streak.to_vec(), shaded(color, 0.78)));
+        }
+    }
+    worked.extend(parts);
+    worked
+}
+
+/// A convex outline with each corner cut back by up to `soft`.
+fn rounded(points: &[Vec2], soft: f32) -> Vec<Vec2> {
+    let count = points.len();
+    (0..count)
+        .flat_map(|i| {
+            let at = points[i];
+            [points[(i + count - 1) % count], points[(i + 1) % count]].map(|next| {
+                let way = next - at;
+                at + way.normalize_or_zero() * (way.length() * 0.3).min(soft)
+            })
+        })
+        .collect()
+}
+
+/// A convex outline drawn in by `by` on every side.
+fn inset(points: &[Vec2], by: f32) -> Vec<Vec2> {
+    let count = points.len();
+    let centre = points.iter().sum::<Vec2>() / count.max(1) as f32;
+    (0..count)
+        .map(|i| {
+            let at = points[i];
+            let [before, after] = [
+                at - points[(i + count - 1) % count],
+                points[(i + 1) % count] - at,
+            ]
+            .map(|side| {
+                let inward = side.perp().normalize_or_zero();
+                inward * (centre - at).dot(inward).signum()
+            });
+            at + (before + after) / (1.0 + before.dot(after)).max(0.5) * by
+        })
+        .collect()
+}
+
 /// A cut tile, brick or board, for the surfaces laid with them.
-fn slab(
-    tile: Tile,
-    at: Vec2,
-    size: Vec2,
-    column: i32,
-    row: i32,
-    roll: f32,
-) -> Option<Vec<(Vec<Vec2>, [f32; 4])>> {
+fn slab(tile: Tile, at: Vec2, size: Vec2, column: i32, row: i32, roll: f32) -> Option<Vec<Part>> {
     let tone = 0.82 + roll * 0.36;
     let rect = |low: Vec2, high: Vec2| {
         vec![
@@ -1330,7 +1461,15 @@ mod tests {
                     let deep = painted
                         .roads()
                         .iter()
-                        .map(|road| road::HALF - road.nearest(at).distance(at))
+                        .enumerate()
+                        .map(|(index, road)| {
+                            // A flat end is an edge as well as the two sides.
+                            [0, 1]
+                                .into_iter()
+                                .filter(|&end| !painted.joined(index, end))
+                                .map(|end| (road.along(end as f32) - at).dot(road.outward()[end]))
+                                .fold(road::HALF - road.nearest(at).distance(at), f32::min)
+                        })
                         .fold(f32::MIN, f32::max);
                     deep > 0.14 + 0.03
                 })
