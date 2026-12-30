@@ -404,6 +404,7 @@ pub(crate) fn spawn(
         visual::Seat {
             height: 0.31,
             half: 0.25,
+            bed: None,
         },
         Transform::from_xyz(dock_at().x - 4.0, 0.0, dock_at().y - 3.15),
     ));

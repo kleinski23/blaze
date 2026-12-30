@@ -320,6 +320,8 @@ built = assets / "house"
 pieces |= {f"greenhouse-{w}x{d}": glasshouse(w, d) for w, d in ((4, 4), (8, 4), (8, 6), (10, 6))}
 pieces["house-upgrade"] = upgrade
 pieces["house-stairs"] = lambda: put("stairs-plank", 0, 0, 2.4)
+pieces |= {f"house-stairs-{name}": lambda name=name: put(f"stairs-{name}", 0, 0, 2.4)
+           for name in ("banister", "runner", "floating")}
 pieces |= {f"house-shape-{shape}": shaped(shape) for shape in ("gable", "hip", "flat")}
 pieces |= {f"house-floor-{p.stem[6:]}": floored(p.stem[6:]) for p in built.glob("floor-*.glb")}
 pieces |= {f"house-walls-{style}": walls(style)
@@ -489,7 +491,7 @@ pieces |= {
     "fruit-pear": fruiting("pear-tree", (0.90, 0.74, 0.24)),
 }
 interior = (root / "src/farm/catalogue.rs").read_text(encoding="utf-8")
-for key, path in re.findall(r'^\s+(?:stand|surface|top|hangs|rug)\("([\w-]+)", "([\w/-]+)",', interior, re.M):
+for key, path in re.findall(r'^\s+(?:\.\.)?(?:stand|surface|top|hangs|rug|divider|pit|e)\("([\w-]+)", "([\w/-]+)",', interior, re.M):
     pieces[f"home-{key}"] = model(path)
 for finish in re.findall(r'\("((?:floor|walls)-[\w-]+)",', interior):
     pieces[f"home-{finish}"] = model(f"home/{finish}")

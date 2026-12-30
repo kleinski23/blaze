@@ -1315,7 +1315,7 @@ impl Farm {
                         let mut after = self.houses.clone();
                         after.place(style, square, edge, square, look);
                         if after == self.houses {
-                            if press && style == house::Style::Stairs {
+                            if press && matches!(style, house::Style::Stairs(_)) {
                                 self.message = "Stairs need a floor, and an upper floor where they land.";
                             }
                         } else if self.rebuild(after) {
@@ -1410,7 +1410,7 @@ impl Farm {
             return self.houses.supported(style, square, edge, self.house_style);
         }
         match style {
-            house::Style::Stairs => true,
+            house::Style::Stairs(_) => true,
             house::Style::Floor(_) => {
                 self.houses.floor(square, 0).is_some()
                     || self.clear_ground(house::centre(square), Vec2::splat(house::CELL / 2.0))

@@ -323,7 +323,8 @@ pub(crate) fn strike_pose(
     let Ok((farmer, player, stance)) = farmers.single() else {
         return;
     };
-    let bench = if player.seat > 0.0 {
+    // On a bed the legs stay crossed.
+    let bench = if player.seat > 0.0 && player.bed.is_none() {
         player.sit_blend
     } else {
         0.0

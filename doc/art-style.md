@@ -22,10 +22,17 @@ and finish them with `scripts/dress-title.py`.
 
 The flowers, shrubs, grasses and toadstools around the yard come from `scripts/model-flora.py`, which writes `assets/farm/flora`; `src/world/flora.rs` places them. Trees follow [their own reference](#trees), and the farmhouse carries ivy, pots, a rain barrel and firewood (`scripts/model-buildings.py`).
 
-The farmhouse workshop and its furniture come from `scripts/model-interior.py`, which writes `assets/farm/home`: a 14 × 10 m square-tiled room, plank and stone floor finishes, plaster and sage walls with windows, and the furniture. Every piece is centred on its footprint, faces +Z and is sized to whole metre tiles; `src/farm/catalogue.rs` records the footprints. The floor starts empty. Window trim stays within the 35 mm wall panelling. Outdoor decorations come from `scripts/model-yard.py`, which writes `assets/farm/yard` beside the reused shop decor in `assets/farm/upgrades`; `src/farm/yard.rs` records their footprints and the few that carry a light. Rebuild both with Blender 5.3 from the project root:
+The farmhouse workshop comes from `scripts/model-interior.py`, which writes `assets/farm/home`: a 14 × 10 m square-tiled room, plank and stone floor finishes, and plaster and sage walls with windows. Every piece is centred on its footprint, faces +Z and is sized to whole metre tiles; `src/farm/catalogue.rs` records the footprints. The everyday furniture comes from `scripts/model-classics.py`, the walls between rooms and the sunken floors from `scripts/model-rooms.py`, the retro pieces, house plants and vines come from `scripts/model-retro.py`, the beds, couches, shelves and dividers from `scripts/model-lounge.py`, the boho and Scandinavian sets from `scripts/model-styles.py`, the kitchen and fireplaces from `scripts/model-kitchen.py`, and the dining sets, speakers, records and varsity corner from `scripts/model-den.py`. All seven write to the same folder and rebuild only the pieces named after `--`. They follow [the furniture sheet](art-reference/items/furniture-decor.png): chunky walnut with rounded, paler edges, plump cushions and pillows, muted teal, terracotta, plum and moss, and shade painted into the corners as vertex colours. Fireplaces are modelled with logs only; `src/farm/lamps.rs` lights them with the campfire's own flames. A sunken floor's depth is in both `scripts/model-rooms.py` and `src/farm/pit.rs`. Anything to sit or lie on also needs its seat height in `BENCH_MODELS` or `BED_MODELS` in `src/visual.rs`. The farmhouse starts furnished from `FIRST_HOME` in `src/farm/home.rs`. Window trim stays within the 35 mm wall panelling. Outdoor decorations come from `scripts/model-yard.py`, which writes `assets/farm/yard` beside the reused shop decor in `assets/farm/upgrades`; `src/farm/yard.rs` records their footprints and the few that carry a light. Rebuild them with Blender 5.3 from the project root:
 
 ```powershell
 blender -b --factory-startup --python-exit-code 1 -P scripts/model-interior.py
+blender -b --factory-startup --python-exit-code 1 -P scripts/model-classics.py
+blender -b --factory-startup --python-exit-code 1 -P scripts/model-rooms.py
+blender -b --factory-startup --python-exit-code 1 -P scripts/model-retro.py
+blender -b --factory-startup --python-exit-code 1 -P scripts/model-lounge.py
+blender -b --factory-startup --python-exit-code 1 -P scripts/model-styles.py
+blender -b --factory-startup --python-exit-code 1 -P scripts/model-kitchen.py
+blender -b --factory-startup --python-exit-code 1 -P scripts/model-den.py
 blender -b --factory-startup --python-exit-code 1 -P scripts/model-yard.py
 ```
 

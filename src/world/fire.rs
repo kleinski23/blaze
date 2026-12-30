@@ -128,6 +128,15 @@ pub(super) fn pit() -> Mesh {
     quads.mesh()
 }
 
+/// The same flames over the logs of a fireplace, `size` against the camp's. No sparks: they would
+/// fly up through the mantel.
+pub(super) fn grate(size: f32) -> Mesh {
+    let mut quads = Quads::default();
+    quads.add(Vec3::Y * 0.05, 1.1 * size, 0.0, COALS, 0.42);
+    tongues(&mut quads, Vec3::ZERO, size);
+    quads.mesh()
+}
+
 /// The camp's fire about the middle of its pit, drawn back to front: the open fire at
 /// `hearth` and the coals at `grill`.
 pub(super) fn campfire(hearth: Vec2, grill: Vec2) -> Mesh {
@@ -172,7 +181,7 @@ fn wander(t: f32) -> f32 {
 }
 
 /// How high a fire burns at `time`, about 1: a slow, gentle breathing that never snaps.
-pub(super) fn flicker(time: f32, seed: f32) -> f32 {
+pub(crate) fn flicker(time: f32, seed: f32) -> f32 {
     let t = time + seed * 19.0;
     1.0 + 0.035 * wander(t * 0.7) + 0.020 * wander(t * 1.9 + 13.0)
 }

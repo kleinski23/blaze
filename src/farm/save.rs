@@ -45,6 +45,9 @@ pub(super) struct Snapshot {
     meadow: Option<usize>,
     #[serde(default)]
     home: super::home::Home,
+    /// Saves from before the farmhouse came furnished get the first set if it stands empty.
+    #[serde(default)]
+    home_furnished: bool,
     #[serde(default, skip_serializing_if = "super::signs::Names::is_empty")]
     signs: super::signs::Names,
     #[serde(default)]
@@ -183,6 +186,7 @@ impl Snapshot {
             meadow: farm.meadow,
             signs: farm.signs.clone(),
             home: farm.kept_home(),
+            home_furnished: true,
             yard: farm.kept_yard(),
             paint: farm.paint.clone(),
             sculpt: farm.sculpt.clone(),
@@ -240,7 +244,11 @@ impl Snapshot {
         farm.tiers = self.tiers;
         farm.meadow = self.meadow;
         farm.signs = self.signs;
-        farm.home = self.home;
+        farm.home = if self.home_furnished || self.home.pieces().next().is_some() {
+            self.home
+        } else {
+            super::home::first_home()
+        };
         farm.yard = self.yard;
         farm.yard.regrid(!self.square_grid);
         farm.paint = self.paint;
@@ -450,6 +458,7 @@ pub(crate) struct FarmSave {
 pub(crate) fn load() -> (Farm, FarmSave) {
     let mut farm = Farm {
         dev: storage::dev(),
+        home: super::home::first_home(),
         ..default()
     };
     let mut town = None;
@@ -1228,6 +1237,26 @@ mod tests {
             .unwrap()
             .restore(&mut restored);
         assert_eq!(restored.yard, farm.yard);
+    }
+
+    #[test]
+    fn an_empty_farmhouse_is_furnished_once() {
+        let empty = Farm::default();
+        let mut value = serde_json::to_value(Snapshot::capture(&empty)).unwrap();
+        let loaded = |value: &serde_json::Value| {
+            let mut farm = Farm::default();
+            Snapshot::decode(&value.to_string())
+                .unwrap()
+                .restore(&mut farm);
+            farm.home
+        };
+        // Cleared out by the player, it stays as they left it.
+        assert_eq!(loaded(&value), empty.home);
+        value.as_object_mut().unwrap().remove("home_furnished");
+        assert_eq!(loaded(&value), super::super::home::first_home());
+        // An older room with anything in it is left alone.
+        value["home"] = serde_json::json!([{"item": "lamp", "x": 2, "z": 2, "turn": 0}]);
+        assert_eq!(loaded(&value).pieces().count(), 1);
     }
 
     #[test]

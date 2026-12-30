@@ -180,6 +180,44 @@ fn pane(p: vec3<f32>, face: vec3<f32>) -> vec3<f32> {
     return mix(room, over, 0.5) + vec3<f32>(0.09, 0.13, 0.15) * stroke;
 }
 
+/// The farmhouse room, whose far corner is here: see `home.rs`.
+const ROOM: vec2<f32> = vec2<f32>(-300.0, 0.0);
+const ROOM_SIZE: vec2<f32> = vec2<f32>(14.0, 10.0);
+
+/// How much of one window, `u` along the wall from its middle and `y` up, light comes through.
+fn opening(u: f32, y: f32) -> f32 {
+    let v = y - 1.45;
+    let soft = 0.045;
+    let frame = (1.0 - smoothstep(0.33 - soft, 0.33 + soft, abs(u))) * (1.0 - smoothstep(0.48 - soft, 0.48 + soft, abs(v)));
+    let bars = smoothstep(0.012, 0.012 + soft, abs(u)) * smoothstep(0.012, 0.012 + soft, abs(v));
+    return frame * bars;
+}
+
+/// The light that falls in at the farmhouse windows, traced back from `p` to the wall it came by.
+fn window_fall(p: vec3<f32>, face: vec3<f32>, strength: f32) -> f32 {
+    let at = p.xz - ROOM;
+    // Lower in the sky, it reaches further in.
+    let slant = mix(1.55, 1.05, strength);
+    let way = vec3<f32>(0.62 * slant, -1.0, slant);
+    // The windows are at x 1, 5, 9 and 13 and at z 1, 4 and 7.
+    let north = at.y / way.z;
+    let west = at.x / way.x;
+    let x = at.x - north * way.x;
+    let z = at.y - west * way.z;
+    var fall = opening(fract(x * 0.25) * 4.0 - 1.5, p.y + north) * step(0.0, x);
+    fall = max(fall, opening(fract(z / 3.0) * 3.0 - 1.5, p.y + west) * step(0.0, z) * step(z, 9.0));
+    return fall * max(dot(face, normalize(-way)), 0.0);
+}
+
+/// How shut in a place is, from 1 in the open to less along the foot of the walls and in the corners.
+fn nook(p: vec3<f32>, face: vec3<f32>) -> f32 {
+    let at = p.xz - ROOM;
+    let far = min(at, ROOM_SIZE - at);
+    let floor = mix(0.58, 1.0, smoothstep(0.0, 1.1, far.x)) * mix(0.58, 1.0, smoothstep(0.0, 1.1, far.y));
+    let wall = mix(0.62, 1.0, smoothstep(0.0, 0.8, p.y)) * mix(0.74, 1.0, smoothstep(2.05, 1.5, p.y));
+    return mix(wall, floor, smoothstep(0.4, 0.8, face.y) * (1.0 - smoothstep(0.1, 0.5, p.y)));
+}
+
 // Gathers the light into flat steps a stop apart with soft edges, as a cel painter would,
 // keeping its colour.
 @if(!LOW_GRAPHICS)
@@ -268,7 +306,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let glass = glazed(pbr_input.material.emissive.rgb);
     if glass {
         let sun = dot(lights.directional_lights[0].color.rgb * view.exposure, vec3<f32>(0.30, 0.55, 0.15)) / 8.0;
-        let day = smoothstep(0.10, 0.45, sun);
+        // The rooms are built far west of the farm. A lamp there glows whatever the hour.
+        let day = smoothstep(0.10, 0.45, sun) * step(-290.0, p.x);
         pbr_input.material.base_color = vec4<f32>(
             mix(pbr_input.material.base_color.rgb * vec3<f32>(0.55, 0.45, 0.35), pane(p, pbr_input.world_normal), day),
             pbr_input.material.base_color.a,
@@ -389,6 +428,18 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let sky_strength = clamp(dot(daylight, vec3<f32>(0.30, 0.55, 0.15)) / 8.0, 0.08, 1.0);
     let reflection = vec3<f32>(0.27, 0.38, 0.46) * sky_strength;
     out.color = vec4<f32>(mix(out.color.rgb, reflection, puddle * (0.12 + 0.48 * fresnel) * (1.0 - data.snow.x)), out.color.a);
+    }
+    // The farmhouse has no roof to shade it, so its corners and what the windows let in are laid on.
+    let indoors = p.xz - ROOM;
+    if all(indoors > vec2<f32>(-0.01)) && all(indoors < ROOM_SIZE + 0.01) {
+        let sun = lights.directional_lights[0].color.rgb * view.exposure;
+        let strength = clamp(dot(sun, vec3<f32>(0.30, 0.55, 0.15)) / 4.4, 0.0, 1.0);
+        let near = nook(p, pbr_input.world_normal);
+        let fall = window_fall(p, pbr_input.world_normal, strength);
+        out.color = vec4<f32>(
+            out.color.rgb * near + pbr_input.material.base_color.rgb * sun * fall * 0.62,
+            out.color.a,
+        );
     }
     // A cloud's shadow dims the light and cools it.
     let shadow = cloud_mask(p.xz, globals.time) * data.snow.y;

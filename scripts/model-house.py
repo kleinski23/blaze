@@ -1,6 +1,6 @@
 """Build the pieces of a player's house from the same parts as the farm's buildings.
 
-    blender -b --factory-startup --python-exit-code 1 -P scripts/model-house.py
+    blender -b --factory-startup --python-exit-code 1 -P scripts/model-house.py -- [name ...]
 
 Writes assets/farm/house. A new style is one entry in WALLS, ROOFS, WINDOWS or DOORS here
 and one line in `src/farm/house.rs`, then this script and render-build-icons.py. So is a floor,
@@ -11,6 +11,7 @@ their ridge along z, and roof ends face +z. The sizes match `src/farm/house.rs`.
 """
 import math
 import runpy
+import sys
 from pathlib import Path
 
 import bpy
@@ -378,6 +379,113 @@ def stairs(mats):
     return build
 
 
+def walnut(k):
+    return paints(k, "6E4630", "5F3B28", "7C5138", name="Walnut")
+
+
+def flight():
+    """Each tread: the height of its top, and the middle of it along the flight."""
+    run = 2 * CELL / TREADS
+    return [(0.06 + (i + 1) * WALL / TREADS, -CELL + (i + 0.5) * run) for i in range(TREADS)], run
+
+
+def rail(k, x, height, mats, thick, start=0, end=TREADS - 1):
+    steps, run = flight()
+    (y0, z0), (y1, z1) = steps[start], steps[end]
+    k.path([(x, y0 + height, z0), (x, (y0 + y1) / 2 + height, (z0 + z1) / 2), (x, y1 + height, z1)], [thick] * 3, mats, 10)
+
+
+def newel(k, x, y, z, tall, mats, cap):
+    k.block((x, y + tall / 2, z), (0.085, tall, 0.085), mats, 0.016)
+    k.block((x, y + tall * 0.42, z), (0.1, 0.05, 0.1), mats, 0.014)
+    k.block((x, y + tall + 0.012, z), (0.115, 0.03, 0.115), mats, 0.012)
+    k.blob((x, y + tall + 0.065, z), (0.05,) * 3, cap, 2, 0)
+
+
+def closed(k, wood, risers, half=CELL - 0.02):
+    """Treads with a nosing over painted risers, between two strings."""
+    steps, run = flight()
+    for top, z in steps:
+        k.block((0, (top - 0.045) / 2, z), (half - 0.05, top - 0.045, run), risers, 0.004)
+        k.block((0, top - 0.0225, z - 0.012), (half, 0.045, run + 0.03), wood[0], 0.014)
+    # The tall back is framed and panelled.
+    back = CELL + 0.004
+    for y in (0.07, WALL * 0.5, WALL - 0.06):
+        k.block((0, y, back), (half - 0.05, 0.11, 0.024), wood, 0.008)
+    for x in (-half / 2 + 0.07, 0.0, half / 2 - 0.07):
+        k.block((x, WALL / 2, back - 0.002), (0.09, WALL - 0.1, 0.024), wood, 0.008)
+
+
+def banister_stairs(k):
+    wood, white = walnut(k), paints(k, "EFE2C6", "E6D7B8", name="Riser")
+    closed(k, wood, white)
+    steps, run = flight()
+    for x in (-0.4, 0.4):
+        for i, (top, z) in enumerate(steps):
+            for dz in (-run / 4, run / 4):
+                foot, head = top, top + 0.72 + dz * WALL / (2 * CELL)
+                k.path([(x, foot, z + dz), (x, foot + 0.1, z + dz), (x, foot + 0.2, z + dz), (x, foot + 0.42, z + dz), (x, head, z + dz)],
+                       [0.014, 0.022, 0.012, 0.02, 0.012], white, 8)
+        rail(k, x, 0.74, wood[2], 0.034)
+        newel(k, x, 0.0, steps[0][1] - 0.02, 1.02, wood, wood[2])
+        newel(k, x, steps[-1][0], steps[-1][1] + 0.03, 0.82, wood, wood[2])
+
+
+def runner_stairs(k):
+    """Oak, a striped seventies carpet held by brass rods, and ironwork at the sides."""
+    oak = paints(k, "B07B4C", "A46F42", "BD8A59", name="Oak")
+    stripes = [buildings["material"](f"Stair carpet {c}", c) for c in ("5A3626", "C4622D", "D9A036", "EFE2C6", "D9A036", "C4622D", "5A3626")]
+    iron = paints(k, "2F3133", name="Stair iron")
+    closed(k, oak, oak[1])
+    steps, run = flight()
+    wide = 0.56 / len(stripes)
+    for i, (top, z) in enumerate(steps):
+        below = steps[i - 1][0] if i else 0.02
+        front = z - 0.012 - (run + 0.03) / 2
+        for n, mat in enumerate(stripes):
+            x = (n - 3) * wide
+            k.block((x, top + 0.006, z - 0.004), (wide, 0.016, run + 0.03), mat, 0.002)
+            k.block((x, (top + below) / 2 + 0.006, front - 0.004), (wide, top - below + 0.012, 0.016), mat, 0.002)
+        k.rod((-0.31, below + 0.022, front - 0.016), (0.31, below + 0.022, front - 0.016), 0.008, k.brass, 8)
+        for x in (-0.31, 0.31):
+            k.blob((x, below + 0.022, front - 0.016), (0.015,) * 3, k.brass, 1, 0)
+    for x in (-0.4, 0.4):
+        for i, (top, z) in enumerate(steps):
+            k.rod((x, top, z), (x, top + 0.74, z), 0.011, iron, 8)
+            # A scroll on every other bar, a brass collar on the rest.
+            if i % 2:
+                k.blob((x, top + 0.4, z), (0.024, 0.034, 0.024), k.brass, 2, 0)
+            else:
+                for way in (-1, 1):
+                    curl = [(x, top + 0.4 + way * 0.13 * math.cos(a * 0.5), z + way * 0.05 * math.sin(a)) for a in (math.pi * 2 * n / 12 for n in range(13))]
+                    k.path(curl, [0.007] * 13, iron, 6)
+        rail(k, x, 0.75, oak[0], 0.03)
+        for top, z in (steps[0], steps[-1]):
+            k.rod((x, top - 0.04, z), (x, top + 0.8, z), 0.024, iron, 12)
+            k.blob((x, top + 0.84, z), (0.045,) * 3, k.brass, 3, 0)
+
+
+def floating_stairs(k):
+    """Thick walnut treads on one steel beam, with nothing between them."""
+    wood, steel = walnut(k), paints(k, "2B2D30", name="Stair steel")
+    steps, run = flight()
+    for i, (top, z) in enumerate(steps):
+        k.block((0, top - 0.035, z), (CELL - 0.06, 0.07, run + 0.05), wood[i % 3], 0.02)
+        k.block((0, top - 0.1, z), (0.2, 0.07, 0.1), steel, 0.008)
+    (y0, z0), (y1, z1) = steps[0], steps[-1]
+    lean = math.atan2(y1 - y0, z1 - z0)
+    long = math.hypot(y1 - y0, z1 - z0) + 0.16
+    k.block((0, (y0 + y1) / 2 - 0.2, (z0 + z1) / 2), (0.1, 0.16, long), steel, 0.012, pitch=-lean)
+    k.block((0, 0.02, z0), (0.3, 0.04, 0.24), steel, 0.01)
+    x = -0.4
+    for i, (top, z) in enumerate(steps):
+        if i % 2 == 0:
+            k.rod((x, top - 0.05, z), (x, top + 0.78, z), 0.013, steel, 10)
+    for height in (0.2, 0.36, 0.52):
+        rail(k, x, height, steel, 0.007)
+    rail(k, x, 0.79, wood[2], 0.028)
+
+
 # ---- windows, set on a wall; the back pane is what shows indoors
 
 
@@ -722,11 +830,17 @@ for colour in ROOFS:
     for name, build in (("roof", roof), ("end", end), ("hip", hip)):
         PIECES |= {f"{colour}-{name}-{d}": of(build, colour, d) for d in DEPTHS}
 
+# Last, so that the pieces before them stay as they were.
+PIECES |= {"stairs-banister": banister_stairs, "stairs-runner": runner_stairs, "stairs-floating": floating_stairs}
+wanted = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+
 out.mkdir(parents=True, exist_ok=True)
 for old in out.glob("*.glb"):
     if old.stem not in PIECES:
         old.unlink()
 for seed, (name, build) in enumerate(PIECES.items()):
+    if wanted and name not in wanted:
+        continue
     bpy.ops.wm.read_factory_settings(use_empty=True)
     kit = (Pierced if name in CUT else Kit)(seed + 101)
     build(kit)

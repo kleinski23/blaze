@@ -157,6 +157,15 @@ styles! {
     Double "double" "Double door",
 }
 
+styles! {
+    /// How a flight of stairs is built. The plain one is laid in whatever the floor is.
+    Stairs, "house-stairs",
+    Plain "" "Plain stairs",
+    Banister "-banister" "Banister stairs",
+    Runner "-runner" "Carpeted stairs",
+    Floating "-floating" "Floating stairs",
+}
+
 /// Wood, stone and fiber.
 type Cost = [u32; 3];
 
@@ -214,8 +223,16 @@ impl Roofing {
     }
 }
 
-/// A flight of stairs.
-const STAIRS: Cost = [4, 0, 0];
+impl Stairs {
+    fn cost(self) -> Cost {
+        match self {
+            Self::Plain => [4, 0, 0],
+            Self::Banister => [7, 0, 0],
+            Self::Runner => [5, 1, 3],
+            Self::Floating => [5, 2, 0],
+        }
+    }
+}
 
 impl Fitting {
     /// On top of the wall it is set in.
@@ -243,7 +260,7 @@ pub(crate) struct Look {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Style {
     Floor(Floors),
-    Stairs,
+    Stairs(Stairs),
     Walls(Walls),
     Window(Windows),
     Door(Doors),
@@ -261,7 +278,7 @@ impl Style {
         let roofs = Roofing::ALL.iter().copied().map(Self::Roof);
         let shapes = RoofShape::ALL.iter().copied().map(Self::Shape);
         floors
-            .chain(std::iter::once(Self::Stairs))
+            .chain(Stairs::ALL.iter().copied().map(Self::Stairs))
             .chain(walls)
             .chain(windows)
             .chain(doors)
@@ -272,7 +289,7 @@ impl Style {
     pub(super) fn name(self) -> &'static str {
         match self {
             Self::Floor(floor) => floor.name(),
-            Self::Stairs => "Stairs",
+            Self::Stairs(stairs) => stairs.name(),
             Self::Walls(walls) => walls.name(),
             Self::Window(window) => window.name(),
             Self::Door(door) => door.name(),
@@ -284,7 +301,7 @@ impl Style {
     pub(super) fn picture(self) -> &'static str {
         match self {
             Self::Floor(floor) => floor.picture(),
-            Self::Stairs => "house-stairs",
+            Self::Stairs(stairs) => stairs.picture(),
             Self::Walls(walls) => walls.picture(),
             Self::Window(window) => window.picture(),
             Self::Door(door) => door.picture(),
@@ -298,7 +315,7 @@ impl Style {
             Self::Walls(walls) => look.walls = walls,
             Self::Roof(roof) => look.roof = roof,
             Self::Shape(shape) => look.shape = shape,
-            Self::Floor(_) | Self::Stairs | Self::Window(_) | Self::Door(_) => {}
+            Self::Floor(_) | Self::Stairs(_) | Self::Window(_) | Self::Door(_) => {}
         }
     }
 
@@ -307,7 +324,7 @@ impl Style {
     pub(super) fn price(self) -> String {
         let (cost, each) = match self {
             Self::Floor(floor) => (floor.cost(), ""),
-            Self::Stairs => (STAIRS, ""),
+            Self::Stairs(stairs) => (stairs.cost(), ""),
             Self::Walls(walls) => (walls.cost(), ""),
             Self::Window(window) => (Fitting::Window(window).cost(), ""),
             Self::Door(door) => (Fitting::Door(door).cost(), ""),
@@ -436,6 +453,8 @@ struct Stair {
     turn: u8,
     #[serde(default)]
     level: u8,
+    #[serde(default)]
+    of: Stairs,
 }
 
 impl Stair {
@@ -540,7 +559,7 @@ impl Houses {
             let squares = roof.size.element_product().unsigned_abs();
             roof.of.cost().map(|each| each * squares)
         });
-        let stairs = self.stairs.iter().map(|_| STAIRS);
+        let stairs = self.stairs.iter().map(|stair| stair.of.cost());
         floors
             .chain(walls)
             .chain(roofs)
@@ -627,7 +646,12 @@ impl Houses {
         let level = look.level;
         match style {
             Style::Floor(_) => self.floor(square, level).is_some() || self.floorable(square, level),
-            Style::Stairs => (0..4).any(|turn| self.climbable(Stair { at: square, turn, level })),
+            Style::Stairs(of) => (0..4).any(|turn| {
+                self.climbable(Stair { at: square, turn, level, of })
+            }) || self
+                .stairs
+                .iter()
+                .any(|stair| stair.level == level && stair.squares().contains(&square)),
             Style::Walls(_) | Style::Window(_) | Style::Door(_) => {
                 self.walled(edge, level) || self.standable(edge, level)
             }
@@ -698,13 +722,20 @@ impl Houses {
                     self.floors.push(Floor { at: square, level, of });
                 }
             }
-            Style::Stairs => {
-                if self.stairs.len() < MOST_STAIRS {
+            Style::Stairs(of) => {
+                let standing = self
+                    .stairs
+                    .iter_mut()
+                    .find(|stair| stair.level == level && stair.squares().contains(&square));
+                if let Some(stair) = standing {
+                    stair.of = of;
+                } else if self.stairs.len() < MOST_STAIRS {
                     let found = (0..4)
                         .map(|extra| Stair {
                             at: square,
                             turn: (look.turn + extra) % 4,
                             level,
+                            of,
                         })
                         .find(|stair| self.climbable(*stair));
                     self.stairs.extend(found);
@@ -947,7 +978,11 @@ impl Houses {
                 .iter_mut()
                 .find(|roof| roof.at == at && roof.level == level)
                 .is_some_and(|roof| next(&mut roof.of, Roofing::ALL, Some(Roofing::Glass))),
-            Target::Stairs(..) => false,
+            Target::Stairs(at, level) => self
+                .stairs
+                .iter_mut()
+                .find(|stair| stair.at == at && stair.level == level)
+                .is_some_and(|stair| next(&mut stair.of, Stairs::ALL, None)),
         }
     }
 
@@ -1503,7 +1538,10 @@ impl Houses {
             .collect();
         for stair in &self.stairs {
             let key = self.floor(stair.at, stair.level).map_or("plank", Floors::key);
-            let model = path(format_args!("stairs-{key}"));
+            let model = match stair.of {
+                Stairs::Plain => path(format_args!("stairs-{key}")),
+                of => path(format_args!("stairs{}", of.key())),
+            };
             let turn = turned(stair.way().as_vec2());
             sections.push(
                 Section::new(stair.middle(), turn, model, Cut::Never).on(stair.level, stair.squares()),
@@ -1698,7 +1736,9 @@ impl Houses {
                 .iter()
                 .copied()
                 .filter(|stair| {
-                    matches!(style, Style::Stairs) && stair.at == square && stair.level == level
+                    matches!(style, Style::Stairs(_))
+                        && stair.squares().contains(&square)
+                        && stair.level == level
                 })
                 .collect(),
             glasshouses: Vec::new(),
@@ -2141,7 +2181,7 @@ mod tests {
             ..Look::default()
         };
         // Nowhere to land yet.
-        assert!(!houses.place(Style::Stairs, IVec2::ZERO, edge, IVec2::ZERO, east));
+        assert!(!houses.place(Style::Stairs(Stairs::Plain), IVec2::ZERO, edge, IVec2::ZERO, east));
         for x in 2..4 {
             assert!(houses.place(plank, IVec2::new(x, 0), edge, IVec2::new(x, 0), on(1)));
         }
@@ -2150,7 +2190,7 @@ mod tests {
             turn: 0,
             ..Look::default()
         };
-        assert!(houses.place(Style::Stairs, IVec2::ZERO, edge, IVec2::ZERO, north));
+        assert!(houses.place(Style::Stairs(Stairs::Plain), IVec2::ZERO, edge, IVec2::ZERO, north));
         assert_eq!(houses.stairs[0].way(), IVec2::X);
         // The well stays open overhead.
         assert!(!houses.place(plank, IVec2::new(1, 0), edge, IVec2::new(1, 0), on(1)));
@@ -2160,6 +2200,12 @@ mod tests {
         assert!(houses.height(foot, 0.0, 1.0) < 0.3);
         assert!((houses.height(head, lift(1), 1.0) - lift(1)).abs() < 0.3);
         assert!((houses.height(centre(IVec2::new(2, 0)), lift(1), 1.0) - lift(1)).abs() < 0.01);
+        // Another design takes its place where it stands, whichever of its squares is pressed.
+        let banister = Style::Stairs(Stairs::Banister);
+        assert!(houses.place(banister, IVec2::new(1, 0), edge, IVec2::ZERO, north));
+        assert_eq!((houses.stairs.len(), houses.stairs[0].of), (1, Stairs::Banister));
+        let old = r#"{"at":[0,0],"turn":1}"#;
+        assert_eq!(serde_json::from_str::<Stair>(old).unwrap().of, Stairs::Plain);
         // Take the landing away and the stairs go with it.
         houses.remove(Target::Floor(IVec2::new(2, 0), 1));
         assert!(houses.stairs.is_empty());
@@ -2195,8 +2241,13 @@ mod tests {
         let mut houses = floored(3, 1);
         let plank = Style::Floor(Floors::Plank);
         houses.place(plank, IVec2::new(2, 0), edge, IVec2::new(2, 0), on(1));
-        assert!(houses.place(Style::Stairs, IVec2::new(0, 0), edge, IVec2::ZERO, Look { turn: 1, ..Look::default() }));
+        assert!(houses.place(Style::Stairs(Stairs::Plain), IVec2::new(0, 0), edge, IVec2::ZERO, Look { turn: 1, ..Look::default() }));
         let mut missing = Vec::new();
+        for stairs in &Stairs::ALL[1..] {
+            let model = format!("assets/farm/house/stairs{}.glb", stairs.key());
+            let icon = format!("assets/farm/ui/build/{}.webp", stairs.picture());
+            missing.extend([model, icon].into_iter().filter(|file| !std::path::Path::new(file).is_file()));
+        }
         for floor in Floors::ALL {
             let model = format!("assets/farm/house/stairs-{}.glb", floor.key());
             if !std::path::Path::new(&model).is_file() {

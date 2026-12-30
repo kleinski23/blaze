@@ -25,10 +25,12 @@ pub(crate) struct Seat {
     pub(crate) height: f32,
     /// How far along it, either side of the middle, someone can sit.
     pub(crate) half: f32,
+    /// For a bed, which is lain on: how far it reaches to the head and to the foot.
+    pub(crate) bed: Option<f32>,
 }
 
-/// The models that are benches: how the file ends, then the seat's height and half width.
-const BENCH_MODELS: [(&str, f32, f32); 9] = [
+/// The models to sit on: how the file ends, then the seat's height and half width.
+const BENCH_MODELS: [(&str, f32, f32); 39] = [
     ("camp/bench.glb", 0.36, 0.5),
     ("yard/park-bench.glb", 0.48, 0.42),
     ("upgrades/decor-accents-05.glb", 0.52, 0.45),
@@ -37,26 +39,86 @@ const BENCH_MODELS: [(&str, f32, f32); 9] = [
     ("yard/sled-bench.glb", 0.39, 0.3),
     ("yard/cosy-chair.glb", 0.49, 0.05),
     ("yard/holiday-swing.glb", 0.63, 0.45),
-    ("home/bench.glb", 0.53, 0.5),
+    ("home/bench.glb", 0.56, 0.5),
+    ("home/sofa.glb", 0.52, 0.35),
+    ("home/chair.glb", 0.45, 0.03),
+    ("home/stool.glb", 0.48, 0.03),
+    ("home/armchair.glb", 0.53, 0.03),
+    ("home/rose-seat.glb", 0.55, 0.35),
+    ("home/bean-bag.glb", 0.5, 0.03),
+    ("home/papasan.glb", 0.52, 0.03),
+    ("home/daybed.glb", 0.54, 0.5),
+    ("home/leather-couch.glb", 0.53, 0.4),
+    ("home/leather-armchair.glb", 0.53, 0.03),
+    ("home/ottoman.glb", 0.41, 0.03),
+    ("home/corduroy-sofa.glb", 0.52, 0.85),
+    ("home/velvet-loveseat.glb", 0.52, 0.35),
+    ("home/rocking-chair.glb", 0.52, 0.03),
+    ("home/peacock-chair.glb", 0.49, 0.03),
+    ("home/egg-chair.glb", 0.69, 0.03),
+    ("home/floor-cushions.glb", 0.32, 0.1),
+    ("home/leather-pouf.glb", 0.37, 0.03),
+    ("home/wool-sofa.glb", 0.39, 0.35),
+    ("home/fleece-chair.glb", 0.37, 0.03),
+    ("home/wishbone-chair.glb", 0.45, 0.03),
+    ("home/dinette-chair.glb", 0.54, 0.03),
+    ("home/diner-stool.glb", 0.78, 0.03),
+    ("home/oak-chair.glb", 0.46, 0.03),
+    ("home/maple-chair.glb", 0.46, 0.03),
+    ("home/walnut-chair.glb", 0.5, 0.03),
+    ("home/cherry-chair.glb", 0.5, 0.03),
+    ("home/mahogany-chair.glb", 0.52, 0.03),
+    ("home/pine-bench.glb", 0.46, 0.5),
+    ("home/locker-bench.glb", 0.47, 0.5),
 ];
+
+/// The beds, in the same way.
+const BED_MODELS: [(&str, f32, f32); 9] = [
+    ("home/bed.glb", 0.5, 0.4),
+    ("home/lodge-bed.glb", 0.52, 0.4),
+    ("home/single-bed.glb", 0.55, 0.0),
+    ("home/arched-bed.glb", 0.57, 0.0),
+    ("home/canopy-bed.glb", 0.55, 0.0),
+    ("home/platform-bed.glb", 0.45, 0.0),
+    ("home/brass-bed.glb", 0.55, 0.0),
+    ("home/rattan-bed.glb", 0.54, 0.0),
+    ("home/birch-bed.glb", 0.53, 0.0),
+];
+
+/// How far a bed reaches from its middle to the head and to the foot.
+const BED_REACH: f32 = 0.85;
 
 /// How near a bench, anywhere along it, sitting down means on it.
 const REACH: f32 = 1.3;
 
 impl Seat {
-    fn of_model(path: &str) -> Option<Self> {
-        BENCH_MODELS
-            .iter()
-            .find(|(end, ..)| path.ends_with(end))
-            .map(|&(_, height, half)| Self { height, half })
+    pub(crate) fn of_model(path: &str) -> Option<Self> {
+        let of = |models: &[(&str, f32, f32)], bed| {
+            models
+                .iter()
+                .find(|(end, ..)| path.ends_with(end))
+                .map(|&(_, height, half)| Self { height, half, bed })
+        };
+        of(&BENCH_MODELS, None).or_else(|| of(&BED_MODELS, Some(BED_REACH)))
     }
 }
 
-/// The nearest seat within reach of `from`: where to sit, which way to face and how high.
+/// A place on a seat.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Rest {
+    pub(crate) at: Vec2,
+    /// Which way to face; the way the feet point on a bed.
+    pub(crate) yaw: f32,
+    pub(crate) height: f32,
+    /// Whether it is lain on.
+    pub(crate) bed: bool,
+}
+
+/// The nearest seat within reach of `from`.
 pub(crate) fn seat_near<'a>(
     seats: impl Iterator<Item = (Transform, &'a Seat)>,
     from: Vec2,
-) -> Option<(Vec2, f32, f32)> {
+) -> Option<Rest> {
     seats
         .filter_map(|(place, seat)| {
             let flat = |v: Vec3| Vec2::new(v.x, v.z);
@@ -64,18 +126,20 @@ pub(crate) fn seat_near<'a>(
             let side = flat(place.rotation * Vec3::X);
             let half = seat.half * place.scale.x;
             let at = centre + side * (from - centre).dot(side).clamp(-half, half);
-            let height = seat.height * place.scale.y;
-            (from.distance(at) < REACH).then(|| {
-                (
-                    from.distance(at),
-                    at + front * 0.06,
-                    front.x.atan2(front.y),
-                    height,
-                )
+            let long = seat.bed.unwrap_or(0.0) * place.scale.z;
+            let far = from.distance(at + front * (from - centre).dot(front).clamp(-long, long));
+            (far < REACH).then(|| {
+                let rest = Rest {
+                    at: at + front * if seat.bed.is_some() { 0.0 } else { 0.06 },
+                    yaw: front.x.atan2(front.y),
+                    height: seat.height * place.scale.y,
+                    bed: seat.bed.is_some(),
+                };
+                (far, rest)
             })
         })
         .min_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, at, yaw, height)| (at, yaw, height))
+        .map(|(_, rest)| rest)
 }
 
 /// How much taller than modelled the ready-made houses stand, to suit the farmer beside them.
@@ -386,11 +450,26 @@ mod tests {
             let place = Transform::from_xyz(5.0, 0.0, 5.0)
                 .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2));
             let from = Vec2::new(5.8, 5.0);
-            let (at, yaw, height) = seat_near([(place, &seat)].into_iter(), from).unwrap();
-            assert!((at - Vec2::new(5.06, 5.0)).length() < 0.001, "{at}");
-            assert!((yaw - std::f32::consts::FRAC_PI_2).abs() < 0.001 && height > 0.3);
+            let rest = seat_near([(place, &seat)].into_iter(), from).unwrap();
+            assert!(
+                (rest.at - Vec2::new(5.06, 5.0)).length() < 0.001,
+                "{rest:?}"
+            );
+            assert!((rest.yaw - std::f32::consts::FRAC_PI_2).abs() < 0.001 && rest.height > 0.3);
+            assert!(!rest.bed);
             assert!(seat_near([(place, &seat)].into_iter(), Vec2::new(8.0, 5.0)).is_none());
         }
         assert!(Seat::of_model("farm/yard/lamp-post.glb").is_none());
+    }
+
+    #[test]
+    fn a_bed_is_lain_on_from_its_foot_or_its_side() {
+        for (end, _, half) in BED_MODELS {
+            let bed = Seat::of_model(&format!("farm/{end}")).unwrap();
+            for from in [Vec2::new(0.0, 1.5), Vec2::new(half + 1.1, 0.5)] {
+                let rest = seat_near([(Transform::IDENTITY, &bed)].into_iter(), from).unwrap();
+                assert!(rest.bed && rest.at.y.abs() < 0.001, "{end}: {rest:?}");
+            }
+        }
     }
 }

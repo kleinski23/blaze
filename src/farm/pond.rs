@@ -687,6 +687,7 @@ fn jetty(art: &mut Visuals, commands: &mut Commands, root: Vec2, decks: &Decks) 
         Seat {
             height: 0.28,
             half: 0.25,
+            bed: None,
         },
         Transform::from_xyz(root.x + 3.2, 0.0, root.y + bench),
     ));

@@ -55,7 +55,7 @@ def size(path):
 
 
 catalogue = (ROOT / "src/farm/catalogue.rs").read_text(encoding="utf-8")
-models = sorted(set(re.findall(r'^    \w+\("[^"]+", "([^"]+)"', catalogue, re.M)))
+models = sorted(set(re.findall(r'^ +(?:\.\.)?\w+\("[^"]+", "([^"]+)"', catalogue, re.M)))
 lines = [f'  "{model}": {json.dumps(size(ROOT / f"assets/farm/{model}.glb"))}' for model in models]
 out = ROOT / "src/farm/furniture-sizes.json"
 out.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8", newline="\n")

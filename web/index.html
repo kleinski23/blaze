@@ -112,7 +112,7 @@
     @media (max-width: 920px) { #farm-ui #farm-stats { gap: 5px 9px; padding: 5px 8px 5px 10px; } #farm-stats > kbd, #farm-stats .pair.canvas { display: none; } }
     @media (max-width: 700px) { #farm-stats .pair.low { display: none; } #farm-stats #stats-fps { font-size: 18px; } #farm-stats .unit { margin-left: 0; } #farm-ui #farm-stats { gap: 4px 6px; padding: 4px 8px; } }
   </style>
-  <link rel="stylesheet" href="assets/farm/hud.css?v=bench-1">
+  <link rel="stylesheet" href="assets/farm/hud.css?v=rooms-1">
   <link rel="stylesheet" href="assets/farm/ui/bench.css?v=bench-1">
   <link rel="stylesheet" href="assets/farm/ui/workshops.css?v=bench-1">
   <link rel="stylesheet" href="assets/farm/ui/controls.css?v=aligned-12">
@@ -1711,6 +1711,7 @@
         taken.scrollIntoView({ block: "nearest" });
       }
       inHand = chosen[2];
+      decor.toggleAttribute("data-holding", Boolean(inHand));
     }).observe(decor, { attributes: true, attributeFilter: ["data-catalogue", "data-chosen"] });
     // Each kind of fish in the basket, as a slot to pick it from.
     const kitchen = controls.querySelector("#farm-kitchen");

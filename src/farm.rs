@@ -63,6 +63,7 @@ mod paint;
 use crate::world::sculpt::{self, Sculpt};
 pub(crate) use paint::{Painted, Tile};
 mod pipes;
+mod pit;
 pub(crate) use pipes::{show_pipes, tower as water_tower};
 mod planting;
 mod plots;
@@ -110,6 +111,8 @@ mod lounge;
 mod shop;
 mod sites;
 mod smoke;
+mod aquarium;
+mod lamps;
 mod yard_water;
 pub(crate) use bikes::{identify_enamel, paint_bike, show_bike};
 pub(crate) use boats::{decorate_boat, identify_finishes, paint_boat};
@@ -160,6 +163,9 @@ pub(crate) use gather::{numbers as damage_numbers, rim, shudder, strike};
 pub(crate) use house::{Houses, WindowShaft, mark_windows, show as show_houses};
 pub(crate) use yard::show as show_yard;
 pub(crate) use yard::{Pole, Strand};
+pub(crate) use aquarium::{Tank, stock as stock_tanks};
+pub(crate) use lamps::glimmer;
+pub(crate) use pit::cut_floor;
 pub(crate) use yard_water::{YardWater, animate as animate_decor, pour as pour_water};
 
 /// Moving scenery, which a grain fixed in the world would slide across.
@@ -1835,24 +1841,42 @@ fn web_command() -> Option<Command> {
     None
 }
 
-/// Sits down: on the bench within reach, or else on the ground. Standing up again puts
-/// the farmer back where they were, which is always clear ground.
+/// Sits down: on the bench within reach, the one whose middle is at `on` if that is given, or
+/// else on the ground. Standing up again puts the farmer back where they were, which is always
+/// clear ground.
 fn sit_down(
     player: &mut Player,
     transform: &mut Transform,
     seats: &Query<(&GlobalTransform, &Seat)>,
+    on: Option<Vec2>,
 ) {
     let from = horizontal(transform.translation);
     player.sit(true);
     let placed = seats
         .iter()
-        .map(|(place, seat)| (place.compute_transform(), seat));
-    if let Some((at, yaw, height)) = visual::seat_near(placed, from) {
-        (transform.translation.x, transform.translation.z) = (at.x, at.y);
-        transform.rotation = Quat::from_rotation_y(yaw);
+        .map(|(place, seat)| (place.compute_transform(), seat))
+        .filter(|(place, _)| on.is_none_or(|on| on.distance(horizontal(place.translation)) < 0.1));
+    if let Some(rest) = visual::seat_near(placed, from) {
+        (transform.translation.x, transform.translation.z) = (rest.at.x, rest.at.y);
+        transform.rotation = Quat::from_rotation_y(rest.yaw);
         player.stop();
-        player.take_seat(height, from);
+        player.take_seat(rest, from);
     }
+}
+
+/// The pastime whose number key was just pressed.
+fn pastime(keys: &ButtonInput<KeyCode>) -> Option<Command> {
+    [
+        KeyCode::Digit1,
+        KeyCode::Digit2,
+        KeyCode::Digit3,
+        KeyCode::Digit4,
+        KeyCode::Digit5,
+    ]
+    .into_iter()
+    .zip(Leisure::ALL)
+    .find(|(key, _)| keys.just_pressed(*key))
+    .map(|(_, what)| Command::Chill(what))
 }
 
 /// Whether the pointer is on the farmer sitting at `at`, where a press belongs to the wheel.
@@ -1867,16 +1891,28 @@ fn beside(from: Vec2, at: Vec2, front: Vec2, within: f32) -> bool {
     from.distance(at + along) < within
 }
 
-/// Where to walk to before sitting on a bench, best first.
-fn bench_approaches(at: Vec2, front: Vec2) -> [Vec2; 5] {
-    let side = front.perp();
-    [
-        at + front * 0.65,
-        at + front * 0.9,
-        at + side * 1.2,
-        at - side * 1.2,
-        at - front * 0.65,
-    ]
+/// Where to walk to before sitting on a bench `half` long either way, best first. A bed is
+/// got into from the side, `long` being how far it reaches to its foot.
+fn bench_approaches(at: Vec2, front: Vec2, half: f32, long: f32) -> Vec<Vec2> {
+    let side = front.perp() * (half * 2.0 + 0.05).max(1.2);
+    let ends = [
+        at + front * (long + 0.65),
+        at + front * (long + 0.9),
+        at - front * (long + 0.65),
+    ];
+    let sides = [long * 0.5, -long * 0.5]
+        .into_iter()
+        .flat_map(|along| [side, -side].map(|side| at + side + front * along));
+    if long > 0.0 {
+        sides.chain(ends).collect()
+    } else {
+        let [near, further, behind] = ends;
+        [near, further]
+            .into_iter()
+            .chain(sides.take(2))
+            .chain([behind])
+            .collect()
+    }
 }
 
 /// A click on a bench: sit if it is at hand, or else walk over and then sit.
@@ -1889,14 +1925,22 @@ fn take_bench(
     front: Vec2,
 ) {
     let from = horizontal(transform.translation);
+    let (half, long) = seats
+        .iter()
+        .map(|(place, seat)| (place.compute_transform(), seat))
+        .find(|(place, _)| horizontal(place.translation).distance(at) < 0.1)
+        .map_or((0.0, 0.0), |(place, seat)| {
+            let long = seat.bed.unwrap_or(0.0);
+            (seat.half * place.scale.x, long * place.scale.z)
+        });
     if beside(from, at, front, 1.0) {
         farm.message = "";
-        sit_down(player, transform, seats);
-    } else if bench_approaches(at, front)
+        sit_down(player, transform, seats, Some(at));
+    } else if bench_approaches(at, front, half, long)
         .into_iter()
         .any(|to| farm.walk(from, to))
     {
-        farm.errand = Some(Command::Sit);
+        farm.errand = Some(Command::Bench(at, front));
     } else {
         farm.message = "Clear a way there first.";
     }
@@ -2033,11 +2077,26 @@ pub(crate) fn interact(
                 farm.halt();
             } else {
                 match farm.follow(location) {
-                    Some(Command::Sit) => sit_down(&mut player, &mut transform, &seats),
+                    Some(Command::Bench(at, _)) => {
+                        sit_down(&mut player, &mut transform, &seats, Some(at));
+                    }
                     Some(Command::Forage) => farm.tend_table(location),
                     _ => (),
                 }
             }
+        }
+        if farm.restless() {
+            let moving = player.velocity().length() > 0.1;
+            farm.tick_leisure(player.sitting(), moving, time.delta_secs());
+        }
+        let command = command.or_else(|| {
+            let resting = player.sitting() && !farm.decorating();
+            pastime(&keys).filter(|_| resting)
+        });
+        match command {
+            Some(Command::Chill(what)) => return farm.unwind(what, &mut player),
+            Some(Command::Light(strain)) => return farm.light(strain, &mut player),
+            _ => (),
         }
         // Checked first so an idle room is not marked changed every frame.
         if command.is_some() || pointed.is_some() {
@@ -2048,28 +2107,29 @@ pub(crate) fn interact(
                 pointer::bench(ray, seats)
             });
             if let Some((_, Pick::Bench { at, front, .. })) = bench {
-                if !(player.seated() && beside(location, at, front, 0.3)) {
+                let here = player.lying_at().unwrap_or(location);
+                if !(player.seated() && beside(here, at, front, 0.3)) {
                     farm.halt();
-                    player.leave_seat(&mut transform.translation);
+                    player.leave_seat(&mut transform);
                     player.sit(false);
                     take_bench(&mut farm, &mut player, &mut transform, &seats, at, front);
                 }
                 return;
             }
             if pointed.is_some() && !farm.decorating() {
-                player.leave_seat(&mut transform.translation);
+                player.leave_seat(&mut transform);
                 player.sit(false);
             }
             if matches!(command, Some(Command::Sit)) && !player.sitting() {
                 player.crawl(false);
-                sit_down(&mut player, &mut transform, &seats);
+                sit_down(&mut player, &mut transform, &seats, None);
                 return;
             }
             if matches!(
                 command,
                 Some(Command::Forage | Command::Decorate | Command::Sit)
             ) {
-                player.leave_seat(&mut transform.translation);
+                player.leave_seat(&mut transform);
                 player.sit(false);
                 player.crawl(false);
             }
@@ -2556,21 +2616,7 @@ pub(crate) fn interact(
         );
     }
     // Sitting down, the number keys choose how to pass the time.
-    let chill = (player.sitting() || farm.leisure.is_some())
-        .then(|| {
-            [
-                KeyCode::Digit1,
-                KeyCode::Digit2,
-                KeyCode::Digit3,
-                KeyCode::Digit4,
-                KeyCode::Digit5,
-            ]
-            .into_iter()
-            .zip(Leisure::ALL)
-            .find(|(key, _)| keys.just_pressed(*key))
-            .map(|(_, what)| Command::Chill(what))
-        })
-        .flatten();
+    let chill = pastime(&keys).filter(|_| player.sitting() || farm.leisure.is_some());
     // Beside the nursery, its keys come first.
     let works = (!farm.sailing && near_nursery(&farm.sites, location))
         .then(|| {
@@ -2666,7 +2712,7 @@ pub(crate) fn interact(
     }
     if matches!(command, Command::Bike | Command::Customize(_)) {
         if !farm.sailing && !farm.is_diving() && !farm.is_indoors() && !farm.is_working() {
-            player.leave_seat(&mut transform.translation);
+            player.leave_seat(&mut transform);
             player.sit(false);
             player.crawl(false);
             farm.leisure = None;
@@ -2712,11 +2758,11 @@ pub(crate) fn interact(
         if !pass_time {
             let sit = matches!(command, Command::Sit) && !player.sitting() && !farm.sailing;
             if !sit {
-                player.leave_seat(&mut transform.translation);
+                player.leave_seat(&mut transform);
                 location = horizontal(transform.translation);
             }
             if sit && !player.seated() {
-                sit_down(&mut player, &mut transform, &seats);
+                sit_down(&mut player, &mut transform, &seats, None);
             } else if !sit {
                 player.sit(false);
             }
@@ -3186,6 +3232,7 @@ mod tests {
                 Seat {
                     height: 0.5,
                     half: 0.3,
+                    bed: None,
                 },
                 bench,
                 GlobalTransform::from(bench),
@@ -3208,7 +3255,7 @@ mod tests {
     #[test]
     fn a_clicked_bench_is_walked_to_and_sat_on() {
         let at = Vec2::new(25.7, 0.3);
-        for approach in bench_approaches(at, Vec2::Y).into_iter().take(2) {
+        for approach in bench_approaches(at, Vec2::Y, 0.42, 0.0).into_iter().take(2) {
             assert!(Farm::default().walkable(approach), "{approach}");
             assert!(
                 visual::seat_near(
@@ -3217,6 +3264,7 @@ mod tests {
                         &Seat {
                             height: 0.4,
                             half: 0.42,
+                            bed: None,
                         },
                     )),
                     approach,

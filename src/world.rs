@@ -25,7 +25,8 @@ pub(crate) use light::{
     Daylight, FirePit, GRILL_AT, Glow, POT_AT, StreetLamp, camp_covers, camp_depth, camp_oak,
     campfire_at, fill, fire_pits, hour, in_camp, lantern, minutes, small_lantern, street_lamps,
 };
-pub(crate) use light::{Embers, halo};
+pub(crate) use fire::flicker;
+pub(crate) use light::{Embers, halo, hearth_fire};
 pub(crate) use strings::string_lights;
 
 use bevy::{

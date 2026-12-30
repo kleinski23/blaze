@@ -81,6 +81,11 @@ const LINES = {
     "Do fish get thirsty? ...Sorry. Forget it.",
     "I'm not procrastinating. I'm marinating.",
   ],
+  dim: [
+    "Can't see my own hands. Three lamps, minimum.",
+    "Very moody in here. Too moody. Where'd I put a lamp?",
+    "Is it dark, or are my eyes closed? ...Dark. Needs lamps.",
+  ],
   phase: {
     sunrise: ["Sun's up. I'm up. Allegedly.", "Morning. Coffee first, farm second, pants maybe."],
     noon: ["Hot. Shade is my best friend and I love him."],
@@ -182,6 +187,20 @@ new MutationObserver(() => {
   const lines = LINES.phase[$("farm-clock").dataset.phase];
   if (lines) chance(0.4, () => pick(lines), 30000);
 }).observe($("farm-clock"), { attributes: true, attributeFilter: ["data-phase"] });
+
+// A room with hardly a lamp in it, once the sun has gone.
+const dim = () => {
+  const lamps = $("farm-decor").getAttribute("data-lamps");
+  if (lamps === null || Number(lamps) > 2) return;
+  if (["evening", "night", "midnight"].includes($("farm-clock").dataset.phase)) bark(pick(LINES.dim), { force: true });
+};
+let inside = false;
+new MutationObserver(() => {
+  const now = $("farm-decor").hasAttribute("data-lamps");
+  if (now && !inside) dim();
+  inside = now;
+}).observe($("farm-decor"), { attributes: true, attributeFilter: ["data-lamps"] });
+new MutationObserver(dim).observe($("farm-clock"), { attributes: true, attributeFilter: ["data-phase"] });
 
 for (const type of ["pointerdown", "keydown"]) {
   document.addEventListener(type, () => { lastInput = performance.now(); }, true);

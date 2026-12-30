@@ -262,8 +262,12 @@ impl Farm {
     }
 
     fn settle(&mut self, what: Leisure, strain: Option<usize>, player: &mut Player) {
-        if self.sailing || self.is_diving() || self.is_indoors() {
-            self.message = "Head outside, on dry land, to unwind.";
+        if self.sailing || self.is_diving() {
+            self.message = "Unwind on dry land.";
+            return;
+        }
+        // Lying in bed is that already.
+        if what == Leisure::Relax && player.lying_at().is_some() {
             return;
         }
         let standing = !player.sitting();
@@ -345,12 +349,8 @@ impl Farm {
             } else {
                 sitting
             };
-            self.leisure = (posture
-                && !spell.over()
-                && !self.sailing
-                && !self.is_diving()
-                && !self.is_indoors())
-            .then_some(spell);
+            self.leisure =
+                (posture && !spell.over() && !self.sailing && !self.is_diving()).then_some(spell);
         }
         let step = dt / CLOSE_IN;
         // Kept while the camera draws back; snapped while it is all the way out.
@@ -430,7 +430,15 @@ mod tests {
         let mut farm = Farm::default();
         let mut player = Player::default();
         farm.harvest[0] = 2;
-        player.take_seat(0.5, Vec2::Y);
+        player.take_seat(
+            crate::visual::Rest {
+                at: Vec2::ZERO,
+                yaw: 0.0,
+                height: 0.5,
+                bed: false,
+            },
+            Vec2::Y,
+        );
         farm.unwind(Leisure::Gravity, &mut player);
         assert!(farm.spell().is_none() && farm.harvest[0] == 2);
         farm.unwind(Leisure::Bong, &mut player);

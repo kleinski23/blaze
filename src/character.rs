@@ -35,6 +35,11 @@ const REST_SECONDS: f32 = 4.0;
 const SECOND_WIND: f32 = 0.25;
 /// The pace of the crawl and ladder clips, so hands and feet do not slide.
 const CRAWL_SPEED: f32 = 0.5;
+/// Lying down: how far from the middle of the bed the feet are, how deep the back is, and how
+/// far back the farmer tips, short of flat so that the head is up on the pillows.
+const LIE_FEET: f32 = 0.6;
+const LIE_BACK: f32 = 0.09;
+const LIE_TIP: f32 = 1.39;
 const CLIMB_SPEED: f32 = 0.65;
 const LADDER_TOP: f32 = 1.3 * crate::farm::BUILDING_SCALE;
 
@@ -75,6 +80,9 @@ pub(crate) struct Player {
     storey: f32,
     /// Where to step to on getting up from it.
     off_seat: Option<Vec2>,
+    /// The bed being lain on: its middle, and the way the feet point.
+    bed: Option<(Vec2, f32)>,
+    lie_blend: f32,
     crawling: bool,
     crawl_blend: f32,
     /// On the ladder, and whether headed up it.
@@ -99,18 +107,45 @@ impl Player {
         self.sitting
     }
 
-    /// Sits on something `height` off the ground, such as a bench, with clear ground at `front`.
-    pub(crate) fn take_seat(&mut self, height: f32, front: Vec2) {
+    /// Sits on a bench or lies on a bed, with clear ground at `front`.
+    pub(crate) fn take_seat(&mut self, rest: crate::visual::Rest, front: Vec2) {
         self.sitting = true;
-        self.seat = height;
+        self.seat = rest.height;
         self.off_seat = Some(front);
+        self.bed = rest.bed.then_some((rest.at, rest.yaw));
+    }
+
+    /// The middle of the bed being lain on.
+    pub(crate) fn lying_at(&self) -> Option<Vec2> {
+        self.bed.map(|(at, _)| at)
+    }
+
+    /// Lays the farmer along the bed, or sits them up on it, as far as `lie_blend` has gone.
+    fn stretch_out(&self, at: &mut Transform) {
+        let Some((middle, yaw)) = self.bed else {
+            return;
+        };
+        let level = Quat::from_rotation_y(yaw);
+        let feet = level * Vec3::Z * LIE_FEET * self.lie_blend;
+        (at.translation.x, at.translation.z) = (middle.x + feet.x, middle.y + feet.z);
+        at.translation.y += LIE_BACK * self.lie_blend;
+        at.rotation = level * Quat::from_rotation_x(-LIE_TIP * self.lie_blend);
     }
 
     /// Steps off a seat. It stands in the way, so staying put would trap the farmer inside it.
-    pub(crate) fn leave_seat(&mut self, at: &mut Vec3) {
+    pub(crate) fn leave_seat(&mut self, at: &mut Transform) {
         if let Some(front) = self.off_seat.take() {
-            (at.x, at.z) = (front.x, front.y);
+            (at.translation.x, at.translation.z) = (front.x, front.y);
         }
+        if let Some((_, yaw)) = self.bed.take() {
+            at.rotation = Quat::from_rotation_y(yaw);
+            self.lie_blend = 0.0;
+        }
+    }
+
+    /// How far onto the seat or bed the farmer has got.
+    fn rested(&self) -> f32 {
+        (self.sit_blend + self.lie_blend).min(1.0)
     }
 
     pub(crate) fn seated(&self) -> bool {
@@ -454,15 +489,20 @@ pub(crate) fn move_player(
         };
         if direction != Vec3::ZERO || working || sailing || diving {
             player.sitting = false;
-            player.leave_seat(&mut transform.translation);
+            player.leave_seat(&mut transform);
         }
         if working || sailing || diving {
             player.crawling = false;
         }
         let low = f32::from(player.crawling);
         player.crawl_blend += (low - player.crawl_blend) * (1.0 - (-9.0 * dt).exp());
-        let down = f32::from(player.sitting);
-        player.sit_blend += (down - player.sit_blend) * (1.0 - (-9.0 * dt).exp());
+        // Passing the time in bed is done sitting up.
+        let lie = player.sitting
+            && player.bed.is_some()
+            && farm.as_deref().is_none_or(|farm| farm.spell().is_none());
+        let settle = 1.0 - (-9.0 * dt).exp();
+        player.sit_blend += (f32::from(player.sitting && !lie) - player.sit_blend) * settle;
+        player.lie_blend += (f32::from(lie) - player.lie_blend) * settle;
         let running = ashore
             && player.bike.is_none()
             && direction != Vec3::ZERO
@@ -527,10 +567,14 @@ pub(crate) fn move_player(
                 .as_deref()
                 .map_or(0.0, |farm| farm.houses().height(at, player.storey, dt));
             transform.translation.y =
-                crate::world::relief::footing(at) + player.storey + player.seat * player.sit_blend;
-        } else if let Some(floor) = farm.as_deref().and_then(crate::farm::Farm::indoor_floor) {
-            transform.translation.y = floor + player.seat * player.sit_blend;
+                crate::world::relief::footing(at) + player.storey + player.seat * player.rested();
+        } else if let Some(floor) = farm
+            .as_deref()
+            .and_then(|farm| farm.indoor_floor(transform.translation.xz()))
+        {
+            transform.translation.y = floor + player.seat * player.rested();
         }
+        player.stretch_out(&mut transform);
         let mut movement = transform.translation - old_position;
         if !diving {
             movement.y = 0.0;
@@ -807,6 +851,27 @@ mod tests {
     use super::*;
     use bevy::transform::TransformPlugin;
     use std::time::Duration;
+
+    #[test]
+    fn a_bed_lays_the_farmer_face_up_and_getting_up_stands_them_beside_it() {
+        let mut player = Player::default();
+        let mut at = Transform::from_xyz(3.0, 0.0, 2.0);
+        let rest = crate::visual::Rest {
+            at: Vec2::new(2.0, 2.0),
+            yaw: 0.0,
+            height: 0.5,
+            bed: true,
+        };
+        player.take_seat(rest, Vec2::new(3.0, 2.0));
+        player.lie_blend = 1.0;
+        player.stretch_out(&mut at);
+        assert!((at.rotation * Vec3::Z).abs_diff_eq(Vec3::Y, 0.25), "face up");
+        assert!((at.rotation * Vec3::Y).abs_diff_eq(Vec3::NEG_Z, 0.25), "head at the head");
+        player.leave_seat(&mut at);
+        assert_eq!((at.translation.x, at.translation.z), (3.0, 2.0));
+        assert!((at.rotation * Vec3::Y).abs_diff_eq(Vec3::Y, 0.001));
+        assert_eq!(player.lying_at(), None);
+    }
 
     #[test]
     fn movement_uses_world_axes_and_normalizes_diagonals() {

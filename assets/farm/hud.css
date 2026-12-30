@@ -1075,6 +1075,10 @@ main:has(#farm-message[data-tone=snapped]) #yard { animation:jolt .35s ease-out;
 #farm-ui #sell-basket { grid-column: auto; }
 #farm-shop .shop-stock { display: contents; }
 #farm-ui #farm-decor { width: min(612px, 100%); max-height: 62dvh; overflow: auto; }
+#farm-decor .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 4px; }
+#farm-ui #farm-decor .tabs button { padding: 4px 8px; }
+/* With a piece in hand the room is what matters, so the catalogue folds away. */
+#farm-decor[data-holding] :is(.tabs, .pieces) { display: none; }
 #farm-decor .pieces { grid-auto-rows: max-content; align-content: start; max-height: 180px; padding: 4px; gap: 6px; }
 #farm-ui #farm-decor .tabs button[aria-pressed="true"] { background: none; color: #793912; border-bottom: 3px solid; }
 #farm-ui :is(#farm-nursery, #farm-coop, #farm-terrace) .prompts {

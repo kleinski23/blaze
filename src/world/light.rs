@@ -21,6 +21,8 @@ pub(crate) struct Daylight {
     pub(crate) hours_per_second: f32,
     pub(crate) night: bool,
     pub(crate) minute: u32,
+    /// How far the lamps have taken over from the sun, 0 to 1.
+    pub(crate) late: f32,
 }
 
 impl Daylight {
@@ -40,6 +42,7 @@ impl Daylight {
             sun,
             hours_per_second,
             minute,
+            late: 0.0,
             night: !(Self::SUNRISE..Self::SUNSET).contains(&minute),
         }
     }
@@ -395,6 +398,22 @@ pub(crate) fn halo(
     )
 }
 
+/// The campfire's own flames, `size` against it, for a fireplace whose logs lie at `at`.
+pub(crate) fn hearth_fire(
+    meshes: &mut Assets<Mesh>,
+    embers: &Embers,
+    at: Transform,
+    size: f32,
+) -> impl Bundle {
+    (
+        Mesh3d(meshes.add(fire::grate(size))),
+        MeshMaterial3d(embers.fire.clone()),
+        at,
+        NotShadowCaster,
+        NoFrustumCulling,
+    )
+}
+
 /// Lamp glass: dim amber by day, glowing once the light goes.
 fn glass(dusk: f32) -> Color {
     let lit = Vec3::new(0.50, 0.30, 0.10).lerp(Vec3::new(6.0, 3.1, 0.95), dusk);
@@ -453,6 +472,7 @@ pub(crate) fn hour(
             0.025
         },
     );
+    daylight.late = late;
     // Winter light is cooler, and the white ground throws more of it back.
     let cold = f32::from(crate::weather::winter());
     // Full has the blue of the sky itself in the shadows, so there the light keeps its warmth.
@@ -473,10 +493,25 @@ pub(crate) fn hour(
         1.3 + 1.9 * late * late
     };
     for (mut sun, mut transform) in &mut suns {
-        // Indoors the light stays soft and warm, whatever the hour.
+        // Indoors it goes from daylight through gold to a dim moon, and leaves the evening to the
+        // lamps. `grain.wesl` takes the colour and strength of what falls in at the windows from it.
         if farm.is_indoors() {
-            sun.color = Color::srgb(1.0, 0.9, 0.76);
-            sun.illuminance = 5_500.0;
+            let (from, to, share) = if late < 0.5 {
+                (
+                    Vec3::new(1.0, 0.93, 0.80),
+                    Vec3::new(1.0, 0.74, 0.46),
+                    late * 2.0,
+                )
+            } else {
+                (
+                    Vec3::new(1.0, 0.74, 0.46),
+                    Vec3::new(0.52, 0.66, 1.0),
+                    late * 2.0 - 1.0,
+                )
+            };
+            sun.color = color(from.lerp(to, share));
+            sun.illuminance =
+                (5_200.0 + (650.0 - 5_200.0) * late) * (1.0 - 0.4 * weather.cloud * (1.0 - late));
             transform.rotation = Quat::from_euler(EulerRot::XYZ, -1.0, 0.45, 0.0);
             continue;
         }
@@ -513,7 +548,7 @@ pub(crate) fn hour(
         transform.rotation = Quat::from_euler(EulerRot::XYZ, angle.0, angle.1, 0.0);
     }
     vignette.0 = if farm.is_indoors() {
-        0.20
+        0.22 + 0.14 * late
     } else if farm.is_diving() {
         0.10
     } else {
@@ -532,8 +567,8 @@ pub(crate) fn hour(
         ambient.brightness = 420.0;
     }
     if farm.is_indoors() {
-        ambient.color = Color::srgb(1.0, 0.86, 0.72);
-        ambient.brightness = 240.0;
+        ambient.color = color(Vec3::new(0.94, 0.88, 0.82).lerp(Vec3::new(0.56, 0.62, 0.92), late));
+        ambient.brightness = 210.0 + (105.0 - 210.0) * late;
     }
     sky.0 = if farm.is_indoors() {
         Color::srgb(0.10, 0.08, 0.07)
@@ -581,7 +616,8 @@ pub(crate) fn hour(
                 glow.lumens + FIRE_SHADED * (1.0 - shaded)
             };
             light.intensity = lumens * (0.45 + 0.55 * late) * burn;
-            light.shadow_maps_enabled = glow.shadows && shaded > 0.0;
+            // Indoors the hearth has the one shadow map WebGL 2 allows.
+            light.shadow_maps_enabled = glow.shadows && shaded > 0.0 && !farm.is_indoors();
             transform.translation = heart() + fire::lean(now) * unrest;
         } else {
             light.intensity = glow.lumens * (0.15 * faint + 0.85 * late);

@@ -43,6 +43,16 @@ A lantern (`lantern()` in `world/light.rs`: path lamps, the port, the marina and
 
 The moon in Full stands high (`moonrise`). When it was low, the board of the dock's sign threw a black patch on the grass six metres from its posts, which looked like a mistake. Turn it only after looking at that sign's shadow.
 
+## Lamps in the farmhouse
+
+A piece of furniture that glows has a row in `LAMPS` in `src/farm/lamps.rs`: where the light sits, its colour, strength, reach and whether it stirs. The room lights at most 28 of them in Full and 10 in Low (`MOST`, `MOST_LOW`), however many the player sets out, and the strongest go first.
+
+The room is left dim on purpose, so that lamps are worth placing. The overhead light is faint, and the sun indoors goes from daylight through gold to a weak moon. `grain.wesl` adds what the room's missing roof would do: light that falls in at the windows, and shade along the walls and in the corners. The numbers there follow the windows and the size of the farmhouse. In Full the hearth throws the one shadow map WebGL 2 allows, so the campfire gives its own up while the player is indoors. A lamp in hand already lights the room, and the farmer grumbles in the evening when there are two lamps or fewer (`LINES.dim` in `banter.js`).
+
+## Aquariums
+
+`src/farm/aquarium.rs` fills each tank in `TANKS` with fish, weed, bubbles and water, as one mesh, and `assets/shaders/tank.wesl` moves it.
+
 ## Before shipping a lighting change
 
 Open the browser console at night, zoomed both in and out. There should be no

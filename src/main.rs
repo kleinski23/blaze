@@ -61,6 +61,7 @@ fn main() {
         MaterialPlugin::<world::SnowCover>::default(),
         MaterialPlugin::<world::Fire>::default(),
         MaterialPlugin::<farm::YardWater>::default(),
+        MaterialPlugin::<farm::Tank>::default(),
     ))
     .add_plugins((
         startup::Opening,
@@ -241,6 +242,9 @@ fn main() {
         Update,
         (
             farm::furnish,
+            farm::cut_floor,
+            farm::glimmer.after(world::hour),
+            farm::stock_tanks,
             farm::show_yard,
             farm::show_greenhouses,
             farm::choose,

@@ -114,11 +114,13 @@ impl Place {
 pub(super) enum Pick {
     Bed(usize),
     Place(Place),
-    /// A bench: the middle of its seat, the way it faces and half its length.
+    /// A bench or bed: the middle of its seat, the way it faces, half its length and how far
+    /// a bed reaches to its foot.
     Bench {
         at: Vec2,
         front: Vec2,
         half: f32,
+        long: f32,
     },
     /// The middle of the tile of open ground under the pointer.
     Ground(Vec2),
@@ -133,6 +135,12 @@ pub(super) fn entry(ray: Ray3d, center: Vec2, half: Vec2, height: f32) -> Option
     let b = (high - ray.origin) * inverse;
     let near = a.min(b).max_element();
     (near <= a.max(b).min_element() && near > 0.0).then_some(near)
+}
+
+/// `ray` as something standing `floor` high sees it, for whatever is in a sunken floor.
+pub(super) fn sunk(mut ray: Ray3d, floor: f32) -> Ray3d {
+    ray.origin.y -= floor.min(0.0);
+    ray
 }
 
 /// Ground hexes continue the garden's grid across the farm.
@@ -150,11 +158,25 @@ pub(super) fn bench<'a>(
             let at = horizontal(place.translation);
             let front = horizontal(place.rotation * Vec3::Z);
             let half = seat.half * place.scale.x;
+            let long = seat.bed.unwrap_or(0.0) * place.scale.z;
             // The box about the whole bench, back and arms included.
-            let reach = front.perp().abs() * (half + 0.2) + front.abs() * 0.3;
-            let height = place.translation.y + seat.height * place.scale.y + 0.5;
-            let distance = entry(ray, at, reach, height)?;
-            Some((distance, Pick::Bench { at, front, half }))
+            let across = half + if seat.bed.is_some() { 0.4 } else { 0.2 };
+            let reach = front.perp().abs() * across + front.abs() * long.max(0.3);
+            let floor = place.translation.y;
+            let ray = sunk(ray, floor);
+            let top = floor.max(0.0) + seat.height * place.scale.y;
+            let distance = entry(ray, at, reach, top + 0.5)?;
+            // The benches of a sunken floor run on side by side, so a cushion there comes before
+            // the room above the next one.
+            let above = floor < 0.0 && entry(ray, at, reach, top + 0.02).is_none();
+            let distance = distance + if above { 1.0 } else { 0.0 };
+            let bench = Pick::Bench {
+                at,
+                front,
+                half,
+                long,
+            };
+            Some((distance, bench))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0))
 }
