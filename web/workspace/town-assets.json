@@ -1260,6 +1260,11 @@
   "group": "Farm"
  },
  {
+  "id": "house/stairs-banister",
+  "name": "Stairs banister",
+  "group": "Farm"
+ },
+ {
   "id": "house/stairs-brick",
   "name": "Stairs brick",
   "group": "Farm"
@@ -1270,8 +1275,18 @@
   "group": "Farm"
  },
  {
+  "id": "house/stairs-floating",
+  "name": "Stairs floating",
+  "group": "Farm"
+ },
+ {
   "id": "house/stairs-plank",
   "name": "Stairs plank",
+  "group": "Farm"
+ },
+ {
+  "id": "house/stairs-runner",
+  "name": "Stairs runner",
   "group": "Farm"
  },
  {
