@@ -6,11 +6,13 @@ use bevy::{prelude::*, ui::RelativeCursorPosition};
 mod bench;
 mod counter;
 mod preferences;
+mod quests;
 use crate::desktop_settings::{SCALES, Settings};
 mod inventory;
 use inventory::{Bag, Category};
 mod map;
 mod panel;
+mod sea;
 
 const INK: Color = Color::srgb(0.25, 0.14, 0.08);
 const RED: Color = Color::srgb(0.58, 0.15, 0.08);
@@ -53,6 +55,7 @@ enum Hit {
     Adjust(usize, i8),
     Counter(counter::Choice),
     Bench(super::lab::Action),
+    Helm(sea::Hand),
     Pack,
     Map,
     PlacePin,
@@ -201,12 +204,21 @@ pub(crate) struct Hud {
     panel: panel::Panel,
     /// A press that began on the HUD, which the farm must not see until it is let go.
     held: bool,
+    /// Where round its rim the boat's wheel is held.
+    grip: Option<f32>,
+    /// At the helm the boat sails on while the HUD is pressed.
+    afloat: bool,
     poke: Option<Hit>,
     /// The Town editor was asked for.
     pub(super) town: bool,
 }
 
 impl Hud {
+    /// Whether the farmer stands still for what is open or pressed.
+    pub(crate) fn halts(&self) -> bool {
+        self.captured && !self.afloat
+    }
+
     /// Presses a button by name, for the scripted test run.
     pub(crate) fn poke(&mut self, name: &str) -> bool {
         if self.counter.open() {
@@ -218,7 +230,8 @@ impl Hud {
             "kit" => Some(Hit::Kit),
             _ => preferences::named(name)
                 .or_else(|| self.panel.named(name))
-                .or_else(|| bench::named(name).map(Hit::Bench)),
+                .or_else(|| bench::named(name).map(Hit::Bench))
+                .or_else(|| sea::named(name)),
         };
         self.poke.is_some()
     }
@@ -272,6 +285,7 @@ pub(crate) fn landmark(name: &str) -> Option<Vec2> {
         "greenhouse" => super::Sites::default().at(super::Site::Greenhouse) + Vec2::X * 2.4,
         "breeding" => super::Sites::default().door(super::Site::Greenhouse),
         "dock" => super::dock_at(),
+        "captain" => crate::character::villagers::captain(),
         "coop" => super::coop::gate(),
         "nursery" => super::Sites::default().at(super::Site::Nursery) + Vec2::Y * 1.6,
         _ => return None,
@@ -320,6 +334,8 @@ pub(crate) fn install(app: &mut App) {
             counter: counter::Counter::new(preview),
             panel: default(),
             held: false,
+            grip: None,
+            afloat: false,
             poke: None,
             town: false,
         })
@@ -333,6 +349,7 @@ pub(crate) fn install(app: &mut App) {
                     .after(super::signs::edit),
                 draw.after(super::interact),
                 map::track.after(draw),
+                sea::draw.after(draw),
                 inventory::animate.after(draw),
                 panel::name.after(draw),
                 bench::animate.after(draw),
@@ -375,6 +392,27 @@ fn input(
     });
     hud.held = mouse.pressed(MouseButton::Left) && (hud.held || pointer && hit.is_some());
     let editing = !super::signs::playing(editor);
+    hud.afloat = old == View::Yard && farm.is_sailing() && !farm.is_diving();
+    if !mouse.pressed(MouseButton::Left) || !hud.afloat {
+        hud.grip = None;
+    }
+    let rim = hits
+        .iter()
+        .find(|(hit, _)| **hit == Hit::Helm(sea::Hand::Wheel))
+        .and_then(|(_, at)| at.normalized)
+        .map(sea::bearing);
+    if pointer && hit == Some(Hit::Helm(sea::Hand::Wheel)) {
+        hud.grip = rim;
+    }
+    if let Ok((mut player, _)) = players.single_mut() {
+        let grip = hud
+            .grip
+            .zip(rim)
+            .map_or(0., |(from, to)| sea::rudder(from, to));
+        if player.helm.grip != grip {
+            player.helm.grip = grip;
+        }
+    }
     if farm.bench {
         // The keys are the farm's own; only the pointer is read here.
         hud.counter = default();
@@ -481,6 +519,7 @@ fn input(
         }
         Some(Hit::Portrait) => hud.open(View::Badges, &farm),
         Some(Hit::Close) => hud.view = View::Yard,
+        Some(Hit::Helm(hand)) => hud.action = hand.order(),
         Some(Hit::Tool(index)) => hud.action = Some(Command::Tool(index)),
         Some(Hit::Pick(i)) => hud.focus = i,
         Some(Hit::Use) => hud.activate(),
@@ -628,6 +667,7 @@ enum Stat {
 struct Layout {
     settings: (Settings, bool),
     panel: panel::Look,
+    quests: Vec<quests::Quest>,
     indoors: bool,
     counter: counter::Counter,
     bench: Option<bench::Bench>,
@@ -721,6 +761,26 @@ fn field_notes_scale(size: Vec2) -> f32 {
     (fit * 0.75).max(0.84).min(fit)
 }
 
+/// The scale everything is drawn at, and the space there is at that scale.
+fn canvas(size: Vec2, prefs: &Settings) -> (f32, Vec2) {
+    let scale = (field_notes_scale(size) * f32::from(SCALES[prefs.scale]) / 100.)
+        .min(size.x / 1140.)
+        .min(size.y / 560.);
+    (scale, size / scale)
+}
+
+/// A layer over the whole window to draw on at that scale.
+fn spread(cmd: &mut Commands, camera: Entity, size: Vec2, scale: f32, room: Vec2) -> Entity {
+    let pos = (size - room) / 2.;
+    cmd.spawn((
+        DespawnOnExit(Session::Yard),
+        UiTargetCamera(camera),
+        rect(pos.x, pos.y, room.x, room.y),
+        UiTransform::from_scale(Vec2::splat(scale)),
+    ))
+    .id()
+}
+
 #[allow(clippy::too_many_arguments)]
 fn draw(
     mut cmd: Commands,
@@ -758,9 +818,11 @@ fn draw(
         time.elapsed_secs(),
     );
     let hud = &*hud;
+    let quests = quests::of(&farm);
     let layout = Layout {
         settings: (*prefs, shown),
         panel: hud.panel.look.clone(),
+        quests: quests.clone(),
         indoors: farm.is_indoors(),
         counter: hud.counter,
         bench: bench::Bench::of(&farm),
@@ -803,20 +865,9 @@ fn draw(
     for e in &roots {
         cmd.entity(e).despawn();
     }
-    let scale = (field_notes_scale(size) * f32::from(SCALES[prefs.scale]) / 100.)
-        .min(size.x / 1140.)
-        .min(size.y / 560.);
-    let room = size / scale;
-    let pos = (size - room) / 2.;
-    let root = cmd
-        .spawn((
-            Overlay,
-            DespawnOnExit(Session::Yard),
-            UiTargetCamera(camera),
-            rect(pos.x, pos.y, room.x, room.y),
-            UiTransform::from_scale(Vec2::splat(scale)),
-        ))
-        .id();
+    let (scale, room) = canvas(size, &prefs);
+    let root = spread(&mut cmd, camera, size, scale, room);
+    cmd.entity(root).insert(Overlay);
     if let Some(table) = cache.layout.as_ref().and_then(|now| now.bench.as_ref()) {
         let last = last.as_ref().and_then(|last| last.bench.as_ref());
         table.draw(&mut cmd, root, room, &assets, last);
@@ -859,6 +910,14 @@ fn draw(
         if hud.view == View::Map {
             return;
         }
+    }
+    if hud.view == View::Yard {
+        let top = if farm.is_indoors() {
+            16.
+        } else {
+            map::FOOT + 8.
+        };
+        quests::draw(&mut cmd, root, top, &assets, &quests);
     }
     let panel = cmd
         .spawn((
@@ -1207,6 +1266,8 @@ mod tests {
             counter: counter::Counter::default(),
             panel: default(),
             held: false,
+            grip: None,
+            afloat: false,
             poke: None,
             town: false,
         }

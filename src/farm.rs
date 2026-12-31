@@ -1677,7 +1677,6 @@ enum Command {
     StayUp,
     Forage,
     Sail,
-    #[cfg(target_arch = "wasm32")]
     Helm(sailing::Order),
     NextBoat,
     EditBoat,
@@ -3129,7 +3128,6 @@ pub(crate) fn interact(
                 farm.message = "Step ashore at the dock to change boats.";
             }
         }
-        #[cfg(target_arch = "wasm32")]
         Command::Helm(order) => {
             if farm.is_sailing() && !farm.is_diving() {
                 player.helm.order(order, farm.under_sail());

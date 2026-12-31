@@ -5,6 +5,7 @@ use bevy::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::BTreeMap,
     env, fs, io,
     path::PathBuf,
     sync::{
@@ -88,17 +89,20 @@ impl Settings {
 }
 
 fn path() -> io::Result<PathBuf> {
+    file("settings")
+}
+fn file(name: &str) -> io::Result<PathBuf> {
     let root = env::var_os("LOCALAPPDATA")
         .or_else(|| env::var_os("XDG_CONFIG_HOME"))
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")))
         .ok_or_else(|| io::Error::other("No desktop preferences directory"))?;
-    let name = if env::args().any(|arg| arg == "--dev") {
-        "settings-dev.json"
+    let dev = if env::args().any(|arg| arg == "--dev") {
+        "-dev"
     } else {
-        "settings.json"
+        ""
     };
-    Ok(root.join("BevyHorde").join(name))
+    Ok(root.join("BevyHorde").join(format!("{name}{dev}.json")))
 }
 fn read() -> io::Result<Settings> {
     match fs::read(path()?) {
@@ -108,11 +112,40 @@ fn read() -> io::Result<Settings> {
     }
 }
 fn save(prefs: &Settings) -> io::Result<()> {
-    let file = path()?;
+    write(path()?, prefs)
+}
+fn write(file: PathBuf, value: &impl Serialize) -> io::Result<()> {
     fs::create_dir_all(file.parent().unwrap())?;
     let temp = file.with_extension(format!("{}.tmp", std::process::id()));
-    fs::write(&temp, serde_json::to_vec_pretty(prefs)?)?;
+    fs::write(&temp, serde_json::to_vec_pretty(value)?)?;
     fs::rename(temp, file)
+}
+
+type Kept = BTreeMap<String, String>;
+fn all_kept() -> Kept {
+    // A test starts from nothing and leaves the player's own alone.
+    if cfg!(test) {
+        return default();
+    }
+    file("kept")
+        .and_then(fs::read)
+        .ok()
+        .and_then(|data| serde_json::from_slice(&data).ok())
+        .unwrap_or_default()
+}
+/// What the page would have in the browser's own storage.
+pub fn kept(name: &str) -> Option<String> {
+    all_kept().remove(name)
+}
+pub fn keep(name: &str, value: &str) {
+    if cfg!(test) {
+        return;
+    }
+    let mut all = all_kept();
+    all.insert(name.into(), value.into());
+    if let Err(e) = file("kept").and_then(|file| write(file, &all)) {
+        warn!("Cannot keep {name}: {e}");
+    }
 }
 pub fn initial() -> Settings {
     static INITIAL: OnceLock<Settings> = OnceLock::new();

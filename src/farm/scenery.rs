@@ -737,23 +737,7 @@ pub(crate) fn present(
     }
     let at_coop = visiting_coop(&farm, position);
     let bed = spot(&farm, position);
-    let voyage = if farm.is_diving() {
-        Some((
-            "Lantern Reef",
-            fishing::bearing("Ladder", position, diving::ENTRY),
-        ))
-    } else {
-        farm.sailing.then(|| {
-            (
-                fishing::water_at(position, true).map_or("", fishing::Water::name),
-                format!(
-                    "{} · {}",
-                    farmer.helm.readout(player.rotation),
-                    fishing::route(position)
-                ),
-            )
-        })
-    };
+    let voyage = voyage(&farm, farmer.helm, player);
     let status = if farm.day_ending {
         let report = farm.day_report().replace(['\n', '|'], " ");
         format!("{day} ends | {report} | Enter to sleep · Esc to stay up")
@@ -1221,6 +1205,40 @@ fn forage_label(farm: &Farm, position: Vec2) -> &'static str {
     }
 }
 
+/// Where the boat or the diver is, and how it goes, while there is a boat or a dive.
+pub(super) fn voyage(
+    farm: &Farm,
+    helm: super::Helm,
+    at: &Transform,
+) -> Option<(&'static str, String)> {
+    let position = horizontal(at.translation);
+    if farm.is_diving() {
+        let way = fishing::bearing("Ladder", position, diving::ENTRY);
+        return Some(("Lantern Reef", way));
+    }
+    farm.sailing.then(|| {
+        (
+            fishing::water_at(position, true).map_or("", fishing::Water::name),
+            format!("{} · {}", helm.readout(at.rotation), fishing::route(position)),
+        )
+    })
+}
+
+/// The day's three finds on the reef: which way each lies, and whether it has been taken.
+pub(super) fn reef(farm: &Farm, position: Vec2) -> [(String, bool); 3] {
+    let spots = diving::find_spots(farm.day);
+    std::array::from_fn(|i| {
+        let name = ["Shell", "Sea glass", "Kelp"][i];
+        let found = farm.finds.collected[i];
+        let label = if found {
+            format!("{name} ✓")
+        } else {
+            fishing::bearing(name, position, spots[i])
+        };
+        (label, found)
+    })
+}
+
 /// The native prompt for where the farmer stands: its name, then each thing to press, what it
 /// sends and whether it can be done.
 #[cfg(not(target_arch = "wasm32"))]
@@ -1552,16 +1570,9 @@ fn update_web(
     }
     if let Some(panel) = doc.get_element_by_id("farm-water") {
         if farm.is_diving() {
-            let spots = diving::find_spots(farm.day);
-            for (i, name) in ["Shell", "Sea glass", "Kelp"].iter().enumerate() {
+            for (i, (label, found)) in reef(farm, position).into_iter().enumerate() {
                 if let Some(tile) = doc.get_element_by_id(&format!("reef-{i}")) {
-                    let found = farm.finds.collected[i];
                     let _ = tile.set_attribute("data-found", &found.to_string());
-                    let label = if found {
-                        format!("{name} ✓")
-                    } else {
-                        fishing::bearing(name, position, spots[i])
-                    };
                     tile.set_text_content(Some(&label));
                 }
             }

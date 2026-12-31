@@ -216,7 +216,6 @@ impl Fight {
     }
 
     /// Set in time, for the first second of the fight.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(super) fn struck_well(&self) -> bool {
         self.perfect && self.elapsed < 1.0
     }
@@ -348,7 +347,6 @@ pub(crate) struct Tackle {
 /// A fish that got away, for the splash and the message.
 #[derive(Clone, Copy)]
 pub(super) struct Loss {
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(super) snapped: bool,
     pub(super) at: f32,
     /// Where on the water it was.
@@ -360,12 +358,9 @@ pub(super) struct Loss {
 pub(super) struct Catch {
     pub(super) species: usize,
     pub(super) grams: u32,
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(super) coins: u32,
     /// The first of its kind, or the heaviest yet.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(super) first: bool,
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(super) record: bool,
     pub(super) at: f32,
     /// Where on the water it came from.
@@ -470,7 +465,6 @@ impl Farm {
     }
 
     /// How full the throw is while winding up.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(super) fn wind_up(&self, now: f32) -> Option<f32> {
         self.cast
             .filter(|cast| matches!(cast.stage, Stage::Charging))

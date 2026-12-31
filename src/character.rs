@@ -435,7 +435,7 @@ pub(crate) fn move_player(
     mut players: Query<(&mut Transform, &mut Player)>,
 ) {
     #[cfg(not(target_arch = "wasm32"))]
-    if hud.is_some_and(|hud| hud.captured) {
+    if hud.is_some_and(|hud| hud.halts()) {
         return;
     }
     if farm

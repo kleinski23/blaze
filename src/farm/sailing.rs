@@ -14,6 +14,20 @@ pub(crate) struct Helm {
     /// Where the hull is really going, which lags the bow.
     velocity: Vec2,
     anchored: bool,
+    /// How hard the wheel on the native HUD is being turned, port positive.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) grip: f32,
+}
+
+/// The helm as the browser's and the native HUD both show it. Angles are in degrees, clockwise.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Dial {
+    pub(super) wheel: f32,
+    /// Where the dock lies from the bow, for the marker circling the wheel.
+    pub(super) home: f32,
+    pub(super) gear: i8,
+    pub(super) anchored: bool,
+    pub(super) pilot: bool,
 }
 
 /// How hard the wheel on the page is being turned, port positive.
@@ -42,7 +56,6 @@ pub(crate) fn calm() -> bool {
 
 #[derive(Clone, Copy)]
 pub(super) enum Order {
-    #[cfg(target_arch = "wasm32")]
     Pilot,
     Shift(i8),
     Stop,
@@ -62,7 +75,6 @@ fn drive(alignment: f32) -> f32 {
 
 impl Helm {
     pub(super) fn order(&mut self, order: Order, sail: bool) {
-        #[cfg(target_arch = "wasm32")]
         if matches!(order, Order::Pilot) {
             self.pilot = !self.pilot;
             self.gear = 0;
@@ -72,7 +84,6 @@ impl Helm {
             self.pilot = false;
         }
         match order {
-            #[cfg(target_arch = "wasm32")]
             Order::Pilot => unreachable!(),
             Order::Shift(0) => (),
             Order::Shift(step) => {
@@ -130,6 +141,10 @@ impl Helm {
         #[cfg(target_arch = "wasm32")]
         if turn == 0.0 {
             turn = web_steer();
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if turn == 0.0 {
+            turn = self.grip;
         }
         if turn != 0.0 {
             self.pilot = false;
@@ -238,6 +253,19 @@ impl Helm {
         self.yaw * self.speed * 0.022 - crosswind * self.canvas() * 0.105
     }
 
+    pub(super) fn dial(self, at: &Transform, course: Quat) -> Dial {
+        let to_port = horizontal(super::moored() - at.translation);
+        let home = (-horizontal(course * Vec3::X).dot(to_port))
+            .atan2(horizontal(course * Vec3::Z).dot(to_port));
+        Dial {
+            wheel: -self.rudder * 120.0,
+            home: home.to_degrees(),
+            gear: self.gear,
+            anchored: self.anchored,
+            pilot: self.pilot,
+        }
+    }
+
     pub(super) fn anchored(self) -> bool {
         self.anchored
     }
@@ -327,22 +355,15 @@ pub(crate) fn trim_sails(
             .and_then(|w| w.document())
             .and_then(|doc| doc.get_element_by_id("helm"))
         {
-            // Where the dock lies from the bow, for the marker circling the wheel.
-            let to_port = horizontal(super::moored() - at.translation);
-            let home = (-horizontal(course * Vec3::X).dot(to_port))
-                .atan2(horizontal(course * Vec3::Z).dot(to_port))
-                .to_degrees();
+            let dial = player.helm.dial(at, course);
             let _ = helm.set_attribute(
                 "style",
-                &format!(
-                    "--wheel:{:.1}deg;--home:{home:.0}deg",
-                    -player.helm.rudder * 120.0
-                ),
+                &format!("--wheel:{:.1}deg;--home:{:.0}deg", dial.wheel, dial.home),
             );
-            let _ = helm.set_attribute("data-gear", &player.helm.gear.to_string());
+            let _ = helm.set_attribute("data-gear", &dial.gear.to_string());
             let _ = helm.set_attribute("data-sail", &farm.under_sail().to_string());
-            let _ = helm.set_attribute("data-anchored", &player.helm.anchored.to_string());
-            let _ = helm.set_attribute("data-pilot", &player.helm.pilot.to_string());
+            let _ = helm.set_attribute("data-anchored", &dial.anchored.to_string());
+            let _ = helm.set_attribute("data-pilot", &dial.pilot.to_string());
         }
         if *shown != Some(angle)
             && let Some(arrow) = web_sys::window()

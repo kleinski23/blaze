@@ -755,10 +755,6 @@
 #farm-stamina { width: 120px; height: 8px; border: 1px solid var(--ink); border-radius: 10px; background: linear-gradient(90deg, #d9a441 var(--left), var(--paper) var(--left)); position: relative; }
 #farm-stamina::before { content: ""; position: absolute; right: calc(100% + 4px); top: 50%; translate: 0 -50%; width: 24px; height: 24px; background: url("ui/journal/energy.webp") center / contain no-repeat; }
 #farm-reel { display: none; }
-#farm-reel label { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 8px; }
-#farm-reel meter { width: 100%; height: 14px; }
-#farm-reel[data-kind="cast"] .fight, #farm-reel[data-kind="reel"] .wind { display: none; }
-#farm-reel[data-surging="true"] { border-color: var(--rust); box-shadow: inset 0 0 0 2px var(--rust); }
 #farm-wild { display: grid; grid-template-columns: 96px auto; align-items: center; column-gap: 12px; padding: 8px 16px 8px 8px; }
 #farm-wild[hidden] { display: none; }
 #wild-art { grid-row: span 4; width: 96px; height: 96px; background: center / contain no-repeat; }

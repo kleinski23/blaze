@@ -5,6 +5,8 @@
 //! second. The rest only shows where they have got to.
 
 mod ball;
+#[cfg(not(target_arch = "wasm32"))]
+mod caption;
 mod controls;
 pub(crate) mod court;
 mod crowd;
@@ -274,6 +276,8 @@ impl Plugin for Football {
             MaterialPlugin::<crowd::Crowd>::default(),
             MaterialPlugin::<paint::Paint>::default(),
         ));
+        #[cfg(not(target_arch = "wasm32"))]
+        app.init_resource::<caption::Faces>();
         app.add_systems(
             OnEnter(Session::Pitch),
             (
@@ -295,12 +299,16 @@ impl Plugin for Football {
             on_the_pitch(
                 (
                     controls::read,
+                    #[cfg(not(target_arch = "wasm32"))]
+                    caption::click.run_if(startup::playing),
                     choose.run_if(startup::playing),
                     run.run_if(startup::playing),
                     sound::play.run_if(startup::playing),
                     (squad::place, stage::follow, stage::open, stage::billow, crowd::cheer).chain(),
                     (squad::animate, marks::show, marks::streak, sparks::show),
                     hud::show,
+                    #[cfg(not(target_arch = "wasm32"))]
+                    caption::draw,
                 )
                     .chain(),
             ),
@@ -374,7 +382,6 @@ pub(crate) enum Asked {
 
 impl Asked {
     /// What the page calls it.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     fn named(name: &str) -> Option<Self> {
         let level = |level: &Level| level.name().eq_ignore_ascii_case(name);
         match name {
@@ -447,9 +454,10 @@ fn choose(
     farm: Option<Res<Aside>>,
     mut home: Option<ResMut<crate::farm::Farm>>,
     mut game: ResMut<Kickabout>,
+    mut board: ResMut<hud::Board>,
     mut next: ResMut<NextState<Session>>,
 ) {
-    let asked = hud::asked().or_else(|| Asked::pressed(&keys, game.card, game.now.level));
+    let asked = hud::asked(&mut board).or_else(|| Asked::pressed(&keys, game.card, game.now.level));
     let Some(asked) = asked else { return };
     let [ours, theirs] = game.now.goals;
     if game.card == Some(Card::Over)

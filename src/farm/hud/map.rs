@@ -4,6 +4,8 @@ use super::*;
 const SIZE: Vec2 = Vec2::new(1400., 780.);
 const ORIGIN: Vec2 = Vec2::new(940., 400.);
 const LOCAL: Vec2 = Vec2::splat(168.);
+/// Where the small map's frame ends.
+pub(super) const FOOT: f32 = 22. + LOCAL.y + 6.;
 const FULL: Vec2 = Vec2::new(980., 546.);
 
 #[derive(Resource, Default)]

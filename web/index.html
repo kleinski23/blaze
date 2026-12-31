@@ -120,7 +120,8 @@
   <link rel="stylesheet" href="assets/farm/ui/football.css?v=27">
   <link rel="stylesheet" href="assets/farm/ui/opening.css?v=10">
   <link rel="stylesheet" href="assets/farm/ui/creator.css?v=2">
-  <link rel="stylesheet" href="assets/farm/ui/hud-styles.css">
+  <link rel="stylesheet" href="assets/farm/ui/hud-styles.css?v=2">
+  <link rel="stylesheet" href="assets/farm/ui/paper.css?v=4">
   <link rel="preload" as="image" href="assets/farm/ui/farm-icons.webp" fetchpriority="low">
 </head>
 <body>
@@ -176,6 +177,11 @@
           <div id="farm-clock" class="emblem" data-phase="sunrise">
             <strong id="farm-day">Day 1</strong>
             <span id="farm-clock-time" role="timer" aria-label="Time of day">6:00 AM</span>
+          </div>
+          <button type="button" id="hud-portrait" aria-label="Character" title="Character"><img src="assets/farm/ui/paper/portrait.webp" alt=""><b id="hud-level">Lv. 1</b></button>
+          <div id="hud-vitals">
+            <p>Stamina <b id="hud-stamina">100%</b></p><i style="--fill: #a6cf54; --left: 100%"></i>
+            <p>XP <b id="hud-xp">0%</b></p><i style="--fill: #6bbade"></i>
           </div>
           <ul class="purse">
             <li class="coins" title="Coins"><b id="hud-coins" aria-label="Coins">0</b></li>
@@ -362,7 +368,7 @@
         </details>
       </div>
       <details class="journal" open>
-        <summary>Journal</summary>
+        <summary>Quests</summary>
         <p id="hud-quest" role="status">Plant a seed</p>
         <ul class="orders" aria-label="Orders"></ul>
         <pre id="hud-orders" hidden></pre>
@@ -370,7 +376,7 @@
       <section id="farm-settings" aria-labelledby="settings-heading" hidden>
         <h2 id="settings-heading">Settings</h2>
         <details id="hud-styles">
-          <summary>HUD style <strong>Original</strong></summary>
+          <summary>HUD style <strong>Paper</strong></summary>
           <div role="radiogroup" aria-label="HUD style"></div>
         </details>
         <label>Music <output id="music-volume-value">30%</output><input id="music-volume" type="range" min="0" max="100" value="30"></label>
@@ -487,11 +493,7 @@
           <span id="wild-gathered"></span>
           <strong id="wild-note"></strong>
         </section>
-        <div id="farm-reel" hidden>
-          <label class="wind">Power <meter id="reel-power" min="0" max="100" value="0"></meter></label>
-          <label class="fight">Tension <meter id="reel-tension" min="0" max="100" low="55" high="75" optimum="20" value="0"></meter></label>
-          <label class="fight">Catch <meter id="reel-catch" min="0" max="100" value="0"></meter></label>
-        </div>
+        <div id="farm-reel" hidden></div>
         <p id="farm-bed" class="shore-only" hidden></p>
         <div class="prompts" role="group" aria-label="What you can do here">
           <button type="button" class="shore-only" data-action="work" hidden><span id="farm-work-label">Work bed</span> <kbd>E</kbd></button>
@@ -617,7 +619,7 @@
           <span id="hud-tooltip" aria-hidden="true" hidden></span>
           <div id="hotbar-source" hidden>
             <button id="tool-0" type="button" data-action="0" data-tool="hoe" aria-pressed="true" aria-label="Hoe" title="Hoe" aria-keyshortcuts="1"><kbd>1</kbd></button>
-            <button id="tool-9" type="button" data-action="9" data-tool="can" aria-pressed="false" aria-label="Watering can" title="Watering can" aria-keyshortcuts="2"><kbd>2</kbd></button>
+            <button id="tool-9" type="button" data-action="9" data-tool="can" aria-pressed="false" aria-label="Watering can" title="Watering can" aria-keyshortcuts="2"><kbd>2</kbd><span class="count" id="can-count"></span></button>
             <button id="tool-10" type="button" data-action="10" data-tool="basket" aria-pressed="false" aria-label="Basket" title="Basket" aria-keyshortcuts="3"><kbd>3</kbd></button>
             <button id="tool-1" type="button" data-action="1" data-strain="0" aria-pressed="false" aria-label="Blue Dream seeds" title="Blue Dream seeds" aria-keyshortcuts="4"><kbd>4</kbd><span class="count" id="seed-count-0"></span></button>
             <button id="tool-2" type="button" data-action="2" data-strain="1" aria-pressed="false" aria-label="Acapulco Gold seeds" title="Acapulco Gold seeds" aria-keyshortcuts="5"><kbd>5</kbd><span class="count" id="seed-count-1"></span></button>
@@ -1101,25 +1103,13 @@
     function paintFishingGame() {
       fishGame.hidden = reel.hidden;
       if (reel.hidden) return;
-      const kind = reel.dataset.kind;
-      const tension = Number(controls.querySelector("#reel-tension").value);
-      const progress = Number(controls.querySelector("#reel-catch").value);
-      const power = Number(controls.querySelector("#reel-power").value);
-      const act = reel.dataset.act;
-      const pulling = kind === "reel" && (act === "run" || act === "leap" || tension >= 85);
-      fishGame.dataset.kind = kind;
-      fishGame.dataset.pulling = String(pulling);
-      fishGame.dataset.act = kind === "reel" ? act : "calm";
-      fishGame.dataset.taut = String(kind === "reel" && reel.dataset.taut === "true");
-      fishGame.dataset.holding = String(reel.dataset.holding === "true");
-      const word = reel.dataset.perfect === "true" ? "Perfect"
-        : act === "leap" ? "Let go" : act === "tell" ? "Ready…" : pulling ? "Let go" : "Hold";
-      fishState.textContent = { cast: "Release", wait: "Wait", bite: "Hook", reel: word }[kind];
+      for (const name of ["kind", "act", "taut", "pulling", "holding"]) fishGame.dataset[name] = reel.dataset[name];
+      fishState.textContent = reel.dataset.word;
       // The ring shows throw power while winding up and line tension once hooked.
-      fishGame.style.setProperty("--fill", (kind === "cast" ? power : kind === "reel" ? tension : 0) / 100);
-      fishGame.style.setProperty("--catch", (kind === "reel" ? progress : 0) / 100);
+      fishGame.style.setProperty("--fill", reel.dataset.fill);
+      fishGame.style.setProperty("--catch", reel.dataset.catch);
     }
-    new MutationObserver(paintFishingGame).observe(reel, { attributes: true, subtree: true, attributeFilter: ["hidden", "data-kind", "data-act", "data-taut", "data-perfect", "data-holding", "value"] });
+    new MutationObserver(paintFishingGame).observe(reel, { attributes: true, attributeFilter: ["hidden", "data-kind", "data-act", "data-taut", "data-pulling", "data-holding", "data-word", "data-fill", "data-catch"] });
 
     paintFishingGame();
     new MutationObserver(() => {
@@ -1237,6 +1227,32 @@
         for (const other of buttons) other.setAttribute("aria-pressed", String(other === button));
       });
     }
+    controls.querySelector("#hud-portrait").addEventListener("click", () => {
+      bag.open = true;
+      // The bag picks its first tab as it opens.
+      setTimeout(() => selectBagTab(controls.querySelector("#tab-character")));
+    });
+    // The corner shows what the game writes in the bag, so there is one source for both.
+    const mirror = (from, to) => {
+      const source = controls.querySelector(from);
+      const copy = () => to(source);
+      new MutationObserver(copy).observe(source, { attributes: true, childList: true, characterData: true, subtree: true });
+      copy();
+    };
+    const gauge = (label, share) => {
+      const words = controls.querySelector(label);
+      words.textContent = `${share}%`;
+      words.parentElement.nextElementSibling.style.setProperty("--left", `${share}%`);
+    };
+    mirror("#farm-stamina", meter => gauge("#hud-stamina", Number(meter.getAttribute("aria-valuenow") ?? 100)));
+    mirror("#farm-progress", meter => gauge("#hud-xp", Math.round(100 * meter.value / meter.max)));
+    mirror("#farm-skill", skill => {
+      const level = skill.textContent.match(/\d+/);
+      if (level) controls.querySelector("#hud-level").textContent = `Lv. ${level[0]}`;
+    });
+    mirror("#hud-coins", coins => { coins.parentElement.dataset.sum = Number(coins.textContent).toLocaleString("en-US"); });
+    // The can says how much water is left in it.
+    mirror("#hud-water", water => { controls.querySelector("#can-count").textContent = water.textContent; });
     bag.querySelector("#close-bag").addEventListener("click", () => {
       bag.open = false;
       canvas.focus({ preventScroll: true });
@@ -1250,10 +1266,14 @@
     const preview = (radio) => {
       controls.dataset.hud = football.dataset.hud = radio.value;
       styles.querySelector("strong").textContent = radio.parentElement.textContent;
+      // On paper the map is always out, like the desktop one.
+      const paper = radio.value === "paper";
+      controls.querySelector(".chart").hidden = !paper;
+      controls.querySelector("#farm-dial-switch").setAttribute("aria-pressed", String(paper));
     };
     const savedStyle = sessionStorage.getItem(styleKey);
     const hudStyles = {
-      original: "Original", grow: "Grow Club", creek: "Creekside", club: "Sunday League",
+      paper: "Paper", grow: "Grow Club", creek: "Creekside", club: "Sunday League",
       harvest: "Harvest Log", float: "Tackle Box", away: "Away Kit", nursery: "Seed Co.",
       fm: "Valley FM", marsh: "Reed Bank", camp: "Trail Crew",
     };
@@ -1569,7 +1589,8 @@
     new MutationObserver(() => {
       const [x, y] = (you.getAttribute("transform")?.match(/-?\d+/g) ?? [200, 160]).map(Number);
       frameMap(x);
-      radar.setAttribute("viewBox", `${x - 60} ${y - 60} 120 120`);
+      const reach = controls.dataset.hud === "paper" ? 84 : 60;
+      radar.setAttribute("viewBox", `${x - reach} ${y - reach} ${2 * reach} ${2 * reach}`);
       radar.querySelector("#radar-land").setAttribute("transform", `rotate(29 ${x} ${y})`);
       radar.querySelector("#radar-you").setAttribute("cx", x);
       radar.querySelector("#radar-you").setAttribute("cy", y);

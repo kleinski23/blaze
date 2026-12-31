@@ -10,7 +10,6 @@ pub(super) enum Rarity {
 }
 
 impl Rarity {
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(super) const fn name(self) -> &'static str {
         ["Common", "Uncommon", "Rare", "Epic", "Legendary"][self as usize]
     }

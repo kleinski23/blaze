@@ -24,7 +24,6 @@
 #hud-styles i { height: 38px; background: var(--patch) center / contain no-repeat; }
 #farm-settings:has(#hud-styles[open]) > :is(label, fieldset, div:not(.settings-actions), p, h3, .keys) { display: none; }
 
-[data-hud=original] { --patch: url('sol-luna/day.webp'); }
 [data-hud=grow] {
   --patch: url('hud/grow.webp'); --cloth: #20392b; --lining: #16281f; --thread: #f2bf53;
   --stripe: repeating-linear-gradient(120deg, #fff1 0 1px, transparent 1px 4px);
@@ -68,7 +67,7 @@
 }
 
 /* Keep artwork intrinsic. Only the fabric and rules grow with their contents. */
-#farm-ui[data-hud]:where(:not([data-hud=original])) {
+#farm-ui[data-hud]:where(:not([data-hud=paper])) {
   --fabric: var(--stripe, none), url('hud/weave.webp') repeat, var(--cloth);
   --seam: color-mix(in srgb, var(--thread) 48%, var(--cloth));
   --label: #fff5de;
@@ -407,7 +406,7 @@
   }
 }
 @media (max-width: 540px) {
-  #farm-ui[data-hud]:where(:not([data-hud=original])) {
+  #farm-ui[data-hud]:where(:not([data-hud=paper])) {
     & .corner { --status-width: min(204px, 54vw); }
     & .status { padding: 4px 5px; font-size: 12px; clip-path: none; border-radius: 0; }
     & .status::before { width: 21px; height: 21px; }
@@ -425,7 +424,7 @@
   }
 }
 
-#football-ui[data-hud]:where(:not([data-hud=original])) {
+#football-ui[data-hud]:where(:not([data-hud=paper])) {
   & .fb-flip { min-width: 44px; padding: 3px; box-shadow: none; }
   & .fb-flip b { font-size: clamp(24px, 2.3vw, 34px); }
   & #fb-clock:not([data-urgent=true]) {

@@ -8,7 +8,9 @@ Vulkan is the main version. The **Blaze Valley** shortcut runs `scripts/start-na
 
 **Town editor** in the build bar opens [the page's editor](town-decorating.md) in a window over the game ([town-window.cjs](../desktop/town-window.cjs), using the workspace's Electron). So does clicking something in the town with the build arrow that cannot be moved in the game itself. Every edit is written to `%LOCALAPPDATA%/BevyHorde/town.json` (`town-dev.json` with `--dev`, or the file named by `ORCHARD_TOWN`). When the window closes, an edited town [starts the game again](../src/farm/town_desk.rs) straight back in the yard. Delete that file to go back to the built-in town. Moving a farm building in build mode does the same without the editor.
 
-Still browser-only: the character creator's page controls, the solar workshop guide, the football HUD, and the sailing and fishing readouts.
+The helm, reel gauge, catch card, reef finds and football HUD show on both, from the same state and the same art: `Farm::reel`, `Farm::catch_card`, `Helm::dial` and football's `Board` say what to show, and the page and [sea.rs](../src/farm/hud/sea.rs) or [caption.rs](../src/football/caption.rs) only draw it. Add to those first, so the two cannot drift.
+
+Still browser-only: the character creator's page controls, the solar workshop guide, the settings button on the football card, and the frame around a football replay.
 
 Open the native Field Notes settings with the gear or F10. Use Up and Down to choose a row, Left and Right to adjust it, K for keys and Escape to return. F11 switches between windowed and borderless fullscreen. The window size setting controls the desktop window, not the internal render scale. Full and Low graphics take effect at the next launch. Both backends share `%LOCALAPPDATA%/BevyHorde/settings.json`. A `--dev` run uses `settings-dev.json` instead.
 

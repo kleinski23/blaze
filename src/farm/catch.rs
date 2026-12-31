@@ -144,11 +144,124 @@ pub(crate) fn hold_up(
     visibility.set_if_neq(Visibility::Inherited);
 }
 
+/// The line as the browser's and the native HUD both show it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Reel {
+    /// `cast`, `wait`, `bite` or `reel`.
+    pub(super) kind: &'static str,
+    /// What the fish does: `calm`, `tell`, `run` or `leap`.
+    pub(super) act: &'static str,
+    pub(super) holding: bool,
+    pub(super) taut: bool,
+    /// The line is close to breaking.
+    pub(super) pulling: bool,
+    pub(super) word: &'static str,
+    /// Throw power while winding up, line tension once hooked.
+    pub(super) fill: f32,
+    /// How much of the fish is in.
+    pub(super) progress: f32,
+}
+
+/// What the card says of a fish just landed.
+pub(super) struct Card {
+    pub(super) at: f32,
+    pub(super) name: &'static str,
+    /// The picture's name under `icons/catch`.
+    pub(super) portrait: &'static str,
+    pub(super) rank: u8,
+    pub(super) rarity: &'static str,
+    pub(super) weight: String,
+    pub(super) note: &'static str,
+    pub(super) tally: String,
+    pub(super) coins: u32,
+}
+
+impl Farm {
+    pub(super) fn reel(&self, now: f32) -> Option<Reel> {
+        use super::fishing::Stage;
+
+        let cast = self.cast?;
+        let fight = match cast.stage {
+            Stage::Reeling(fight) => Some(fight),
+            _ => None,
+        };
+        let kind = match cast.stage {
+            Stage::Waiting { bite } if now >= bite => "bite",
+            Stage::Waiting { .. } => "wait",
+            Stage::Reeling(_) => "reel",
+            Stage::Charging => "cast",
+        };
+        let act = match fight.map(|fight| fight.act) {
+            Some(Move::Tell) => "tell",
+            Some(Move::Run) => "run",
+            Some(Move::Leap) => "leap",
+            _ => "calm",
+        };
+        let pulling = matches!(act, "run" | "leap") || fight.is_some_and(|f| f.tension >= 0.85);
+        let word = match kind {
+            "cast" => "Release",
+            "wait" => "Wait",
+            "bite" => "Hook",
+            _ if fight.is_some_and(|fight| fight.struck_well()) => "Perfect",
+            _ if act == "tell" => "Ready…",
+            _ if pulling => "Let go",
+            _ => "Hold",
+        };
+        let fill = fight.map(|fight| fight.tension).or(self.wind_up(now));
+        Some(Reel {
+            kind,
+            act,
+            holding: self.tackle(now).is_some_and(|tackle| tackle.reeling),
+            taut: fight.is_some_and(|fight| fight.taut()),
+            pulling,
+            word,
+            fill: fill.unwrap_or(0.0).clamp(0.0, 1.0),
+            progress: fight.map_or(0.0, |fight| fight.progress.clamp(0.0, 1.0)),
+        })
+    }
+
+    /// For the tour: what the line is doing, and whether a careful hand would hold it now.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn line(&self, now: f32) -> Option<(&'static str, bool)> {
+        self.reel(now)
+            .map(|reel| (reel.kind, reel.fill < 0.7 && !reel.pulling))
+    }
+
+    pub(super) fn catch_card(&self, now: f32) -> Option<Card> {
+        let catch = self.held_catch(now)?;
+        let species = &SPECIES[catch.species];
+        Some(Card {
+            at: catch.at,
+            name: species.name,
+            portrait: species.portrait,
+            rank: species.rarity as u8,
+            rarity: species.rarity.name(),
+            weight: if catch.grams < 1000 {
+                format!("{} g", catch.grams)
+            } else {
+                format!("{:.1} kg", catch.grams as f32 / 1000.0)
+            },
+            note: if catch.first {
+                "New species"
+            } else if catch.record {
+                "Heaviest yet"
+            } else {
+                ""
+            },
+            tally: format!(
+                "{}/{} species · Basket {}",
+                self.waters.caught.iter().filter(|n| **n > 0).count(),
+                SPECIES.len(),
+                self.waters.basket_value
+            ),
+            coins: catch.coins,
+        })
+    }
+}
+
 /// Feeds the page its power and tension meters and the catch card.
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn fish_hud(farm: Res<Farm>, time: Res<Time>, mut carded: Local<Option<f32>>) {
-    use super::fishing::Stage;
-
     let Some(document) = web_sys::window().and_then(|window| window.document()) else {
         return;
     };
@@ -165,51 +278,22 @@ pub(crate) fn fish_hud(farm: Res<Farm>, time: Res<Time>, mut carded: Local<Optio
     let now = time.elapsed_secs();
 
     if let Some(meters) = find("farm-reel") {
-        let fight = farm.cast.and_then(|cast| match cast.stage {
-            Stage::Reeling(fight) => Some(fight),
-            _ => None,
-        });
-        let power = farm.wind_up(now);
-        show(&meters, farm.cast.is_some());
-        let kind = match farm.cast.map(|cast| cast.stage) {
-            Some(Stage::Waiting { bite }) if now >= bite => "bite",
-            Some(Stage::Waiting { .. }) => "wait",
-            Some(Stage::Reeling(_)) => "reel",
-            _ => "cast",
-        };
-        let _ = meters.set_attribute("data-kind", kind);
-        let _ = meters.set_attribute(
-            "data-holding",
-            if farm.tackle(now).is_some_and(|tackle| tackle.reeling) {
-                "true"
-            } else {
-                "false"
-            },
-        );
-        let act = match fight.map(|fight| fight.act) {
-            Some(Move::Tell) => "tell",
-            Some(Move::Run) => "run",
-            Some(Move::Leap) => "leap",
-            _ => "calm",
-        };
-        let _ = meters.set_attribute("data-act", act);
-        for (name, on) in [
-            ("data-taut", fight.is_some_and(|fight| fight.taut())),
-            (
-                "data-perfect",
-                fight.is_some_and(|fight| fight.struck_well()),
-            ),
-        ] {
-            let _ = meters.set_attribute(name, if on { "true" } else { "false" });
-        }
-        for (id, value) in [
-            ("reel-power", power),
-            ("reel-tension", fight.map(|fight| fight.tension)),
-            ("reel-catch", fight.map(|fight| fight.progress)),
-        ] {
-            if let Some(meter) = find(id) {
-                let percent = (value.unwrap_or(0.0).clamp(0.0, 1.0) * 100.0).round();
-                let _ = meter.set_attribute("value", &percent.to_string());
+        let reel = farm.reel(now);
+        show(&meters, reel.is_some());
+        if let Some(reel) = reel {
+            let yes = |on: bool| if on { "true" } else { "false" };
+            for (name, value) in [
+                ("data-kind", reel.kind),
+                ("data-act", reel.act),
+                ("data-holding", yes(reel.holding)),
+                ("data-taut", yes(reel.taut)),
+                ("data-pulling", yes(reel.pulling)),
+                ("data-word", reel.word),
+            ] {
+                let _ = meters.set_attribute(name, value);
+            }
+            for (name, share) in [("data-fill", reel.fill), ("data-catch", reel.progress)] {
+                let _ = meters.set_attribute(name, &format!("{share:.2}"));
             }
         }
     }
@@ -228,52 +312,31 @@ pub(crate) fn fish_hud(farm: Res<Farm>, time: Res<Time>, mut carded: Local<Optio
     let Some(card) = find("farm-catch") else {
         return;
     };
-    let catch = farm.held_catch(now);
+    let catch = farm.catch_card(now);
     show(&card, catch.is_some());
     // Written once a catch, so it is read out once.
     let Some(catch) = catch.filter(|catch| *carded != Some(catch.at)) else {
         return;
     };
     *carded = Some(catch.at);
-    let species = &SPECIES[catch.species];
-    let weight = if catch.grams < 1000 {
-        format!("{} g", catch.grams)
-    } else {
-        format!("{:.1} kg", catch.grams as f32 / 1000.0)
-    };
-    let note = if catch.first {
-        "New species"
-    } else if catch.record {
-        "Heaviest yet"
-    } else {
-        ""
-    };
     for (id, text) in [
-        ("catch-name", species.name.to_string()),
-        ("catch-rarity", species.rarity.name().to_string()),
-        ("catch-weight", weight),
-        ("catch-note", note.to_string()),
-        (
-            "catch-tally",
-            format!(
-                "{}/{} species · Basket {}",
-                farm.waters.caught.iter().filter(|n| **n > 0).count(),
-                SPECIES.len(),
-                farm.waters.basket_value
-            ),
-        ),
+        ("catch-name", catch.name),
+        ("catch-rarity", catch.rarity),
+        ("catch-weight", &catch.weight),
+        ("catch-note", catch.note),
+        ("catch-tally", &catch.tally),
     ] {
         if let Some(element) = find(id) {
-            element.set_text_content(Some(&text));
+            element.set_text_content(Some(text));
         }
     }
-    let _ = card.set_attribute("data-rarity", &(species.rarity as u8).to_string());
+    let _ = card.set_attribute("data-rarity", &catch.rank.to_string());
     // The stylesheet counts the coins up to this.
     let _ = card.set_attribute("style", &format!("--count: {}", catch.coins));
     if let Some(art) = find("catch-art") {
         let _ = art.set_attribute(
             "style",
-            &format!("--art: url(\"icons/catch/{}.webp?v=6\")", species.portrait),
+            &format!("--art: url(\"icons/catch/{}.webp?v=6\")", catch.portrait),
         );
     }
 }

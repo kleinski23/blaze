@@ -87,6 +87,10 @@ pub(super) struct Look {
     kind: Kind,
     title: String,
     note: String,
+    /// The note tells of a fish that got away.
+    lost: bool,
+    /// How far up the place card sits.
+    lift: f32,
     tabs: Vec<&'static str>,
     tab: usize,
     tiles: Vec<Tile>,
@@ -177,7 +181,7 @@ fn picture_path(name: &str) -> String {
 }
 
 /// The built-in font has only plain characters.
-fn plain(text: &str) -> String {
+pub(super) fn plain(text: &str) -> String {
     text.replace(['’', '‘'], "'")
         .replace(" · ", " / ")
         .replace('·', "/")
@@ -343,6 +347,11 @@ impl Panel {
             } else {
                 String::new()
             },
+            lost: fresh
+                && farm
+                    .lost
+                    .is_some_and(|lost| lost.snapped && now - lost.at < 1.5),
+            lift: sea::lift(farm),
             ..default()
         };
         let tab = Self::slot(kind).map_or(0, |slot| self.tabs[slot]);
@@ -387,7 +396,10 @@ impl Panel {
             }
             Kind::Place if view == View::Yard && !farm.shopping => {
                 let (title, acts) = scenery::prompts(farm, at);
-                self.look.title = plain(&title);
+                // On the water the sea HUD says where this is.
+                if !farm.is_sailing() && !farm.is_diving() {
+                    self.look.title = plain(&title);
+                }
                 for (name, command, open) in acts {
                     self.word(&name, command, open, false);
                 }
@@ -677,7 +689,11 @@ impl Look {
         let mut foot = Node {
             position_type: PositionType::Absolute,
             left: px(0.),
-            bottom: px(if self.kind == Kind::Place { 94. } else { 14. }),
+            bottom: px(if self.kind == Kind::Place {
+                self.lift
+            } else {
+                14.
+            }),
             width: px(room.x),
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
@@ -693,7 +709,13 @@ impl Look {
             node.padding = UiRect::axes(px(14.), px(7.));
             node.max_width = px(900.);
             node.border_radius = BorderRadius::all(px(8.));
-            let note = cmd.spawn((ChildOf(foot), node, BackgroundColor(DARK))).id();
+            let note = cmd
+                .spawn((
+                    ChildOf(foot),
+                    node,
+                    BackgroundColor(if self.lost { RED } else { DARK }),
+                ))
+                .id();
             words(cmd, note, &self.note, 16., PAPER);
         }
         if full || self.empty() {

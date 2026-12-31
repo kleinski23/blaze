@@ -20,6 +20,7 @@ A cozy farming game in Rust with Bevy 0.20.1, for the browser (WebGL 2) and the 
 - The game is set in 1998. Sound effects are limited to football. Nothing Filipino in names, story or art.
 - List new hand-drawn SVGs in [doc/art-to-replace.md](doc/art-to-replace.md).
 - For HUD and UI design, start with illustrated objects, distinctive silhouettes and compositions rooted in the game. Avoid generic boxes, rounded panels and palette-only variants. Judge each direction at gameplay scale.
+- Paper is the HUD style in every build: `assets/farm/ui/paper.css` in the browser, `src/farm/hud.rs` on the desktop. Dark wood is legacy. Change both together.
 - Keep HUDs compact and consistent with inventory, menus, fishing and football. Never stretch artwork. Preserve intrinsic proportions, reflow controls and tile textures as the viewport changes.
 - When a HUD reference is supplied, use it directly for image generation. Preserve its objects, materials, proportions and layout. Never substitute generic icons, redraws or placeholders for requested artwork. Compare the generated assets against the reference at gameplay size and disclose any differences.
 

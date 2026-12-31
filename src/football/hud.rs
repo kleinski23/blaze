@@ -1,5 +1,5 @@
 //! The score, the clock, the shot bar, the calls, the keys and the card that starts a match, drawn
-//! by the page over the game.
+//! by the page over the game. On the desktop `caption.rs` draws the same, from the same words.
 
 use std::collections::HashMap;
 
@@ -150,6 +150,9 @@ pub(crate) struct Board {
     knows: bool,
     /// What each part of the page was last told, so nothing is told twice.
     told: HashMap<(&'static str, &'static str), String>,
+    /// What was clicked on the desktop's own card.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) asked: Option<Asked>,
 }
 
 impl Board {
@@ -197,7 +200,18 @@ impl Board {
         }
     }
 
-    fn tell(&mut self, id: &'static str, attribute: &'static str, value: String) {
+    /// What a part of the page was last told, if anything.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn told(&self, id: &'static str, attribute: &'static str) -> Option<&str> {
+        self.told.get(&(id, attribute)).map(String::as_str)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn says(&self, id: &'static str, attribute: &'static str) -> &str {
+        self.told(id, attribute).unwrap_or_default()
+    }
+
+    pub(super) fn tell(&mut self, id: &'static str, attribute: &'static str, value: String) {
         if self.told.get(&(id, attribute)) != Some(&value) {
             write(id, attribute, &value);
             self.told.insert((id, attribute), value);
@@ -210,8 +224,8 @@ impl Board {
 }
 
 /// Not a real attribute's value: the page only asks whether it is there.
-const HIDDEN: &str = "hidden";
-const TEXT: &str = "text";
+pub(super) const HIDDEN: &str = "hidden";
+pub(super) const TEXT: &str = "text";
 
 pub(crate) fn show(
     game: Res<Kickabout>,
@@ -552,10 +566,7 @@ fn kept(name: &str) -> Option<String> {
     #[cfg(target_arch = "wasm32")]
     return storage()?.get_item(name).ok()?;
     #[cfg(not(target_arch = "wasm32"))]
-    {
-        let _ = name;
-        None
-    }
+    crate::desktop_settings::kept(name)
 }
 
 fn keep(name: &str, value: &str) {
@@ -565,7 +576,7 @@ fn keep(name: &str, value: &str) {
         let _ = kept.set_item(name, value);
     }
     #[cfg(not(target_arch = "wasm32"))]
-    let _ = (name, value);
+    crate::desktop_settings::keep(name, value);
 }
 
 /// The level last played, or an even one.
@@ -593,7 +604,7 @@ pub(crate) fn wants_less_motion() -> bool {
             .is_some_and(|query| query.matches())
     }
     #[cfg(not(target_arch = "wasm32"))]
-    false
+    crate::desktop_settings::calm()
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -626,7 +637,7 @@ pub(crate) fn hide() {
 
 /// What was clicked on the page since this was last asked.
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn asked() -> Option<Asked> {
+pub(crate) fn asked(_: &mut Board) -> Option<Asked> {
     let page = element("football-ui")?;
     let name = page.get_attribute("data-command")?;
     let _ = page.remove_attribute("data-command");
@@ -634,8 +645,8 @@ pub(crate) fn asked() -> Option<Asked> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn asked() -> Option<Asked> {
-    None
+pub(crate) fn asked(board: &mut Board) -> Option<Asked> {
+    board.asked.take()
 }
 
 /// What the thumbs do on the page.
