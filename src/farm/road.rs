@@ -41,7 +41,7 @@ struct Arc {
 }
 
 impl Road {
-    fn ends(self) -> (Vec2, Vec2) {
+    pub(crate) fn ends(self) -> (Vec2, Vec2) {
         (point(self.from), point(self.to))
     }
 

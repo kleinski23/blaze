@@ -657,6 +657,12 @@ pub(crate) fn buildings() -> &'static [Building] {
     &TOWN.buildings
 }
 
+/// The model, place and size of everything else standing in the town.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn objects() -> impl Iterator<Item = (&'static str, Vec2, f32)> {
+    TOWN.objects.iter().map(|o| (&*o.model, o.at, o.scale))
+}
+
 pub(crate) fn crown_clear(delta: Vec2, width: f32) -> bool {
     let view = (super::CAMERA_OFFSET - super::CAMERA_TARGET)
         .xz()

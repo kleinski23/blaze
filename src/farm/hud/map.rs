@@ -1,12 +1,39 @@
 use super::*;
+use crate::world::town;
 
-// The preview paints the valley at two pixels per map unit.
+// The land is painted at two pixels per map unit.
 const SIZE: Vec2 = Vec2::new(1400., 780.);
 const ORIGIN: Vec2 = Vec2::new(940., 400.);
 const LOCAL: Vec2 = Vec2::splat(168.);
 /// Where the small map's frame ends.
 pub(super) const FOOT: f32 = 22. + LOCAL.y + 6.;
 const FULL: Vec2 = Vec2::new(980., 546.);
+
+/// Where a spot on the ground is on the map.
+pub(super) fn place(at: Vec2) -> Vec2 {
+    ORIGIN + at * 6.5
+}
+
+/// The names on the full map, each by the middle of its foot, as `web/index.html` has them.
+fn names() -> [(&'static str, Vec2); 8] {
+    let by = |key, x, y| place(town::structure(key)) + Vec2::new(x, y);
+    let fixed = |x: f32, y: f32| Vec2::new(x + 740., y + 240.);
+    let spots = || town::buildings().iter().map(|b| b.at);
+    let town = spots().reduce(Vec2::min).zip(spots().reduce(Vec2::max));
+    let town = town.map_or(Vec2::new(-32., 22.), |(low, high)| {
+        Vec2::new((low.x + high.x) / 2., low.y - 6.)
+    });
+    [
+        ("Lantern Cape", by("lighthouse", 17., -43.)),
+        ("West Pond", fixed(-98., -20.)),
+        ("Farm", by("farmhouse", 55., -3.)),
+        ("Stone Terrace", by("terrace", 0., 22.)),
+        ("Harbour", fixed(396., 182.)),
+        ("Marina", fixed(362., 262.)),
+        ("Town", place(town)),
+        ("Football", fixed(256., 338.)),
+    ]
+}
 
 #[derive(Resource, Default)]
 pub(super) struct Waypoint(Option<Vec2>);
@@ -55,10 +82,18 @@ pub(super) fn spawn(
         rect(at.x, at.y, size.x, size.y),
         if full { Hit::PlacePin } else { Hit::Map },
     );
-    cmd.entity(chart).insert((
-        Chart(full),
-        ImageNode::new(assets.load("farm/ui/field-notes/valley.png")),
-    ));
+    cmd.entity(chart)
+        .insert((Chart(full), ImageNode::new(assets.load(chart::LAND))));
+    if full {
+        for (name, foot) in names() {
+            let foot = foot / SIZE * FULL;
+            let halo = [(-1.5, -1.5), (1.5, -1.5), (-1.5, 1.5), (1.5, 1.5)].map(|by| (by, PAPER));
+            for ((x, y), color) in halo.into_iter().chain([((0., 0.), INK)]) {
+                let node = rect(foot.x - 80. + x, foot.y - 18. + y, 160., 24.);
+                label(cmd, chart, node, name, 18., color);
+            }
+        }
+    }
     for pin in [true, false] {
         let mut node = rect(0., 0., 16., 16.);
         node.border_radius = BorderRadius::MAX;
@@ -108,7 +143,7 @@ pub(super) fn track(
     let (Ok(player), Ok((chart, mut image))) = (players.single(), charts.single_mut()) else {
         return;
     };
-    let point = ORIGIN + super::super::horizontal(farm.outside(player.translation)) * 6.5;
+    let point = place(super::super::horizontal(farm.outside(player.translation)));
     let bounds = extent(point, chart.0);
     let size = if chart.0 { FULL } else { LOCAL };
     let crop = Some(Rect::from_corners(bounds.min * 2., bounds.max * 2.));

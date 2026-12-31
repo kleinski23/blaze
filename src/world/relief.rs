@@ -14,11 +14,11 @@ use crate::visual::{self, Piece, Shape::Bevel, Visuals};
 pub(crate) struct Land {
     /// Flat heights with cliffs about them and one ramp up: x, z, the radius of the top,
     /// height, and the way the ramp faces.
-    plateaus: Vec<(f32, f32, f32, f32, f32)>,
+    pub(crate) plateaus: Vec<(f32, f32, f32, f32, f32)>,
     /// Rounded rises, or hollows where the height is below zero: x, z, radius and height.
-    hills: Vec<(f32, f32, f32, f32)>,
+    pub(crate) hills: Vec<(f32, f32, f32, f32)>,
     /// Each a list of points. Nobody gets over but by a bridge.
-    ravines: Vec<Vec<(f32, f32)>>,
+    pub(crate) ravines: Vec<Vec<(f32, f32)>>,
     /// Plank bridges: x, z and the way across.
     bridges: Vec<(f32, f32, f32)>,
     /// Loose boulders: x, z and size.

@@ -4,6 +4,7 @@ use crate::{startup, world::Daylight};
 use bevy::{prelude::*, ui::RelativeCursorPosition};
 
 mod bench;
+mod chart;
 mod counter;
 mod preferences;
 mod quests;
@@ -228,6 +229,7 @@ impl Hud {
         self.poke = match name {
             "build" => Some(Hit::Build),
             "kit" => Some(Hit::Kit),
+            "map" => Some(Hit::Map),
             _ => preferences::named(name)
                 .or_else(|| self.panel.named(name))
                 .or_else(|| bench::named(name).map(Hit::Bench))
@@ -349,6 +351,7 @@ pub(crate) fn install(app: &mut App) {
                     .after(super::signs::edit),
                 draw.after(super::interact),
                 map::track.after(draw),
+                chart::paint,
                 sea::draw.after(draw),
                 inventory::animate.after(draw),
                 panel::name.after(draw),
@@ -874,8 +877,13 @@ fn draw(
         return;
     }
     let (art, _) = cache.art.get_or_insert_with(|| {
-        let window = |name| assets.load(format!("farm/ui/field-notes/{name}.png"));
-        (Art::new(&assets), [window("windows"), window("valley")])
+        (
+            Art::new(&assets),
+            [
+                assets.load("farm/ui/field-notes/windows.png"),
+                assets.load(chart::LAND),
+            ],
+        )
     });
     if hud.counter.open() {
         hud.counter.draw(&mut cmd, root, room, &assets, art, &farm);
