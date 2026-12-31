@@ -163,6 +163,7 @@ pieces |= {
     "solar-battery": model("fixtures/solar-battery"),
     "led-light": model("fixtures/led-light"),
     "greenhouse": model("world/greenhouse"),
+    "potting-shed": model("world/terrace-1"),
     "water-pipe": model("fixtures/water-pipe"),
 }
 def street_lamp():

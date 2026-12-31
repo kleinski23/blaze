@@ -337,6 +337,24 @@ test('the valley map shows what stands in the town, back to front', async () => 
   for (const { href } of all) assert.ok(fs.existsSync(path.join(__dirname, '..', href)), href);
 });
 
+test('Stone Terrace is named beneath its shed wherever it stands', async () => {
+  const { nameFarm, place, standing } = await import('../assets/farm/ui/town-map.js');
+  const html = fs.readFileSync(path.join(__dirname, '../web/index.html'), 'utf8');
+  const label = key => {
+    const [, x, y] = html.match(new RegExp(`<text x="([-\\d]+)" y="([-\\d]+)" data-name-of="${key}">`));
+    const at = { x, y };
+    return { getAttribute: axis => at[axis], setAttribute: (axis, value) => { at[axis] = value; } };
+  };
+  const names = Object.fromEntries(['lighthouse', 'farmhouse', 'terrace'].map(key => [key, label(key)]));
+  const moved = town();
+  moved.structures.terrace = [-30, -16.5];
+  nameFarm({ querySelector: query => names[query.match(/"(.+)"/)[1]] }, moved);
+  const [x, y] = place(moved.structures.terrace);
+  assert.ok(Math.abs(names.terrace.getAttribute('x') - x) < 1);
+  assert.ok(names.terrace.getAttribute('y') > y && names.terrace.getAttribute('y') < y + 30);
+  assert.ok(standing(moved).some(t => t.href.endsWith('/potting-shed.webp') && t.x === x));
+});
+
 test('an object can block walking, within limits', async () => {
   assert.deepEqual(await problems(t => { t.objects = [{ model: 'upgrades/shop-bloom', at: [1, 1], solid: 1.2 }]; }), []);
   assert.match((await problems(t => { t.objects = [{ model: 'upgrades/shop-bloom', at: [1, 1], solid: 9 }]; }))[0], /solid/);

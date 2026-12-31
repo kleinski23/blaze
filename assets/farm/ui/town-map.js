@@ -9,6 +9,7 @@ const STRUCTURES = {
   greenhouse: [`${BUILD}greenhouse-4x4.webp`, 44],
   nursery: [`${BUILD}florist.webp`, 40],
   shed: [`${BUILD}tool-house.webp`, 38],
+  terrace: [`${BUILD}potting-shed.webp`, 38],
   coop: [`${BUILD}cabin.webp`, 34],
   stand: [`${BUILD}general-store.webp`, 38],
 };
