@@ -6,6 +6,10 @@ import { validateTown, pointsOf, ROAD_KINDS, isModularHedge, retiredTownModel } 
 import { layOut } from './town-parts.js';
 import { BRIDGE, across, featureAt, lift } from './town-land.js';
 import { createHistory } from './town-history.js';
+import { wireMapLibrary } from './town-library-ui.js';
+import { mapFilename } from './town-library.js';
+import { footprint, snapEdges } from './town-layout.js';
+import { wireActivity } from './town-activity.js';
 
 const $ = selector => document.querySelector(selector);
 const page = $('#town');
@@ -166,6 +170,12 @@ function createView() {
   ring.material.depthTest = false;
   const knobs = new THREE.Group();
   const ghost = new THREE.Group();
+  const routeLines = new THREE.Group(); scene.add(routeLines);
+  const routeMaterial = new THREE.LineBasicMaterial({ color: '#e4c783', depthTest: false });
+  const stopMaterial = new THREE.PointsMaterial({ color: '#e4c783', size: 0.45, depthTest: false });
+  const footprints = new THREE.Group(); footprints.visible = false; scene.add(footprints);
+  let layout = [];
+  const footprintMaterial = new THREE.LineBasicMaterial({ color: '#e4c783', depthTest: false });
   scene.add(ground, things, knobs, ghost, ring);
 
   let dirty = true;
@@ -427,7 +437,28 @@ function createView() {
     knob(x + radius, z, { list, index, rim: true }, 0.8);
   }
   // The chosen thing wears a box; a chosen road or ravine shows its points, and a hill its rim, to be dragged.
+  function bounds(root) {
+    const ref = root.userData.ref;
+    const record = ref && editor.get(ref);
+    const asset = record?.model && assets.find(asset => asset.id === record.model);
+    if (asset?.footprint) return footprint(record.at, asset.footprint, record.rot ?? 0, record.scale ?? 1);
+    const box = new THREE.Box3().setFromObject(root);
+    return box.isEmpty() ? undefined : { min: [box.min.x, box.min.z], max: [box.max.x, box.max.z] };
+  }
+  function refreshLayout() {
+    layout = entries.filter(root => ['objects', 'buildings', 'fields'].includes(root.userData.ref?.list))
+      .map(root => ({ root, ref: root.userData.ref, box: bounds(root) })).filter(entry => entry.box);
+    for (const child of footprints.children) child.geometry.dispose();
+    footprints.clear();
+    for (const { box } of layout) {
+      const [x, z] = box.min, [right, bottom] = box.max;
+      const points = [[x,z], [right,z], [right,bottom], [x,bottom]].map(([x,z]) => new THREE.Vector3(x, up(x,z) + 0.1, z));
+      const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points), footprintMaterial);
+      line.renderOrder = 20; footprints.add(line);
+    }
+  }
   function outline() {
+    refreshLayout();
     knobs.clear();
     const record = selected && editor.get({ list: selected.list, index: selected.index, key: selected.key });
     const line = ['paths', 'ravines'].includes(selected?.list);
@@ -450,6 +481,48 @@ function createView() {
   }
   return {
     rebuild, resize, draw, outline, rootOf,
+    footprints(visible) { footprints.visible = visible; draw(); },
+    showRoute(stops) {
+      for (const line of routeLines.children) line.geometry.dispose();
+      routeLines.clear();
+      if (stops.length) {
+        const points = stops.map(stop => new THREE.Vector3(stop.at[0], up(...stop.at) + 0.15, stop.at[1]));
+        const geometry = new THREE.BufferGeometry().setFromPoints(points);
+        const line = new THREE.Line(geometry, routeMaterial); line.renderOrder = 25;
+        const marks = new THREE.Points(geometry.clone(), stopMaterial); marks.renderOrder = 26;
+        routeLines.add(line, marks);
+      }
+      draw();
+    },
+    align(asset, x, z, rotation, scale = 1, ref) {
+      if (!$('#town-snap-edges').checked) return [x, z];
+      let box;
+      if (asset?.footprint) box = footprint([x,z], asset.footprint, rotation, scale);
+      else {
+        const root = ref ? rootOf(ref) : ghost.userData.url === urlOf(asset) ? ghost : undefined;
+        if (!root) return [x,z];
+        box = ref ? layout.find(entry => same(entry.ref, ref))?.box : bounds(root);
+        if (!box) return [x,z];
+        const at = ref ? editor.at(ref) : [root.position.x, root.position.z];
+        const dx = x - at[0], dz = z - at[1];
+        box = { min: [box.min[0] + dx, box.min[1] + dz], max: [box.max[0] + dx, box.max[1] + dz] };
+      }
+      const shift = snapEdges(box, layout.filter(entry => !ref || !same(entry.ref, ref)).map(entry => entry.box));
+      return [x + shift[0], z + shift[1]];
+    },
+    thumbnail() {
+      const shown = [ghost.visible, ring.visible]; ghost.visible = ring.visible = false;
+      try {
+        renderer.render(scene, camera);
+        const small = document.createElement('canvas'); small.width = 200; small.height = 120;
+        const pen = small.getContext('2d'), canvas = renderer.domElement;
+        const ratio = Math.min(200 / canvas.width, 120 / canvas.height);
+        const width = canvas.width * ratio, height = canvas.height * ratio;
+        pen.fillStyle = '#101922'; pen.fillRect(0, 0, 200, 120);
+        pen.drawImage(canvas, (200 - width) / 2, (120 - height) / 2, width, height);
+        return small.toDataURL('image/webp', 0.75);
+      } finally { [ghost.visible, ring.visible] = shown; draw(); }
+    },
     pick(event) {
       ray(event);
       const [hit] = [knobs, things].flatMap(group => raycaster.intersectObjects(group.children.filter(child => !child.isLine), true));
@@ -629,6 +702,7 @@ let shelf = 'Roads';
 
 // Takes a model or a tool in hand, or puts it down.
 function arm(id) {
+  activityEditor?.cancel();
   armed = id;
   turn = 0;
   pathStart = undefined;
@@ -725,6 +799,7 @@ function put(asset, x, z, size = 1) {
 }
 // Placing is one step to undo, however much it sets.
 function placeAt(asset, x, z, size) {
+  [x,z] = view.align(asset, x, z, turn, size ?? sizeOf(asset));
   editor.begin(`placing ${asset.name}`);
   const ref = put(asset, x, z, size);
   editor.end();
@@ -755,7 +830,7 @@ function wire() {
     const asset = find(armed);
     if (asset.id === 'layout/field') return view.previewField(point.x, point.z);
     if (asset.radius) return view.previewRing(point.x, point.z, asset.radius);
-    const [x, z] = [snap(point.x), snap(point.z)];
+    const [x, z] = view.align(asset, snap(point.x), snap(point.z), turn, sizeOf(asset));
     const seat = asset.id === 'land/bridge' && across(editor.town.land, [x, z]);
     view.preview(urlOf(asset), seat ? seat[0] : x, seat ? seat[1] : z, asset.id === 'land/bridge' ? -(seat?.[2] ?? turn) : isBuilding(asset) ? quarter(turn) : turn, asset.id === 'land/boulder' ? 1.6 : sizeOf(asset));
   };
@@ -765,6 +840,7 @@ function wire() {
   // Open ground drags the view, and so do roads and land until they are chosen, so that nothing large is moved by
   // mistake. This runs before the camera's own handler sees the press.
   dom.addEventListener('pointerdown', event => {
+    if (event.button === 0 && activityEditor?.pick(view.ground(event))) { event.preventDefault(); event.stopImmediatePropagation(); return; }
     let ref = !armed && event.button === 0 ? view.pick(event) : undefined;
     if (!armed && !ref) { const at = view.ground(event); ref = at && featureAt(editor.town.land, at.x, at.z); }
     const chosen = ref && selected?.list === ref.list && selected.index === ref.index;
@@ -844,6 +920,11 @@ function wire() {
     drag.moved = true;
     drag.x = snap(point.x + drag.dx);
     drag.z = snap(point.z + drag.dz);
+    if (!event.altKey && ['objects', 'buildings', 'fields'].includes(drag.ref.list)) {
+      const record = editor.get(drag.ref);
+      const asset = record?.model && assets.find(asset => asset.id === record.model);
+      [drag.x, drag.z] = view.align(asset, drag.x, drag.z, record.rot ?? 0, record.scale ?? 1, drag.ref);
+    }
     const { ref } = drag;
     // The end of a road takes hold of another road.
     if (ref.list === 'paths' && (ref.point === 0 || ref.point === drag.line.length - 1)) {
@@ -937,13 +1018,14 @@ function wire() {
   };
   $('#town-erase').addEventListener('click', () => arm(armed === ERASER ? undefined : ERASER));
   window.addEventListener('keydown', event => {
+    if ($('#town-library').open) return;
     if (location.hash !== '#town' || /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) return;
     const mod = event.ctrlKey || event.metaKey;
     if (mod && event.key.toLowerCase() === 'z') { event.preventDefault(); step(event.shiftKey ? 'redo' : 'undo'); }
     else if (mod && event.key.toLowerCase() === 'y') { event.preventDefault(); step('redo'); }
     else if (event.key === 'Delete' || event.key === 'Backspace') remove(selected);
     else if (event.key.toLowerCase() === 'e' && !mod) arm(armed === ERASER ? undefined : ERASER);
-    else if (event.key === 'Escape') { const held = armed; arm(undefined); if (!held) select(undefined); }
+    else if (event.key === 'Escape') { activityEditor?.cancel(); const held = armed; arm(undefined); if (!held) select(undefined); }
     else if (event.key.toLowerCase() === 'r' && armed && armed !== ERASER && !isDrawn(armed)) { turn = (turn + (isBuilding(find(armed)) || isModularHedge(armed) ? 90 : 45)) % 360; view.turnPreview(turn); }
     else if (event.key.toLowerCase() === 'r' && selected?.list === 'buildings') { editor.set(selected, { rot: quarter((editor.get(selected).rot ?? 0) + 90) }); }
     else if (event.key.toLowerCase() === 'r' && selected?.list === 'objects') { editor.set(selected, { rot: ((editor.get(selected).rot ?? 0) + (isModularHedge(editor.get(selected).model) ? 90 : 45)) % 360 }); select(selected); }
@@ -956,6 +1038,7 @@ function wire() {
     }
   });
 
+  $('#town-footprints').addEventListener('change', event => view.footprints(event.target.checked));
   $('#town-history-toggle').addEventListener('click', () => { const panel = $('#town-history'); panel.hidden = !panel.hidden; });
   $('#town-view-farm').addEventListener('click', () => view.focus(-5, -12, 1));
   $('#town-view-town').addEventListener('click', () => { const [x, z] = editor.town.fountain.at; view.focus(x, z, 0.8); });
@@ -1004,15 +1087,15 @@ function wire() {
     try { localStorage.removeItem(LIVE); } catch { /* storage blocked */ }
     say('Built-in town restored.');
   });
-  $('#town-save').addEventListener('click', () => {
+  $('#town-download').addEventListener('click', () => {
     const problems = validateTown(editor.toTown(), ids);
     if (problems.length) return say(`Cannot save: ${problems[0]}`);
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([`${JSON.stringify(editor.toTown(), null, 1)}\n`], { type: 'application/json' }));
-    link.download = 'town.json';
+    link.download = mapFilename($('#town-map-name').value.trim());
     link.click();
     URL.revokeObjectURL(link.href);
-    say('Saved town.json. Open it to resume this map.');
+    say(`Downloaded ${link.download}.`);
   });
   $('#town-open').addEventListener('change', async event => {
     const [file] = event.target.files;
@@ -1026,6 +1109,8 @@ function wire() {
       editor.replace(next, 'opening a file');
       select(undefined);
       showHistory();
+      activityEditor.cancel();
+      mapLibrary.imported(file.name);
       say(`Opened ${file.name}.`);
     } catch (error) { say(`Cannot open: ${error.message}`); }
   });
@@ -1097,6 +1182,8 @@ function wire() {
 let timer;
 let quiet;
 let history;
+let mapLibrary;
+let activityEditor;
 // The steps taken outlast a trip back to the game, so what was seen there can still be undone.
 function keepSteps() {
   try { sessionStorage.setItem(STEPS, JSON.stringify(editor.steps(30))); } catch { try { sessionStorage.removeItem(STEPS); } catch { /* storage blocked */ } }
@@ -1187,10 +1274,20 @@ async function start() {
   view = createView();
   buildPanel();
   wire();
+  mapLibrary = wireMapLibrary({ storage: localStorage, validate: town => validateTown(town, ids),
+    town: () => editor.toTown(), thumbnail: () => view.thumbnail(), say,
+    open(town) { activityEditor?.cancel(); history.snapshot(editor.toTown(), 'Before opening map'); editor.replace(town, 'opening a map version'); select(undefined); showHistory(); },
+  });
+  const cast = await (await fetch('../assets/farm/people/cast.json')).json();
+  activityEditor = wireActivity({ editor, people: cast.villagers, say, prepare() { arm(undefined); select(undefined); }, showRoute: stops => view.showRoute(stops) });
+  let sceneKey = JSON.stringify({ ...editor.town, activity: undefined });
   editor.onChange(() => {
-    view.rebuild(editor.town);
+    const key = JSON.stringify({ ...editor.town, activity: undefined });
+    if (key !== sceneKey) { sceneKey = key; view.rebuild(editor.town); }
     if (selected && !editor.exists(selected)) select(undefined); else if (selected) select(selected);
     saveDraft();
+    mapLibrary.changed();
+    activityEditor.render();
     townChanged();
   });
   editor.removeRetired();

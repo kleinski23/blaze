@@ -201,8 +201,7 @@ fn play_music(
         ));
         track.retry -= dt;
         // A track whose file the host refused still counts as playing, but never will.
-        let refused =
-            track.player.network_state() == web_sys::HtmlMediaElement::NETWORK_NO_SOURCE;
+        let refused = track.player.network_state() == web_sys::HtmlMediaElement::NETWORK_NO_SOURCE;
         if (refused || track.player.paused()) && track.gain > 0.0 && track.retry <= 0.0 {
             if refused {
                 track.player.load();

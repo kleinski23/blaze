@@ -8,3 +8,5 @@ __pycache__/
 /doc/art-reference/mixamo/
 # A frame from the reel the trees follow, which is not ours to pass on.
 /doc/art-reference/trees.jpg
+# The Town editor's undo copy of the last published town.
+/assets/farm/town.previous.json

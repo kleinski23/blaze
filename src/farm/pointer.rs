@@ -67,7 +67,10 @@ impl Place {
             Self::Greenhouse => (sites.at(Site::Greenhouse), Vec2::splat(2.05), 4.1),
             Self::House => (farmhouse_at() + Vec2::Y * 0.2, Vec2::new(1.5, 1.4), 2.65),
             Self::Tower => (tower_at(), Vec2::splat(0.85), 3.2),
-            Self::Coop => (coop::run(), Vec2::new(1.6, 1.15), 2.2),
+            Self::Coop => {
+                let (at, half) = coop::grounds();
+                (at, half, 2.2)
+            }
             Self::Shed => (sites.at(Site::Shed), Vec2::new(1.7, 1.15), 3.2),
             Self::Nursery => (sites.at(Site::Nursery), Vec2::new(2.34, 1.62), 3.9),
             Self::Terrace => (sites.at(Site::Terrace), Vec2::splat(1.15), 1.5),

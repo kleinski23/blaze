@@ -1219,7 +1219,11 @@ pub(super) fn voyage(
     farm.sailing.then(|| {
         (
             fishing::water_at(position, true).map_or("", fishing::Water::name),
-            format!("{} · {}", helm.readout(at.rotation), fishing::route(position)),
+            format!(
+                "{} · {}",
+                helm.readout(at.rotation),
+                fishing::route(position)
+            ),
         )
     })
 }

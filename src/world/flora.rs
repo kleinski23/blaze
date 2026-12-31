@@ -251,7 +251,7 @@ fn built(ground: &Ground, at: Vec2) -> bool {
         || [
             (farm::farmhouse_at(), 2.65),
             (farm::tower_at(), 1.4),
-            (farm::coop::run(), 1.7),
+            farm::coop::clearing(),
             (farm::lighthouse_at(), 3.2),
             (farm::stand_at() - Vec2::Y * 2.3, 2.1),
             (farm::lounge_at(), farm::LOUNGE_REACH),

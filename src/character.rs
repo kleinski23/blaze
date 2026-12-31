@@ -4,15 +4,15 @@ mod animate;
 mod attack;
 pub(crate) mod creator;
 mod equipment;
+pub(crate) mod fill;
 pub(crate) mod join;
 mod locomotion;
 pub(crate) mod look;
 mod outfit;
 pub(crate) mod ride;
-pub(crate) mod fill;
 pub(crate) mod villagers;
-pub(crate) use animate::{CAST_RELEASE, animate, strike_pose};
 use animate::rig;
+pub(crate) use animate::{CAST_RELEASE, animate, strike_pose};
 use attack::Attack;
 #[cfg(test)]
 pub(crate) use equipment::equip;
@@ -618,12 +618,7 @@ pub(crate) fn move_player(
                 if grounded && landed && player.gait_blend > 0.3 {
                     let paved = farm.painted().at(at).is_some_and(|tile| !tile.is_turf())
                         || crate::world::town::laid().at(at).is_some();
-                    snow.footfall(
-                        at,
-                        player.velocity.xz(),
-                        late < 0.5,
-                        paved,
-                    );
+                    snow.footfall(at, player.velocity.xz(), late < 0.5, paved);
                 } else if !grounded {
                     snow.lift();
                 }
@@ -869,8 +864,14 @@ mod tests {
         player.take_seat(rest, Vec2::new(3.0, 2.0));
         player.lie_blend = 1.0;
         player.stretch_out(&mut at);
-        assert!((at.rotation * Vec3::Z).abs_diff_eq(Vec3::Y, 0.25), "face up");
-        assert!((at.rotation * Vec3::Y).abs_diff_eq(Vec3::NEG_Z, 0.25), "head at the head");
+        assert!(
+            (at.rotation * Vec3::Z).abs_diff_eq(Vec3::Y, 0.25),
+            "face up"
+        );
+        assert!(
+            (at.rotation * Vec3::Y).abs_diff_eq(Vec3::NEG_Z, 0.25),
+            "head at the head"
+        );
         player.leave_seat(&mut at);
         assert_eq!((at.translation.x, at.translation.z), (3.0, 2.0));
         assert!((at.rotation * Vec3::Y).abs_diff_eq(Vec3::Y, 0.001));

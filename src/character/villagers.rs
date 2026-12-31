@@ -177,6 +177,7 @@ pub(crate) struct Villager {
     /// Seconds until they next set off, and how many times they have looked for somewhere to go.
     rest: f32,
     outings: u32,
+    routine: Option<usize>,
     /// Seconds until they next fidget, and how often they have.
     fidget: f32,
     fidgets: u32,
@@ -197,6 +198,7 @@ impl Villager {
             way: Vec::new(),
             rest: 2.0 + who as f32 * 5.3 % 14.0,
             outings: 0,
+            routine: None,
             fidget: 0.0,
             fidgets: 0,
             pace: 0.0,
@@ -508,6 +510,7 @@ pub(crate) fn idle(
 
 /// Sends the villagers for a short walk now and then, never far from home. They stop for the farmer.
 pub(crate) fn stroll(
+    daylight: Option<Res<crate::world::Daylight>>,
     time: Res<Time>,
     farm: Option<Res<crate::farm::Farm>>,
     farmers: Query<&Transform, (With<Player>, Without<Villager>)>,
@@ -526,7 +529,24 @@ pub(crate) fn stroll(
     for (mut villager, mut pose) in &mut villagers {
         let look = &CAST.villagers[villager.who];
         let at = pose.translation.xz();
-        let seat = tonight.and_then(|guests| guests.iter().position(|id| *id == look.id));
+        let scheduled = crate::world::town::activity().destination(
+            &look.id,
+            daylight.as_ref().map_or(480, |light| light.minute),
+        );
+        if let Some((index, _)) = scheduled
+            && villager.routine != Some(index)
+        {
+            villager.routine = Some(index);
+            villager.goal = None;
+            villager.way.clear();
+            villager.visiting = false;
+            villager.rest = 0.0;
+        }
+        let seat = scheduled
+            .is_none()
+            .then_some(tonight)
+            .flatten()
+            .and_then(|guests| guests.iter().position(|id| *id == look.id));
         if villager.visiting && seat.is_none() {
             // Morning finds them at home again.
             let home = Vec2::from(look.at);
@@ -551,6 +571,9 @@ pub(crate) fn stroll(
                 && others.clone().any(|(_, other, _)| {
                     at.distance(*other) < APART && (other - at).dot(way) > 0.0
                 });
+            if met && scheduled.is_some() {
+                continue;
+            }
             if met || left.length() < 0.05 {
                 villager.way.pop();
                 villager.goal = villager.way.last().copied();
@@ -576,6 +599,19 @@ pub(crate) fn stroll(
         }
         leaving = true;
         villager.outings += 1;
+        if let Some((_, goal)) = scheduled {
+            if at.distance(goal) <= 0.25 {
+                villager.rest = 1.0;
+                continue;
+            }
+            if let Some(way) = farm.stroll_route(at, goal) {
+                villager.goal = way.last().copied();
+                villager.way = way;
+            } else {
+                villager.rest = 5.0;
+            }
+            continue;
+        }
         if let Some(seat) = seat {
             if let Some(way) = farm.way_to_fire(at, seat) {
                 villager.goal = way.last().copied();

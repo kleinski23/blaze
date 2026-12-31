@@ -735,8 +735,6 @@ def lighthouse(k):
 
 
 def terrace(k, steps=3, rice_grows=True):
-    bamboo = [material(f"Bamboo {i}", c) for i, c in enumerate(("C9974E", "B8853F", "D6A95F"))]
-    thatch = [material(f"Thatch {i}", c) for i, c in enumerate(("B68A45", "A2783A", "C69C55", "8F6A33"))]
     turf = [material(f"Terrace turf {i}", c) for i, c in enumerate(("7F9E3E", "92AE48"))]
     if not rice_grows:
         # Tilled, so an empty step is not mistaken for the lawn and plants stand out.
@@ -755,25 +753,62 @@ def terrace(k, steps=3, rice_grows=True):
                 x = -width / 2 + 0.14 + i * 0.165
                 k.blob((x, height + 0.09, z + row + k.rng.uniform(-0.05, 0.05)),
                        (0.05, 0.13, 0.05), rice, 1, 0.3)
-    for x in (-0.98, 0.98):
-        for z in (-0.68, 0.68):
-            k.block((x, 1.03, z), (0.24, 2.06, 0.24), k.timber, 0.05)
-            brace(k, x, 1.9, z, True, -1 if x > 0 else 1, 0.36)
-    for z in (-0.68, 0.68):
-        k.block((0, 1.98, z), (2.34, 0.19, 0.2), k.timber, 0.045)
-    for i in range(10):
-        k.rod((-0.99 + i * 0.22, 0.52, -0.82), (-0.99 + i * 0.22, 0.52, 0.82), 0.1, bamboo, 8)
-    k.gable_roof(0, 1.95, 2.95, 1.55, -1.12, 1.12, thatch, 7, 0.15)
-    for i in range(4):
-        k.block((0, 0.08 + i * 0.13, 1.42 - i * 0.18), (1.1, 0.1, 0.24), bamboo, 0.035)
-    k.block((0, 0.82, -0.3), (1.15, 0.42, 0.62), k.plank, 0.05)
-    k.block((0, 1.08, -0.3), (1.24, 0.15, 0.7), k.timber, 0.06)
-    for x in (-0.36, 0.36):
-        k.block((x, 0.9, 0.03), (0.09, 0.5, 0.05), k.iron, 0.01)
-    k.blob((0, 0.93, 0.05), (0.07, 0.08, 0.04), k.brass)
-    k.pot(-0.72, 0.42, 0.9, 0.6)
-    k.barrel(1.4, 0.3, 0.9)
-    k.lantern(0.82, 1.6, 0.8)
+    # The potting shed keeps the terrace beds and interaction anchor for existing saves.
+    soil = material("Potting compost", "49382C")
+    sage = [material(f"Shed sage {i}", c) for i, c in enumerate(("6F8065", "7D8C71", "65765B"))]
+    sack = material("Hessian soil sacks", "B9A17B")
+    for x in (-1.2, 1.2):
+        for z in (-0.7, 0.68):
+            k.block((x, 0.95, z), (0.16, 1.9, 0.16), k.timber, 0.025)
+            k.block((x, 0.12, z), (0.27, 0.24, 0.27), k.stone, 0.035)
+        brace(k, x, 1.86, 0.68, True, -1 if x > 0 else 1, 0.3)
+    for i in range(12):
+        k.block((-1.1 + i * 0.2, 0.97, -0.73), (0.19, 1.78, 0.07), sage, 0.018)
+    # Half-height side wall leaves the bench and hanging tools visible from the path.
+    for i in range(7):
+        k.block((-1.2, 0.55, -0.62 + i * 0.2), (0.07, 0.9, 0.19), sage, 0.015)
+    for z in (-0.72, 0.72):
+        k.block((0, 1.87, z), (2.65, 0.14, 0.14), k.timber, 0.02)
+    # Overlapping green boards make a shallow working roof, not a pavilion.
+    for i in range(13):
+        k.block((-1.32 + i * 0.22, 2.02, 0), (0.235, 0.09, 1.96), sage, 0.02, pitch=0.24)
+    for x in (-1.44, 1.44):
+        k.block((x, 2.02, 0), (0.09, 0.14, 2.04), k.timber, 0.018, pitch=0.24)
+    k.block((0, 0.06, 0), (2.55, 0.12, 1.65), k.stone, 0.025)
+    k.block((-0.14, 0.83, 0), (1.98, 0.1, 0.7), k.plank, 0.025)
+    for x in (-0.97, 0.69):
+        for z in (-0.26, 0.26):
+            k.block((x, 0.44, z), (0.09, 0.72, 0.09), k.timber, 0.015)
+    k.block((-0.14, 0.26, 0), (1.94, 0.07, 0.64), k.plank, 0.015)
+    # Soil-filled tray, nested pots, and a shelf of small terracotta planters.
+    k.block((0.22, 0.94, 0.1), (0.9, 0.13, 0.5), k.plank, 0.018)
+    k.block((0.22, 1.01, 0.1), (0.8, 0.025, 0.4), soil, 0.005)
+    for x in (0, 0.23, 0.46):
+        k.rod((x, 1.02, 0.1), (x, 1.2, 0.1), 0.014, k.leaf, 5)
+        for side in (-1, 1):
+            k.blob((x + side * 0.065, 1.15, 0.1), (0.09, 0.035, 0.045), k.leaf, 1)
+    for y in (0.89, 1.02, 1.15):
+        k.lathe((-0.76, y, -0.22), [(0, 0.1), (0.18, 0.15), (0.21, 0.16)], k.clay, 10)
+    k.block((0.25, 1.53, -0.56), (1.6, 0.08, 0.28), k.plank, 0.018)
+    for x in (-0.32, 0.05, 0.42, 0.79):
+        k.lathe((x, 1.57, -0.56), [(0, 0.075), (0.14, 0.11), (0.16, 0.12)], k.clay, 10)
+    # A full-size spade and fork hang on the open right post.
+    for z in (-0.32, 0.24):
+        k.rod((1.25, 0.47, z), (1.25, 1.51, z), 0.025, k.plank, 7)
+        k.block((1.25, 1.55, z), (0.06, 0.055, 0.2), k.timber, 0.012)
+    k.block((1.25, 0.37, -0.32), (0.045, 0.28, 0.23), k.iron, 0.035)
+    for z in (0.15, 0.21, 0.27, 0.33):
+        k.rod((1.25, 0.48, z), (1.25, 0.23, z), 0.014, k.iron, 5)
+    # Sacks tuck below the bench and beside the wall rather than blocking the front.
+    for x, y, z in ((-0.45, 0.43, -0.27), (0.08, 0.43, -0.27), (1.61, 0.25, -0.54)):
+        k.blob((x, y, z), (0.25, 0.2, 0.27), sack, 2, 0.08)
+        k.rod((x - 0.12, y + 0.18, z), (x + 0.12, y + 0.18, z), 0.018, k.timber, 5)
+    # Reuse the farm catalogue's wheelbarrow, with the same finish and proportions.
+    bpy.ops.import_scene.gltf(filepath=str(assets / "yard/wheelbarrow.glb"))
+    for obj in bpy.context.selected_objects:
+        if obj.parent is None:
+            obj.location += P(2.03, 0, -0.04)
+    k.lantern(1.12, 1.55, 0.73)
 
 
 def coop_wood(k):
@@ -802,7 +837,8 @@ def coop_wood(k):
         t = i / 5
         k.block((door, 0.09 + t * 0.42, z + 1.19 - t * 0.66), (0.4, 0.035, 0.06), k.timber, 0.01)
     # The picket run, open at the gate.
-    low_x, high_x, back, front = -1.38, 1.38, -0.95, 0.95
+    # Bounds match coop::grounds(); the gate and collection point stay put.
+    low_x, high_x, back, front = -1.38, 2.28, -1.25, 0.95
     runs = [((low_x, front), (0.12, front)), ((0.78, front), (high_x, front)),
             ((high_x, front), (high_x, back)), ((high_x, back), (low_x, back)),
             ((low_x, back), (low_x, front))]
@@ -853,6 +889,17 @@ def coop_trim(k):
     k.lathe((1.05, 0.0, 0.3), [(0, 0.17), (0.09, 0.2)], k.clay, 12)
     k.lathe((1.05, 0.07, 0.3), [(0, 0.15), (0.025, 0.15)], material("Water pan", "4E93A8", 0.25), 12)
     k.blob((0.62, 0.2, -0.72), (0.17, 0.22, 0.15), k.cream, 2, 0.1)
+    # A low dust bath, shaded perch and grain store bring the extended run into use.
+    dust = material("Dust bath sand", "BCA47D")
+    k.lathe((1.78, 0.02, -0.76), [(0, 0.34), (0.1, 0.4), (0.15, 0.4)], k.plank, 12)
+    k.lathe((1.78, 0.12, -0.76), [(0, 0.35), (0.025, 0.35)], dust, 12)
+    for x in (1.25, 2.02):
+        k.rod((x, 0.02, -1.02), (x, 0.57, -1.02), 0.045, k.timber, 7)
+    k.rod((1.17, 0.58, -1.02), (2.1, 0.58, -1.02), 0.055, k.plank, 8)
+    k.block((1.64, 0.88, -1.05), (1.2, 0.07, 0.52), k.tile, 0.025, pitch=0.15)
+    k.lathe((2.04, 0.02, 0.52), [(0, 0.17), (0.4, 0.19), (0.44, 0.2)], k.teal, 12)
+    k.lathe((2.04, 0.46, 0.52), [(0, 0.21), (0.05, 0.21)], k.timber, 12)
+
 
 
 def pier(k):
@@ -1355,34 +1402,43 @@ def brace(k, x, y, z, along_x, inward, reach=0.42):
 
 def drying_station(k):
     """An open-fronted timber shed with two rails for curing; the front faces +z."""
+    # Enclosed cedar walls and open louvres distinguish curing from growing.
     for i in range(10):
-        k.block((-1.26 + i * 0.28, 0.07, 0), (0.265, 0.14, 1.9), k.plank, 0.03)
+        k.block((-1.26 + i * 0.28, 0.07, 0), (0.265, 0.14, 1.9), k.plank, 0.025)
     for x in (-1.3, 1.3):
         for z in (-0.85, 0.85):
-            k.block((x, 1.07, z), (0.27, 1.9, 0.27), k.timber, 0.045)
-            k.block((x, 0.2, z), (0.34, 0.14, 0.34), k.stone, 0.04)
-            brace(k, x, 1.94, z, True, -1 if x > 0 else 1)
-            brace(k, x, 1.94, z, False, -1 if z > 0 else 1)
-    for z in (-0.85, 0.85):
-        k.block((0, 1.98, z), (3.02, 0.24, 0.24), k.timber, 0.05)
-    for x in (-1.3, 1.3):
-        k.block((x, 1.98, 0), (0.22, 0.2, 2.02), k.timber, 0.045)
+            k.block((x, 1.07, z), (0.16, 1.94, 0.16), k.timber, 0.025)
+            k.block((x, 0.16, z), (0.28, 0.28, 0.28), k.stone, 0.035)
+        for i in range(8):
+            k.block((x, 0.7, -0.76 + i * 0.22), (0.07, 1.05, 0.21), k.plank, 0.015)
+        for y in (1.35, 1.52, 1.69, 1.86):
+            k.block((x, y, 0), (0.09, 0.11, 1.7), k.timber, 0.015, roll=0.25)
     for i in range(12):
-        k.block((-1.21 + i * 0.22, 1.02, -0.9), (0.13, 1.76, 0.06), k.plank, 0.02)
-    for z in (-0.86, 0.86):
-        k.gable_wall(0, 1.3, 2.02, 2.72, z, k.plank)
-    k.gable_roof(0, 1.96, 2.82, 1.68, -1.15, 1.15, k.red, 6, 0.26)
+        k.block((-1.21 + i * 0.22, 1.04, -0.9), (0.21, 1.8, 0.07), k.plank, 0.018)
+    for z in (-0.87, 0.87):
+        k.block((0, 1.98, z), (2.9, 0.14, 0.16), k.timber, 0.025)
+        k.gable_wall(0, 1.3, 2.02, 2.82, z, k.plank)
+        for y, width in ((2.2, 0.86), (2.37, 0.56)):
+            k.block((0, y, z + 0.045), (width, 0.09, 0.045), k.timber[1], 0.012)
+    k.gable_roof(0, 1.96, 2.92, 1.55, -1.1, 1.1, k.tile, 6, 0.23)
+    # Sliding door stays to one side, leaving the existing interaction point clear.
+    for i in range(5):
+        k.block((-1.08 + i * 0.2, 1.02, 0.94), (0.19, 1.75, 0.07), k.plank, 0.018)
+    k.block((-0.68, 1.83, 1.0), (1.0, 0.09, 0.07), k.timber, 0.015)
+    k.block((-0.68, 0.23, 1.0), (1.0, 0.09, 0.07), k.timber, 0.015)
+    k.rod((-1.13, 0.28, 1.01), (-0.23, 1.78, 1.01), 0.035, k.timber, 4)
+    k.block((-0.26, 1.04, 1.04), (0.05, 0.22, 0.05), k.iron, 0.008)
+    k.block((0, 2.02, 1.04), (2.9, 0.055, 0.055), k.iron, 0.008)
     for rail, z in ((1.82, 0.5), (1.3, -0.42)):
         k.rod((-1.3, rail, z), (1.3, rail, z), 0.035, k.timber)
-    for y in (0.45, 0.8):
-        k.block((0.72, y, -0.55), (0.95, 0.06, 0.4), k.timber, 0.02)
-        for x in (0.42, 0.72, 1.02):
-            k.lathe((x, y + 0.03, -0.55), [(0, 0.085), (0.19, 0.085), (0.21, 0.06)], k.teal, 10)
-    k.block((-0.82, 0.3, -0.45), (0.62, 0.34, 0.46), k.plank, 0.04)
-    k.block((-0.82, 0.5, -0.45), (0.68, 0.08, 0.52), k.timber, 0.03)
+    # Empty removable drying screens; actual harvest remains driven by the game.
+    for y in (0.42, 0.78, 1.14):
+        k.block((0.73, y, -0.55), (0.85, 0.06, 0.46), k.timber, 0.015)
+        for i in range(5):
+            k.block((0.4 + i * 0.16, y + 0.04, -0.55), (0.035, 0.025, 0.4), k.plank, 0.006)
+    k.block((0.25, 0.05, 1.0), (1.15, 0.1, 0.48), k.stone, 0.025)
     k.barrel(1.62, 0.55, 1.0)
     k.lantern(1.3, 1.55, 1.06)
-    k.pot(-1.62, 0.8, 1.0)
 
 
 def nursery(k, size):
@@ -1394,78 +1450,60 @@ def nursery(k, size):
     roof = material("Nursery roof", "3F7A74")
     trim = material("Nursery trim", "E8DABA")
     soil = material("Potting soil", "4A3324")
-    hw, hd, wall, ridge = ((1.15, 0.85, 1.45, 2.05), (1.4, 0.95, 1.6, 2.35),
-                           (1.6, 1.1, 1.8, 2.75))[size]
-    k.block((0, 0.04, 0.05), (hw * 2 + 0.2, 0.08, hd * 2 + 0.3), k.stone[2], 0.02)
-
-    # A low brick wall at the back and sides, with glass over the back.
-    count = round(hw * 2 / 0.28)
-    for i in range(count):
-        k.block((-hw + (i + 0.5) * hw * 2 / count, 0.24, -hd), (hw * 2 / count - 0.02, 0.32, 0.16),
-                brick, 0.015)
-    deep = round(hd * 2 / 0.32)
+    # Same placement bounds and material contracts, with a low propagation-house profile.
+    hw, hd, wall, ridge = ((1.15, 0.85, 0.95, 1.55), (1.4, 0.95, 1.0, 1.65),
+                           (1.6, 1.1, 1.05, 1.78))[size]
+    k.block((0, 0.06, 0), (hw * 2 + 0.2, 0.12, hd * 2 + 0.2), k.stone[2], 0.025)
     for x in (-hw, hw):
-        for i in range(deep):
-            k.block((x, 0.24, -hd + (i + 0.5) * hd * 2 / deep), (0.16, 0.32, hd * 2 / deep - 0.02),
-                    brick, 0.015)
-        k.block((x, 0.44, 0), (0.22, 0.08, hd * 2), trim, 0.025)
-        for z in (-hd, hd):
-            k.block((x, wall / 2 + 0.04, z), (0.27, wall, 0.27), k.timber, 0.045)
-            k.block((x, 0.11, z), (0.34, 0.14, 0.34), k.stone, 0.04)
-            k.block((x, wall * 0.62, z), (0.3, 0.07, 0.3), trim, 0.02)
-            brace(k, x, wall - 0.06, z, True, -1 if x > 0 else 1, 0.34)
-        k.block((x, wall, 0), (0.24, 0.22, hd * 2 + 0.34), k.timber, 0.05)
-    k.block((0, 0.44, -hd), (hw * 2 + 0.2, 0.08, 0.22), trim, 0.025)
-    k.block((0, (wall + 0.44) / 2, -hd), (hw * 2, wall - 0.44, 0.02), pane, 0.005)
-    for i in range(1, 6):
-        k.block((-hw + i * hw / 3, (wall + 0.44) / 2, -hd), (0.06, wall - 0.44, 0.06), trim, 0.014)
+        k.block((x, 0.28, 0), (0.14, 0.4, hd * 2), brick, 0.025)
+        k.block((x, 0.5, 0), (0.19, 0.08, hd * 2 + 0.1), trim, 0.015)
+        k.block((x, (wall + 0.5) / 2, 0), (0.02, wall - 0.5, hd * 2), pane, 0.004)
+        k.block((x, wall, 0), (0.1, 0.1, hd * 2 + 0.15), roof, 0.018)
+        for z in (-hd, 0, hd):
+            k.block((x, (wall + 0.45) / 2, z), (0.07, wall - 0.45, 0.07), trim, 0.012)
+    k.block((0, 0.28, -hd), (hw * 2, 0.4, 0.14), brick, 0.02)
+    k.block((0, (wall + 0.5) / 2, -hd), (hw * 2, wall - 0.5, 0.02), pane, 0.004)
     for z in (-hd, hd):
-        k.block((0, wall, z), (hw * 2 + 0.44, 0.22, 0.23), k.timber, 0.05)
-        k.rod((0, wall, z), (0, ridge, z), 0.03, trim, 6)
-
-    # A glass gable roof with painted rafters, ridge and a striped awning over the way in.
+        k.gable_wall(0, hw, wall, ridge, z, pane, 0.02)
+        k.block((0, wall, z), (hw * 2 + 0.12, 0.08, 0.08), trim, 0.015)
     lean = math.atan2(ridge - wall, hw)
     run = math.hypot(hw, ridge - wall)
     for side in (-1, 1):
-        k.block((side * hw / 2, (wall + ridge) / 2 + 0.02, 0), (run, 0.02, hd * 2), pane, 0.005,
+        k.block((side * hw / 2, (wall + ridge) / 2, 0), (run, 0.018, hd * 2), pane, 0.004,
                 roll=-side * lean)
         for i in range(5):
             z = -hd + i * hd / 2
-            k.block((side * hw / 2, (wall + ridge) / 2 + 0.05, z), (run + 0.12, 0.07, 0.13), roof,
-                    0.012, roll=-side * lean)
-        k.block((side * (hw - 0.02), wall + 0.06, 0), (0.2, 0.09, hd * 2 + 0.2), roof, 0.02,
-                roll=-side * lean)
-    k.block((0, ridge + 0.05, 0), (0.3, 0.14, hd * 2 + 0.22), roof, 0.035)
-    stripes = 2 * round(hw / 0.22) + 1
-    width = (hw * 2 + 0.14) / stripes
-    for i in range(stripes):
-        k.block((-hw - 0.07 + (i + 0.5) * width, wall - 0.12, hd + 0.2),
-                (width, 0.05, 0.36), roof if i % 2 == 0 else trim, 0.012, pitch=0.4)
-
-    # Benches of seed trays: one, then two, then two with a shelf above.
-    benches = ((-1,), (-1, 1), (-1, 1))[size]
-    long = hd * 2 - 0.4
-    for side in benches:
-        x = side * (hw - 0.5)
-        for y in ((0.6, 1.14) if size == 2 else (0.6,)):
-            k.block((x, y, -0.08), (0.72, 0.07, long), k.plank, 0.02)
-            for row in range(3):
-                z = -0.08 - long / 2 + (row + 0.5) * long / 3
-                k.block((x, y + 0.08, z), (0.6, 0.09, long / 3 - 0.1), k.clay, 0.015)
-                k.block((x, y + 0.13, z), (0.52, 0.04, long / 3 - 0.18), soil, 0.008)
-                for i in range(4):
-                    for j in (-0.08, 0.08):
-                        k.blob((x - 0.19 + i * 0.127, y + 0.19, z + j), (0.045, 0.06, 0.045),
-                               k.leaf, 1, 0.3)
-        for z in (-0.08 - long / 2 + 0.06, -0.08 + long / 2 - 0.06):
-            height = 1.1 if size == 2 else 0.56
-            for dx in (-0.32, 0.32):
-                k.block((x + dx, height / 2 + 0.04, z), (0.07, height, 0.07), k.timber, 0.02)
-    if size == 0:
-        for i in range(3):
-            k.pot(0.45 + i * 0.22, -0.45 + i * 0.3, 0.9)
+            k.block((side * hw / 2, (wall + ridge) / 2 + 0.025, z), (run + 0.08, 0.055, 0.055), roof,
+                    0.01, roll=-side * lean)
+        for z in (-hd / 2, hd / 2):
+            k.block((side * hw * 0.55, (wall + ridge) / 2 + 0.09, z), (0.16, 0.04, 0.055), k.iron,
+                    0.008, roll=-side * lean)
+    k.block((0, ridge + 0.025, 0), (0.1, 0.09, hd * 2 + 0.18), roof, 0.018)
+    # Trays expand in count with the existing 1 / 2 / 4 gameplay upgrades.
+    for i in range((1, 2, 4)[size]):
+        x = (-0.46 if i % 2 == 0 else 0.46) if size else 0
+        z = (-0.48 if i < 2 else 0.42) if size == 2 else -0.18
+        k.block((x, 0.5, z), (0.78, 0.08, 0.64), k.plank, 0.018)
+        k.block((x, 0.59, z), (0.7, 0.1, 0.56), k.clay, 0.012)
+        k.block((x, 0.65, z), (0.62, 0.025, 0.48), soil, 0.006)
+        for dx in (-0.21, 0, 0.21):
+            for dz in (-0.14, 0.14):
+                k.rod((x + dx, 0.66, z + dz), (x + dx, 0.78, z + dz), 0.012, k.leaf, 5)
+                for side in (-1, 1):
+                    k.blob((x + dx + side * 0.04, 0.76, z + dz), (0.065, 0.025, 0.035), k.leaf, 1)
+    # Front potting ledge, with clear working space instead of a shop awning.
+    k.block((0, 0.5, hd + 0.08), (hw * 2 + 0.08, 0.1, 0.28), trim, 0.018)
+    # Keep a propagation tray outside the glazing so its purpose reads from the path.
+    k.block((-0.38, 0.59, hd + 0.08), (0.66, 0.09, 0.23), k.clay, 0.012)
+    k.block((-0.38, 0.64, hd + 0.08), (0.58, 0.025, 0.18), soil, 0.005)
+    for x in (-0.59, -0.38, -0.17):
+        k.rod((x, 0.65, hd + 0.08), (x, 0.78, hd + 0.08), 0.012, k.leaf, 5)
+        for side in (-1, 1):
+            k.blob((x + side * 0.045, 0.76, hd + 0.08), (0.07, 0.025, 0.04), k.leaf, 1)
+    for x in (-hw + 0.2, hw - 0.2):
+        k.block((x, 0.28, hd + 0.08), (0.07, 0.42, 0.16), k.timber, 0.012)
     for i in range(3):
-        k.pot(-0.3 + i * 0.3, -hd + 0.25, 0.9)
+        k.pot(hw - 0.35, -hd + 0.25 + i * 0.28, 0.65)
     k.barrel(hw + 0.3, -0.4, 0.9)
 
     # Add-ons, each in materials of its own so the game can show it once bought.
@@ -1494,6 +1532,11 @@ def nursery(k, size):
     k.blob((0, top + 0.63, 0), (0.07, 0.07, 0.07), brass)
     k.block((0, top + 0.46, 0), (0.6, 0.04, 0.03), brass, 0.008, yaw=0.6)
     k.block((0.23, top + 0.46, -0.16), (0.16, 0.16, 0.03), brass, 0.008, yaw=0.6)
+
+    # Paint and purchased add-ons must keep their material names for nursery.rs.
+    for mat in k.c.mats:
+        if mat.name in ("Nursery roof", "Nursery trim") or mat.name.startswith("Addon "):
+            mat["matte"] = False
 
 
 # name -> (builder, file under assets/farm, export scale)
@@ -1533,6 +1576,10 @@ if __name__ == "__main__":
         if len(bpy.context.selected_objects) > 1:
             bpy.ops.object.join()
         obj = bpy.context.view_layer.objects.active
+        # Joining a textured piece into an untextured mesh leaves no render UV selected.
+        if obj.data.uv_layers:
+            obj.data.uv_layers.active_index = 0
+            obj.data.uv_layers[0].active_render = True
         obj.data.transform(obj.matrix_world)
         obj.matrix_world.identity()
         obj.data.transform(Matrix.Scale(scale, 4))

@@ -11,7 +11,11 @@ use serde::{Deserialize, Serialize};
 use super::relief::Land;
 use crate::farm::{Painted, Tile, road};
 
+#[cfg(not(test))]
 const EMBEDDED: &str = include_str!("../../assets/farm/town.json");
+/// Tests measure the original valley, so publishing a new town leaves their figures alone.
+#[cfg(test)]
+const EMBEDDED: &str = include_str!("../../scripts/original-town.json");
 
 #[derive(Debug)]
 pub(crate) struct Building {
@@ -74,6 +78,7 @@ struct Town {
     land: Land,
     people: HashMap<String, [f32; 3]>,
     fields: Option<Vec<PlantingArea>>,
+    activity: super::activity::Activity,
 }
 
 /// What a farm takes over from the town as pieces of its own. A farm set out from an edited
@@ -258,6 +263,8 @@ impl PlantingArea {
 #[derive(Deserialize)]
 struct File {
     version: u32,
+    #[serde(default)]
+    activity: super::activity::Activity,
     fields: Option<Vec<PlantingArea>>,
     fountain: Placed,
     buildings: Vec<Placed>,
@@ -339,6 +346,9 @@ fn parse(text: &str) -> Result<Town, String> {
     if file.version != 1 {
         return Err("version must be 1".into());
     }
+    if !file.activity.valid() {
+        return Err("town activity has invalid times or destinations".into());
+    }
     if let Some(fields) = &file.fields {
         let valid = fields.len() <= 100
             && fields.iter().all(|f| {
@@ -412,6 +422,7 @@ fn parse(text: &str) -> Result<Town, String> {
     }
     Ok(Town {
         fields: file.fields,
+        activity: file.activity,
         trees: file.trees,
         paths,
         laid,
@@ -529,6 +540,10 @@ pub(crate) fn laid() -> &'static Painted {
 
 pub(crate) fn field_key() -> Option<String> {
     fields().map(|areas| serde_json::to_string(areas).expect("validated planting areas serialize"))
+}
+
+pub(crate) fn activity() -> &'static super::activity::Activity {
+    &TOWN.activity
 }
 
 pub(crate) fn fields() -> Option<&'static [PlantingArea]> {
@@ -917,6 +932,27 @@ fn museum_has_a_wider_frontage_and_a_clear_side_lane() {
         .unwrap();
     assert!((museum.half_width / cottage.half_width - 1.5).abs() < 0.05);
     assert!(cottage.at.x - museum.at.x - cottage.half_width - museum.half_width > 1.0);
+}
+
+#[test]
+fn the_published_town_can_be_played() {
+    #[derive(Deserialize)]
+    struct Ground {
+        land: Option<Land>,
+    }
+    let published = include_str!("../../assets/farm/town.json");
+    let town = parse(published).unwrap();
+    let ground: Ground = serde_json::from_str(published).unwrap();
+    assert!(ground.land.is_some());
+    for object in &town.objects {
+        let at = object.at;
+        assert!(at.x < crate::farm::coast(at.y), "{at} is in the sea");
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn published_layout() -> Layout {
+    Layout::from(&parse(include_str!("../../assets/farm/town.json")).unwrap())
 }
 
 #[test]

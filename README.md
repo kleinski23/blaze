@@ -140,7 +140,9 @@ Save version 22 remembers the room and the decorations standing on the farm, and
 
 **Drying shed** (west of the house): press **F** there, or click it, to hang every loose plant. After one night, collect it and sell it for half as much again. Cured plants cannot be packed.
 
-The coop holds three hens. A hen costs 9 coins and its daily feed costs 1 coin. Each hen you feed lays one egg overnight. Collect eggs from the coop and sell them at the farm stand for 5 coins each.
+The potting and tool shed replaces the old terrace shelter; its daily seed reward and growing steps still work as before.
+
+The coop has an extended fenced run with a dust bath and perch. Owned hens wander and peck inside it. The coop holds three hens. A hen costs 9 coins and its daily feed costs 1 coin. Each hen you feed lays one egg overnight. Collect eggs from the coop and sell them at the farm stand for 5 coins each.
 
 Gold refills to 999,999 after purchases and on load. Sales can take the balance higher.
 

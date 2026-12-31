@@ -1,5 +1,5 @@
 //! Stone Terrace: a seed sown on a step is buds two nights later, with no watering.
-//! Each level builds another step behind the shelter.
+//! Each level builds another step behind the potting shed.
 
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -223,6 +223,33 @@ fn steps_model(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn potting_shed_exports_have_valid_texture_coordinates() {
+        fn check(value: &serde_json::Value) {
+            match value {
+                serde_json::Value::Object(fields) => {
+                    if let Some(uv) = fields.get("texCoord") {
+                        assert!(uv.as_u64().is_some(), "invalid texture coordinate: {uv}");
+                    }
+                    for value in fields.values() {
+                        check(value);
+                    }
+                }
+                serde_json::Value::Array(values) => values.iter().for_each(check),
+                _ => {}
+            }
+        }
+        for tier in 1..=3 {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join(format!("assets/farm/world/terrace-{tier}.glb"));
+            let bytes = std::fs::read(path).unwrap();
+            assert_eq!(&bytes[..4], b"glTF");
+            let length = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+            let model: serde_json::Value = serde_json::from_slice(&bytes[20..20 + length]).unwrap();
+            check(&model);
+        }
+    }
 
     #[test]
     fn a_sown_step_is_buds_after_two_nights() {

@@ -2,9 +2,11 @@
 
 ## Save and resume a town map
 
-1. Click **Save map** in the Town Editor toolbar. It downloads `town.json`.
-2. Give the downloaded file a useful name, such as `market-town-01.json`.
-3. Use **File → Open** and choose that JSON file to resume it.
+1. Name the map in the toolbar and click **Save map**. **Maps** lists saved prototypes with thumbnails.
+2. Each changed save adds a version. Choose an earlier version and **Open** to restore it into the draft; save again to create a new version. **Save copy** starts a separate prototype. Editing the toolbar name and saving renames the current map.
+3. Use **File → Download JSON** for a portable backup, then **File → Open** to import it on another browser or computer.
+
+The library keeps up to 50 maps and the newest 20 versions per map, in this browser and address. It does not replace portable backups. Storage failures leave the previous library intact and keep the current draft. Deleting a named map requires confirmation; it does not remove the open draft.
 
 The browser draft is automatic, but belongs to that browser and address, including its port. It is not a portable backup. Download a checkpoint before replacing a town, farm or countryside template. **History** and **Undo** recover editing steps; keep separate JSON files for prototype alternatives.
 
@@ -17,6 +19,16 @@ The browser draft is automatic, but belongs to that browser and address, includi
 - Use **Land → Planting area** for fields. Select a field to change its position, width and depth; duplicate or delete it with undo. Field changes can reset prototype crops.
 - Work within the current world: X −140 to 28 m and Z −46 to 58 m. Planting areas are limited to 100 rectangles totalling 10,000 m². Leave planting on dry, level ground. An unbounded farm requires world streaming, not just larger rectangles.
 - Test the map at the gameplay camera, not only from above. Walk the entrance → shops → farm route and check that buildings do not hide the player or the next destination.
+
+## Layout and activity
+
+**Snap edges** joins nearby object, building and field bounds within 0.35 m. Hedge joins use their nominal footprints rather than leaf overhangs. **Footprints** shows these bounds; other props use their rendered world-aligned bounds. Hold **Alt** while dragging to bypass edge snapping. The quarter-metre movement grid still applies. Footprints describe placement, not walkable collision.
+
+Open **Activity**, choose a villager and a stop time, then **Pick stop** and click the ground. Edit or remove stops in the list; Undo restores each change. Routes repeat daily, using the most recent stop time, including the previous evening before the first stop. A route holds up to 16 distinct times. The captain keeps the football position and is excluded. Unconfigured villagers keep their usual wandering and campfire visits.
+
+The game routes villagers around obstacles toward the scheduled stop and keeps them there until the next one. Destinations must be inside the current world; choose dry, reachable ground. If a route cannot be found, the villager waits and retries rather than teleporting. Lines in the editor connect destinations; the game finds the walkable path. Reload **Play** to apply edits.
+
+Set opening and closing times for the **Farm stand** or **Greenhouse**. Opening is inclusive and closing is exclusive; a closing time earlier than opening spans midnight. **Open all day** removes the restriction. Both shops keep their existing behavior in maps without hours. Closed shops cannot open their trading menu, and an open menu closes at closing time. Decorative town frontages do not become new trading systems.
 
 ## Modular boxwood hedge kit
 
@@ -59,6 +71,14 @@ Append `-- 1x2` to rebuild only that piece. The editable procedural source is `s
 
 ## Next workspace priorities
 
-1. A named map library with thumbnails, explicit save status and separate prototype versions.
-2. Edge snapping, measured footprints and collision overlays, followed by stack-support rules.
-3. Villager spawn points, daily routes and shop schedules so town activity can be prototyped alongside its buildings.
+1. Collision overlays and supported stacking rules.
+2. More interactive town businesses with owners, stock and service counters.
+3. Chunk streaming and farm expansion beyond the current world bounds.
+
+## Workspace assets
+
+Assets → Project files searches every file under `assets/`. Models open in the 3D Library; other files open directly. The library includes every farm GLB, including indoor pieces and character parts. Starting the workspace or building the web version refreshes both the file inventory and Town Editor model catalogue. To refresh manually, run `node scripts/asset-inventory.mjs` and `node scripts/world.mjs export-town-assets`. The retired World Editor is no longer loaded; its prototype files remain available on disk.
+
+Town templates include shared tea gardens, vegetable plots, herb beds and flower courtyards between neighbouring buildings. Existing drafts and saved maps stay as saved; choose a template to use the revised layout.
+
+New town templates also include staggered morning and afternoon visits between neighbourhood courtyards, with an evening return home. Edit their stops in **Activity**. Changing the farm or countryside preserves the town routes.

@@ -204,7 +204,7 @@ fn buildings() -> Vec<Shape> {
     let mut walls = vec![
         // The farmhouse and its veranda.
         slab(farmhouse_at() + Vec2::Y * 0.3, 2.1, 1.65),
-        slab(coop::run(), 1.38 * scale, 0.95 * scale),
+        Shape::Slab(coop::grounds().0, coop::grounds().1),
         slab(shop::site(), 1.35, 1.1),
         // The counter of the stand, served from its south side.
         slab(stand_at() + Vec2::new(0.17, -0.33), 0.6, 0.15),
@@ -294,6 +294,15 @@ mod tests {
 
     use super::super::{Farm, cooking::COOK_AT, horizontal, house_at, ladder, moored};
     use super::*;
+
+    #[test]
+    fn the_extended_run_blocks_walkers_but_keeps_the_gate_reachable() {
+        let farm = Farm::default();
+        let east = coop::run() + Vec2::new(2.0, -0.5) * BUILDING_SCALE;
+        assert!(!farm.walkable(east));
+        assert!(farm.walkable(coop::gate()));
+        assert!(farm.route(coop::gate(), campfire_at() + COOK_AT).is_some());
+    }
 
     #[test]
     fn removing_the_town_tree_opens_its_site_and_keeps_the_coop_accessible() {

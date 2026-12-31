@@ -1483,7 +1483,7 @@ impl Yard {
 
     fn clear_for_tree(at: Vec2, sites: &Sites) -> bool {
         !crate::world::camp_covers(at, 0.55)
-            && at.distance(coop::run()) > 2.4
+            && at.distance(coop::clearing().0) > coop::clearing().1 + 0.5
             && sites.tree_clear(at)
             && [
                 super::farmhouse_at(),

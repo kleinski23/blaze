@@ -654,12 +654,19 @@ impl Houses {
         let level = look.level;
         match style {
             Style::Floor(_) => self.floor(square, level).is_some() || self.floorable(square, level),
-            Style::Stairs(of) => (0..4).any(|turn| {
-                self.climbable(Stair { at: square, turn, level, of })
-            }) || self
-                .stairs
-                .iter()
-                .any(|stair| stair.level == level && stair.squares().contains(&square)),
+            Style::Stairs(of) => {
+                (0..4).any(|turn| {
+                    self.climbable(Stair {
+                        at: square,
+                        turn,
+                        level,
+                        of,
+                    })
+                }) || self
+                    .stairs
+                    .iter()
+                    .any(|stair| stair.level == level && stair.squares().contains(&square))
+            }
             Style::Walls(_) | Style::Window(_) | Style::Door(_) => {
                 self.walled(edge, level) || self.standable(edge, level)
             }
@@ -1755,7 +1762,9 @@ impl Houses {
             })
             .collect();
         for stair in &self.stairs {
-            let key = self.floor(stair.at, stair.level).map_or("plank", Floors::key);
+            let key = self
+                .floor(stair.at, stair.level)
+                .map_or("plank", Floors::key);
             let model = match stair.of {
                 Stairs::Plain => path(format_args!("stairs-{key}")),
                 of => path(format_args!("stairs{}", of.key())),
@@ -2504,7 +2513,13 @@ mod tests {
             ..Look::default()
         };
         // Nowhere to land yet.
-        assert!(!houses.place(Style::Stairs(Stairs::Plain), IVec2::ZERO, edge, IVec2::ZERO, east));
+        assert!(!houses.place(
+            Style::Stairs(Stairs::Plain),
+            IVec2::ZERO,
+            edge,
+            IVec2::ZERO,
+            east
+        ));
         for x in 2..4 {
             assert!(houses.place(plank, IVec2::new(x, 0), edge, IVec2::new(x, 0), on(1)));
         }
@@ -2513,7 +2528,13 @@ mod tests {
             turn: 0,
             ..Look::default()
         };
-        assert!(houses.place(Style::Stairs(Stairs::Plain), IVec2::ZERO, edge, IVec2::ZERO, north));
+        assert!(houses.place(
+            Style::Stairs(Stairs::Plain),
+            IVec2::ZERO,
+            edge,
+            IVec2::ZERO,
+            north
+        ));
         assert_eq!(houses.stairs[0].way(), IVec2::X);
         // The well stays open overhead.
         assert!(!houses.place(plank, IVec2::new(1, 0), edge, IVec2::new(1, 0), on(1)));
@@ -2526,9 +2547,15 @@ mod tests {
         // Another design takes its place where it stands, whichever of its squares is pressed.
         let banister = Style::Stairs(Stairs::Banister);
         assert!(houses.place(banister, IVec2::new(1, 0), edge, IVec2::ZERO, north));
-        assert_eq!((houses.stairs.len(), houses.stairs[0].of), (1, Stairs::Banister));
+        assert_eq!(
+            (houses.stairs.len(), houses.stairs[0].of),
+            (1, Stairs::Banister)
+        );
         let old = r#"{"at":[0,0],"turn":1}"#;
-        assert_eq!(serde_json::from_str::<Stair>(old).unwrap().of, Stairs::Plain);
+        assert_eq!(
+            serde_json::from_str::<Stair>(old).unwrap().of,
+            Stairs::Plain
+        );
         // Take the landing away and the stairs go with it.
         houses.remove(Target::Floor(IVec2::new(2, 0), 1));
         assert!(houses.stairs.is_empty());
@@ -2582,12 +2609,25 @@ mod tests {
         let mut houses = floored(3, 1);
         let plank = Style::Floor(Floors::Plank);
         houses.place(plank, IVec2::new(2, 0), edge, IVec2::new(2, 0), on(1));
-        assert!(houses.place(Style::Stairs(Stairs::Plain), IVec2::new(0, 0), edge, IVec2::ZERO, Look { turn: 1, ..Look::default() }));
+        assert!(houses.place(
+            Style::Stairs(Stairs::Plain),
+            IVec2::new(0, 0),
+            edge,
+            IVec2::ZERO,
+            Look {
+                turn: 1,
+                ..Look::default()
+            }
+        ));
         let mut missing = Vec::new();
         for stairs in &Stairs::ALL[1..] {
             let model = format!("assets/farm/house/stairs{}.glb", stairs.key());
             let icon = format!("assets/farm/ui/build/{}.webp", stairs.picture());
-            missing.extend([model, icon].into_iter().filter(|file| !std::path::Path::new(file).is_file()));
+            missing.extend(
+                [model, icon]
+                    .into_iter()
+                    .filter(|file| !std::path::Path::new(file).is_file()),
+            );
         }
         for floor in Floors::ALL {
             let model = format!("assets/farm/house/stairs-{}.glb", floor.key());

@@ -30,6 +30,10 @@ const pick = (town, mine) => ({
 export function split(town, name) {
   const part = pick(town, item => partOf(item) === name);
   if (name === 'town' && partOf(town.fountain) === 'town') part.fountain = town.fountain;
+  if (town.activity) part.activity = {
+    routes: Object.fromEntries(Object.entries(town.activity.routes ?? {}).filter(([, stops]) => partOf(stops[0].at) === name)),
+    ...(name === 'farm' ? { shops: town.activity.shops ?? {} } : {}),
+  };
   if (name === 'farm') { part.structures = town.structures; part.fields = town.fields; }
   return part;
 }
@@ -37,6 +41,10 @@ export function split(town, name) {
 export function join(...parts) {
   const last = key => parts.reduce((found, part) => part[key] ?? found, undefined);
   return structuredClone({
+    ...(parts.some(part => part.activity) ? { activity: {
+      routes: Object.assign({}, ...parts.map(part => part.activity?.routes)),
+      shops: Object.assign({}, ...parts.map(part => part.activity?.shops)),
+    } } : {}),
     version: 1, fountain: last('fountain'), structures: last('structures'), ...(last('fields') !== undefined ? { fields: last('fields') } : {}),
     ...Object.fromEntries(LISTS.map(name => [name, parts.flatMap(part => part[name])])),
     people: Object.assign({}, ...parts.map(part => part.people)),

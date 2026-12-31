@@ -304,7 +304,14 @@ impl Plugin for Football {
                     choose.run_if(startup::playing),
                     run.run_if(startup::playing),
                     sound::play.run_if(startup::playing),
-                    (squad::place, stage::follow, stage::open, stage::billow, crowd::cheer).chain(),
+                    (
+                        squad::place,
+                        stage::follow,
+                        stage::open,
+                        stage::billow,
+                        crowd::cheer,
+                    )
+                        .chain(),
                     (squad::animate, marks::show, marks::streak, sparks::show),
                     hud::show,
                     #[cfg(not(target_arch = "wasm32"))]

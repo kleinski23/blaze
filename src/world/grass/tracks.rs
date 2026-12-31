@@ -94,7 +94,10 @@ impl Snowpack {
                         if local.min_element() < 0 || local.max_element() >= SIDE as i32 {
                             continue;
                         }
-                        let marks = self.marks.entry(key).or_insert_with(|| vec![0; SIDE * SIDE]);
+                        let marks = self
+                            .marks
+                            .entry(key)
+                            .or_insert_with(|| vec![0; SIDE * SIDE]);
                         let mark = &mut marks[local.y as usize * SIDE + local.x as usize];
                         if press > *mark {
                             *mark = press;
@@ -154,7 +157,8 @@ impl Snowpack {
                 *mark = mark.saturating_sub(by);
             }
         }
-        self.marks.retain(|_, marks| marks.iter().any(|&mark| mark > 0));
+        self.marks
+            .retain(|_, marks| marks.iter().any(|&mark| mark > 0));
     }
 }
 

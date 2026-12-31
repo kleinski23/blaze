@@ -231,6 +231,7 @@ fn main() {
         Update,
         (
             farm::sprinklers,
+            farm::wander_hens,
             farm::fixtures,
             farm::preview_build,
             farm::show_houses,

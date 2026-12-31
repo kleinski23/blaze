@@ -198,7 +198,10 @@ pub(crate) fn animate(
     }
     for (entity, mut rig, ready) in &mut rigs {
         // Villagers look after their own clips.
-        if parents.iter_ancestors(entity).any(|up| villagers.contains(up)) {
+        if parents
+            .iter_ancestors(entity)
+            .any(|up| villagers.contains(up))
+        {
             continue;
         }
         if !ready {
@@ -225,7 +228,10 @@ pub(crate) fn animate(
                     moving * (1.0 - running) * upright,
                     (pace / WALK_CLIP_SPEED).max(0.5),
                 ),
-                "run" => (moving * running * upright, (pace / RUN_CLIP_SPEED).clamp(0.7, QUICKEST)),
+                "run" => (
+                    moving * running * upright,
+                    (pace / RUN_CLIP_SPEED).clamp(0.7, QUICKEST),
+                ),
                 "swim" => (swim, 0.6 + farmer.gait_blend * 0.6),
                 _ => (0.0, 0.0),
             };

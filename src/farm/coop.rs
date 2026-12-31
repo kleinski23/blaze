@@ -9,6 +9,20 @@ pub(crate) fn gate() -> Vec2 {
 pub(crate) fn run() -> Vec2 {
     crate::world::town::structure("coop")
 }
+/// Fenced ground in model-buildings.py: x -1.38..2.28, z -1.25..0.95.
+pub(crate) fn grounds() -> (Vec2, Vec2) {
+    let scale = super::BUILDING_SCALE;
+    (
+        run() + Vec2::new(0.45, -0.15) * scale,
+        Vec2::new(1.83, 1.1) * scale,
+    )
+}
+
+pub(crate) fn clearing() -> (Vec2, f32) {
+    let (at, half) = grounds();
+    (at, half.length() + 0.12)
+}
+
 pub(super) const CAPACITY: u8 = 3;
 pub(super) const CHICKEN_PRICE: u32 = 9;
 pub(super) const EGG_PRICE: u64 = 5;

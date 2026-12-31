@@ -4,7 +4,7 @@ const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const vm = require("node:vm");
 
-test("cast, bite, surge and dismissal follow the game's meters", () => {
+test("the fishing panel shows the cast, bite, surge and dismissal the game reports", () => {
   const html = readFileSync(join(__dirname, "../web/index.html"), "utf8");
   const nodes = new Map();
   const controls = { querySelector(id) {
@@ -17,32 +17,21 @@ test("cast, bite, surge and dismissal follow the game's meters", () => {
   const state = () => nodes.get("#fish-game-state").textContent;
   game.style.setProperty = game.style.set;
   const reel = nodes.get("#farm-reel");
-  reel.hidden = false;
-  controls.querySelector("#reel-power").value = 64;
-  reel.dataset.kind = "cast";
-  paint();
-  assert.equal(game.style.get("--fill"), 0.64);
-  for (const kind of ["wait", "bite"]) {
-    reel.dataset.kind = kind;
+  // The game decides the word, the fill and the pull; the panel shows them as given.
+  for (const given of [
+    { kind: "cast", word: "Release", fill: "0.64", catch: "0" },
+    { kind: "bite", word: "Hook", fill: "0", catch: "0" },
+    { kind: "reel", act: "run", taut: "true", pulling: "true", holding: "true", word: "Let go", fill: "0.4", catch: "0.82" },
+  ]) {
+    reel.hidden = false;
+    reel.dataset = given;
     paint();
-    assert.equal(game.dataset.kind, kind);
     assert.equal(game.hidden, false);
+    assert.equal(state(), given.word);
+    assert.equal(game.style.get("--fill"), given.fill);
+    assert.equal(game.style.get("--catch"), given.catch);
+    for (const name of ["kind", "act", "taut", "pulling", "holding"]) assert.equal(game.dataset[name], given[name]);
   }
-  reel.dataset.kind = "reel";
-  nodes.get("#reel-tension").value = 40;
-  nodes.get("#reel-catch").value = 82;
-  paint();
-  assert.equal(state(), "Hold");
-  assert.equal(game.style.get("--fill"), 0.4);
-  assert.equal(game.style.get("--catch"), 0.82);
-  reel.dataset.act = "run";
-  paint();
-  assert.equal(state(), "Let go");
-  reel.dataset.act = "calm";
-  nodes.get("#reel-tension").value = 85;
-  paint();
-  assert.equal(state(), "Let go");
-  assert.equal(game.dataset.pulling, "true");
   reel.hidden = true;
   paint();
   assert.equal(game.hidden, true);

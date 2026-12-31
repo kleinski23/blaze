@@ -40,7 +40,7 @@ impl Site {
             Self::Greenhouse => (Vec2::ZERO, Vec2::new(2.45, 1.82)),
             Self::Nursery => (Vec2::ZERO, Vec2::new(2.45, 1.75)),
             Self::Shed => (Vec2::ZERO, Vec2::new(1.65, 1.1)),
-            // The rice steps run back from the shelter.
+            // The growing steps run behind the potting shed.
             Self::Terrace => (Vec2::new(0.0, -1.0), Vec2::new(3.1, 2.7)),
         }
     }
@@ -54,7 +54,7 @@ impl Site {
                 Some(Vec2::new(1.43, 0.95) * BUILDING_SCALE),
                 1.3 * BUILDING_SCALE,
             ),
-            Self::Terrace => (None, BUILDING_SCALE),
+            Self::Terrace => (Some(Vec2::new(1.25, 0.85) * BUILDING_SCALE), BUILDING_SCALE),
         }
     }
 

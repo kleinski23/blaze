@@ -14,6 +14,7 @@
 //   lanterns:  [x, z] lamp posts.
 //   people:    where villagers live, by their name in people/cast.json: [x, z, degrees from south]. Left out, they
 //              stand where the cast has them.
+import { activityProblems } from './town-activity.js';
 export const VERSION = 1;
 export const isModularHedge = model => typeof model === 'string' && model.startsWith('yard/hedge-module-');
 export const retiredTownModel = model => !isModularHedge(model) && /hedge|^oak-tree$/.test(model);
@@ -128,6 +129,7 @@ export function validateTown(town, models) {
   const keys = (town.buildings ?? []).map(b => b?.sign).filter(Boolean);
   const dup = keys.find((k, i) => keys.indexOf(k) !== i);
   if (dup) bad('buildings', `two buildings share the sign key "${dup}"`);
+  errors.push(...activityProblems(town.activity));
   return errors;
 }
 

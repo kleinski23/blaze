@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const town = () => JSON.parse(fs.readFileSync(path.join(__dirname, '../assets/farm/town.json'), 'utf8'));
+// The original valley, so publishing a new town leaves these figures alone.
+const town = () => JSON.parse(fs.readFileSync(path.join(__dirname, '../scripts/original-town.json'), 'utf8'));
 const tools = () => import('../scripts/world.mjs');
 const schema = () => import('../web/workspace/town-schema.js');
 const edit = () => import('../web/workspace/town-edit.js');
@@ -15,7 +16,12 @@ const problems = async change => {
   return validateTown(data, new Set(townAssets().map(a => a.id)));
 };
 
-test('the built-in town is valid and has all 18 buildings', async () => {
+test('the published town is valid', async () => {
+  const published = JSON.parse(fs.readFileSync(path.join(__dirname, '../assets/farm/town.json'), 'utf8'));
+  assert.deepEqual(await problems(data => { for (const key of Object.keys(data)) delete data[key]; Object.assign(data, published); }), []);
+});
+
+test('the original town is valid and has all 18 buildings', async () => {
   assert.deepEqual(await problems(() => {}), []);
   assert.equal(town().buildings.length, 18);
 });
@@ -88,7 +94,7 @@ test('publishing writes a valid town, keeps the old one, and refuses a bad one',
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'town-'));
   fs.cpSync(path.join(__dirname, '../web/workspace'), path.join(dir, 'web/workspace'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'assets/farm'), { recursive: true });
-  fs.copyFileSync(path.join(__dirname, '../assets/farm/town.json'), path.join(dir, 'assets/farm/town.json'));
+  fs.copyFileSync(path.join(__dirname, '../scripts/original-town.json'), path.join(dir, 'assets/farm/town.json'));
   const edited = town();
   edited.buildings[0].at = [-21, 31];
   await publishTown(edited, dir);

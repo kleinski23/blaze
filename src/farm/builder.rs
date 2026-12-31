@@ -1370,7 +1370,8 @@ impl Farm {
                         after.place(style, square, edge, square, look);
                         if after == self.houses {
                             if press && matches!(style, house::Style::Stairs(_)) {
-                                self.message = "Stairs need a floor, and an upper floor where they land.";
+                                self.message =
+                                    "Stairs need a floor, and an upper floor where they land.";
                             }
                         } else if self.rebuild(after) {
                             self.message = "";

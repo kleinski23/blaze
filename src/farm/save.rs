@@ -889,6 +889,27 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_farm_under_way_moves_to_the_published_town() {
+        let layout = town::published_layout();
+        let mut farm = Farm::default();
+        farm.follow_town(town::built_in(), &layout);
+        let missing: Vec<_> = layout
+            .buildings
+            .iter()
+            .filter(|b| {
+                !farm
+                    .yard
+                    .pieces()
+                    .any(|p| p.stands_for(&b.model, b.at.into()))
+            })
+            .map(|b| format!("{} {:?}", b.model, b.at))
+            .collect();
+        assert_eq!(missing, Vec::<String>::new());
+        assert_ne!(farm.message, TOWN_CROWDED);
+        assert_eq!(farm.sites, super::super::Sites::of(&layout.structures));
+    }
+
     fn trees(farm: &Farm) -> usize {
         let yard = farm.yard.pieces();
         yard.filter(|p| p.item.entry().key.ends_with("-tree"))

@@ -1,352 +1,10802 @@
 {
-"version": 1,
-"fountain": {"model": "fountain", "at": [-9.5, 36], "sign": "town/fountain/-9.5/36"},
-"buildings": [
-{"model": "cabin", "at": [-20, 31], "half_width": 1.72, "entry": -0.58, "sign": "town/cabin/-20/31"},
-{"model": "inn", "at": [-14, 31], "half_width": 2.05, "entry": 0, "sign": "town/inn/-14/31"},
-{"model": "hall", "at": [-7, 31], "half_width": 2.12, "entry": 0, "sign": "town/hall/-7/31"},
-{"model": "cottage", "at": [0, 31], "half_width": 1.76, "entry": 0, "sign": "town/cottage/0/31"},
-{"model": "florist", "at": [-20, 40], "half_width": 1.95, "entry": -1.1, "sign": "town/florist/-20/40"},
-{"model": "bakery", "at": [-14, 40], "half_width": 1.95, "entry": -1.1, "sign": "town/bakery/-14/40"},
-{"model": "townhouse", "at": [-7, 40], "half_width": 1.56, "entry": -0.71, "sign": "town/townhouse/-7/40"},
-{"model": "boathouse", "at": [0, 40], "half_width": 1.85, "entry": 0, "sign": "town/boathouse/0/40"},
-{"model": "general-store", "at": [-26, 31], "half_width": 2.04, "entry": 1.27, "sign": "town/general-store/-26/31"},
-{"model": "hospital", "at": [-32, 31], "half_width": 2.04, "entry": -0.42, "sign": "town/hospital/-32/31"},
-{"model": "police", "at": [-38, 31], "half_width": 2.04, "entry": 0, "sign": "town/police/-38/31"},
-{"model": "mayor", "at": [-44, 31], "half_width": 2.04, "entry": 0.3, "sign": "town/mayor/-44/31"},
-{"model": "church", "at": [-50, 31], "half_width": 2.04, "entry": 0, "sign": "town/church/-50/31"},
-{"model": "pub", "at": [-26, 40], "half_width": 2.04, "entry": -1.1, "sign": "town/pub/-26/40"},
-{"model": "goods", "at": [-32, 40], "half_width": 2.04, "entry": 0.68, "sign": "town/goods/-32/40"},
-{"model": "tool-house", "at": [-38, 40], "half_width": 2.04, "entry": -1.1, "sign": "town/tool-house/-38/40"},
-{"model": "cottage", "at": [-44, 40], "half_width": 1.76, "entry": 0, "sign": "town/cottage/-44/40"},
-{"model": "museum", "at": [-50, 40], "half_width": 2.6, "entry": 0, "sign": "town/museum/-50/40"}
-],
-"structures": {"farmhouse": [-4.8, -11.2], "stand": [2.4, -5.4], "tower": [-24.6, 13.5], "coop": [-10.95, -15.2], "lighthouse": [-10, -25], "campfire": [-4.8, -5.7], "dock": [14.9, -25], "greenhouse": [-11.4, -2.4], "nursery": [-17.4, -7.4], "shed": [-10.4, -9.8], "terrace": [-21.2, 1.4], "tower_turn": -0.25},
-"objects": [
-{"model": "pine-tree", "at": [-5.6, -33.2], "rot": 0, "scale": 1.0, "solid": 0.2},
-{"model": "apple-tree", "at": [-7.2, -35.0], "rot": 138, "scale": 1.2, "solid": 0.24},
-{"model": "pine-tree", "at": [-6.4, -37.6], "rot": 275, "scale": 1.3, "solid": 0.26},
-{"model": "oak-tree", "at": [-8.6, -39.6], "rot": 53, "scale": 0.95, "solid": 0.19},
-{"model": "pine-tree", "at": [-4.8, -41.2], "rot": 190, "scale": 1.1, "solid": 0.22},
-{"model": "pear-tree", "at": [9.6, -33.4], "rot": 328, "scale": 1.05, "solid": 0.21},
-{"model": "pine-tree", "at": [10.4, -36.2], "rot": 105, "scale": 0.95, "solid": 0.19},
-{"model": "apple-tree", "at": [9.4, -38.4], "rot": 243, "scale": 1.25, "solid": 0.25},
-{"model": "pine-tree", "at": [10.8, -40.6], "rot": 20, "scale": 1.2, "solid": 0.24},
-{"model": "oak-tree", "at": [-1.8, -42.6], "rot": 158, "scale": 1.0, "solid": 0.2},
-{"model": "pine-tree", "at": [0.8, -43.6], "rot": 295, "scale": 1.35, "solid": 0.27},
-{"model": "pear-tree", "at": [2.8, -42.4], "rot": 73, "scale": 1.15, "solid": 0.23},
-{"model": "pine-tree", "at": [5.0, -43.8], "rot": 210, "scale": 1.15, "solid": 0.23},
-{"model": "oak-tree", "at": [7.4, -42.8], "rot": 348, "scale": 1.05, "solid": 0.21},
-{"model": "pine-tree", "at": [-11.4, -41.6], "rot": 125, "scale": 1.4, "solid": 0.28},
-{"model": "pine-tree", "at": [-12.6, -35.2], "rot": 263, "scale": 1.15, "solid": 0.23},
-{"model": "pear-tree", "at": [-10.6, -31.4], "rot": 40, "scale": 1.0, "solid": 0.2},
-{"model": "apple-tree", "at": [6.9, -21.6], "rot": 178, "scale": 0.95, "solid": 0.19},
-{"model": "pear-tree", "at": [8.7, -20.4], "rot": 315, "scale": 0.8, "solid": 0.16},
-{"model": "apple-tree", "at": [9.3, -12.6], "rot": 93, "scale": 0.9, "solid": 0.18},
-{"model": "pine-tree", "at": [10.6, -14.2], "rot": 230, "scale": 0.75, "solid": 0.15},
-{"model": "yard/scarecrow", "at": [2.2, -36.6], "rot": 11, "scale": 1.1, "solid": 0.3},
-{"model": "yard/farm-cart", "at": [7.6, -33.0], "rot": 29, "scale": 1.15, "solid": 0.75},
-{"model": "yard/hay-bales", "at": [8.4, -35.2], "rot": 69, "scale": 1.2, "solid": 0.7},
-{"model": "yard/beehive", "at": [-4.0, -34.6], "rot": 17, "scale": 1.0, "solid": 0.4},
-{"model": "yard/beehive", "at": [-4.3, -36.0], "rot": 349, "scale": 1.0, "solid": 0.4},
-{"model": "yard/hay-bales", "at": [7.9, -17.6], "rot": 40, "scale": 1.15, "solid": 0.7},
-{"model": "yard/corn-stook", "at": [6.6, -17.0], "rot": 0, "scale": 1.1, "solid": 0.4},
-{"model": "yard/corn-stook", "at": [7.2, -18.8], "rot": 80, "scale": 0.95, "solid": 0.4},
-{"model": "yard/beehive", "at": [9.8, -9.6], "rot": 320, "scale": 1.0, "solid": 0.4},
-{"model": "yard/lavender-row", "at": [-1.2, -39.8], "rot": 0, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [0.95, -39.8], "rot": 180, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [3.1, -39.8], "rot": 0, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [5.25, -39.8], "rot": 180, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [-1.2, -38.75], "rot": 0, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [0.95, -38.75], "rot": 180, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [3.1, -38.75], "rot": 0, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [5.25, -38.75], "rot": 180, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [-1.2, -37.7], "rot": 0, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [0.95, -37.7], "rot": 180, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [3.1, -37.7], "rot": 0, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [5.25, -37.7], "rot": 180, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [-1.2, -36.65], "rot": 0, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [0.95, -36.65], "rot": 180, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [3.1, -36.65], "rot": 0, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [5.25, -36.65], "rot": 180, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [-1.2, -35.6], "rot": 0, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [0.95, -35.6], "rot": 180, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [3.1, -35.6], "rot": 0, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [5.25, -35.6], "rot": 180, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [-1.2, -34.55], "rot": 0, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [0.95, -34.55], "rot": 180, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [3.1, -34.55], "rot": 0, "scale": 1.22},
-{"model": "yard/lavender-row", "at": [5.25, -34.55], "rot": 180, "scale": 1.22},
-{"model": "yard/stone-wall-span", "at": [-3.6, -32], "rot": 0, "scale": 1, "solid": 0.42},
-{"model": "yard/stone-wall-span", "at": [-2.81, -32], "rot": 0, "scale": 1, "solid": 0.42},
-{"model": "yard/stone-wall-span", "at": [-2.02, -32], "rot": 0, "scale": 1, "solid": 0.42},
-{"model": "yard/stone-wall-span", "at": [-1.23, -32], "rot": 0, "scale": 1, "solid": 0.42},
-{"model": "yard/stone-wall-span", "at": [-0.44, -32], "rot": 0, "scale": 1, "solid": 0.42},
-{"model": "yard/stone-wall-span", "at": [0.35, -32], "rot": 0, "scale": 1, "solid": 0.42},
-{"model": "yard/stone-wall-span", "at": [3.51, -32], "rot": 0, "scale": 1, "solid": 0.42},
-{"model": "yard/stone-wall-span", "at": [4.3, -32], "rot": 0, "scale": 1, "solid": 0.42},
-{"model": "yard/stone-wall-span", "at": [5.09, -32], "rot": 0, "scale": 1, "solid": 0.42},
-{"model": "yard/stone-wall-span", "at": [5.88, -32], "rot": 0, "scale": 1, "solid": 0.42},
-{"model": "yard/stone-wall-span", "at": [6.67, -32], "rot": 0, "scale": 1, "solid": 0.42},
-{"model": "yard/stone-wall-span", "at": [7.46, -32], "rot": 0, "scale": 1, "solid": 0.42},
-{"model": "oak-tree", "at": [-76.9, -26.2], "rot": 22, "scale": 1.01, "solid": 0.2},
-{"model": "pine-tree", "at": [-74.6, -32.0], "rot": 205, "scale": 1.4, "solid": 0.28},
-{"model": "pine-tree", "at": [-81.4, -38.2], "rot": 293, "scale": 1.15, "solid": 0.23},
-{"model": "pine-tree", "at": [-84.4, -29.8], "rot": 339, "scale": 1.12, "solid": 0.22},
-{"model": "oak-tree", "at": [-81.5, -28.3], "rot": 264, "scale": 1.17, "solid": 0.23},
-{"model": "pine-tree", "at": [-73.0, -37.5], "rot": 276, "scale": 1.01, "solid": 0.2},
-{"model": "oak-tree", "at": [-73.4, -28.8], "rot": 160, "scale": 0.99, "solid": 0.2},
-{"model": "oak-tree", "at": [-80.3, -41.4], "rot": 319, "scale": 1.33, "solid": 0.27},
-{"model": "oak-tree", "at": [-83.6, -35.0], "rot": 359, "scale": 0.98, "solid": 0.2},
-{"model": "pear-tree", "at": [-101.1, -25.5], "rot": 175, "scale": 1.36, "solid": 0.27},
-{"model": "pear-tree", "at": [-95.7, -22.4], "rot": 213, "scale": 1.06, "solid": 0.21},
-{"model": "apple-tree", "at": [-93.4, -18.9], "rot": 13, "scale": 1.02, "solid": 0.2},
-{"model": "pear-tree", "at": [-95.5, -29.2], "rot": 118, "scale": 1.03, "solid": 0.21},
-{"model": "apple-tree", "at": [-89.1, -20.8], "rot": 54, "scale": 0.97, "solid": 0.19},
-{"model": "oak-tree", "at": [-91.0, -16.8], "rot": 309, "scale": 1.17, "solid": 0.23},
-{"model": "pear-tree", "at": [-101.3, -16.9], "rot": 107, "scale": 0.95, "solid": 0.19},
-{"model": "apple-tree", "at": [-89.8, -29.6], "rot": 88, "scale": 1.31, "solid": 0.26},
-{"model": "apple-tree", "at": [-99.1, -23.1], "rot": 46, "scale": 1.15, "solid": 0.23},
-{"model": "pine-tree", "at": [-121.5, -42.7], "rot": 233, "scale": 1.13, "solid": 0.23},
-{"model": "oak-tree", "at": [-119.3, -31.6], "rot": 108, "scale": 1.15, "solid": 0.23},
-{"model": "pine-tree", "at": [-121.1, -37.0], "rot": 270, "scale": 1.11, "solid": 0.22},
-{"model": "pear-tree", "at": [-111.8, -30.6], "rot": 291, "scale": 1.29, "solid": 0.26},
-{"model": "oak-tree", "at": [-128.5, -37.4], "rot": 148, "scale": 1.24, "solid": 0.25},
-{"model": "pine-tree", "at": [-127.2, -42.2], "rot": 114, "scale": 1.28, "solid": 0.26},
-{"model": "pear-tree", "at": [-127.5, -31.8], "rot": 164, "scale": 1.31, "solid": 0.26},
-{"model": "oak-tree", "at": [-111.5, -38.4], "rot": 100, "scale": 1.08, "solid": 0.22},
-{"model": "pine-tree", "at": [-126.1, -35.4], "rot": 105, "scale": 1.21, "solid": 0.24},
-{"model": "oak-tree", "at": [-133.6, -5.9], "rot": 268, "scale": 1.33, "solid": 0.27},
-{"model": "oak-tree", "at": [-125.7, -14.7], "rot": 299, "scale": 1.32, "solid": 0.26},
-{"model": "pine-tree", "at": [-137.8, -11.6], "rot": 83, "scale": 1.33, "solid": 0.27},
-{"model": "pine-tree", "at": [-125.8, -9.1], "rot": 59, "scale": 1.07, "solid": 0.21},
-{"model": "pine-tree", "at": [-137.2, -17.1], "rot": 258, "scale": 1.39, "solid": 0.28},
-{"model": "pine-tree", "at": [-134.7, -14.9], "rot": 258, "scale": 1.06, "solid": 0.21},
-{"model": "oak-tree", "at": [-132.1, -16.0], "rot": 268, "scale": 1.32, "solid": 0.26},
-{"model": "oak-tree", "at": [-130.6, -19.0], "rot": 87, "scale": 1.12, "solid": 0.22},
-{"model": "pine-tree", "at": [-127.7, -16.8], "rot": 42, "scale": 1.09, "solid": 0.22},
-{"model": "oak-tree", "at": [-103.9, -9.0], "rot": 118, "scale": 1.11, "solid": 0.22},
-{"model": "pear-tree", "at": [-109.0, -10.1], "rot": 183, "scale": 1.09, "solid": 0.22},
-{"model": "apple-tree", "at": [-106.0, -4.4], "rot": 312, "scale": 1.36, "solid": 0.27},
-{"model": "pear-tree", "at": [-109.8, -1.4], "rot": 76, "scale": 1.06, "solid": 0.21},
-{"model": "oak-tree", "at": [-114.4, -1.0], "rot": 42, "scale": 0.99, "solid": 0.2},
-{"model": "apple-tree", "at": [-108.0, -6.6], "rot": 90, "scale": 0.97, "solid": 0.19},
-{"model": "pear-tree", "at": [-111.5, 2.7], "rot": 56, "scale": 1.28, "solid": 0.26},
-{"model": "apple-tree", "at": [-115.1, -7.0], "rot": 67, "scale": 1.4, "solid": 0.28},
-{"model": "apple-tree", "at": [-106.6, -1.4], "rot": 229, "scale": 1.15, "solid": 0.23},
-{"model": "pine-tree", "at": [-88.7, 3.2], "rot": 296, "scale": 1.14, "solid": 0.23},
-{"model": "pear-tree", "at": [-86.3, 0.5], "rot": 250, "scale": 1.12, "solid": 0.22},
-{"model": "oak-tree", "at": [-79.9, 1.6], "rot": 158, "scale": 1.3, "solid": 0.26},
-{"model": "pine-tree", "at": [-84.7, 12.8], "rot": 255, "scale": 1.32, "solid": 0.26},
-{"model": "pear-tree", "at": [-82.8, 1.1], "rot": 269, "scale": 1.31, "solid": 0.26},
-{"model": "pine-tree", "at": [-86.0, 7.6], "rot": 63, "scale": 1.17, "solid": 0.23},
-{"model": "oak-tree", "at": [-77.1, 7.2], "rot": 40, "scale": 1.32, "solid": 0.26},
-{"model": "pear-tree", "at": [-78.2, 4.0], "rot": 322, "scale": 1.33, "solid": 0.27},
-{"model": "pine-tree", "at": [-88.7, 11.1], "rot": 332, "scale": 1.0, "solid": 0.2},
-{"model": "pine-tree", "at": [-121.4, 20.9], "rot": 186, "scale": 1.24, "solid": 0.25},
-{"model": "pine-tree", "at": [-135.7, 12.0], "rot": 191, "scale": 1.29, "solid": 0.26},
-{"model": "oak-tree", "at": [-128.3, 8.6], "rot": 339, "scale": 1.28, "solid": 0.26},
-{"model": "pine-tree", "at": [-124.1, 12.8], "rot": 261, "scale": 0.96, "solid": 0.19},
-{"model": "pine-tree", "at": [-131.5, 20.2], "rot": 71, "scale": 1.2, "solid": 0.24},
-{"model": "oak-tree", "at": [-132.8, 9.6], "rot": 147, "scale": 1.3, "solid": 0.26},
-{"model": "pine-tree", "at": [-132.0, 13.7], "rot": 206, "scale": 1.33, "solid": 0.27},
-{"model": "oak-tree", "at": [-133.9, 17.7], "rot": 267, "scale": 1.12, "solid": 0.22},
-{"model": "pine-tree", "at": [-128.9, 12.4], "rot": 45, "scale": 1.02, "solid": 0.2},
-{"model": "oak-tree", "at": [-106.2, 20.1], "rot": 325, "scale": 1.09, "solid": 0.22},
-{"model": "oak-tree", "at": [-106.3, 26.5], "rot": 7, "scale": 1.31, "solid": 0.26},
-{"model": "pear-tree", "at": [-93.4, 23.5], "rot": 14, "scale": 1.05, "solid": 0.21},
-{"model": "oak-tree", "at": [-100.5, 15.9], "rot": 22, "scale": 1.24, "solid": 0.25},
-{"model": "pear-tree", "at": [-98.2, 17.8], "rot": 120, "scale": 1.33, "solid": 0.27},
-{"model": "oak-tree", "at": [-99.9, 21.9], "rot": 264, "scale": 1.39, "solid": 0.28},
-{"model": "apple-tree", "at": [-102.7, 23.4], "rot": 340, "scale": 1.02, "solid": 0.2},
-{"model": "pear-tree", "at": [-95.7, 21.7], "rot": 356, "scale": 1.3, "solid": 0.26},
-{"model": "pear-tree", "at": [-92.7, 18.9], "rot": 122, "scale": 1.02, "solid": 0.2},
-{"model": "pear-tree", "at": [-81.1, 32.3], "rot": 281, "scale": 1.11, "solid": 0.22},
-{"model": "pine-tree", "at": [-82.7, 27.9], "rot": 316, "scale": 1.34, "solid": 0.27},
-{"model": "pear-tree", "at": [-78.1, 36.2], "rot": 172, "scale": 0.99, "solid": 0.2},
-{"model": "pine-tree", "at": [-78.2, 39.5], "rot": 36, "scale": 1.2, "solid": 0.24},
-{"model": "oak-tree", "at": [-86.6, 36.4], "rot": 304, "scale": 1.01, "solid": 0.2},
-{"model": "oak-tree", "at": [-81.7, 37.8], "rot": 197, "scale": 1.09, "solid": 0.22},
-{"model": "pine-tree", "at": [-77.2, 30.5], "rot": 280, "scale": 0.95, "solid": 0.19},
-{"model": "pine-tree", "at": [-74.2, 34.6], "rot": 190, "scale": 1.26, "solid": 0.25},
-{"model": "pine-tree", "at": [-85.4, 29.8], "rot": 321, "scale": 1.28, "solid": 0.26},
-{"model": "pine-tree", "at": [-107.2, 34.6], "rot": 299, "scale": 0.98, "solid": 0.2},
-{"model": "oak-tree", "at": [-115.3, 28.6], "rot": 353, "scale": 1.19, "solid": 0.24},
-{"model": "pine-tree", "at": [-107.8, 41.1], "rot": 267, "scale": 1.24, "solid": 0.25},
-{"model": "pine-tree", "at": [-124.8, 39.5], "rot": 293, "scale": 1.02, "solid": 0.2},
-{"model": "oak-tree", "at": [-119.1, 29.0], "rot": 279, "scale": 1.28, "solid": 0.26},
-{"model": "pine-tree", "at": [-120.0, 39.4], "rot": 180, "scale": 1.02, "solid": 0.2},
-{"model": "pine-tree", "at": [-124.1, 36.5], "rot": 36, "scale": 1.22, "solid": 0.24},
-{"model": "oak-tree", "at": [-113.3, 44.9], "rot": 149, "scale": 1.24, "solid": 0.25},
-{"model": "pine-tree", "at": [-117.1, 32.4], "rot": 224, "scale": 1.06, "solid": 0.21},
-{"model": "pear-tree", "at": [-134.0, 52.9], "rot": 61, "scale": 1.18, "solid": 0.24},
-{"model": "pear-tree", "at": [-131.6, 48.6], "rot": 168, "scale": 1.28, "solid": 0.26},
-{"model": "apple-tree", "at": [-130.4, 44.2], "rot": 66, "scale": 1.15, "solid": 0.23},
-{"model": "oak-tree", "at": [-136.5, 49.4], "rot": 120, "scale": 0.98, "solid": 0.2},
-{"model": "oak-tree", "at": [-127.9, 42.9], "rot": 258, "scale": 1.11, "solid": 0.22},
-{"model": "apple-tree", "at": [-137.1, 54.6], "rot": 153, "scale": 1.14, "solid": 0.23},
-{"model": "oak-tree", "at": [-130.8, 51.7], "rot": 78, "scale": 0.96, "solid": 0.19},
-{"model": "apple-tree", "at": [-127.3, 47.9], "rot": 90, "scale": 0.97, "solid": 0.19},
-{"model": "apple-tree", "at": [-136.5, 43.9], "rot": 96, "scale": 0.99, "solid": 0.2},
-{"model": "pine-tree", "at": [-100.8, 49.7], "rot": 15, "scale": 1.23, "solid": 0.25},
-{"model": "oak-tree", "at": [-94.9, 52.8], "rot": 256, "scale": 1.13, "solid": 0.23},
-{"model": "pear-tree", "at": [-88.3, 46.6], "rot": 83, "scale": 1.18, "solid": 0.24},
-{"model": "pear-tree", "at": [-92.8, 46.0], "rot": 321, "scale": 1.36, "solid": 0.27},
-{"model": "pear-tree", "at": [-97.1, 46.6], "rot": 8, "scale": 1.26, "solid": 0.25},
-{"model": "oak-tree", "at": [-98.5, 42.8], "rot": 180, "scale": 1.29, "solid": 0.26},
-{"model": "oak-tree", "at": [-91.1, 49.0], "rot": 186, "scale": 1.35, "solid": 0.27},
-{"model": "pear-tree", "at": [-104.6, 52.4], "rot": 345, "scale": 1.26, "solid": 0.25},
-{"model": "pear-tree", "at": [-100.6, 45.2], "rot": 132, "scale": 1.32, "solid": 0.26},
-{"model": "pine-tree", "at": [-68.9, 50.6], "rot": 175, "scale": 0.95, "solid": 0.19},
-{"model": "oak-tree", "at": [-72.5, 50.6], "rot": 239, "scale": 0.96, "solid": 0.19},
-{"model": "oak-tree", "at": [-76.1, 46.4], "rot": 358, "scale": 1.38, "solid": 0.28},
-{"model": "pine-tree", "at": [-76.3, 50.7], "rot": 65, "scale": 0.96, "solid": 0.19},
-{"model": "pine-tree", "at": [-72.5, 47.8], "rot": 286, "scale": 1.35, "solid": 0.27},
-{"model": "pine-tree", "at": [-77.2, 55.2], "rot": 151, "scale": 1.04, "solid": 0.21},
-{"model": "oak-tree", "at": [-79.7, 51.3], "rot": 48, "scale": 1.14, "solid": 0.23},
-{"model": "oak-tree", "at": [-70.0, 53.7], "rot": 101, "scale": 1.35, "solid": 0.27},
-{"model": "pine-tree", "at": [-74.3, 55.5], "rot": 120, "scale": 1.18, "solid": 0.24}
-],
-"trees": [
-[-22.8, 31.8, 1.05, 0.8, 1],
-[-15.5, 32, 0.77, 0.3, 0],
-[-3.45, 30.4, 0.83, 1.2, 1],
-[2.1, 31.7, 0.94, -0.7, 0],
-[-20.1, 36.4, 0.95, 1.3, 0],
-[-16, 36.3, 0.81, -0.4, 1],
-[-3.6, 36.5, 0.75, 0.7, 0],
-[2.1, 38.5, 1.05, -1.4, 1],
-[-15.55, 39.3, 0.69, -0.9, 1],
-[-21.9, 43.5, 1.18, 0.9, 0],
-[-17.4, 44.6, 0.98, 1.7, 1],
-[-14.3, 43.8, 0.87, 0.2, 0],
-[-8, 44.8, 1.1, -0.8, 1],
-[-4.6, 43.9, 0.78, 1.3, 0],
-[0.8, 44.7, 1.2, -1.4, 1],
-[-2, -13.6, 0.92, -0.42, 0],
-[-8, -12.6, 1.19, 2, 1],
-[-9.4, -13.8, 1.03, 0.72, 0],
-[-7.2, -15.4, 0.9, 1.31, 1],
-[-11.8, -13, 1.32, 0.4, 1],
-[-14.6, -11.4, 1.08, 2.3, 0],
-[-16.8, -9.2, 0.91, 0.3, 1],
-[-16.4, -4.4, 1.2, 1.7, 0],
-[-19.8, -6.4, 1.3, 0.9, 0],
-[-13, 5.1, 0.86, 1.7, 0],
-[-27.4, 8, 0.9, -1.3, 1],
-[-4.8, -17.6, 1.38, 1.7, 1],
-[-5.6, -20.4, 0.93, 0.9, 0],
-[-10.8, -17.4, 1.3, -0.5, 0],
-[-3.2, -20.4, 1.04, 1.2, 1],
-[-13.8, -16, 0.85, -0.3, 0],
-[1.6, -14.6, 0.9, 1, 1],
-[2.8, -17, 0.8, 2.6, 0],
-[-18.6, -5.2, 0.84, 0.3, 0],
-[-7.8, -7.6, 0.86, -0.6, 1],
-[-26, -2.6, 1.1, 0.4, 0]
-],
-"paths": [
-[[-0.7, -0.9], [-0.7, -3.4], [-0.7, -7.6], [-2.8, -9.2], [-5.27, -9.2]],
-[[-0.7, -3.4], [0.7, -5.3], [2.4, -5.3]],
-[[-0.7, -0.9], [-2.8, -0.4], [-6.4, -0.4], [-8.5, -0.4], [-11.6, 0.9], [-13.6, 2.1], [-17, 3.5], [-21.2, 3.6]],
-[[-8.5, -0.4], [-8.5, -5.1], [-14.3, -5.1], [-17.4, -5.1]],
-[[-4.5, -15], [-6.2, -15]],
-[[-14.3, -5.1], [-14.3, -0.5], [-11.6, 0.9]],
-[[-8.5, -5.1], [-8.5, -8.3], [-8.35, -12.2], [-9, -13.55], [-10.95, -13.55]],
-[[-0.7, -7.6], [0.6, -10.4], [0.6, -24.2], [10, -25], [12.6, -25]],
-[[-0.7, -0.9], [0.2, 1.6], [-1.7, 3.5], [-3.1, 4.55]],
-[[3.5, 1.6], [3.5, 2.5], [12.2, 2.5]],
-[[3.5, 12], [9, 12], [14.2, 12]],
-[[-1.7, 3.5], [-7.8, 3.5], [-12.8, 3.45], [-13.6, 2.1]],
-[[-17.4, -5.1], [-17.8, -9.8], [-18, -13.2]],
-[[-22, -19], [-25.6, -18.9], [-30, -20.8], [-33, -24]],
-[[-21.2, 3.6], [-22.2, 8.5]],
-[[-0.7, -7.6], [-2, -11], [-4.5, -15], [-8, -18.5], [-10, -22]],
-[[0.2, 1.6], [3.5, 1.6], [3.5, 26], [3.5, 34], [3.5, 43]],
-[[-22.2, 8.5], [-22.2, 26], [-21.35, 26], [-23, 29], [-23, 43]],
-[[-21.35, 26], [3.5, 26]],
-[[-53.5, 34], [3.5, 34]],
-[[-53.5, 43], [3.5, 43]],
-[[-9.5, 26], [-9.5, 34], [-11.4, 36], [-9.5, 38], [-9.5, 43]],
-[[-53.5, 34], [-53.5, 43]],
-[[3.5, 43], [3.5, 45.7]],
-[[-9.5, 43], [-9.5, 45.7]],
-[[-23, 43], [-21.35, 45.7]],
-[[-21.35, 45.7], [3.5, 45.7]]
-],
-"lanterns": [
-[4.4, 0.9],
-[-9.1, 0.7],
-[-13, 3.9],
-[-19.2, 4.35],
-[-9.1, -8],
-[-2.5, -13.5],
-[-7.5, -19.4],
-[1.4, -17],
-[1.5, -23.9],
-[4.18, 10],
-[4.18, 20],
-[2.82, 27.2],
-[-21.5, 8.5],
-[-21.5, 20],
-[-10.2, 27.2],
-[-29, 34.72],
-[-41, 34.72],
-[-47, 34.72],
-[-29, 43.72],
-[-41, 43.72],
-[-47, 43.72],
-[-16, 34.72],
-[-10.25, 33.3],
-[-3.6, 34.72],
-[-8.8, 43.7],
-[-15, 45],
-[-4, 45],
-[2.82, 45]
-],
+ "version": 1,
+ "fountain": {
+  "model": "fountain",
+  "at": [
+   -98,
+   13
+  ]
+ },
+ "structures": {
+  "farmhouse": [
+   4.6,
+   -11.6
+  ],
+  "stand": [
+   4.4,
+   -2.4
+  ],
+  "tower": [
+   0.4,
+   -18.6
+  ],
+  "coop": [
+   -3,
+   -18.8
+  ],
+  "lighthouse": [
+   4.4,
+   -21.4
+  ],
+  "campfire": [
+   -4.2,
+   -10.7
+  ],
+  "dock": [
+   14.9,
+   -25
+  ],
+  "greenhouse": [
+   -14,
+   -3.4
+  ],
+  "nursery": [
+   -26,
+   -25.75
+  ],
+  "shed": [
+   -20,
+   -22.25
+  ],
+  "terrace": [
+   -30,
+   -16.5
+  ],
+  "lounge": [
+   8.5,
+   -5.2
+  ],
+  "oak": [
+   -19.8,
+   -8.4
+  ],
+  "tower_turn": -0.25
+ },
+ "fields": [
+  {
+   "at": [
+    -8,
+    11.25
+   ],
+   "width": 15,
+   "depth": 6.5
+  },
+  {
+   "at": [
+    -8,
+    20
+   ],
+   "width": 15,
+   "depth": 7
+  }
+ ],
+ "buildings": [
+  {
+   "model": "hall",
+   "at": [
+    -98,
+    -12.2
+   ],
+   "half_width": 2.12,
+   "entry": 0
+  },
+  {
+   "model": "general-store",
+   "at": [
+    -110.4,
+    -12.2
+   ],
+   "half_width": 2.04,
+   "entry": 1.27
+  },
+  {
+   "model": "inn",
+   "at": [
+    -85.4,
+    -12.2
+   ],
+   "half_width": 2.05,
+   "entry": 0
+  },
+  {
+   "model": "church",
+   "at": [
+    -122,
+    -12.2
+   ],
+   "half_width": 2.04,
+   "entry": 0
+  },
+  {
+   "model": "mayor",
+   "at": [
+    -73.6,
+    -12.4
+   ],
+   "half_width": 2.04,
+   "entry": 0.3
+  },
+  {
+   "model": "bakery",
+   "at": [
+    -115.4,
+    3
+   ],
+   "half_width": 1.95,
+   "entry": -1.1,
+   "rot": 90
+  },
+  {
+   "model": "pub",
+   "at": [
+    -115.4,
+    28
+   ],
+   "half_width": 2.04,
+   "entry": -1.1,
+   "rot": 90
+  },
+  {
+   "model": "museum",
+   "at": [
+    -115.6,
+    36.8
+   ],
+   "half_width": 2.6,
+   "entry": 0,
+   "rot": 90
+  },
+  {
+   "model": "florist",
+   "at": [
+    -115.4,
+    11.4
+   ],
+   "half_width": 1.95,
+   "entry": -1.1,
+   "rot": 90
+  },
+  {
+   "model": "cottage",
+   "at": [
+    -130.4,
+    1
+   ],
+   "half_width": 1.76,
+   "entry": 0,
+   "rot": 90
+  },
+  {
+   "model": "cabin",
+   "at": [
+    -130.4,
+    12
+   ],
+   "half_width": 1.72,
+   "entry": -0.58,
+   "rot": 90
+  },
+  {
+   "model": "townhouse",
+   "at": [
+    -130.4,
+    27
+   ],
+   "half_width": 1.56,
+   "entry": -0.71,
+   "rot": 90
+  },
+  {
+   "model": "cottage",
+   "at": [
+    -130.4,
+    39
+   ],
+   "half_width": 1.76,
+   "entry": 0,
+   "rot": 90
+  },
+  {
+   "model": "police",
+   "at": [
+    -77.6,
+    13
+   ],
+   "half_width": 2.04,
+   "entry": 0
+  },
+  {
+   "model": "goods",
+   "at": [
+    -64.6,
+    13
+   ],
+   "half_width": 2.04,
+   "entry": 0.68
+  },
+  {
+   "model": "hospital",
+   "at": [
+    -74.4,
+    2
+   ],
+   "half_width": 2.04,
+   "entry": -0.42,
+   "rot": 90
+  },
+  {
+   "model": "cottage",
+   "at": [
+    -74.4,
+    29
+   ],
+   "half_width": 1.76,
+   "entry": 0,
+   "rot": 90
+  },
+  {
+   "model": "tool-house",
+   "at": [
+    -74.4,
+    40
+   ],
+   "half_width": 2.04,
+   "entry": -1.1,
+   "rot": 90
+  },
+  {
+   "model": "townhouse",
+   "at": [
+    -121,
+    44
+   ],
+   "half_width": 1.56,
+   "entry": -0.71
+  },
+  {
+   "model": "cabin",
+   "at": [
+    -64.4,
+    44
+   ],
+   "half_width": 1.72,
+   "entry": -0.58
+  }
+ ],
+ "objects": [
+  {
+   "model": "pine-tree",
+   "at": [
+    -5.6,
+    -33.2
+   ],
+   "rot": 0,
+   "scale": 1,
+   "solid": 0.2
+  },
+  {
+   "model": "apple-tree",
+   "at": [
+    -7.2,
+    -35
+   ],
+   "rot": 138,
+   "scale": 1.2,
+   "solid": 0.24
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -6.4,
+    -37.6
+   ],
+   "rot": 275,
+   "scale": 1.3,
+   "solid": 0.26
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -4.8,
+    -41.2
+   ],
+   "rot": 190,
+   "scale": 1.1,
+   "solid": 0.22
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    9.6,
+    -33.4
+   ],
+   "rot": 328,
+   "scale": 1.05,
+   "solid": 0.21
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    10.4,
+    -36.2
+   ],
+   "rot": 105,
+   "scale": 0.95,
+   "solid": 0.19
+  },
+  {
+   "model": "apple-tree",
+   "at": [
+    9.4,
+    -38.4
+   ],
+   "rot": 243,
+   "scale": 1.25,
+   "solid": 0.25
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    10.8,
+    -40.6
+   ],
+   "rot": 20,
+   "scale": 1.2,
+   "solid": 0.24
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    0.8,
+    -43.6
+   ],
+   "rot": 295,
+   "scale": 1.35,
+   "solid": 0.27
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    2.8,
+    -42.4
+   ],
+   "rot": 73,
+   "scale": 1.15,
+   "solid": 0.23
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    5,
+    -43.8
+   ],
+   "rot": 210,
+   "scale": 1.15,
+   "solid": 0.23
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -11.4,
+    -41.6
+   ],
+   "rot": 125,
+   "scale": 1.4,
+   "solid": 0.28
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -12.6,
+    -35.2
+   ],
+   "rot": 263,
+   "scale": 1.15,
+   "solid": 0.23
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -10.6,
+    -31.4
+   ],
+   "rot": 40,
+   "scale": 1,
+   "solid": 0.2
+  },
+  {
+   "model": "yard/scarecrow",
+   "at": [
+    2.2,
+    -36.6
+   ],
+   "rot": 11,
+   "scale": 1.1,
+   "solid": 0.3
+  },
+  {
+   "model": "yard/farm-cart",
+   "at": [
+    7.6,
+    -33
+   ],
+   "rot": 29,
+   "scale": 1.15,
+   "solid": 0.75
+  },
+  {
+   "model": "yard/hay-bales",
+   "at": [
+    8.4,
+    -35.2
+   ],
+   "rot": 69,
+   "scale": 1.2,
+   "solid": 0.7
+  },
+  {
+   "model": "yard/beehive",
+   "at": [
+    -4,
+    -34.6
+   ],
+   "rot": 17,
+   "scale": 1,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/beehive",
+   "at": [
+    -4.3,
+    -36
+   ],
+   "rot": 349,
+   "scale": 1,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -1.2,
+    -39.8
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    0.95,
+    -39.8
+   ],
+   "rot": 180,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    3.1,
+    -39.8
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    5.25,
+    -39.8
+   ],
+   "rot": 180,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -1.2,
+    -38.75
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    0.95,
+    -38.75
+   ],
+   "rot": 180,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    3.1,
+    -38.75
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    5.25,
+    -38.75
+   ],
+   "rot": 180,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -1.2,
+    -37.7
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    0.95,
+    -37.7
+   ],
+   "rot": 180,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    3.1,
+    -37.7
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    5.25,
+    -37.7
+   ],
+   "rot": 180,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -1.2,
+    -36.65
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    0.95,
+    -36.65
+   ],
+   "rot": 180,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    3.1,
+    -36.65
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    5.25,
+    -36.65
+   ],
+   "rot": 180,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -1.2,
+    -35.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    0.95,
+    -35.6
+   ],
+   "rot": 180,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    3.1,
+    -35.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    5.25,
+    -35.6
+   ],
+   "rot": 180,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -1.2,
+    -34.55
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    0.95,
+    -34.55
+   ],
+   "rot": 180,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    3.1,
+    -34.55
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    5.25,
+    -34.55
+   ],
+   "rot": 180,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/stone-wall-span",
+   "at": [
+    -3.6,
+    -32
+   ],
+   "rot": 0,
+   "scale": 1,
+   "solid": 0.42
+  },
+  {
+   "model": "yard/stone-wall-span",
+   "at": [
+    -2.81,
+    -32
+   ],
+   "rot": 0,
+   "scale": 1,
+   "solid": 0.42
+  },
+  {
+   "model": "yard/stone-wall-span",
+   "at": [
+    -2.02,
+    -32
+   ],
+   "rot": 0,
+   "scale": 1,
+   "solid": 0.42
+  },
+  {
+   "model": "yard/stone-wall-span",
+   "at": [
+    -1.23,
+    -32
+   ],
+   "rot": 0,
+   "scale": 1,
+   "solid": 0.42
+  },
+  {
+   "model": "yard/stone-wall-span",
+   "at": [
+    -0.44,
+    -32
+   ],
+   "rot": 0,
+   "scale": 1,
+   "solid": 0.42
+  },
+  {
+   "model": "yard/stone-wall-span",
+   "at": [
+    0.35,
+    -32
+   ],
+   "rot": 0,
+   "scale": 1,
+   "solid": 0.42
+  },
+  {
+   "model": "yard/stone-wall-span",
+   "at": [
+    3.51,
+    -32
+   ],
+   "rot": 0,
+   "scale": 1,
+   "solid": 0.42
+  },
+  {
+   "model": "yard/stone-wall-span",
+   "at": [
+    4.3,
+    -32
+   ],
+   "rot": 0,
+   "scale": 1,
+   "solid": 0.42
+  },
+  {
+   "model": "yard/stone-wall-span",
+   "at": [
+    5.09,
+    -32
+   ],
+   "rot": 0,
+   "scale": 1,
+   "solid": 0.42
+  },
+  {
+   "model": "yard/stone-wall-span",
+   "at": [
+    5.88,
+    -32
+   ],
+   "rot": 0,
+   "scale": 1,
+   "solid": 0.42
+  },
+  {
+   "model": "yard/stone-wall-span",
+   "at": [
+    6.67,
+    -32
+   ],
+   "rot": 0,
+   "scale": 1,
+   "solid": 0.42
+  },
+  {
+   "model": "yard/stone-wall-span",
+   "at": [
+    7.46,
+    -32
+   ],
+   "rot": 0,
+   "scale": 1,
+   "solid": 0.42
+  },
+  {
+   "model": "yard/beach-lounger",
+   "at": [
+    9.6,
+    -12.4
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/surf-rack",
+   "at": [
+    9.4,
+    -10
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/park-bench",
+   "at": [
+    9.9,
+    -18
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/cocoa-stand",
+   "at": [
+    9,
+    0.6
+   ],
+   "rot": 0,
+   "solid": 0.6
+  },
+  {
+   "model": "yard/birdbath",
+   "at": [
+    -2.4,
+    -3.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -3.9,
+    -4.3
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -0.9,
+    -4.3
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -3.9,
+    -2.5
+   ],
+   "rot": 180,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -0.9,
+    -2.5
+   ],
+   "rot": 180,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/rose-obelisk",
+   "at": [
+    -2.4,
+    -4.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -2.4,
+    -2.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -20.2,
+    -15.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -18.2,
+    -15.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -20.2,
+    -14.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -18.2,
+    -14.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -20.2,
+    -13.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -18.2,
+    -13.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/beehive",
+   "at": [
+    -16.8,
+    -15.2
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/potting-bench",
+   "at": [
+    -16.7,
+    -13.6
+   ],
+   "rot": 90,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -5.6,
+    -24.5
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "flora/strawberry-patch",
+   "at": [
+    -4,
+    -24.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -5.8,
+    -22.9
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -4.8,
+    -22.9
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -3.8,
+    -22.9
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/scarecrow",
+   "at": [
+    -2.5,
+    -24.3
+   ],
+   "rot": 15,
+   "solid": 0.3
+  },
+  {
+   "model": "yard/wheelbarrow",
+   "at": [
+    -2.3,
+    -22.8
+   ],
+   "rot": 60,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/koi-pond",
+   "at": [
+    -6.8,
+    -3
+   ],
+   "rot": 0,
+   "solid": 0.9
+  },
+  {
+   "model": "yard/stone-lantern",
+   "at": [
+    -8.3,
+    -3.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/log-bench",
+   "at": [
+    -6.8,
+    -1.3
+   ],
+   "rot": 180,
+   "solid": 0.4
+  },
+  {
+   "model": "flora/fern",
+   "at": [
+    -5.4,
+    -3.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/fern",
+   "at": [
+    -8.1,
+    -2.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -20.1,
+    29
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -19.3,
+    29
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -18.5,
+    29
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -17.7,
+    29
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -16.9,
+    29
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -16.1,
+    29
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -15.3,
+    29
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -14.5,
+    29
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -13.7,
+    29
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -12.9,
+    29
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -12.1,
+    29
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -11.3,
+    29
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -10.5,
+    29
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -9.7,
+    29
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -20.1,
+    39.8
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -19.3,
+    39.8
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -18.5,
+    39.8
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -17.7,
+    39.8
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -16.9,
+    39.8
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -16.1,
+    39.8
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -15.3,
+    39.8
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -14.5,
+    39.8
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -13.7,
+    39.8
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -12.9,
+    39.8
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -12.1,
+    39.8
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -11.3,
+    39.8
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -10.5,
+    39.8
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -9.7,
+    39.8
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -20.1,
+    39.8
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -20.1,
+    38.97
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -20.1,
+    38.14
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -20.1,
+    37.31
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -20.1,
+    36.48
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -20.1,
+    35.65
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -20.1,
+    34.82
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -20.1,
+    33.98
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -20.1,
+    33.15
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -20.1,
+    32.32
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -20.1,
+    31.49
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -20.1,
+    30.66
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -20.1,
+    29.83
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -8.9,
+    39.8
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -8.9,
+    38.97
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -8.9,
+    38.14
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -8.9,
+    37.31
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -8.9,
+    36.48
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -8.9,
+    35.65
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -8.9,
+    34.82
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -8.9,
+    33.98
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -8.9,
+    33.15
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -8.9,
+    32.32
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -8.9,
+    31.49
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -8.9,
+    30.66
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/ranch-fence-span",
+   "at": [
+    -8.9,
+    29.83
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -19,
+    30
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -16.7,
+    30
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -14.4,
+    30
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -12.1,
+    30
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -19,
+    32
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -16.7,
+    32
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -14.4,
+    32
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -19,
+    34
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -16.7,
+    34
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -14.4,
+    34
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -19,
+    36
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -16.7,
+    36
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -14.4,
+    36
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -12.1,
+    36
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -19,
+    38
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -16.7,
+    38
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -14.4,
+    38
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -12.1,
+    38
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -14.4,
+    40
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -12.1,
+    40
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -5.4,
+    30
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -4.35,
+    30
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -3.3,
+    30
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -2.25,
+    30
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -1.2,
+    30
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -0.15,
+    30
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    0.9,
+    30
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -5.4,
+    32
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -4.35,
+    32
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -3.3,
+    32
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -2.25,
+    32
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -1.2,
+    32
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -0.15,
+    32
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    0.9,
+    32
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -5.4,
+    34
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -4.35,
+    34
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -3.3,
+    34
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -2.25,
+    34
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -1.2,
+    34
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -0.15,
+    34
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    0.9,
+    34
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -5.4,
+    36
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -4.35,
+    36
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -3.3,
+    36
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -2.25,
+    36
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -1.2,
+    36
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -0.15,
+    36
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    0.9,
+    36
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -5.4,
+    38
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -4.35,
+    38
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -3.3,
+    38
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -2.25,
+    38
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -1.2,
+    38
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -0.15,
+    38
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    0.9,
+    38
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -5.4,
+    40
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -4.35,
+    40
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -3.3,
+    40
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -2.25,
+    40
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -1.2,
+    40
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -0.15,
+    40
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    0.9,
+    40
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "yard/scarecrow",
+   "at": [
+    -7.6,
+    35
+   ],
+   "rot": 0,
+   "solid": 0.3
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    6.3,
+    -9
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/rain-barrel",
+   "at": [
+    7.45,
+    -11
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/rain-barrel",
+   "at": [
+    -5.35,
+    -18.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -16.05,
+    -0.8
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-pots",
+   "at": [
+    -11.95,
+    -0.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/planter-box",
+   "at": [
+    -16,
+    -8.3
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/rain-barrel",
+   "at": [
+    -17.15,
+    -10.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -16.4,
+    -16.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -40.46,
+    -41.11
+   ],
+   "rot": 225,
+   "scale": 1.27,
+   "solid": 0.32
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -37.37,
+    -39.63
+   ],
+   "rot": 37,
+   "scale": 1.22,
+   "solid": 0.3
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -32.43,
+    -39.03
+   ],
+   "rot": 195,
+   "scale": 1.06,
+   "solid": 0.27
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -36.78,
+    -41.49
+   ],
+   "rot": 215,
+   "scale": 1.06,
+   "solid": 0.26
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -55.46,
+    -39.19
+   ],
+   "rot": 201,
+   "scale": 1.22,
+   "solid": 0.3
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -33.89,
+    -42.65
+   ],
+   "rot": 24,
+   "scale": 1.07,
+   "solid": 0.27
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -47.04,
+    -42.22
+   ],
+   "rot": 233,
+   "scale": 0.97,
+   "solid": 0.24
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -18.23,
+    -34.9
+   ],
+   "rot": 105,
+   "scale": 1.15,
+   "solid": 0.29
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -21.5,
+    -28.77
+   ],
+   "rot": 180,
+   "scale": 1.14,
+   "solid": 0.28
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    2.29,
+    -32.99
+   ],
+   "rot": 169,
+   "scale": 1.15,
+   "solid": 0.29
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -6.41,
+    -31.37
+   ],
+   "rot": 331,
+   "scale": 1.09,
+   "solid": 0.27
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    2.33,
+    -30.72
+   ],
+   "rot": 182,
+   "scale": 1.03,
+   "solid": 0.26
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -20.79,
+    -30.94
+   ],
+   "rot": 277,
+   "scale": 1.14,
+   "solid": 0.29
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -20.96,
+    -34.67
+   ],
+   "rot": 347,
+   "scale": 1.22,
+   "solid": 0.31
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -1.95,
+    -30.62
+   ],
+   "rot": 30,
+   "scale": 0.95,
+   "solid": 0.24
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -14.17,
+    -35.63
+   ],
+   "rot": 126,
+   "scale": 1.18,
+   "solid": 0.3
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -23.63,
+    -13.68
+   ],
+   "rot": 339,
+   "scale": 1.29,
+   "solid": 0.32
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -29.74,
+    -30.71
+   ],
+   "rot": 327,
+   "scale": 1.23,
+   "solid": 0.31
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -23.33,
+    -33.99
+   ],
+   "rot": 318,
+   "scale": 1.27,
+   "solid": 0.32
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -50.11,
+    -11.13
+   ],
+   "rot": 326,
+   "scale": 0.96,
+   "solid": 0.24
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -46.47,
+    -7.31
+   ],
+   "rot": 95,
+   "scale": 0.93,
+   "solid": 0.23
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -46.53,
+    -9.81
+   ],
+   "rot": 169,
+   "scale": 1.04,
+   "solid": 0.26
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -53.77,
+    -9.59
+   ],
+   "rot": 96,
+   "scale": 1.06,
+   "solid": 0.26
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -25.39,
+    -8.59
+   ],
+   "rot": 296,
+   "scale": 1.18,
+   "solid": 0.29
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -30.82,
+    -6.44
+   ],
+   "rot": 213,
+   "scale": 1.26,
+   "solid": 0.32
+  },
+  {
+   "model": "yard/garden-well",
+   "at": [
+    -41,
+    22.2
+   ],
+   "rot": 0,
+   "solid": 0.7
+  },
+  {
+   "model": "yard/picnic-table",
+   "at": [
+    -38.4,
+    21.8
+   ],
+   "rot": 10,
+   "solid": 0.7
+  },
+  {
+   "model": "yard/park-bench",
+   "at": [
+    -43.4,
+    21.4
+   ],
+   "rot": 180,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -27.4,
+    15.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -27.4,
+    22
+   ],
+   "rot": -822,
+   "scale": 0.8,
+   "solid": 0.2
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -29.85,
+    14.4
+   ],
+   "rot": -1492,
+   "scale": 1.05,
+   "solid": 0.26
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -29.85,
+    20.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -32.3,
+    15.3
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -34.75,
+    20.7
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/rose-obelisk",
+   "at": [
+    -37.2,
+    15.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -39.65,
+    14.4
+   ],
+   "rot": -1983,
+   "scale": 1.05,
+   "solid": 0.26
+  },
+  {
+   "model": "yard/rose-obelisk",
+   "at": [
+    -39.65,
+    20.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -42.1,
+    15.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -44.55,
+    20.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -47,
+    15.3
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -47,
+    22
+   ],
+   "rot": -1410,
+   "scale": 0.8,
+   "solid": 0.2
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -49.45,
+    14.4
+   ],
+   "rot": -2473,
+   "scale": 1.05,
+   "solid": 0.26
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -49.45,
+    20.7
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/rose-obelisk",
+   "at": [
+    -51.9,
+    15.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/rose-obelisk",
+   "at": [
+    -54.35,
+    20.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -56.8,
+    15.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -54.4,
+    -1.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -52.2,
+    -1.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -50,
+    -1.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -47.8,
+    -1.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -45.6,
+    -1.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -43.4,
+    -1.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -54.4,
+    -0.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -52.2,
+    -0.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -50,
+    -0.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -47.8,
+    -0.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -45.6,
+    -0.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -43.4,
+    -0.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -54.4,
+    1.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -52.2,
+    1.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -50,
+    1.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -47.8,
+    1.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -45.6,
+    1.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -43.4,
+    1.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -54.4,
+    2.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -52.2,
+    2.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -50,
+    2.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -47.8,
+    2.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -45.6,
+    2.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -43.4,
+    2.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -54.4,
+    4
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -52.2,
+    4
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -50,
+    4
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -47.8,
+    4
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -45.6,
+    4
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -43.4,
+    4
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -54.4,
+    5.4
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -52.2,
+    5.4
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -50,
+    5.4
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -47.8,
+    5.4
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -45.6,
+    5.4
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -43.4,
+    5.4
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -54.4,
+    6.8
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -52.2,
+    6.8
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -50,
+    6.8
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -47.8,
+    6.8
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -45.6,
+    6.8
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -43.4,
+    6.8
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -54.4,
+    8.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -52.2,
+    8.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -50,
+    8.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -47.8,
+    8.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -45.6,
+    8.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -43.4,
+    8.2
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -54.4,
+    9.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -52.2,
+    9.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -50,
+    9.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -47.8,
+    9.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -45.6,
+    9.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -43.4,
+    9.6
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -39.6,
+    0
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -38.55,
+    0
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -37.5,
+    0
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -36.45,
+    0
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -35.4,
+    0
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -34.35,
+    0
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -33.3,
+    0
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -32.25,
+    0
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -31.2,
+    0
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -30.15,
+    0
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -39.6,
+    1.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -38.55,
+    1.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -37.5,
+    1.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -36.45,
+    1.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -35.4,
+    1.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -34.35,
+    1.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -33.3,
+    1.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -32.25,
+    1.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -31.2,
+    1.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -30.15,
+    1.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -39.6,
+    3.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -38.55,
+    3.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -37.5,
+    3.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -36.45,
+    3.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -35.4,
+    3.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -34.35,
+    3.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -33.3,
+    3.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -32.25,
+    3.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -31.2,
+    3.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -30.15,
+    3.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -39.6,
+    4.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -38.55,
+    4.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -37.5,
+    4.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -36.45,
+    4.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -35.4,
+    4.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -34.35,
+    4.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -33.3,
+    4.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -32.25,
+    4.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -31.2,
+    4.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -30.15,
+    4.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -39.6,
+    6.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -38.55,
+    6.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -37.5,
+    6.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -36.45,
+    6.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -35.4,
+    6.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -34.35,
+    6.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -33.3,
+    6.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -32.25,
+    6.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -31.2,
+    6.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -30.15,
+    6.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -39.6,
+    8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -38.55,
+    8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -37.5,
+    8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -36.45,
+    8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -35.4,
+    8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -34.35,
+    8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -33.3,
+    8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -32.25,
+    8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -31.2,
+    8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -30.15,
+    8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -39.6,
+    9.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -38.55,
+    9.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -37.5,
+    9.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -36.45,
+    9.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -35.4,
+    9.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -34.35,
+    9.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -33.3,
+    9.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -32.25,
+    9.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -31.2,
+    9.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -30.15,
+    9.6
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -54.6,
+    27
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -53.55,
+    27
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -52.5,
+    27
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -51.45,
+    27
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -50.4,
+    27
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -49.35,
+    27
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -48.3,
+    27
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -47.25,
+    27
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -46.2,
+    27
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -54.6,
+    28.7
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -53.55,
+    28.7
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -52.5,
+    28.7
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -51.45,
+    28.7
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -50.4,
+    28.7
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -49.35,
+    28.7
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -48.3,
+    28.7
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -47.25,
+    28.7
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -46.2,
+    28.7
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -54.6,
+    30.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -53.55,
+    30.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -52.5,
+    30.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -51.45,
+    30.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -50.4,
+    30.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -49.35,
+    30.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -48.3,
+    30.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -47.25,
+    30.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -46.2,
+    30.4
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -54.6,
+    32.1
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -53.55,
+    32.1
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -52.5,
+    32.1
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -51.45,
+    32.1
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -50.4,
+    32.1
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -49.35,
+    32.1
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -48.3,
+    32.1
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -47.25,
+    32.1
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -46.2,
+    32.1
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -54.6,
+    33.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -53.55,
+    33.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -52.5,
+    33.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -51.45,
+    33.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -50.4,
+    33.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -49.35,
+    33.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -48.3,
+    33.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -47.25,
+    33.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -46.2,
+    33.8
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -54.6,
+    35.5
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -53.55,
+    35.5
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -52.5,
+    35.5
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -51.45,
+    35.5
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -50.4,
+    35.5
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -49.35,
+    35.5
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -48.3,
+    35.5
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -47.25,
+    35.5
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -46.2,
+    35.5
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -54.6,
+    37.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -53.55,
+    37.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -52.5,
+    37.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -51.45,
+    37.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -50.4,
+    37.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -49.35,
+    37.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -48.3,
+    37.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -47.25,
+    37.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -46.2,
+    37.2
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -54.6,
+    38.9
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -53.55,
+    38.9
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -52.5,
+    38.9
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -51.45,
+    38.9
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -50.4,
+    38.9
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -49.35,
+    38.9
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -48.3,
+    38.9
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -47.25,
+    38.9
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -46.2,
+    38.9
+   ],
+   "rot": 0,
+   "scale": 1.8
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -43,
+    28
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -41.4,
+    28
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -39.8,
+    28
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -38.2,
+    28
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -36.6,
+    28
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -43,
+    30
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -41.4,
+    30
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -39.8,
+    30
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -38.2,
+    30
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -36.6,
+    30
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -43,
+    32
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -41.4,
+    32
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -39.8,
+    32
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -38.2,
+    32
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -36.6,
+    32
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -43,
+    34
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -41.4,
+    34
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -39.8,
+    34
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -38.2,
+    34
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -36.6,
+    34
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -43,
+    36
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -41.4,
+    36
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -39.8,
+    36
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -38.2,
+    36
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -36.6,
+    36
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -43,
+    38
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -41.4,
+    38
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -39.8,
+    38
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -38.2,
+    38
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -36.6,
+    38
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -43,
+    40
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -41.4,
+    40
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -39.8,
+    40
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -38.2,
+    40
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -36.6,
+    40
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -33,
+    28
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -30.8,
+    28
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -28.6,
+    28
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -26.4,
+    28
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -33,
+    29.5
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -30.8,
+    29.5
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -28.6,
+    29.5
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -26.4,
+    29.5
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -33,
+    31
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -30.8,
+    31
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -28.6,
+    31
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -26.4,
+    31
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -33,
+    32.5
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -30.8,
+    32.5
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -28.6,
+    32.5
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -26.4,
+    32.5
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -33,
+    34
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -30.8,
+    34
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -28.6,
+    34
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -26.4,
+    34
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -33,
+    35.5
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -30.8,
+    35.5
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -28.6,
+    35.5
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -26.4,
+    35.5
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -33,
+    37
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -30.8,
+    37
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -28.6,
+    37
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -26.4,
+    37
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -33,
+    38.5
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -30.8,
+    38.5
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -28.6,
+    38.5
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -26.4,
+    38.5
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -33,
+    40
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -30.8,
+    40
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -28.6,
+    40
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -26.4,
+    40
+   ],
+   "rot": 0,
+   "scale": 1.22
+  },
+  {
+   "model": "upgrades/mill-1",
+   "at": [
+    -40.6,
+    45.8
+   ],
+   "rot": 0,
+   "scale": 1.1,
+   "solid": 1.1
+  },
+  {
+   "model": "yard/beehive",
+   "at": [
+    -41.4,
+    2
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/beehive",
+   "at": [
+    -41.4,
+    6
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/potting-bench",
+   "at": [
+    -28.4,
+    4
+   ],
+   "rot": 90,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/wheelbarrow",
+   "at": [
+    -44.6,
+    34
+   ],
+   "rot": 30,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/farm-cart",
+   "at": [
+    -34.6,
+    43.4
+   ],
+   "rot": 20,
+   "solid": 0.6
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -32.47,
+    47.94
+   ],
+   "rot": 176,
+   "scale": 1.17,
+   "solid": 0.29
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -38.54,
+    53.5
+   ],
+   "rot": 321,
+   "scale": 1.17,
+   "solid": 0.29
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -44.11,
+    51.04
+   ],
+   "rot": 127,
+   "scale": 0.97,
+   "solid": 0.24
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -52.85,
+    52.47
+   ],
+   "rot": 69,
+   "scale": 1.09,
+   "solid": 0.27
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -36.87,
+    46.31
+   ],
+   "rot": 91,
+   "scale": 0.93,
+   "solid": 0.23
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -27.46,
+    49.3
+   ],
+   "rot": 127,
+   "scale": 0.91,
+   "solid": 0.23
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -47.67,
+    53.17
+   ],
+   "rot": 163,
+   "scale": 1.03,
+   "solid": 0.26
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -50.04,
+    45.73
+   ],
+   "rot": 70,
+   "scale": 1.25,
+   "solid": 0.31
+  },
+  {
+   "model": "yard/clock-post",
+   "at": [
+    -98,
+    -1.6
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/cocoa-stand",
+   "at": [
+    -108.1,
+    -4.6
+   ],
+   "rot": 30,
+   "solid": 0.6
+  },
+  {
+   "model": "yard/parasol-table",
+   "at": [
+    -107.8,
+    1.4
+   ],
+   "rot": 0,
+   "solid": 0.7
+  },
+  {
+   "model": "yard/cider-barrels",
+   "at": [
+    -108,
+    -1.6
+   ],
+   "rot": 70,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/park-bench",
+   "at": [
+    -101,
+    -4.9
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/floor-planter",
+   "at": [
+    -99.5,
+    -1.6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/topiary",
+   "at": [
+    -106,
+    -5.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/topiary",
+   "at": [
+    -105.6,
+    2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/cocoa-stand",
+   "at": [
+    -87.9,
+    -4.6
+   ],
+   "rot": -30,
+   "solid": 0.6
+  },
+  {
+   "model": "yard/parasol-table",
+   "at": [
+    -88.2,
+    1.4
+   ],
+   "rot": 0,
+   "solid": 0.7
+  },
+  {
+   "model": "yard/farm-cart",
+   "at": [
+    -88,
+    -1.6
+   ],
+   "rot": -70,
+   "solid": 0.6
+  },
+  {
+   "model": "yard/park-bench",
+   "at": [
+    -95,
+    -4.9
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/floor-planter",
+   "at": [
+    -96.5,
+    -1.6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/topiary",
+   "at": [
+    -90,
+    -5.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/topiary",
+   "at": [
+    -90.4,
+    2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -94.01,
+    14.61
+   ],
+   "rot": 68,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -101.99,
+    11.39
+   ],
+   "rot": -112,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/gazebo",
+   "at": [
+    -104.7,
+    7.9
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/koi-pond",
+   "at": [
+    -91.3,
+    7.9
+   ],
+   "rot": 0,
+   "solid": 0.9
+  },
+  {
+   "model": "yard/stone-lantern",
+   "at": [
+    -92.8,
+    7.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/log-bench",
+   "at": [
+    -91.3,
+    9.6
+   ],
+   "rot": 180,
+   "solid": 0.4
+  },
+  {
+   "model": "flora/fern",
+   "at": [
+    -89.9,
+    7.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/fern",
+   "at": [
+    -92.6,
+    8.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/birdbath",
+   "at": [
+    -104.7,
+    30.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -106.2,
+    29.2
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -103.2,
+    29.2
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -106.2,
+    31
+   ],
+   "rot": 180,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -103.2,
+    31
+   ],
+   "rot": 180,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/rose-obelisk",
+   "at": [
+    -104.7,
+    28.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -104.7,
+    31.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/parasol-table",
+   "at": [
+    -91.3,
+    30.1
+   ],
+   "rot": 0,
+   "solid": 0.7
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -93.2,
+    30.1
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -89.4,
+    30.1
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/topiary",
+   "at": [
+    -92.5,
+    28.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/topiary",
+   "at": [
+    -90.1,
+    28.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -103.6,
+    11.55
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -103.6,
+    14.45
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -92.4,
+    11.55
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -92.4,
+    14.45
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -106.3,
+    11.55
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -106.3,
+    14.45
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -89.7,
+    11.55
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -89.7,
+    14.45
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -100.05,
+    5.4
+   ],
+   "rot": 90
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -95.95,
+    5.4
+   ],
+   "rot": 90
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -100.05,
+    18.4
+   ],
+   "rot": 90
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -95.95,
+    18.4
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -100.05,
+    21
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -95.95,
+    21
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -100.05,
+    23.6
+   ],
+   "rot": 90
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -95.95,
+    23.6
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -100.05,
+    26.2
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -95.95,
+    26.2
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -100.05,
+    28.8
+   ],
+   "rot": 90
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -95.95,
+    28.8
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -100.05,
+    31.4
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -95.95,
+    31.4
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -100.05,
+    34
+   ],
+   "rot": 90
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -95.95,
+    34
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -100.05,
+    36.6
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -95.95,
+    36.6
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -100.05,
+    39.2
+   ],
+   "rot": 90
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -95.95,
+    39.2
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -100.05,
+    41.8
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -95.95,
+    41.8
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -100.05,
+    44.4
+   ],
+   "rot": 90
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -95.95,
+    44.4
+   ],
+   "rot": 90
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -102.4,
+    42.4
+   ],
+   "rot": -7168,
+   "solid": 0.25
+  },
+  {
+   "model": "apple-tree",
+   "at": [
+    -93,
+    43.4
+   ],
+   "rot": -6510,
+   "solid": 0.25
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -107.6,
+    44.2
+   ],
+   "rot": 1768,
+   "solid": 0.25
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -88.4,
+    44.2
+   ],
+   "rot": 1768,
+   "solid": 0.25
+  },
+  {
+   "model": "flora/poppy",
+   "at": [
+    -105.3,
+    5.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bluebell",
+   "at": [
+    -102.2,
+    5.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/daisy",
+   "at": [
+    -92.9,
+    5.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/poppy",
+   "at": [
+    -89.8,
+    5.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bluebell",
+   "at": [
+    -108.4,
+    8.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/tuft",
+   "at": [
+    -102.2,
+    8.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/poppy",
+   "at": [
+    -96,
+    8.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bluebell",
+   "at": [
+    -92.9,
+    8.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/buttercup",
+   "at": [
+    -89.8,
+    8.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/tuft",
+   "at": [
+    -108.4,
+    10.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/daisy",
+   "at": [
+    -105.3,
+    10.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/tuft",
+   "at": [
+    -92.9,
+    10.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/daisy",
+   "at": [
+    -89.8,
+    10.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/buttercup",
+   "at": [
+    -108.4,
+    16.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/tuft",
+   "at": [
+    -105.3,
+    16.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/daisy",
+   "at": [
+    -102.2,
+    16.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bluebell",
+   "at": [
+    -96,
+    16.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/buttercup",
+   "at": [
+    -92.9,
+    16.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/tuft",
+   "at": [
+    -89.8,
+    16.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/daisy",
+   "at": [
+    -108.4,
+    18.9
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/poppy",
+   "at": [
+    -105.3,
+    18.9
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bluebell",
+   "at": [
+    -102.2,
+    18.9
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/daisy",
+   "at": [
+    -92.9,
+    18.9
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/poppy",
+   "at": [
+    -89.8,
+    18.9
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bluebell",
+   "at": [
+    -108.4,
+    21.6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/buttercup",
+   "at": [
+    -105.3,
+    21.6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/tuft",
+   "at": [
+    -102.2,
+    21.6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/poppy",
+   "at": [
+    -96,
+    21.6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bluebell",
+   "at": [
+    -92.9,
+    21.6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/buttercup",
+   "at": [
+    -89.8,
+    21.6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/tuft",
+   "at": [
+    -108.4,
+    24.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/daisy",
+   "at": [
+    -105.3,
+    24.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/poppy",
+   "at": [
+    -102.2,
+    24.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/buttercup",
+   "at": [
+    -96,
+    24.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/tuft",
+   "at": [
+    -92.9,
+    24.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/daisy",
+   "at": [
+    -89.8,
+    24.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/poppy",
+   "at": [
+    -108.4,
+    27
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bluebell",
+   "at": [
+    -105.3,
+    27
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/buttercup",
+   "at": [
+    -102.2,
+    27
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/daisy",
+   "at": [
+    -96,
+    27
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/poppy",
+   "at": [
+    -92.9,
+    27
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bluebell",
+   "at": [
+    -89.8,
+    27
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/buttercup",
+   "at": [
+    -108.4,
+    29.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/tuft",
+   "at": [
+    -105.3,
+    29.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/daisy",
+   "at": [
+    -102.2,
+    29.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bluebell",
+   "at": [
+    -96,
+    29.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/daisy",
+   "at": [
+    -108.4,
+    32.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/poppy",
+   "at": [
+    -105.3,
+    32.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bluebell",
+   "at": [
+    -102.2,
+    32.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/tuft",
+   "at": [
+    -96,
+    32.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/daisy",
+   "at": [
+    -92.9,
+    32.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/poppy",
+   "at": [
+    -89.8,
+    32.4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bluebell",
+   "at": [
+    -108.4,
+    35.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/buttercup",
+   "at": [
+    -105.3,
+    35.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/tuft",
+   "at": [
+    -102.2,
+    35.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/poppy",
+   "at": [
+    -96,
+    35.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bluebell",
+   "at": [
+    -92.9,
+    35.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/buttercup",
+   "at": [
+    -89.8,
+    35.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/tuft",
+   "at": [
+    -108.4,
+    37.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/daisy",
+   "at": [
+    -105.3,
+    37.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/poppy",
+   "at": [
+    -102.2,
+    37.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/buttercup",
+   "at": [
+    -96,
+    37.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/tuft",
+   "at": [
+    -92.9,
+    37.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/daisy",
+   "at": [
+    -89.8,
+    37.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/poppy",
+   "at": [
+    -108.4,
+    40.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bluebell",
+   "at": [
+    -105.3,
+    40.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/buttercup",
+   "at": [
+    -102.2,
+    40.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/daisy",
+   "at": [
+    -96,
+    40.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/poppy",
+   "at": [
+    -92.9,
+    40.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bluebell",
+   "at": [
+    -89.8,
+    40.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/buttercup",
+   "at": [
+    -108.4,
+    43.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/tuft",
+   "at": [
+    -105.3,
+    43.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bluebell",
+   "at": [
+    -96,
+    43.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/tuft",
+   "at": [
+    -89.8,
+    43.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/koi-pond",
+   "at": [
+    -104,
+    34
+   ],
+   "rot": 0,
+   "solid": 0.9
+  },
+  {
+   "model": "yard/stone-lantern",
+   "at": [
+    -105.5,
+    33.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/log-bench",
+   "at": [
+    -104,
+    35.7
+   ],
+   "rot": 180,
+   "solid": 0.4
+  },
+  {
+   "model": "flora/fern",
+   "at": [
+    -102.6,
+    33.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/parasol-table",
+   "at": [
+    -92,
+    34
+   ],
+   "rot": 0,
+   "solid": 0.7
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -93.9,
+    34
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -90.1,
+    34
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/topiary",
+   "at": [
+    -90.8,
+    32.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/vine-pergola",
+   "at": [
+    -98,
+    27
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/vine-pergola",
+   "at": [
+    -98,
+    30
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/vine-pergola",
+   "at": [
+    -98,
+    33
+   ],
+   "rot": 0
+  },
+  {
+   "model": "apple-tree",
+   "at": [
+    -107,
+    40
+   ],
+   "rot": 0,
+   "solid": 0.25
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -104.3,
+    40
+   ],
+   "rot": 0,
+   "solid": 0.25
+  },
+  {
+   "model": "apple-tree",
+   "at": [
+    -94.4,
+    40
+   ],
+   "rot": 0,
+   "solid": 0.25
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -91.7,
+    40
+   ],
+   "rot": 0,
+   "solid": 0.25
+  },
+  {
+   "model": "yard/town-gate",
+   "at": [
+    -61.4,
+    18
+   ],
+   "rot": 90,
+   "scale": 1.6
+  },
+  {
+   "model": "yard/stone-column",
+   "at": [
+    -59.4,
+    14.8
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/topiary",
+   "at": [
+    -59.4,
+    15.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/stone-column",
+   "at": [
+    -59.4,
+    21.2
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/topiary",
+   "at": [
+    -59.4,
+    20.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "upgrades/shop-deco",
+   "at": [
+    -62.8,
+    -12.4
+   ],
+   "rot": 0,
+   "scale": 0.675,
+   "solid": 1.5
+  },
+  {
+   "model": "upgrades/shop-loft",
+   "at": [
+    -80,
+    43.8
+   ],
+   "rot": 0,
+   "scale": 0.675,
+   "solid": 1.5
+  },
+  {
+   "model": "upgrades/shop-bloom",
+   "at": [
+    -133.6,
+    -12.4
+   ],
+   "rot": 0,
+   "scale": 0.675,
+   "solid": 1.5
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -73.4,
+    15.6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -78.6,
+    20.4
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -78.6,
+    15.6
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -81.2,
+    21.2
+   ],
+   "rot": 1010,
+   "scale": 0.95,
+   "solid": 0.24
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -122.6,
+    33.3
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "flora/strawberry-patch",
+   "at": [
+    -121,
+    33.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -122.8,
+    34.9
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -121.8,
+    34.9
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -120.8,
+    34.9
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/scarecrow",
+   "at": [
+    -119.5,
+    33.5
+   ],
+   "rot": 15,
+   "solid": 0.3
+  },
+  {
+   "model": "yard/wheelbarrow",
+   "at": [
+    -119.3,
+    35
+   ],
+   "rot": 60,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/birdbath",
+   "at": [
+    -120.6,
+    7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -122.1,
+    6.1
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -119.1,
+    6.1
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -122.1,
+    7.9
+   ],
+   "rot": 180,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -119.1,
+    7.9
+   ],
+   "rot": 180,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/rose-obelisk",
+   "at": [
+    -120.6,
+    5.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -120.6,
+    8.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -122,
+    21.6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -120,
+    21.6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -122,
+    22.6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -120,
+    22.6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -122,
+    23.6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -120,
+    23.6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/beehive",
+   "at": [
+    -118.6,
+    21.8
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/potting-bench",
+   "at": [
+    -118.5,
+    23.4
+   ],
+   "rot": 90,
+   "solid": 0.5
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -122.4,
+    -4.3
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -121.7,
+    -4.3
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -121,
+    -4.3
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -120.3,
+    -4.3
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -119.6,
+    -4.3
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -122.4,
+    -3.4
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -121.7,
+    -3.4
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -121,
+    -3.4
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -120.3,
+    -3.4
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -119.6,
+    -3.4
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -122.4,
+    -2.5
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -121.7,
+    -2.5
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -121,
+    -2.5
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -120.3,
+    -2.5
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -119.6,
+    -2.5
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "yard/beehive",
+   "at": [
+    -118.6,
+    -3.4
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -81.2,
+    33.9
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "flora/strawberry-patch",
+   "at": [
+    -79.6,
+    33.9
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -81.4,
+    35.5
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -80.4,
+    35.5
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -79.4,
+    35.5
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/scarecrow",
+   "at": [
+    -78.1,
+    34.1
+   ],
+   "rot": 15,
+   "solid": 0.3
+  },
+  {
+   "model": "yard/wheelbarrow",
+   "at": [
+    -77.9,
+    35.6
+   ],
+   "rot": 60,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/parasol-table",
+   "at": [
+    -79.6,
+    23
+   ],
+   "rot": 0,
+   "solid": 0.7
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -81.5,
+    23
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -77.7,
+    23
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/topiary",
+   "at": [
+    -78.4,
+    21.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -81.2,
+    4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -79.2,
+    4
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -81.2,
+    5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -79.2,
+    5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -81.2,
+    6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -79.2,
+    6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/beehive",
+   "at": [
+    -77.8,
+    4.2
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/potting-bench",
+   "at": [
+    -77.7,
+    5.8
+   ],
+   "rot": 90,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/birdbath",
+   "at": [
+    -64.6,
+    24
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -66.1,
+    23.1
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -63.1,
+    23.1
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -66.1,
+    24.9
+   ],
+   "rot": 180,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -63.1,
+    24.9
+   ],
+   "rot": 180,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/rose-obelisk",
+   "at": [
+    -64.6,
+    22.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -64.6,
+    25.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -66.2,
+    33.1
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -65.5,
+    33.1
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -64.8,
+    33.1
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -64.1,
+    33.1
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -63.4,
+    33.1
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -66.2,
+    34
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -65.5,
+    34
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -64.8,
+    34
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -64.1,
+    34
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -63.4,
+    34
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -66.2,
+    34.9
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -65.5,
+    34.9
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -64.8,
+    34.9
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -64.1,
+    34.9
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "flora/sunflower",
+   "at": [
+    -63.4,
+    34.9
+   ],
+   "rot": 0,
+   "scale": 1.6
+  },
+  {
+   "model": "yard/beehive",
+   "at": [
+    -62.4,
+    34
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/koi-pond",
+   "at": [
+    -64,
+    1.6
+   ],
+   "rot": 0,
+   "solid": 0.9
+  },
+  {
+   "model": "yard/stone-lantern",
+   "at": [
+    -65.5,
+    0.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/log-bench",
+   "at": [
+    -64,
+    3.3
+   ],
+   "rot": 180,
+   "solid": 0.4
+  },
+  {
+   "model": "flora/fern",
+   "at": [
+    -62.6,
+    0.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/fern",
+   "at": [
+    -65.3,
+    2.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -117.6,
+    -18.3
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "flora/strawberry-patch",
+   "at": [
+    -116,
+    -18.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -117.8,
+    -16.7
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -116.8,
+    -16.7
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -115.8,
+    -16.7
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/scarecrow",
+   "at": [
+    -114.5,
+    -18.1
+   ],
+   "rot": 15,
+   "solid": 0.3
+  },
+  {
+   "model": "yard/wheelbarrow",
+   "at": [
+    -114.3,
+    -16.6
+   ],
+   "rot": 60,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/birdbath",
+   "at": [
+    -91.6,
+    -14
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -93.1,
+    -14.9
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -90.1,
+    -14.9
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -93.1,
+    -13.1
+   ],
+   "rot": 180,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -90.1,
+    -13.1
+   ],
+   "rot": 180,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/rose-obelisk",
+   "at": [
+    -91.6,
+    -15.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -91.6,
+    -12.8
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -99.35,
+    -9.85
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-pots",
+   "at": [
+    -96.65,
+    -9.85
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/rain-barrel",
+   "at": [
+    -100.67,
+    -10.9
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -110.48,
+    -9.85
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/planter-box",
+   "at": [
+    -107.78,
+    -9.85
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-pots",
+   "at": [
+    -112.99,
+    -10.9
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/floor-planter",
+   "at": [
+    -107.81,
+    -10.9
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/floor-planter",
+   "at": [
+    -86.75,
+    -9.85
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/floor-planter",
+   "at": [
+    -84.05,
+    -9.85
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -88,
+    -10.9
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -82.8,
+    -10.9
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -123.35,
+    -9.85
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/rain-barrel",
+   "at": [
+    -124.59,
+    -10.9
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/floor-planter",
+   "at": [
+    -119.41,
+    -10.9
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/rain-barrel",
+   "at": [
+    -74.65,
+    -10.05
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -71.95,
+    -10.05
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -76.19,
+    -11.1
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-pots",
+   "at": [
+    -71.01,
+    -11.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/planter-box",
+   "at": [
+    -113.05,
+    2.75
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/mailbox",
+   "at": [
+    -114.1,
+    5.5
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/mailbox",
+   "at": [
+    -114.1,
+    0.5
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/mailbox",
+   "at": [
+    -113.05,
+    30.45
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/mailbox",
+   "at": [
+    -113.05,
+    27.75
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/planter-box",
+   "at": [
+    -114.1,
+    30.59
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/mailbox",
+   "at": [
+    -114.1,
+    25.41
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/rain-barrel",
+   "at": [
+    -113.25,
+    38.15
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/floor-planter",
+   "at": [
+    -113.25,
+    35.45
+   ],
+   "rot": 90
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -114.3,
+    39.95
+   ],
+   "rot": 90
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -114.3,
+    33.65
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -113.05,
+    13.85
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/planter-box",
+   "at": [
+    -113.05,
+    11.15
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -114.1,
+    8.9
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/mailbox",
+   "at": [
+    -128.05,
+    2.35
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/rain-barrel",
+   "at": [
+    -128.05,
+    -0.35
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/flower-pots",
+   "at": [
+    -129.1,
+    -1.31
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/flower-pots",
+   "at": [
+    -128.05,
+    11.23
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/floor-planter",
+   "at": [
+    -129.1,
+    14.27
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -129.1,
+    9.73
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -128.05,
+    26.36
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/mailbox",
+   "at": [
+    -129.1,
+    29.11
+   ],
+   "rot": 90
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -128.05,
+    40.35
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/rain-barrel",
+   "at": [
+    -128.05,
+    37.65
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -129.1,
+    41.31
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/rain-barrel",
+   "at": [
+    -129.1,
+    36.69
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/floor-planter",
+   "at": [
+    -76.25,
+    15.35
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -80.19,
+    14.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -75.01,
+    14.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -65.27,
+    15.35
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/mailbox",
+   "at": [
+    -67.19,
+    14.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -62.01,
+    14.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/rain-barrel",
+   "at": [
+    -72.05,
+    3.77
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/mailbox",
+   "at": [
+    -72.05,
+    1.07
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/planter-box",
+   "at": [
+    -73.1,
+    4.59
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/floor-planter",
+   "at": [
+    -73.1,
+    -0.59
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -72.05,
+    30.35
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/flower-pots",
+   "at": [
+    -72.05,
+    27.65
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/rain-barrel",
+   "at": [
+    -73.1,
+    31.31
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/planter-box",
+   "at": [
+    -73.1,
+    26.69
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/rain-barrel",
+   "at": [
+    -72.05,
+    42.45
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/rain-barrel",
+   "at": [
+    -72.05,
+    39.75
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/rain-barrel",
+   "at": [
+    -73.1,
+    42.59
+   ],
+   "rot": 90
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -73.1,
+    37.41
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -123.06,
+    46.35
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/floor-planter",
+   "at": [
+    -120.36,
+    46.35
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/floor-planter",
+   "at": [
+    -123.11,
+    45.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -118.89,
+    45.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/planter-box",
+   "at": [
+    -66.33,
+    46.35
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -63.63,
+    46.35
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -66.67,
+    45.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-pots",
+   "at": [
+    -62.13,
+    45.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/floor-planter",
+   "at": [
+    -64.15,
+    -10.05
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/floor-planter",
+   "at": [
+    -61.45,
+    -10.05
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/mailbox",
+   "at": [
+    -65.95,
+    -11.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -59.65,
+    -11.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "flora/bloom-bush",
+   "at": [
+    -81.35,
+    46.15
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -76.85,
+    45.1
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/floor-planter",
+   "at": [
+    -134.95,
+    -10.05
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/mailbox",
+   "at": [
+    -132.25,
+    -10.05
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/floor-planter",
+   "at": [
+    -136.75,
+    -11.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -130.45,
+    -11.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/parasol-table",
+   "at": [
+    -104.2,
+    -12.2
+   ],
+   "rot": 0,
+   "solid": 0.7
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -106.1,
+    -12.2
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -102.3,
+    -12.2
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/topiary",
+   "at": [
+    -105.4,
+    -13.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/topiary",
+   "at": [
+    -103,
+    -13.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-pots",
+   "at": [
+    -101.8,
+    -10
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -117.8,
+    -12.9
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "flora/strawberry-patch",
+   "at": [
+    -116.2,
+    -12.9
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -118,
+    -11.3
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -117,
+    -11.3
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -116,
+    -11.3
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/scarecrow",
+   "at": [
+    -114.7,
+    -12.7
+   ],
+   "rot": 15,
+   "solid": 0.3
+  },
+  {
+   "model": "yard/wheelbarrow",
+   "at": [
+    -114.5,
+    -11.2
+   ],
+   "rot": 60,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/flower-pots",
+   "at": [
+    -113.8,
+    -10
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -80.9,
+    -13.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -78.9,
+    -13.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -80.9,
+    -12.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -78.9,
+    -12.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -80.9,
+    -11.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -78.9,
+    -11.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/beehive",
+   "at": [
+    -77.5,
+    -13.1
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/potting-bench",
+   "at": [
+    -77.4,
+    -11.5
+   ],
+   "rot": 90,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/flower-pots",
+   "at": [
+    -77.1,
+    -10.1
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/birdbath",
+   "at": [
+    -130.4,
+    6.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -131.9,
+    5.6
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -128.9,
+    5.6
+   ],
+   "rot": 0,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -131.9,
+    7.4
+   ],
+   "rot": 180,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -128.9,
+    7.4
+   ],
+   "rot": 180,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/rose-obelisk",
+   "at": [
+    -130.4,
+    5.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/tulip-tub",
+   "at": [
+    -130.4,
+    7.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/park-bench",
+   "at": [
+    -130.4,
+    9.1
+   ],
+   "rot": 180,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/flower-pots",
+   "at": [
+    -128,
+    8.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/parasol-table",
+   "at": [
+    -130.4,
+    19.5
+   ],
+   "rot": 0,
+   "solid": 0.7
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -132.3,
+    19.5
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/flower-bed",
+   "at": [
+    -128.5,
+    19.5
+   ],
+   "rot": 90,
+   "solid": 0.35
+  },
+  {
+   "model": "yard/topiary",
+   "at": [
+    -131.6,
+    18.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/topiary",
+   "at": [
+    -129.2,
+    18.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/park-bench",
+   "at": [
+    -130.4,
+    22.1
+   ],
+   "rot": 180,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/flower-pots",
+   "at": [
+    -128,
+    21.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/pumpkin-patch",
+   "at": [
+    -132,
+    32.3
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "flora/strawberry-patch",
+   "at": [
+    -130.4,
+    32.3
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -132.2,
+    33.9
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -131.2,
+    33.9
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/cold-frame",
+   "at": [
+    -130.2,
+    33.9
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/scarecrow",
+   "at": [
+    -128.9,
+    32.5
+   ],
+   "rot": 15,
+   "solid": 0.3
+  },
+  {
+   "model": "yard/wheelbarrow",
+   "at": [
+    -128.7,
+    34
+   ],
+   "rot": 60,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/park-bench",
+   "at": [
+    -130.4,
+    35.6
+   ],
+   "rot": 180,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/flower-pots",
+   "at": [
+    -128,
+    35.2
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -75.8,
+    33.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -73.8,
+    33.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -75.8,
+    34.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -73.8,
+    34.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -75.8,
+    35.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/lavender-row",
+   "at": [
+    -73.8,
+    35.5
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/beehive",
+   "at": [
+    -72.4,
+    33.7
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/potting-bench",
+   "at": [
+    -72.3,
+    35.3
+   ],
+   "rot": 90,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/park-bench",
+   "at": [
+    -74.4,
+    37.1
+   ],
+   "rot": 180,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/flower-pots",
+   "at": [
+    -72,
+    36.7
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/fire-pit",
+   "at": [
+    -101,
+    -35
+   ],
+   "rot": 0,
+   "solid": 0.5
+  },
+  {
+   "model": "yard/log-bench",
+   "at": [
+    -102.9,
+    -35
+   ],
+   "rot": 90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/log-bench",
+   "at": [
+    -99.1,
+    -35
+   ],
+   "rot": -90,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/log-bench",
+   "at": [
+    -101,
+    -36.7
+   ],
+   "rot": 0,
+   "solid": 0.4
+  },
+  {
+   "model": "yard/zen-rocks",
+   "at": [
+    -104.6,
+    -36.6
+   ],
+   "rot": 0,
+   "solid": 0.6
+  },
+  {
+   "model": "yard/stone-lantern",
+   "at": [
+    -98,
+    -36.6
+   ],
+   "rot": 0
+  },
+  {
+   "model": "yard/stone-lantern",
+   "at": [
+    -98,
+    -33
+   ],
+   "rot": 0
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -127.71,
+    -24.22
+   ],
+   "rot": 274,
+   "scale": 1.05,
+   "solid": 0.26
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -87.66,
+    -30.43
+   ],
+   "rot": 91,
+   "scale": 1.3,
+   "solid": 0.32
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -108.39,
+    -37.6
+   ],
+   "rot": 312,
+   "scale": 1.19,
+   "solid": 0.3
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -128.06,
+    -32.71
+   ],
+   "rot": 325,
+   "scale": 0.97,
+   "solid": 0.24
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -92.65,
+    -39.88
+   ],
+   "rot": 100,
+   "scale": 1.26,
+   "solid": 0.32
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -92.17,
+    -25.19
+   ],
+   "rot": 265,
+   "scale": 1.26,
+   "solid": 0.32
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -73.25,
+    -19.96
+   ],
+   "rot": 291,
+   "scale": 0.97,
+   "solid": 0.24
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -107.86,
+    -42.89
+   ],
+   "rot": 207,
+   "scale": 1.28,
+   "solid": 0.32
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -120.74,
+    -25.13
+   ],
+   "rot": 233,
+   "scale": 1.06,
+   "solid": 0.26
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -76.39,
+    -33.41
+   ],
+   "rot": 154,
+   "scale": 1,
+   "solid": 0.25
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -80.31,
+    -31.95
+   ],
+   "rot": 54,
+   "scale": 1.21,
+   "solid": 0.3
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -88.36,
+    -24.74
+   ],
+   "rot": 138,
+   "scale": 0.9,
+   "solid": 0.23
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -72.69,
+    -42.77
+   ],
+   "rot": 215,
+   "scale": 1,
+   "solid": 0.25
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -114.64,
+    -22.47
+   ],
+   "rot": 229,
+   "scale": 1.15,
+   "solid": 0.29
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -132.19,
+    -30.26
+   ],
+   "rot": 353,
+   "scale": 1.05,
+   "solid": 0.26
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -96.34,
+    -39.01
+   ],
+   "rot": 180,
+   "scale": 0.95,
+   "solid": 0.24
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -74.04,
+    -38.46
+   ],
+   "rot": 155,
+   "scale": 1.17,
+   "solid": 0.29
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -68.56,
+    -39.1
+   ],
+   "rot": 339,
+   "scale": 1.28,
+   "solid": 0.32
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -123.14,
+    -42.97
+   ],
+   "rot": 228,
+   "scale": 0.93,
+   "solid": 0.23
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -72.83,
+    -36.73
+   ],
+   "rot": 42,
+   "scale": 1.11,
+   "solid": 0.28
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -118.44,
+    -35.48
+   ],
+   "rot": 336,
+   "scale": 1.07,
+   "solid": 0.27
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -130.48,
+    -19.5
+   ],
+   "rot": 280,
+   "scale": 1.02,
+   "solid": 0.26
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -83.57,
+    -34.5
+   ],
+   "rot": 260,
+   "scale": 1.06,
+   "solid": 0.26
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -70.08,
+    52.81
+   ],
+   "rot": 303,
+   "scale": 1.19,
+   "solid": 0.3
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -76.23,
+    52.33
+   ],
+   "rot": 80,
+   "scale": 0.97,
+   "solid": 0.24
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -73.07,
+    51.95
+   ],
+   "rot": 303,
+   "scale": 1.14,
+   "solid": 0.29
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -110.76,
+    51.35
+   ],
+   "rot": 60,
+   "scale": 1.06,
+   "solid": 0.27
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -136.8,
+    51.98
+   ],
+   "rot": 82,
+   "scale": 0.95,
+   "solid": 0.24
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -108.66,
+    55.05
+   ],
+   "rot": 207,
+   "scale": 1.21,
+   "solid": 0.3
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -102.12,
+    51.97
+   ],
+   "rot": 25,
+   "scale": 1.1,
+   "solid": 0.27
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -92.27,
+    53.6
+   ],
+   "rot": 223,
+   "scale": 1.07,
+   "solid": 0.27
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -134.15,
+    53
+   ],
+   "rot": 82,
+   "scale": 1.01,
+   "solid": 0.25
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -114.65,
+    52.62
+   ],
+   "rot": 133,
+   "scale": 0.96,
+   "solid": 0.24
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -113.2,
+    50.78
+   ],
+   "rot": 47,
+   "scale": 1.08,
+   "solid": 0.27
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -135.65,
+    12.49
+   ],
+   "rot": 62,
+   "scale": 1.04,
+   "solid": 0.26
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -136.01,
+    26.05
+   ],
+   "rot": 158,
+   "scale": 1.25,
+   "solid": 0.31
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -135.13,
+    15.35
+   ],
+   "rot": 215,
+   "scale": 1.03,
+   "solid": 0.26
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -135.24,
+    47.22
+   ],
+   "rot": 23,
+   "scale": 1.08,
+   "solid": 0.27
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -135.47,
+    21.61
+   ],
+   "rot": 28,
+   "scale": 1,
+   "solid": 0.25
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -134.02,
+    -3.29
+   ],
+   "rot": 29,
+   "scale": 1.19,
+   "solid": 0.3
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -136.18,
+    30.98
+   ],
+   "rot": 273,
+   "scale": 1.2,
+   "solid": 0.3
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -134.95,
+    40.92
+   ],
+   "rot": 201,
+   "scale": 1.27,
+   "solid": 0.32
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -62.76,
+    4.87
+   ],
+   "rot": 85,
+   "scale": 1.06,
+   "solid": 0.26
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -62.56,
+    -1.56
+   ],
+   "rot": 59,
+   "scale": 1.26,
+   "solid": 0.31
+  },
+  {
+   "model": "pear-tree",
+   "at": [
+    -61.67,
+    28.23
+   ],
+   "rot": 179,
+   "scale": 0.99,
+   "solid": 0.25
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -61.12,
+    36.37
+   ],
+   "rot": 287,
+   "scale": 1.29,
+   "solid": 0.32
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -66.33,
+    27.71
+   ],
+   "rot": 314,
+   "scale": 1.14,
+   "solid": 0.29
+  },
+  {
+   "model": "pine-tree",
+   "at": [
+    -66.83,
+    31.22
+   ],
+   "rot": 354,
+   "scale": 1.02,
+   "solid": 0.26
+  }
+ ],
+ "trees": [
+  [
+   -19.6,
+   -29,
+   0.9,
+   -2.99,
+   0
+  ],
+  [
+   -16.200000000000003,
+   -29,
+   0.9,
+   -1.3,
+   1
+  ],
+  [
+   -12.800000000000002,
+   -29,
+   0.9,
+   -2.83,
+   0
+  ],
+  [
+   -9.400000000000002,
+   -29,
+   0.9,
+   1.51,
+   1
+  ],
+  [
+   -2.600000000000002,
+   -29,
+   0.9,
+   -2.67,
+   1
+  ],
+  [
+   0.799999999999998,
+   -29,
+   0.9,
+   -0.39,
+   0
+  ],
+  [
+   -14.4,
+   -23,
+   0.9,
+   0.24,
+   0
+  ],
+  [
+   -11.2,
+   -23,
+   0.9,
+   -0.83,
+   1
+  ]
+ ],
+ "paths": [
+  [
+   [
+    3.5,
+    1.6
+   ],
+   [
+    3.5,
+    43
+   ]
+  ],
+  [
+   [
+    3.5,
+    43
+   ],
+   [
+    3.5,
+    45.7
+   ]
+  ],
+  [
+   [
+    -22.2,
+    8.5
+   ],
+   [
+    -22.2,
+    26.4
+   ]
+  ],
+  [
+   [
+    -22.2,
+    26.4
+   ],
+   [
+    3.5,
+    26.4
+   ]
+  ],
+  [
+   [
+    -22.2,
+    43
+   ],
+   [
+    3.5,
+    43
+   ]
+  ],
+  [
+   [
+    -9.5,
+    43
+   ],
+   [
+    -9.5,
+    45.7
+   ]
+  ],
+  [
+   [
+    -22.2,
+    26.4
+   ],
+   [
+    -22.2,
+    43
+   ]
+  ],
+  [
+   [
+    -22.2,
+    43
+   ],
+   [
+    -22.2,
+    45.7
+   ],
+   [
+    -21.35,
+    45.7
+   ]
+  ],
+  [
+   [
+    -21.35,
+    45.7
+   ],
+   [
+    3.5,
+    45.7
+   ]
+  ],
+  [
+   [
+    3.5,
+    2.5
+   ],
+   [
+    12.2,
+    2.5
+   ]
+  ],
+  [
+   [
+    3.5,
+    12
+   ],
+   [
+    14.2,
+    12
+   ]
+  ],
+  {
+   "kind": "Sand",
+   "points": [
+    [
+     -22.2,
+     8.5
+    ],
+    [
+     -22.2,
+     2.5
+    ],
+    [
+     3.5,
+     2.5
+    ]
+   ]
+  },
+  {
+   "kind": "Sand",
+   "points": [
+    [
+     -10.25,
+     2.5
+    ],
+    [
+     -10.25,
+     -19
+    ]
+   ]
+  },
+  {
+   "kind": "Sand",
+   "points": [
+    [
+     -9.35,
+     2.5
+    ],
+    [
+     -9.35,
+     -19
+    ]
+   ]
+  },
+  {
+   "kind": "Sand",
+   "points": [
+    [
+     -9.8,
+     -15.8
+    ],
+    [
+     11,
+     -15.8
+    ]
+   ]
+  },
+  {
+   "kind": "Sand",
+   "points": [
+    [
+     -9.8,
+     -19
+    ],
+    [
+     -22,
+     -19.5
+    ],
+    [
+     -33,
+     -24
+    ]
+   ]
+  },
+  {
+   "kind": "Sand",
+   "points": [
+    [
+     4.06,
+     -9.3
+    ],
+    [
+     1.2,
+     -9.3
+    ],
+    [
+     1.2,
+     2.5
+    ]
+   ]
+  },
+  {
+   "kind": "Sand",
+   "points": [
+    [
+     4.4,
+     -2.4
+    ],
+    [
+     1.2,
+     -2.4
+    ]
+   ]
+  },
+  {
+   "kind": "Sand",
+   "points": [
+    [
+     0.7,
+     -17.1
+    ],
+    [
+     0.7,
+     -15.8
+    ]
+   ]
+  },
+  {
+   "kind": "Sand",
+   "points": [
+    [
+     -3,
+     -17.15
+    ],
+    [
+     -3,
+     -15.8
+    ]
+   ]
+  },
+  {
+   "kind": "Sand",
+   "points": [
+    [
+     4.4,
+     -18.4
+    ],
+    [
+     4.4,
+     -15.8
+    ]
+   ]
+  },
+  {
+   "kind": "Sand",
+   "points": [
+    [
+     -14,
+     -0.55
+    ],
+    [
+     -14,
+     2.5
+    ]
+   ]
+  },
+  {
+   "kind": "Sand",
+   "points": [
+    [
+     -14,
+     -8.2
+    ],
+    [
+     -10.25,
+     -8.2
+    ]
+   ]
+  },
+  {
+   "kind": "Sand",
+   "points": [
+    [
+     -14,
+     -14.95
+    ],
+    [
+     -10.25,
+     -14.95
+    ]
+   ]
+  },
+  {
+   "kind": "Planks",
+   "points": [
+    [
+     11.2,
+     2.5
+    ],
+    [
+     11.2,
+     -25
+    ],
+    [
+     12.6,
+     -25
+    ]
+   ]
+  },
+  {
+   "kind": "Cobble",
+   "points": [
+    [
+     -22.2,
+     18.9
+    ],
+    [
+     -58,
+     18.9
+    ]
+   ]
+  },
+  {
+   "kind": "Cobble",
+   "points": [
+    [
+     -22.2,
+     18
+    ],
+    [
+     -58,
+     18
+    ]
+   ]
+  },
+  {
+   "kind": "Cobble",
+   "points": [
+    [
+     -22.2,
+     17.1
+    ],
+    [
+     -58,
+     17.1
+    ]
+   ]
+  },
+  {
+   "kind": "Cobble",
+   "points": [
+    [
+     -58,
+     18.9
+    ],
+    [
+     -85,
+     18.9
+    ]
+   ]
+  },
+  {
+   "kind": "Cobble",
+   "points": [
+    [
+     -58,
+     18
+    ],
+    [
+     -85,
+     18
+    ]
+   ]
+  },
+  {
+   "kind": "Cobble",
+   "points": [
+    [
+     -58,
+     17.1
+    ],
+    [
+     -85,
+     17.1
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -111,
+     18.45
+    ],
+    [
+     -126,
+     18.45
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -111,
+     17.55
+    ],
+    [
+     -126,
+     17.55
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -110.55,
+     -8
+    ],
+    [
+     -110.55,
+     48
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -111.45,
+     -8
+    ],
+    [
+     -111.45,
+     48
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -84.55,
+     -8
+    ],
+    [
+     -84.55,
+     48
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -85.45,
+     -8
+    ],
+    [
+     -85.45,
+     48
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -132,
+     -8.45
+    ],
+    [
+     -66,
+     -8.45
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -132,
+     -7.55
+    ],
+    [
+     -66,
+     -7.55
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -132,
+     47.55
+    ],
+    [
+     -66,
+     47.55
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -132,
+     48.45
+    ],
+    [
+     -66,
+     48.45
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -125.55,
+     -8
+    ],
+    [
+     -125.55,
+     48
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -126.45,
+     -8
+    ],
+    [
+     -126.45,
+     48
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -69.55,
+     -8
+    ],
+    [
+     -69.55,
+     48
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -70.45,
+     -8
+    ],
+    [
+     -70.45,
+     48
+    ]
+   ]
+  },
+  {
+   "kind": "Brick",
+   "points": [
+    [
+     -109,
+     -5.8
+    ],
+    [
+     -87,
+     -5.8
+    ]
+   ]
+  },
+  {
+   "kind": "Brick",
+   "points": [
+    [
+     -109,
+     -4.87
+    ],
+    [
+     -87,
+     -4.87
+    ]
+   ]
+  },
+  {
+   "kind": "Brick",
+   "points": [
+    [
+     -109,
+     -3.93
+    ],
+    [
+     -87,
+     -3.93
+    ]
+   ]
+  },
+  {
+   "kind": "Brick",
+   "points": [
+    [
+     -109,
+     -3
+    ],
+    [
+     -87,
+     -3
+    ]
+   ]
+  },
+  {
+   "kind": "Brick",
+   "points": [
+    [
+     -109,
+     -2.07
+    ],
+    [
+     -87,
+     -2.07
+    ]
+   ]
+  },
+  {
+   "kind": "Brick",
+   "points": [
+    [
+     -109,
+     -1.13
+    ],
+    [
+     -87,
+     -1.13
+    ]
+   ]
+  },
+  {
+   "kind": "Brick",
+   "points": [
+    [
+     -109,
+     -0.2
+    ],
+    [
+     -87,
+     -0.2
+    ]
+   ]
+  },
+  {
+   "kind": "Brick",
+   "points": [
+    [
+     -109,
+     0.73
+    ],
+    [
+     -87,
+     0.73
+    ]
+   ]
+  },
+  {
+   "kind": "Brick",
+   "points": [
+    [
+     -109,
+     1.67
+    ],
+    [
+     -87,
+     1.67
+    ]
+   ]
+  },
+  {
+   "kind": "Brick",
+   "points": [
+    [
+     -109,
+     2.6
+    ],
+    [
+     -87,
+     2.6
+    ]
+   ]
+  },
+  {
+   "kind": "Gravel",
+   "points": [
+    [
+     -95.4,
+     13
+    ],
+    [
+     -95.62,
+     14.06
+    ],
+    [
+     -96.26,
+     14.93
+    ],
+    [
+     -97.2,
+     15.47
+    ],
+    [
+     -98.27,
+     15.59
+    ],
+    [
+     -99.3,
+     15.25
+    ],
+    [
+     -100.1,
+     14.53
+    ],
+    [
+     -100.54,
+     13.54
+    ],
+    [
+     -100.54,
+     12.46
+    ],
+    [
+     -100.1,
+     11.47
+    ],
+    [
+     -99.3,
+     10.75
+    ],
+    [
+     -98.27,
+     10.41
+    ],
+    [
+     -97.2,
+     10.53
+    ],
+    [
+     -96.26,
+     11.07
+    ],
+    [
+     -95.62,
+     11.94
+    ],
+    [
+     -95.4,
+     13
+    ]
+   ]
+  },
+  {
+   "kind": "Gravel",
+   "points": [
+    [
+     -97.55,
+     3
+    ],
+    [
+     -97.55,
+     10.4
+    ]
+   ]
+  },
+  {
+   "kind": "Gravel",
+   "points": [
+    [
+     -98.45,
+     3
+    ],
+    [
+     -98.45,
+     10.4
+    ]
+   ]
+  },
+  {
+   "kind": "Gravel",
+   "points": [
+    [
+     -97.55,
+     15.6
+    ],
+    [
+     -97.55,
+     47.4
+    ]
+   ]
+  },
+  {
+   "kind": "Gravel",
+   "points": [
+    [
+     -98.45,
+     15.6
+    ],
+    [
+     -98.45,
+     47.4
+    ]
+   ]
+  },
+  {
+   "kind": "Gravel",
+   "points": [
+    [
+     -110,
+     13
+    ],
+    [
+     -100.6,
+     13
+    ]
+   ]
+  },
+  {
+   "kind": "Gravel",
+   "points": [
+    [
+     -95.4,
+     13
+    ],
+    [
+     -86,
+     13
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -66,
+     -8.45
+    ],
+    [
+     -61,
+     -8.45
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -66,
+     -7.55
+    ],
+    [
+     -61,
+     -7.55
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -132,
+     -8
+    ],
+    [
+     -135,
+     -8
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -98,
+     -10.1
+    ],
+    [
+     -98,
+     -8.45
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -109.13,
+     -10.1
+    ],
+    [
+     -109.13,
+     -8.45
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -85.4,
+     -10.1
+    ],
+    [
+     -85.4,
+     -8.45
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -122,
+     -10.1
+    ],
+    [
+     -122,
+     -8.45
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -73.3,
+     -10.3
+    ],
+    [
+     -73.3,
+     -8.45
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -113.3,
+     4.1
+    ],
+    [
+     -111.45,
+     4.1
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -113.3,
+     29.1
+    ],
+    [
+     -111.45,
+     29.1
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -113.5,
+     36.8
+    ],
+    [
+     -111.45,
+     36.8
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -113.3,
+     12.5
+    ],
+    [
+     -111.45,
+     12.5
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -128.3,
+     1
+    ],
+    [
+     -126.45,
+     1
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -128.3,
+     12.58
+    ],
+    [
+     -126.45,
+     12.58
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -128.3,
+     27.71
+    ],
+    [
+     -126.45,
+     27.71
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -128.3,
+     39
+    ],
+    [
+     -126.45,
+     39
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -77.6,
+     15.1
+    ],
+    [
+     -77.6,
+     17.1
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -63.92,
+     15.1
+    ],
+    [
+     -63.92,
+     17.1
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -72.3,
+     2.42
+    ],
+    [
+     -70.45,
+     2.42
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -72.3,
+     29
+    ],
+    [
+     -70.45,
+     29
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -72.3,
+     41.1
+    ],
+    [
+     -70.45,
+     41.1
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -121.71,
+     46.1
+    ],
+    [
+     -121.71,
+     47.55
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -64.98,
+     46.1
+    ],
+    [
+     -66,
+     47.55
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -62.8,
+     -10.3
+    ],
+    [
+     -62.8,
+     -8.45
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -80,
+     45.9
+    ],
+    [
+     -80,
+     47.55
+    ]
+   ]
+  },
+  {
+   "kind": "CrazyPaving",
+   "points": [
+    [
+     -133.6,
+     -10.3
+    ],
+    [
+     -133.6,
+     -8
+    ]
+   ]
+  }
+ ],
+ "lanterns": [
+  [
+   -8.5,
+   -3
+  ],
+  [
+   -11.1,
+   -9
+  ],
+  [
+   -8.5,
+   -15
+  ],
+  [
+   -4.5,
+   -14.95
+  ],
+  [
+   2.5,
+   -16.65
+  ],
+  [
+   9.5,
+   -14.95
+  ],
+  [
+   12.05,
+   -2
+  ],
+  [
+   12.05,
+   -14
+  ],
+  [
+   10.35,
+   -20
+  ],
+  [
+   4.18,
+   10
+  ],
+  [
+   4.18,
+   20
+  ],
+  [
+   -6,
+   27.3
+  ],
+  [
+   -29,
+   16.25
+  ],
+  [
+   -35,
+   19.75
+  ],
+  [
+   -41,
+   16.25
+  ],
+  [
+   -47,
+   19.75
+  ],
+  [
+   -53,
+   16.25
+  ],
+  [
+   -99.3,
+   6.9
+  ],
+  [
+   -99.3,
+   18.5
+  ],
+  [
+   -96.7,
+   23.5
+  ],
+  [
+   -99.3,
+   28.5
+  ],
+  [
+   -96.7,
+   33.5
+  ],
+  [
+   -99.3,
+   38.5
+  ],
+  [
+   -96.7,
+   43.5
+  ],
+  [
+   -65,
+   16.25
+  ],
+  [
+   -73,
+   19.75
+  ],
+  [
+   -81,
+   16.25
+  ],
+  [
+   -112.3,
+   0.5
+  ],
+  [
+   -109.7,
+   9.5
+  ],
+  [
+   -109.7,
+   27.5
+  ],
+  [
+   -109.7,
+   45.5
+  ],
+  [
+   -86.3,
+   0.5
+  ],
+  [
+   -83.7,
+   9.5
+  ],
+  [
+   -86.3,
+   18.5
+  ],
+  [
+   -83.7,
+   27.5
+  ],
+  [
+   -86.3,
+   36.5
+  ],
+  [
+   -83.7,
+   45.5
+  ],
+  [
+   -116.5,
+   -9.3
+  ],
+  [
+   -107.5,
+   -6.7
+  ],
+  [
+   -89.5,
+   -6.7
+  ],
+  [
+   -80.5,
+   -9.3
+  ],
+  [
+   -71.5,
+   -6.7
+  ],
+  [
+   -125.5,
+   49.3
+  ],
+  [
+   -116.5,
+   46.7
+  ],
+  [
+   -107.5,
+   49.3
+  ],
+  [
+   -89.5,
+   49.3
+  ],
+  [
+   -71.5,
+   49.3
+  ],
+  [
+   -124.7,
+   9.5
+  ],
+  [
+   -127.3,
+   18.5
+  ],
+  [
+   -124.7,
+   27.5
+  ],
+  [
+   -127.3,
+   36.5
+  ],
+  [
+   -124.7,
+   45.5
+  ],
+  [
+   -71.3,
+   0.5
+  ],
+  [
+   -68.7,
+   9.5
+  ],
+  [
+   -68.7,
+   27.5
+  ],
+  [
+   -71.3,
+   36.5
+  ],
+  [
+   -68.7,
+   45.5
+  ],
+  [
+   -106.60000000000001,
+   -9.799999999999999
+  ],
+  [
+   -118.60000000000001,
+   -9.799999999999999
+  ],
+  [
+   -81.9,
+   -9.9
+  ],
+  [
+   -132.8,
+   8.9
+  ],
+  [
+   -132.8,
+   21.9
+  ],
+  [
+   -132.8,
+   35.4
+  ],
+  [
+   -76.80000000000001,
+   36.9
+  ]
+ ],
+ "people": {
+  "Marisol": [
+   2.46,
+   -8.6,
+   0
+  ],
+  "Bram": [
+   12.1,
+   -24.1,
+   0
+  ],
+  "Sol": [
+   -12.4,
+   -14.05,
+   0
+  ],
+  "Juniper": [
+   -12.4,
+   -7.3,
+   0
+  ],
+  "Kenji": [
+   -18.3,
+   3.2,
+   0
+  ],
+  "Dusty": [
+   -1.4,
+   -16.25,
+   0
+  ],
+  "Luna": [
+   6,
+   -17.5,
+   0
+  ],
+  "Clover": [
+   -12.4,
+   0.35,
+   0
+  ],
+  "Nia": [
+   -62.87,
+   15.5,
+   0
+  ],
+  "Theo": [
+   -72.5,
+   -9.2,
+   0
+  ],
+  "Ines": [
+   -62,
+   -9.2,
+   0
+  ],
+  "Otis": [
+   -132.8,
+   -9.2,
+   0
+  ],
+  "Wren": [
+   -97.2,
+   -9,
+   0
+  ],
+  "Pascal": [
+   -108.33,
+   -9,
+   0
+  ],
+  "Percy": [
+   -84.6,
+   -9,
+   0
+  ],
+  "Maeve": [
+   -121.2,
+   -9,
+   0
+  ],
+  "Daisy": [
+   -112.2,
+   28.3,
+   90
+  ],
+  "Saffron": [
+   -127.2,
+   0.2,
+   90
+  ],
+  "Willow": [
+   -71.2,
+   28.2,
+   90
+  ],
+  "Marigold": [
+   -112.4,
+   36,
+   90
+  ],
+  "Indigo": [
+   -79.2,
+   47,
+   0
+  ],
+  "Fern": [
+   -71.2,
+   1.62,
+   90
+  ],
+  "Desmond": [
+   -64.18,
+   47.2,
+   0
+  ],
+  "Marva": [
+   -112.2,
+   3.3,
+   90
+  ],
+  "Winston": [
+   -127.2,
+   38.2,
+   90
+  ],
+  "Zion": [
+   -112.2,
+   11.7,
+   90
+  ],
+  "Nyah": [
+   -127.2,
+   11.78,
+   90
+  ],
+  "Kofi": [
+   -71.2,
+   40.3,
+   90
+  ]
+ },
  "land": {
-  "plateaus": [
-   [-24.6, -24.6, 3.4, 1.5, 16.7]
-  ],
+  "plateaus": [],
   "hills": [
-   [-18.4, -27.8, 4.6, 1.5],
-   [-14.6, -30.4, 3.4, 0.7],
-   [-28.2, -30.0, 4.0, 1.0],
-   [-21.6, -10.6, 3.2, 0.55],
-   [-27.6, 19.0, 4.2, 1.5],
-   [-26.4, 24.2, 3.4, 1.0],
-   [-66.0, 0.0, 5.5, 2.4],
-   [-68.0, 14.0, 6.5, 3.0],
-   [-66.0, 30.0, 6.0, 2.6],
-   [-27.0, -40.0, 8.0, 3.0],
-   [-26.2, -8.6, 3.4, -0.7],
-   [-26.6, 3.4, 2.8, -0.55]
+   [
+    -27,
+    -41,
+    8,
+    3
+   ],
+   [
+    -34,
+    -44,
+    6,
+    1.8
+   ],
+   [
+    -19.6,
+    -38,
+    5,
+    1.4
+   ]
   ],
-  "ravines": [
-   [[-74.0, -1.0], [-38.0, -11.0], [-32.0, -14.0], [-28.0, -15.6], [-22.0, -15.0], [-18.0, -17.5], [-15.6, -21.6], [-15.2, -27.0], [-16.4, -36.0], [-20.0, -56.0]]
-  ],
-  "bridges": [
-   [-20.0, -16.25, 58.0]
-  ],
+  "ravines": [],
+  "bridges": [],
   "boulders": [
-   [-23.9, -13.2, 2.2],
-   [-25.0, -13.6, 1.3],
-   [-17.2, -14.9, 1.8],
-   [-16.4, -15.8, 1.1],
-   [-13.4, -22.8, 2.4],
-   [-13.0, -28.0, 1.6],
-   [-22.8, -19.4, 2.6],
-   [-28.6, -21.0, 2.0],
-   [-20.6, -31.2, 2.8],
-   [-19.6, -30.4, 1.4],
-   [-25.6, -25.8, 1.5],
-   [-23.4, -23.0, 1.0],
-   [-28.4, -11.4, 1.7],
-   [-24.2, -6.4, 1.2],
-   [-28.0, 15.4, 2.1],
-   [-27.0, 14.8, 1.1],
-   [-25.2, 21.2, 1.6],
-   [-27.8, 27.0, 1.9]
+   [
+    -20.6,
+    -31.2,
+    2.8
+   ],
+   [
+    -19.6,
+    -30.4,
+    1.4
+   ]
   ]
  }
 }

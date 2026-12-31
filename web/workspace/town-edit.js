@@ -141,6 +141,7 @@ export function createTownEditor(initial, builtInLand = {}) {
     get undoLabel() { return undoStack[undoStack.length - 1]?.label; },
     get redoLabel() { return redoStack[redoStack.length - 1]?.label; },
     toTown() { return copy(town); },
+    setActivity(activity) { run('change town activity', () => { town.activity = copy(activity); }); },
     load(next) { fill(next); undoStack.length = 0; redoStack.length = 0; open = undefined; changed(); },
     // Another town in place of this one, which undo brings back.
     replace(next, label) { open = undefined; run(label, () => { fill(next); town.objects = town.objects.filter(o => !retiredTownModel(o.model)); }); },

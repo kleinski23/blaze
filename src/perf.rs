@@ -105,7 +105,10 @@ pub(crate) struct Shown(pub(crate) bool);
 #[cfg(not(target_arch = "wasm32"))]
 impl Default for Shown {
     fn default() -> Self {
-        Self(crate::desktop_settings::initial().stats || std::env::args().any(|arg| arg == "--stats"))
+        Self(
+            crate::desktop_settings::initial().stats
+                || std::env::args().any(|arg| arg == "--stats"),
+        )
     }
 }
 
@@ -158,7 +161,10 @@ pub(crate) fn monitor(
     }
     let fps = f64::from(state.frames) / state.seconds;
     let frame_ms = state.seconds * 1000.0 / f64::from(state.frames);
-    let size = window.single().map(Window::physical_size).unwrap_or_default();
+    let size = window
+        .single()
+        .map(Window::physical_size)
+        .unwrap_or_default();
     let backend = adapter.map_or_else(String::new, |info| info.backend.to_string());
     for (_, mut text, mut color) in &mut readout {
         text.0 = format!(

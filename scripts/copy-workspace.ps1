@@ -2,6 +2,10 @@ param([Parameter(Mandatory)][string]$WebOutput)
 
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
+node (Join-Path $project 'scripts/asset-inventory.mjs')
+if ($LASTEXITCODE) { throw 'Asset inventory failed' }
+node (Join-Path $project 'scripts/world.mjs') export-town-assets
+if ($LASTEXITCODE) { throw 'Town asset catalogue failed' }
 Copy-Item -LiteralPath (Join-Path $project 'web/workspace') -Destination $WebOutput -Recurse -Force
 $plants = Join-Path $WebOutput 'assets/farm/plants'
 New-Item -Type Directory -Force -Path $plants | Out-Null
@@ -19,7 +23,7 @@ New-Item -Type Directory -Force -Path $crops | Out-Null
 Copy-Item -Path (Join-Path $project 'assets/farm/crops/filipino-*.glb'), (Join-Path $project 'assets/farm/crops/hang-krarok-*.glb') -Destination $crops -Force
 New-Item -Type Directory -Force -Path $strains | Out-Null
 Copy-Item -Path (Join-Path $project 'assets/farm/strains/*.glb') -Destination $strains -Force
-# Module Lab's biomes and the World Editor's palette draw on these, and the trees.
+# Module Lab and Town Editor palettes draw on these kits.
 foreach ($kit in 'flora', 'world', 'reef', 'catch', 'yard', 'sdf', 'town') {
     Copy-Item -LiteralPath (Join-Path $project "assets/farm/$kit") -Destination (Split-Path -Parent $plants) -Recurse -Force
 }

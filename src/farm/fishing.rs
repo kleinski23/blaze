@@ -858,6 +858,25 @@ mod tests {
     }
 
     #[test]
+    fn the_reel_says_when_to_hold_and_when_to_let_go() {
+        for (act, tension, word) in [
+            (Move::Calm, 0.4, "Hold"),
+            (Move::Calm, 0.85, "Let go"),
+            (Move::Run, 0.4, "Let go"),
+            (Move::Leap, 0.4, "Let go"),
+        ] {
+            let mut farm = Farm::default();
+            farm.fish_at(AT, true, 0.0);
+            let mut fight = Fight::new(0, 100, 0.0);
+            (fight.act, fight.tension) = (act, tension);
+            farm.cast.as_mut().unwrap().stage = Stage::Reeling(fight);
+            let reel = farm.reel(1.0).unwrap();
+            assert_eq!((reel.word, reel.pulling), (word, word == "Let go"));
+            assert_eq!(reel.fill, tension);
+        }
+    }
+
+    #[test]
     fn hauling_snaps_the_line_and_idling_loses_the_fish() {
         for hauling in [true, false] {
             let mut farm = Farm::default();

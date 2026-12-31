@@ -1,3 +1,5 @@
+import inventory from './asset-inventory.json' with { type: 'json' };
+import { setupAssetFiles } from './asset-files.js';
 import { readGlbInventory } from './glb-file.js';
 import { playerParts } from './player-parts.js';
 import { strains } from './layout.js';
@@ -33,6 +35,12 @@ const assets = [
   ['Pear tree', 'pear-tree', 'Orchard canopy and trunk'],
   ...upgrades,
 ];
+const knownModels = new Set(assets.map(([, id]) => id));
+for (const path of inventory) {
+  if (!path.startsWith('assets/farm/') || !path.endsWith('.glb')) continue;
+  const id = path.slice(12, -4);
+  if (!knownModels.has(id)) assets.push([id.split('/').pop().replaceAll('-', ' '), id, id.split('/').slice(0, -1).join('/') || 'Farm']);
+}
 const briefs = {
   portrait: 'NPC dialogue portrait of an adult orchard keeper in a straw hat and faded indigo work shirt. Three matching busts, neutral, speaking and smiling, facing right. Keep the eyes and shoulders aligned across three equal square frames. Hand-painted gouache, warm afternoon light, transparent background, no text.',
   inventory: 'Inventory icon of a ripe gold pear with a single curled leaf. Warm gouache, dark umber contour, light from upper left. Center on a transparent square with 12% padding. Readable at 48 pixels, no frame or text.',
@@ -303,10 +311,12 @@ if (window.orchardDesktop) {
     studio.reload();
   });
 }
-setupBoard(asset => {
+const openAsset = asset => {
   filter.value = '';
   initialModel = true;
   location.hash = 'library';
   selectModel(asset);
-});
+};
+setupBoard(openAsset);
+setupAssetFiles(openAsset);
 showPage();

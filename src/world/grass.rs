@@ -205,7 +205,7 @@ impl<'a> Field<'a> {
             || [
                 (farm::farmhouse_at(), 2.2),
                 (farm::tower_at(), 1.0),
-                (farm::coop::run(), 1.6),
+                farm::coop::clearing(),
                 (farm::lighthouse_at(), 2.6),
                 (farm::stand_at(), 1.3),
                 (farm::lounge_at(), farm::LOUNGE_REACH),

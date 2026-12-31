@@ -102,6 +102,7 @@ mod bikes;
 mod boats;
 mod course;
 mod sailing;
+pub(crate) use coop_scene::wander as wander_hens;
 pub(crate) use high::come_down;
 use leisure::Leisure;
 pub(crate) use leisure::Spell;
@@ -2042,6 +2043,7 @@ pub(crate) fn interact(
     mut queued: Local<Option<Option<Vec2>>>,
     // A HUD button pressed during a swing, kept the same way.
     mut queued_button: Local<Pending>,
+    daylight: Option<Res<crate::world::Daylight>>,
 ) {
     let Ok((mut transform, mut player)) = player.single_mut() else {
         return;
@@ -2368,12 +2370,26 @@ pub(crate) fn interact(
         }
         return;
     }
-    let stand_in_reach = !farm.sailing
+    let stand_near = !farm.sailing
         && (location.distance(stand_at()) < 1.5 || near_greenhouse(&farm.sites, location));
+    let shop_key = if location.distance(stand_at()) < 1.5 {
+        "stand"
+    } else {
+        "greenhouse"
+    };
+    let shop_open = crate::world::town::activity().shop_open(
+        shop_key,
+        daylight.as_ref().map_or(480, |light| light.minute),
+    );
+    let stand_in_reach = stand_near && shop_open;
     if farm.shopping && !stand_in_reach {
         farm.shopping = false;
         farm.preview = None;
-        farm.message = "";
+        farm.message = if stand_near && !shop_open {
+            "Closed for now."
+        } else {
+            ""
+        };
     }
     let now = time.elapsed_secs();
     if farm.kitchen {
@@ -2959,6 +2975,7 @@ pub(crate) fn interact(
                 .unwrap_or(farm.seed as usize);
             farm.message = "";
         }
+        Command::Stand if stand_near && !shop_open => farm.message = "Closed for now.",
         Command::Stand => farm.message = "Walk to the farm stand or west greenhouse.",
         Command::Camera
         | Command::Upgrade(_)

@@ -13,7 +13,7 @@ import { pointsOf, retiredTownModel } from '../web/workspace/town-schema.js';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const templatesFile = join(root, 'web/workspace/town-templates.json');
 const read = file => JSON.parse(readFileSync(join(root, file), 'utf8'));
-const base = read('assets/farm/town.json');
+const base = read('scripts/original-town.json');
 const cast = read('assets/farm/people/cast.json').villagers;
 
 // The frontage and door of each building, from the town they were first set out in.
@@ -88,6 +88,7 @@ function site(seed, side) {
   }
   const taken = town.objects.map(o => ({ at: o.at, room: 0.5 }));
   const shops = [];
+  const courtsForActivity = [];
   const walls = () => [...town.buildings, ...shops];
   const toRoad = p => nearLine(town.paths.map(pointsOf), p)?.gap ?? Infinity;
   const dry = (p, room) => p[0] < coast(p[1]) - 0.7 - room && !inField([p[0], p[1]]) && !inPond(p) && !inCourt(p, room + 0.3)
@@ -107,7 +108,7 @@ function site(seed, side) {
     return outside(b, p) < 2.55 || (depth > 0 && depth < 9 && Math.abs(d[0] * VIEW[1] - d[1] * VIEW[0]) < b.half_width + 1.6);
   });
   const api = {
-    town, roll, free, toRoad,
+    town, roll, free, toRoad, courtsForActivity,
     road(points, kind) { town.paths.push(kind ? { kind, points } : points); },
     // Several roads side by side, for a square or a wide street.
     paved(x0, z0, x1, z1, kind) {
@@ -252,6 +253,21 @@ function site(seed, side) {
         break;
       }
     }
+    // Stagger daily errands so neighbours circulate instead of gathering at one point.
+    const ways = town.paths.map(pointsOf);
+    const destinations = courtsForActivity.map(at => nearLine(ways, at).at.map(round));
+    town.activity = { routes: {} };
+    for (const [i, person] of cast.filter(v => !v.captain && town.people[v.name]).entries()) {
+      const home = town.people[person.name].slice(0, 2);
+      const visit = destinations[i % destinations.length];
+      if (!visit) continue;
+      town.activity.routes[person.id] = [
+        { minute: 420, at: home },
+        { minute: 540 + i * 5, at: visit },
+        { minute: 780 + i * 5, at: destinations[(i + 2) % destinations.length] },
+        { minute: 1080 + i * 5, at: home },
+      ];
+    }
     delete town.structures;
     return town;
   };
@@ -323,6 +339,23 @@ function settle(t, { streets, gardens, wild, kind, mix }) {
   for (const [from, to, lanes] of streets) t.lampsAlong(from, to, lanes);
   for (const [kind, x, z] of gardens) t.garden(kind, x, z);
   t.dooryard(mix);
+  // Shared courtyards occupy the gaps between neighbours, with open approaches from the street.
+  const neighbours = t.town.buildings;
+  const courts = [];
+  for (let i = 0; i < neighbours.length; i++) for (const other of neighbours.slice(i + 1)) {
+    const home = neighbours[i];
+    const distance = far(home.at, other.at);
+    if (distance < 9 || distance > 21) continue;
+    const at = home.at.map((value, axis) => round((value + other.at[axis]) / 2));
+    if (t.toRoad(at) > 9 || courts.some(point => far(point, at) < 7) || !t.free(at, 2.5)) continue;
+    const theme = ['tea', 'vegetable', 'herb', 'flower'][courts.length % 4];
+    t.garden(theme, ...at);
+    t.put('yard/park-bench', at[0], at[1] + 2.6, { rot: 180 });
+    t.put('yard/flower-pots', at[0] + 2.4, at[1] + 2.2);
+    t.lamps([[at[0] - 2.4, at[1] + 2.4]]);
+    courts.push(at);
+    t.courtsForActivity.push(at);
+  }
   // A clearing in the northern woods, for whoever wanders that far.
   t.put('yard/fire-pit', -101, -35);
   for (const [dx, dz, rot] of [[-1.9, 0, 90], [1.9, 0, -90], [0, -1.7, 0]]) t.put('yard/log-bench', -101 + dx, -35 + dz, { rot });

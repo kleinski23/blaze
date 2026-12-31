@@ -1,3 +1,4 @@
+pub(crate) mod activity;
 mod bank;
 mod countryside;
 pub(crate) mod crossing;
@@ -405,7 +406,7 @@ fn aprons() -> [(Vec2, f32); 8] {
         ),
         (Vec2::new(stand_at().x, stand_at().y - 0.2), 1.5),
         (tower_at(), 1.1),
-        (crate::farm::coop::run(), 1.77),
+        crate::farm::coop::clearing(),
         (harbour()[0].0, 2.1),
         (harbour()[1].0, 2.5),
         (harbour()[2].0, 1.9),

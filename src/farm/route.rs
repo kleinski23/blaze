@@ -14,10 +14,9 @@ use crate::{
 };
 
 /// Buildings and the fire, as circles on the ground.
-pub(super) fn built() -> [(Vec2, f32); 8] {
+pub(super) fn built() -> [(Vec2, f32); 7] {
     [
         (lighthouse_at(), 2.45),
-        (super::coop::run(), 1.35 * BUILDING_SCALE),
         (shop::site(), 1.45 * BUILDING_SCALE),
         (campfire_at(), 0.9),
         harbour()[0],

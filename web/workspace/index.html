@@ -10,7 +10,6 @@
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
   <script type="module" src="workspace.js"></script>
   <script type="module" src="module-lab.js"></script>
-  <script type="module" src="world-editor.js"></script>
   <script type="module" src="town-editor.js"></script>
   <script type="module" src="tripo-inbox.js"></script>
   <script type="module" src="command-palette.js"></script>
@@ -27,7 +26,6 @@
       <a href="#library">Library</a>
       <a href="#tripo">Tripo</a>
       <a href="#lab">Module Lab</a>
-      <a href="#world">World Editor</a>
       <a href="#town">Town Editor</a>
       <a href="#bible">Game Design Document</a>
     </nav>
@@ -101,6 +99,13 @@
             <button class="button" id="board-in" aria-label="Zoom in">+</button>
           </div>
         </header>
+        <details id="asset-files" open>
+          <summary>Project files</summary>
+          <label>Search files <input id="asset-file-search" type="search" placeholder="Name or folder"></label>
+          <output id="asset-file-count" aria-live="polite"></output>
+          <ul id="asset-file-list"></ul>
+          <button class="button" id="asset-file-more" type="button">Show more</button>
+        </details>
         <div id="asset-canvas" tabindex="0" role="region" aria-label="Asset canvas. Arrow keys to pan, plus and minus to zoom, Home to fit.">
           <div id="board-world">
             <div id="upgrades"><svg aria-hidden="true"></svg></div>
@@ -294,47 +299,6 @@
           </article>
         </div>
       </section>
-      <section id="world" class="page" hidden>
-        <header class="page-head"><h1>World Editor</h1></header>
-        <div class="world-layout">
-          <aside class="world-tools" aria-label="Tools">
-            <div class="world-row" role="group" aria-label="Tool" id="world-tool">
-              <button type="button" class="button" data-tool="paint" aria-pressed="true">Paint</button>
-              <button type="button" class="button" data-tool="raise" aria-pressed="false">Raise</button>
-              <button type="button" class="button" data-tool="lower" aria-pressed="false">Lower</button>
-              <button type="button" class="button" data-tool="place" aria-pressed="false">Place</button>
-              <button type="button" class="button" data-tool="line" aria-pressed="false">Line</button>
-              <button type="button" class="button" data-tool="erase" aria-pressed="false">Erase</button>
-            </div>
-            <div class="world-row" role="group" aria-label="Ground" id="world-ground"></div>
-            <div class="world-row" role="group" aria-label="Line" id="world-line" hidden>
-              <button type="button" class="button" data-kind="fence" aria-pressed="true">Fence</button>
-              <button type="button" class="button" data-kind="path" aria-pressed="false">Path</button>
-              <button type="button" class="button" data-kind="hedge" aria-pressed="false">Hedge</button>
-            </div>
-            <label>Brush <input id="world-brush" type="range" min="1" max="5" value="2"> <output id="world-brush-size">2</output></label>
-            <label for="world-asset-filter">Props</label>
-            <input id="world-asset-filter" type="search" placeholder="Search">
-            <ul id="world-assets" aria-label="Props"></ul>
-          </aside>
-          <article>
-            <div class="world-bar">
-              <input id="world-name" aria-label="World name" maxlength="64">
-              <button type="button" class="button" id="world-undo">Undo</button>
-              <button type="button" class="button" id="world-redo">Redo</button>
-              <button type="button" class="button" id="world-new">New</button>
-              <label class="button" for="world-open">Open</label>
-              <input id="world-open" type="file" accept="application/json,.json" hidden>
-              <button type="button" class="button" id="world-agent">Ask agent</button>
-              <button type="button" class="button" id="world-save">Download JSON</button>
-              <button type="button" class="button primary" id="world-play">Play</button>
-            </div>
-            <div id="world-stage" tabindex="0" aria-label="World. Left-drag to use the tool, right-drag to orbit, scroll to zoom."></div>
-            <iframe id="world-game" title="Game" allow="autoplay; fullscreen" hidden></iframe>
-            <p id="world-status" class="result" role="status"></p>
-          </article>
-        </div>
-      </section>
       <section id="town" class="page" hidden>
         <header class="page-head"><h1>Town Editor</h1></header>
         <div class="world-layout">
@@ -356,19 +320,31 @@
               <button type="button" class="button" id="town-view-town">Town</button>
               <button type="button" class="button" id="town-view-pond">Pond</button>
               <button type="button" class="button" id="town-history-toggle">History</button>
-              <button type="button" class="button" id="town-save">Save map</button>
+              <label><input type="checkbox" id="town-snap-edges" checked> Snap edges</label>
+              <label><input type="checkbox" id="town-footprints"> Footprints</label>
+              <label class="town-map-name">Map <input id="town-map-name" maxlength="80" value="Untitled town"></label>
+              <button type="button" class="button primary" id="town-save">Save map</button>
+              <button type="button" class="button" id="town-library-open">Maps</button>
+              <button type="button" class="button" id="town-activity-toggle">Activity</button>
+              <output id="town-map-state" aria-live="polite"></output>
               <details class="town-files">
                 <summary class="button">File</summary>
                 <div>
+                  <button type="button" class="button" id="town-download">Download JSON</button>
                   <label class="button" for="town-open">Open</label>
                   <input id="town-open" type="file" accept="application/json,.json" hidden>
                   <button type="button" class="button" id="town-reset">Built-in town</button>
                 </div>
               </details>
               <button type="button" class="button" id="town-publish" hidden>Make it the town</button>
-              <button type="button" class="button primary" id="town-play">Play</button>
+              <button type="button" class="button" id="town-play">Play</button>
               <button type="button" class="button primary" id="town-back" hidden>Back to game</button>
             </div>
+            <section id="town-activity" hidden aria-label="Town activity">
+              <div class="world-bar"><label>Villager <select id="town-route-person"></select></label><label>Stop time <input id="town-route-time" type="time" value="09:00" step="60"></label><button type="button" class="button" id="town-route-add">Pick stop</button></div>
+              <div id="town-route-stops"></div>
+              <div class="world-bar"><label>Shop <select id="town-hours-shop"><option value="stand">Farm stand</option><option value="greenhouse">Greenhouse</option></select></label><label>Opens <input id="town-hours-open" type="time" step="60"></label><label>Closes <input id="town-hours-close" type="time" step="60"></label><button type="button" class="button" id="town-hours-save">Set hours</button><button type="button" class="button" id="town-hours-clear">Open all day</button><output id="town-hours-state"></output></div>
+            </section>
             <div id="town-view"><div id="town-stage" tabindex="0" aria-label="Town. Drag a model to move it, drag the ground to look around, right-drag to orbit, scroll to zoom."></div></div>
             <form id="town-inspector" class="world-bar" hidden>
               <strong id="town-selected"></strong>
@@ -392,6 +368,10 @@
               <button type="button" class="button" id="town-delete-point">Delete bend</button>
               <button type="button" class="button" id="town-delete">Delete</button>
             </form>
+            <dialog id="town-library" aria-labelledby="town-library-title">
+              <header><h2 id="town-library-title">Maps</h2><button type="button" class="button" id="town-library-copy">Save copy</button><button type="button" class="button" id="town-library-close">Close</button></header>
+              <div id="town-library-list"></div>
+            </dialog>
             <section id="town-history" hidden aria-label="Earlier versions"><ul id="town-history-list"></ul></section>
             <p id="town-status" class="result" role="status"></p>
           </article>
