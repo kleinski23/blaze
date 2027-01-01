@@ -10,7 +10,7 @@
 
 use bevy::prelude::*;
 
-use super::{hud, play::Input};
+use super::{hud, play::Input, settings::Options};
 
 /// Which keys are being used.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -25,6 +25,13 @@ pub(crate) enum Hands {
 #[derive(Resource, Default)]
 pub(crate) struct Controls {
     pub(crate) hands: Hands,
+    pub(crate) options: Options,
+    pub(crate) coop: bool,
+    pub(crate) pause: bool,
+    pub(crate) gamepad: bool,
+    pub(crate) dirty_options: bool,
+    other: Input,
+    other_taps: Input,
     /// Whether anything has been pressed to tell the hands by.
     told: bool,
     held: Input,
@@ -43,6 +50,7 @@ impl Controls {
             trick: self.held.trick || self.tapped.trick,
             dash: self.held.dash || self.tapped.dash,
             taunt: self.held.taunt || self.tapped.taunt,
+            run: self.held.run || self.tapped.run,
             ..self.held
         }
     }
@@ -50,6 +58,8 @@ impl Controls {
     /// The step has been played.
     pub(crate) fn taken(&mut self) {
         self.tapped = Input::default();
+        self.other_taps = Input::default();
+        self.pause = false;
     }
 
     /// Adds what the thumbs do to what the keys do.
@@ -63,11 +73,16 @@ impl Controls {
     }
 
     fn read(&mut self, keys: &ButtonInput<KeyCode>) {
+        let previous_taps = self.tapped;
         use KeyCode::{
             ArrowDown, ArrowLeft, ArrowRight, ArrowUp, KeyA, KeyD, KeyF, KeyI, KeyJ, KeyK, KeyL,
             KeyS, KeyT, KeyU, KeyW, Space,
         };
-        if keys.any_just_pressed([ArrowUp, ArrowDown, ArrowLeft, ArrowRight]) {
+        if self.coop {
+            self.hands = Hands::Letters;
+            self.told = true;
+        }
+        if !self.coop && keys.any_just_pressed([ArrowUp, ArrowDown, ArrowLeft, ArrowRight]) {
             (self.hands, self.told) = (Hands::Arrows, true);
         } else if keys.any_just_pressed([KeyJ, KeyK, KeyL, KeyU, KeyI])
             || !self.told && keys.any_just_pressed([KeyW, KeyA, KeyS, KeyD])
@@ -91,6 +106,11 @@ impl Controls {
             trick: keys.pressed(trick),
             dash: keys.pressed(Space),
             taunt: keys.pressed(KeyT),
+            run: keys.pressed(if self.hands == Hands::Letters {
+                KeyCode::KeyQ
+            } else {
+                KeyCode::KeyR
+            }),
         };
         self.tapped.pass |= keys.just_pressed(pass);
         self.tapped.through |= keys.just_pressed(through);
@@ -99,6 +119,52 @@ impl Controls {
         self.tapped.trick |= keys.just_pressed(trick);
         self.tapped.dash |= keys.just_pressed(Space);
         self.tapped.taunt |= keys.just_pressed(KeyT);
+        self.tapped.run |= keys.just_pressed(if self.hands == Hands::Letters {
+            KeyCode::KeyQ
+        } else {
+            KeyCode::KeyR
+        });
+        if self.options.custom {
+            let held = |action| self.options.held(keys, action);
+            self.held = mapped(held);
+            self.tapped = previous_taps;
+            merge(
+                &mut self.tapped,
+                mapped(|action| self.options.tapped(keys, action)),
+            );
+        }
+        if self.coop {
+            let axis = |positive, negative| {
+                f32::from(keys.pressed(positive)) - f32::from(keys.pressed(negative))
+            };
+            self.other = Input {
+                way: Vec2::new(axis(ArrowRight, ArrowLeft), axis(ArrowDown, ArrowUp))
+                    .normalize_or_zero(),
+                pass: keys.pressed(KeyCode::Numpad0),
+                shoot: keys.pressed(KeyCode::Numpad1),
+                through: keys.pressed(KeyCode::Numpad2),
+                lob: keys.pressed(KeyCode::Numpad3),
+                trick: keys.pressed(KeyCode::Numpad4),
+                dash: keys.pressed(KeyCode::Numpad5),
+                run: keys.pressed(KeyCode::Numpad6),
+                taunt: keys.pressed(KeyCode::Numpad7),
+            };
+            let tap = |key| keys.just_pressed(key);
+            merge(
+                &mut self.other_taps,
+                Input {
+                    pass: tap(KeyCode::Numpad0),
+                    shoot: tap(KeyCode::Numpad1),
+                    through: tap(KeyCode::Numpad2),
+                    lob: tap(KeyCode::Numpad3),
+                    trick: tap(KeyCode::Numpad4),
+                    dash: tap(KeyCode::Numpad5),
+                    run: tap(KeyCode::Numpad6),
+                    taunt: tap(KeyCode::Numpad7),
+                    ..Input::default()
+                },
+            );
+        }
     }
 }
 
@@ -133,14 +199,119 @@ fn press(input: &mut Input, names: &str) {
             "trick" => input.trick = true,
             "dash" => input.dash = true,
             "taunt" => input.taunt = true,
+            "run" => input.run = true,
             _ => {}
         }
     }
 }
 
-pub(crate) fn read(keys: Res<ButtonInput<KeyCode>>, mut controls: ResMut<Controls>) {
+fn mapped(mut pressed: impl FnMut(usize) -> bool) -> Input {
+    Input {
+        way: Vec2::new(
+            f32::from(pressed(3)) - f32::from(pressed(2)),
+            f32::from(pressed(1)) - f32::from(pressed(0)),
+        )
+        .normalize_or_zero(),
+        pass: pressed(4),
+        through: pressed(5),
+        shoot: pressed(6),
+        lob: pressed(7),
+        trick: pressed(8),
+        dash: pressed(9),
+        taunt: pressed(10),
+        run: pressed(11),
+    }
+}
+fn merge(into: &mut Input, other: Input) {
+    if other.way != Vec2::ZERO {
+        into.way = other.way;
+    }
+    into.pass |= other.pass;
+    into.through |= other.through;
+    into.shoot |= other.shoot;
+    into.lob |= other.lob;
+    into.trick |= other.trick;
+    into.dash |= other.dash;
+    into.taunt |= other.taunt;
+    into.run |= other.run;
+}
+fn pad_input(pad: &Gamepad, taps: bool) -> Input {
+    let pressed = |button| {
+        if taps {
+            pad.just_pressed(button)
+        } else {
+            pad.pressed(button)
+        }
+    };
+    let stick = pad.left_stick();
+    let stick = Vec2::new(stick.x, -stick.y);
+    let way = if stick.length() < 0.18 {
+        Vec2::new(
+            f32::from(pressed(GamepadButton::DPadRight))
+                - f32::from(pressed(GamepadButton::DPadLeft)),
+            f32::from(pressed(GamepadButton::DPadDown)) - f32::from(pressed(GamepadButton::DPadUp)),
+        )
+        .normalize_or_zero()
+    } else {
+        stick.clamp_length_max(1.0)
+    };
+    Input {
+        way: if taps { Vec2::ZERO } else { way },
+        pass: pressed(GamepadButton::South),
+        shoot: pressed(GamepadButton::East),
+        through: pressed(GamepadButton::West),
+        lob: pressed(GamepadButton::North),
+        trick: pressed(GamepadButton::LeftTrigger),
+        dash: pressed(GamepadButton::RightTrigger),
+        taunt: pressed(GamepadButton::RightThumb),
+        run: pressed(GamepadButton::LeftThumb),
+    }
+}
+impl Controls {
+    pub(crate) fn load() -> Self {
+        Self {
+            options: Options::load(),
+            ..Self::default()
+        }
+    }
+    pub(crate) fn second(&self) -> Input {
+        let mut input = self.other;
+        merge(&mut input, self.other_taps);
+        input
+    }
+}
+pub(crate) fn read(
+    keys: Res<ButtonInput<KeyCode>>,
+    pads: Query<(Entity, &Gamepad)>,
+    mut controls: ResMut<Controls>,
+) {
     controls.read(&keys);
+    if keys.get_just_pressed().next().is_some() {
+        controls.gamepad = false;
+    }
     controls.feel(&hud::touched());
+    let mut pads: Vec<_> = pads.iter().collect();
+    if pads.is_empty() {
+        controls.gamepad = false;
+    }
+    pads.sort_by_key(|(entity, _)| entity.to_bits());
+    for (slot, (_, pad)) in pads
+        .into_iter()
+        .take(if controls.coop { 2 } else { 1 })
+        .enumerate()
+    {
+        if pad_input(pad, false) != Input::default() {
+            controls.gamepad = true;
+        }
+        if slot == 0 {
+            merge(&mut controls.held, pad_input(pad, false));
+            merge(&mut controls.tapped, pad_input(pad, true));
+        } else {
+            merge(&mut controls.other, pad_input(pad, false));
+            merge(&mut controls.other_taps, pad_input(pad, true));
+        }
+        controls.pause |= pad.just_pressed(GamepadButton::Start);
+    }
 }
 
 #[cfg(test)]
@@ -157,6 +328,45 @@ mod tests {
         controls
     }
 
+    #[test]
+    fn a_controller_shoots_and_small_stick_drift_is_ignored() {
+        let mut pad = Gamepad::default();
+        pad.digital_mut().press(GamepadButton::East);
+        pad.analog_mut().set(GamepadAxis::LeftStickX, 0.1);
+        assert!(pad_input(&pad, false).shoot);
+        assert_eq!(pad_input(&pad, false).way, Vec2::ZERO);
+        pad.analog_mut().set(GamepadAxis::LeftStickX, 0.8);
+        assert!(pad_input(&pad, false).way.x > 0.7);
+    }
+    #[test]
+    fn custom_keys_replace_default_actions_without_leaking_taps() {
+        let mut controls = Controls::default();
+        controls.options.bind(6, "KeyH");
+        let mut keys = ButtonInput::default();
+        keys.press(KeyCode::KeyK);
+        controls.read(&keys);
+        assert!(!controls.input().shoot);
+        keys.release(KeyCode::KeyK);
+        keys.press(KeyCode::KeyH);
+        controls.read(&keys);
+        assert!(controls.input().shoot);
+    }
+    #[test]
+    fn player_two_arrows_do_not_change_player_ones_layout() {
+        let mut controls = Controls {
+            coop: true,
+            ..Controls::default()
+        };
+        let mut keys = ButtonInput::default();
+        keys.press(KeyCode::KeyD);
+        keys.press(KeyCode::ArrowUp);
+        keys.press(KeyCode::Numpad1);
+        controls.read(&keys);
+        assert_eq!(controls.hands, Hands::Letters);
+        assert_eq!(controls.input().way, Vec2::X);
+        assert_eq!(controls.second().way, Vec2::NEG_Y);
+        assert!(controls.second().shoot);
+    }
     #[test]
     fn either_pair_of_hands_runs_passes_and_shoots() {
         let arrows = press(&[KeyCode::ArrowRight, KeyCode::KeyD]);

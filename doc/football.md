@@ -96,6 +96,43 @@ The page asks for a skip with `data-ask="skip"`. The kick-off step must stay off
 
 Shot charge fills 40% faster (0.464 seconds rather than 0.65); the timing zones stay proportional. Clean knuckleballs use stronger lateral air force and paired slipstreams. Passes, throws and lobs have contact wakes and short flight trails; slides throw turf and leave ground streaks. Frost marks the affected side, quick boots trail gold, fire stays on the ball, and giant keepers carry a shield-like air ring. All effects share the existing capped particle mesh and expire normally.
 
+## Receiving and passing
+
+Steer as a ground pass arrives to take the first touch in that direction; queued first-time shots keep their shooting pose. Support runners step out of moving defenders' shadows and avoid teammates' lanes while retaining a player behind the ball. For outfield players, holding Pass, Through or Lob shows the projected destination and a ground guide; the receiver stays marked during the kicking animation. The lob preview shares its target calculation with the kick.
+
+## Tackling
+
+Slides can clear a low loose ball as well as dispossess a carrier. Ball-first contact leaves the carrier standing; body-first contact calls a foul and gives the carrier 0.9 seconds of advantage without cancelling a prepared pass or shot. Misses throw a final turf puff, clean contact has the ball impact, and fouls have a red ground warning and the existing whistle. Slides last 1.10 seconds with contact only from 0.04 to 0.46 seconds; fouls add another 0.25 seconds before the tackler can tackle again. If possession is lost during advantage, play returns to a free kick with three metres of space. Moving or passing takes it immediately. A taunter caught on the ball still tumbles.
+
+## Upgrade progress
+
+All twelve upgrade areas are implemented. Existing goal replays remain in place.
+
+| # | Area | Implemented |
+| --- | --- | --- |
+| 1 | Ball control | Directional first touches |
+| 2 | Teammate movement | Support spacing, passing lanes, call-for-a-run |
+| 3 | Passing targets | Receiver and projected destinations |
+| 4 | Tackling | Clearances, ball-first contact, misses, advantage and free kicks |
+| 5 | Goalkeepers | Anticipation, safer parries, distribution into open lanes |
+| 6 | Tactical power-ups | Two-second spawn warnings; quick boots soften frost |
+| 7 | Opponent tactics | Town balanced, Harbour Rovers press, Foundry counter, Summit possession |
+| 8 | Match presentation | Skippable introduction, actual match statistics and existing replays |
+| 9 | Season mode | The league of [the clubs](#the-clubs), with the last meeting against each |
+| 10 | Practice challenges | Timed shooting, passing and tackling drills with personal bests |
+| 11 | Controls and accessibility | Remapping, gamepad, aim assist, reduced motion and effects |
+| 12 | Local two-player | Shared-camera co-op, independent players, keyboard or gamepads |
+
+`matchday.rs` owns modes, tactics and practice records; `league.rs` owns the league, which the farm saves. Season and Two players both count in it. `setup.rs` owns menu transitions and saving. Football progress and options use separate keys, with `-dev` keys for `?dev` and native `--dev`. Farm save formats are unchanged. Invalid/future records are preserved and not written over. Records from before the two leagues were joined still load; their separate season is dropped. Concurrent profile changes are detected before saving.
+
+Practice lasts 60 seconds, ending at five successes or ten attempts. Shooting marks alternating corners; passing uses the marked teammate; tackling uses a stationary carrier. Practice never grants farm trust. Each completed mode remembers whether its first-match controls have been shown.
+
+Free kicks is a separate 90-second challenge: five marked-corner goals from at most ten kicks, cycling five left, right and central positions (roughly 12–18 metres). Two to four defenders form a solid wall 4.8 metres from the ball, scaled for this small pitch. Selected walls jump for half a second after contact. Swept ball/body collision prevents fast shots tunnelling through; blocked kicks count as misses. The keeper uses the selected difficulty. The taker cannot dribble or pass. The camera frames taker, wall and goal before aiming.
+
+Hold Shoot with Lob for a curve, Trick for a knuckleball, or Through for a low power shot. Low shots use `Style::Drive`, stay near the turf and can pass below a jumping wall. They also work in ordinary matches. `play/free_kick.rs` owns positions, wall geometry, jumps and collision; `modes.rs` owns attempts and results. `Profile.free_kick_best` is additive with a zero default so existing three-drill records retain their format.
+
+Local co-op controls two Blaze players. Player 1 uses WASD and J/U/K/L/I/Space/T/Q; Player 2 uses arrows and Num0–7 (pass, shoot, through/slide, lob/switch, trick, dash, call run, taunt). Connected controllers use left stick or D-pad, A pass, B shoot, X through/slide, Y lob/switch, LB trick, RB dash, L3 call run, R3 taunt and Start pause. Custom Player 1 bindings cannot reserve the arrow keys in co-op. Options and bindings are shared by web and native UI; system reduced motion is always respected.
+
 ## Tuning
 
 | To change | Where |

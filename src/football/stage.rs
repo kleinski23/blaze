@@ -295,6 +295,9 @@ enum Cut {
 
 impl Cut {
     fn of(game: &Kickabout) -> Self {
+        if game.steady {
+            return Self::Side;
+        }
         match game.now.phase {
             _ if game.replay.is_some() => Self::Filmed,
             Phase::Goal(_, since) if since < 0.22 => Self::Side,
@@ -331,6 +334,17 @@ impl Look {
     /// The view that shows what matters in `game`, on a screen `wide` times as wide as high.
     fn wish(game: &Kickabout, wide: f32) -> Self {
         let cut = Cut::of(game);
+        if game.now.is_free_kick() {
+            let at = game.now.bodies[game.now.lead].at;
+            let toward = (super::field::goal() - at).normalize_or(Vec2::X);
+            let behind = at - toward * 12.0;
+            let middle = at.lerp(super::field::goal(), 0.35);
+            return Self {
+                cut: Cut::Side,
+                eye: Vec3::new(behind.x, 6.0, behind.y),
+                spot: Vec3::new(middle.x, 0.8, middle.y),
+            };
+        }
         let half = (FOV / 2.0).tan() * wide.max(0.45);
         let ball = game.ball_at();
         let end = match &game.replay {
@@ -395,7 +409,18 @@ impl Look {
             away *= 1.3;
             spot.x += 3.5;
         }
-        spot.x = spot.x.clamp(-END, END);
+        if let Some(pair) = play.pair {
+            let a = play.bodies[pair.players[0]].at;
+            let b = play.bodies[pair.players[1]].at;
+            let low = a.min(b).min(ball) - Vec2::splat(2.0);
+            let high = a.max(b).max(ball) + Vec2::splat(2.0);
+            spot = (low + high) * 0.5;
+            away = away
+                .max((high.x - low.x) * 0.65 / half)
+                .max((high.y - low.y) * 1.8);
+        } else {
+            spot.x = spot.x.clamp(-END, END);
+        }
         // It stands nearer the middle than what it looks at, and so turns with it.
         let lag = if play.aim.is_some() { 0.9 } else { 0.75 };
         let eye = Vec3::new(spot.x * lag, HIGH * away / AWAY, away + spot.y * 0.64);
@@ -621,6 +646,67 @@ mod tests {
         }
     }
 
+    #[test]
+    fn free_kicks_frame_the_taker_wall_and_goal_before_charging() {
+        for wide in [0.45, 0.9, 1.78] {
+            for at in [
+                Vec2::new(2., -4.5),
+                Vec2::new(0., 5.),
+                Vec2::new(-3., -1.5),
+                Vec2::new(-4., 3.),
+                Vec2::new(3., -6.),
+            ] {
+                let mut game = Kickabout::new(3, Level::Normal);
+                game.now.start_training(3);
+                game.now.bodies[0].at = at;
+                game.now.ball = Ball::resting(at);
+                game.before = game.now.clone();
+                let view = Look::wish(&game, wide).view().compute_affine().inverse();
+                let feet = view.transform_point3(Vec3::new(at.x, 0., at.y));
+                assert!(
+                    feet.y > feet.z * (FOV / 2.).tan() * 0.75,
+                    "charge bar needs room below {at} at {wide}"
+                );
+                for point in [
+                    Vec3::new(at.x, 1., at.y),
+                    Vec3::new(HALF.x, 1., -2.1),
+                    Vec3::new(HALF.x, 1., 2.1),
+                ] {
+                    let seen = view.transform_point3(point);
+                    assert!(
+                        seen.x.abs() < -seen.z * (FOV / 2.).tan() * wide,
+                        "{at} {wide}: {seen}"
+                    );
+                    assert!(
+                        seen.y.abs() < -seen.z * (FOV / 2.).tan(),
+                        "{at} {wide}: {seen}"
+                    );
+                }
+            }
+        }
+    }
+    #[test]
+    fn shared_camera_keeps_both_players_and_ball_visible() {
+        for wide in [0.45, 0.9, 1.78, 2.4] {
+            let mut game = Kickabout::new(3, Level::Normal);
+            game.now.two_players();
+            game.now.bodies[0].at = Vec2::new(-12., -7.);
+            game.now.bodies[1].at = Vec2::new(12., 7.);
+            game.now.ball = Ball::resting(Vec2::new(10., -7.));
+            game.before = game.now.clone();
+            let view = Look::wish(&game, wide).view().compute_affine().inverse();
+            for at in [
+                game.now.bodies[0].at,
+                game.now.bodies[1].at,
+                Vec2::new(10., -7.),
+            ] {
+                let point = view.transform_point3(Vec3::new(at.x, 1., at.y));
+                assert!(point.z < 0.);
+                assert!(point.x.abs() < -point.z * (FOV / 2.).tan() * wide * 0.95);
+                assert!(point.y.abs() < -point.z * (FOV / 2.).tan() * 0.95);
+            }
+        }
+    }
     #[test]
     fn kickoff_keeps_the_pass_target_visible() {
         let game = Kickabout::new(3, Level::Normal);

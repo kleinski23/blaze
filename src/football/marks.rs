@@ -29,6 +29,12 @@ pub(crate) enum Mark {
     Arrow,
     /// Under the one a pass would go to.
     Mate,
+    /// Where a prepared pass will arrive, and its ground path.
+    PassLanding,
+    PassLine,
+    Partner,
+    TrainingTarget,
+    Called,
     /// Along the ground to where a shot is aimed: before the bar turns gold, and while it is.
     Line {
         gold: bool,
@@ -72,8 +78,33 @@ pub(crate) fn lay(
         (Mark::Arrow, pitch::pointer(), GOLD),
         (
             Mark::Mate,
-            pitch::ring(0.36, 0.05, 6),
+            pitch::ring(0.43, 0.07, 6),
             Color::srgba(1.0, 0.98, 0.90, 0.75),
+        ),
+        (
+            Mark::Partner,
+            pitch::ring(0.47, 0.055, 8),
+            Color::srgba(1.0, 0.82, 0.35, 0.95),
+        ),
+        (
+            Mark::TrainingTarget,
+            pitch::ring(0.6, 0.055, 4),
+            Color::srgba(1.0, 0.82, 0.35, 0.95),
+        ),
+        (
+            Mark::Called,
+            pitch::ring(0.38, 0.04, 6),
+            Color::srgba(0.78, 0.92, 1.0, 0.8),
+        ),
+        (
+            Mark::PassLanding,
+            pitch::ring(0.28, 0.055, 4),
+            Color::srgba(1.0, 0.98, 0.90, 0.85),
+        ),
+        (
+            Mark::PassLine,
+            line([1.0, 0.98, 0.90], 0.4, false),
+            Color::WHITE.with_alpha(0.999),
         ),
         (
             Mark::Landing,
@@ -140,7 +171,10 @@ pub(crate) fn lay(
             Transform::default(),
             Visibility::Hidden,
         ));
-        if matches!(mark, Mark::Arrow | Mark::Star | Mark::Closing) {
+        if matches!(
+            mark,
+            Mark::Arrow | Mark::Star | Mark::Closing | Mark::TrainingTarget
+        ) {
             laid.insert(Facing);
         }
     }
@@ -273,8 +307,15 @@ pub(crate) fn show(
     let waiting = |slot: usize| {
         let pad = play.pads.get(slot).filter(|_| playing)?;
         let left = WAITS - pad.age;
-        let shown = left > 3.0 || (left * 5.0).sin() > -0.4;
-        shown.then_some((pad, (pad.age / 0.3).min(1.0)))
+        let shown = !game.flashes || left > 3.0 || (left * 5.0).sin() > -0.4;
+        shown.then_some((
+            pad,
+            if pad.age < 0.0 {
+                0.45 + 0.04 * (beat * 5.0).sin()
+            } else {
+                (pad.age / 0.3).clamp(0.45, 1.0)
+            },
+        ))
     };
     for (mark, mut at, mut shown) in &mut marks {
         let place = match *mark {
@@ -316,6 +357,26 @@ pub(crate) fn show(
                 let bob = 0.05 * (beat * 4.4).sin();
                 Transform::from_xyz(lead.at.x, 1.64 + bob, lead.at.y)
             }),
+            Mark::Partner => play
+                .partner()
+                .filter(|_| playing)
+                .map(|who| flat(game.body(who).at, 0.03, 1.0)),
+            Mark::TrainingTarget => play
+                .training_target()
+                .filter(|_| playing)
+                .map(Transform::from_translation),
+            Mark::Called => play
+                .called_run()
+                .filter(|_| playing)
+                .map(|(_, at, _)| flat(at, 0.03, 1.0)),
+            Mark::PassLanding => play
+                .pass_preview()
+                .filter(|_| playing)
+                .map(|(_, to)| flat(to, 0.027, 1.0)),
+            Mark::PassLine => play
+                .pass_preview()
+                .filter(|_| playing)
+                .map(|(_, to)| between(game.ball(), to, 1.0)),
             Mark::Mate => {
                 let useful = play.holder == Holder::Feet(play.lead) || play.asks_keeper();
                 (playing && useful).then(|| flat(mate.at, 0.026, 1.0))
@@ -329,7 +390,7 @@ pub(crate) fn show(
                     } else {
                         lead.at
                     };
-                    between(from, play::star(aim.star).xz(), aim.star.signum())
+                    between(from, aim.target().xz(), aim.star.signum())
                 }),
             Mark::Star => aim.map(|aim| {
                 let gold = Timing::of(aim.fill()) == Timing::Gold;
@@ -338,11 +399,10 @@ pub(crate) fn show(
                 } else {
                     0.30
                 };
-                Transform::from_translation(play::star(aim.star)).with_scale(Vec3::splat(size))
+                Transform::from_translation(aim.target()).with_scale(Vec3::splat(size))
             }),
             Mark::Closing => aim.filter(|aim| aim.fill() <= play::GOLD.1).map(|aim| {
-                Transform::from_translation(play::star(aim.star))
-                    .with_scale(Vec3::splat(closing(&aim)))
+                Transform::from_translation(aim.target()).with_scale(Vec3::splat(closing(&aim)))
             }),
         };
         shown.set_if_neq(if place.is_some() {
@@ -436,6 +496,7 @@ pub(crate) fn streak(
     let ([red, green, blue], strength) = match shot.style {
         _ if pass => ([0.96, 0.98, 1.0], 0.36),
         _ if shot.fire => ([1.0, 0.30, 0.05], 0.85),
+        Style::Drive => ([1.0, 0.80, 0.32], 0.65),
         Style::Knuckle => ([0.72, 0.90, 1.0], 0.70),
         Style::Bicycle => ([1.0, 0.72, 0.18], 0.80),
         Style::Curve => ([0.45, 1.0, 0.72], 0.80),

@@ -198,6 +198,10 @@ impl Sparks {
         let ball = game.now.ball.at;
         let play = &game.now;
         for &event in &game.happened {
+            if !game.flashes && matches!(event, Event::Shot(_) | Event::Goal(_) | Event::ShowOff(_))
+            {
+                continue;
+            }
             match event {
                 Event::Shot(timing) => self.struck(ball, play.shot, timing),
                 Event::Pass | Event::Lob | Event::Throw => {
@@ -222,6 +226,16 @@ impl Sparks {
                     self.sweep(&play.bodies[who], color);
                     let body = &play.bodies[who];
                     self.burst(12, Vec3::new(body.at.x, 0.08, body.at.y), clod(), 2.8);
+                }
+                Event::SlideMiss(who) => {
+                    let body = &play.bodies[who];
+                    self.burst(8, Vec3::new(body.at.x, 0.06, body.at.y), clod(), 1.1);
+                }
+                Event::Foul(who) => {
+                    let body = &play.bodies[who];
+                    let at = Vec3::new(body.at.x, 0.08, body.at.y);
+                    self.ring(at, Vec3::Y, ROSE, 1.0, 0.45);
+                    self.flash(6, at + Vec3::Y * 0.3, ROSE, 2.6);
                 }
                 Event::SlideHit => {
                     self.impact(ball.with_y(0.36), 0.94, GOLD);
@@ -324,11 +338,12 @@ impl Sparks {
     fn once(&mut self, game: &Kickabout) {
         let play = &game.now;
         let ball = game.ball_at();
-        let burning = play.shot.fire && play.is_shot_or_goal();
-        let armed = match play.holder {
-            Holder::Feet(who) => play.has(play::side(who), Power::Fire),
-            _ => false,
-        };
+        let burning = game.flashes && play.shot.fire && play.is_shot_or_goal();
+        let armed = game.flashes
+            && match play.holder {
+                Holder::Feet(who) => play.has(play::side(who), Power::Fire),
+                _ => false,
+            };
         if burning || armed {
             for _ in 0..if burning { 3 } else { 1 } {
                 let way = self.any();
@@ -345,9 +360,12 @@ impl Sparks {
                 });
             }
         }
-        self.charge(game, ball);
+        if game.flashes {
+            self.charge(game, ball);
+        }
         self.trail(game, ball);
         if let Phase::Goal(scorer, since) = play.phase
+            && game.flashes
             && play::side(scorer) == HOME
             && (0.5..3.6).contains(&since)
             && self.roll() < 0.06
@@ -937,6 +955,37 @@ pub(crate) fn show(
 mod tests {
     use super::*;
     use crate::football::play::{Input, Level, STEP};
+
+    #[test]
+    fn a_missed_slide_has_turf_while_a_foul_has_a_red_warning() {
+        let mut game = Kickabout::new(4, Level::Normal);
+        let mut sparks = Sparks {
+            live: Vec::new(),
+            dice: 3,
+            owed: 0.0,
+        };
+        game.happened = vec![Event::SlideMiss(0)];
+        sparks.hear(&game, theirs("town"));
+        assert!(!sparks.live.is_empty());
+        assert!(
+            sparks
+                .live
+                .iter()
+                .all(|s| s.look == Look::Paper && s.color == TURF)
+        );
+        sparks.live.clear();
+        game.happened = vec![Event::Foul(0)];
+        sparks.hear(&game, theirs("town"));
+        assert!(
+            sparks
+                .live
+                .iter()
+                .any(|s| s.look == Look::Ring && s.color == ROSE)
+        );
+        assert!(!sparks.live.iter().any(|s| s.look == Look::Impact));
+        sparks.fly(1.0);
+        assert!(sparks.live.is_empty());
+    }
 
     #[test]
     fn impacts_leave_the_ball_clear_and_slides_follow_the_boot() {

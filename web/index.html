@@ -117,7 +117,7 @@
   <link rel="stylesheet" href="assets/farm/ui/workshops.css?v=bench-1">
   <link rel="stylesheet" href="assets/farm/ui/controls.css?v=aligned-12">
   <link rel="stylesheet" href="assets/farm/ui/store.css?v=9">
-  <link rel="stylesheet" href="assets/farm/ui/football.css?v=30">
+  <link rel="stylesheet" href="assets/farm/ui/football.css?v=33">
   <link rel="stylesheet" href="assets/farm/ui/opening.css?v=10">
   <link rel="stylesheet" href="assets/farm/ui/creator.css?v=2">
   <link rel="stylesheet" href="assets/farm/ui/hud-styles.css?v=2">
@@ -789,6 +789,8 @@
       <p id="fb-lead" class="fb-name" aria-hidden="true" hidden></p>
       <p id="fb-mate" class="fb-name" aria-hidden="true" hidden></p>
       <p id="fb-rival" class="fb-name" aria-hidden="true" hidden></p>
+      <p id="fb-partner" class="fb-name" aria-hidden="true" hidden></p>
+      <p id="fb-session" hidden></p><p id="fb-objective" hidden></p><p id="fb-intro" hidden></p>
       <div id="fb-meter" aria-hidden="true" hidden>
         <span class="fb-bar"><i></i></span>
         <span id="fb-word"></span>
@@ -810,12 +812,13 @@
         <li class="fb-keeping" data-key="through"><kbd class="fb-arrows">W</kbd><kbd class="fb-letters">U</kbd> Throw</li>
         <li class="fb-keeping" data-key="lob"><kbd class="fb-arrows">A</kbd><kbd class="fb-letters">L</kbd> Long kick</li>
         <li class="fb-running fb-dash" data-key="dash"><kbd>Space</kbd> Dash</li>
-        <li class="fb-with-ball" data-key="taunt"><kbd>T</kbd> Taunt</li>
+        <li class="fb-with-ball" data-key="taunt"><kbd>T</kbd> Taunt</li><li class="fb-with-ball" data-key="run"><kbd class="fb-arrows">R</kbd><kbd class="fb-letters">Q</kbd> Call run</li>
         <li class="fb-crossing" data-key="shoot"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Hold for a <span id="fb-air-key">volley</span></li>
         <li class="fb-crossing" data-key="trick"><kbd class="fb-arrows">F</kbd><kbd class="fb-letters">I</kbd> Bicycle kick</li>
         <li class="fb-aiming"><span class="fb-arrows"><kbd>↑</kbd><kbd>↓</kbd></span><span class="fb-letters"><kbd>W</kbd><kbd>S</kbd></span> Aim</li>
         <li class="fb-aiming" data-key="shoot"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> Release on gold</li>
         <li class="fb-aiming" data-key="lob"><kbd class="fb-arrows">A</kbd><kbd class="fb-letters">L</kbd> Curve</li>
+        <li class="fb-aiming" data-key="through"><kbd class="fb-arrows">W</kbd><kbd class="fb-letters">U</kbd> Low power</li>
         <li class="fb-aiming" data-key="trick"><kbd class="fb-arrows">F</kbd><kbd class="fb-letters">I</kbd> Knuckleball</li>
         <li class="fb-help fb-break" aria-hidden="true"></li>
         <li class="fb-help"><kbd class="fb-arrows">F</kbd><kbd class="fb-letters">I</kbd> Running on: Scissors</li>
@@ -828,12 +831,14 @@
         <li class="fb-help"><kbd class="fb-arrows">D</kbd><kbd class="fb-letters">K</kbd> with <kbd class="fb-arrows">A</kbd><kbd class="fb-letters">L</kbd> Curved shot</li>
         <li class="fb-scored" data-key="taunt"><kbd>T</kbd> Next celebration</li>
       </ul>
+      <p id="fb-custom-keys" class="fb-custom-keys"></p>
       <div class="fb-touch">
         <div class="fb-stick"><b><i></i></b></div>
         <div class="fb-buttons" id="fb-buttons">
+          <button type="button" tabindex="-1" data-act="run" aria-label="Call a teammate forward"><span>Run</span></button>
           <button type="button" tabindex="-1" data-act="shoot"><span class="fb-with-ball"><svg aria-hidden="true"><use href="#fb-i-shoot"/></svg>Shoot</span><span class="fb-without"><svg aria-hidden="true"><use href="#fb-i-poke"/></svg>Poke</span><span class="fb-keeping"><svg aria-hidden="true"><use href="#fb-i-lob"/></svg>Kick</span><span class="fb-crossing"><svg aria-hidden="true"><use id="fb-air-icon" href="#fb-i-volley"/></svg><b id="fb-air">Volley</b></span><span class="fb-aiming"><svg aria-hidden="true"><use href="#fb-i-letgo"/></svg>Let go</span></button>
           <button type="button" tabindex="-1" data-act="pass"><span class="fb-with-ball"><svg aria-hidden="true"><use href="#fb-i-pass"/></svg>Pass</span><span class="fb-without"><svg aria-hidden="true"><use href="#fb-i-press"/></svg>Press</span><span class="fb-keeping"><svg aria-hidden="true"><use href="#fb-i-pass"/></svg>Pass</span></button>
-          <button type="button" tabindex="-1" data-act="through"><span class="fb-with-ball"><svg aria-hidden="true"><use href="#fb-i-through"/></svg>Through</span><span class="fb-without"><svg aria-hidden="true"><use href="#fb-i-slide"/></svg>Slide</span><span class="fb-keeping"><svg aria-hidden="true"><use href="#fb-i-throw"/></svg>Throw</span></button>
+          <button type="button" tabindex="-1" data-act="through"><span class="fb-aiming"><svg aria-hidden="true"><use href="#fb-i-through"/></svg>Low power</span><span class="fb-with-ball"><svg aria-hidden="true"><use href="#fb-i-through"/></svg>Through</span><span class="fb-without"><svg aria-hidden="true"><use href="#fb-i-slide"/></svg>Slide</span><span class="fb-keeping"><svg aria-hidden="true"><use href="#fb-i-throw"/></svg>Throw</span></button>
           <button type="button" tabindex="-1" data-act="lob"><span class="fb-with-ball"><svg aria-hidden="true"><use href="#fb-i-lob"/></svg>Lob</span><span class="fb-without"><svg aria-hidden="true"><use href="#fb-i-switch"/></svg>Switch</span><span class="fb-aiming"><svg aria-hidden="true"><use href="#fb-i-curve"/></svg>Curve</span></button>
           <button type="button" tabindex="-1" data-act="trick"><span class="fb-with-ball"><svg aria-hidden="true"><use id="fb-trick-icon" href="#fb-i-spin"/></svg><b id="fb-trick">Spin</b></span><span class="fb-crossing"><svg aria-hidden="true"><use href="#fb-i-bicycle"/></svg>Bicycle</span><span class="fb-aiming"><svg aria-hidden="true"><use href="#fb-i-knuckle"/></svg>Knuckle</span></button>
           <button type="button" tabindex="-1" data-act="dash" class="fb-dash"><span><svg aria-hidden="true"><use href="#fb-i-dash"/></svg>Dash</span></button>
@@ -868,12 +873,14 @@
           </div>
         </div>
         <div class="fb-sheet">
+          <div id="fb-match-main"><div class="fb-match-options"><details><summary id="fb-mode-text">Season</summary><div role="radiogroup" aria-label="Match mode"><button type="button" role="radio" aria-checked="false" id="fb-mode-season" data-ask="mode-season">Season</button><button type="button" role="radio" aria-checked="false" id="fb-mode-shooting" data-ask="mode-shooting">Shooting</button><button type="button" role="radio" aria-checked="false" id="fb-mode-passing" data-ask="mode-passing">Passing</button><button type="button" role="radio" aria-checked="false" id="fb-mode-tackling" data-ask="mode-tackling">Tackling</button><button type="button" role="radio" aria-checked="false" id="fb-mode-free-kick" data-ask="mode-free-kick">Free kicks</button><button type="button" role="radio" aria-checked="false" id="fb-mode-coop" data-ask="mode-coop">Two players</button></div></details></div>
           <div class="fb-clubs" id="fb-clubs" role="radiogroup" aria-label="Opponent" hidden>
             <button type="button" role="radio" id="fb-club-town" data-ask="town" aria-checked="false"><svg class="fb-crest" aria-hidden="true"><use href="#fb-crest-town"/></svg><span>Town</span><svg class="fb-tick" aria-label="Beaten"><use href="#fb-i-tick"/></svg><svg class="fb-lock" aria-hidden="true"><use href="#fb-i-lock"/></svg></button>
             <button type="button" role="radio" id="fb-club-harbour" data-ask="harbour" aria-checked="false"><svg class="fb-crest" aria-hidden="true"><use href="#fb-crest-harbour"/></svg><span>Rovers</span><svg class="fb-tick" aria-label="Beaten"><use href="#fb-i-tick"/></svg><svg class="fb-lock" aria-hidden="true"><use href="#fb-i-lock"/></svg></button>
             <button type="button" role="radio" id="fb-club-foundry" data-ask="foundry" aria-checked="false"><svg class="fb-crest" aria-hidden="true"><use href="#fb-crest-foundry"/></svg><span>Foundry</span><svg class="fb-tick" aria-label="Beaten"><use href="#fb-i-tick"/></svg><svg class="fb-lock" aria-hidden="true"><use href="#fb-i-lock"/></svg></button>
             <button type="button" role="radio" id="fb-club-summit" data-ask="summit" aria-checked="false"><svg class="fb-crest" aria-hidden="true"><use href="#fb-crest-summit"/></svg><span>Summit</span><svg class="fb-tick" aria-label="Beaten"><use href="#fb-i-tick"/></svg><svg class="fb-lock" aria-hidden="true"><use href="#fb-i-lock"/></svg></button>
           </div>
+          <p id="fb-progress" hidden></p><p id="fb-rivalry" hidden></p><p id="fb-stats" hidden></p>
           <div class="fb-levels" role="radiogroup" aria-label="Difficulty">
             <button type="button" role="radio" id="fb-easy" data-ask="easy" aria-checked="false"><span>Easy</span><i aria-hidden="true">★</i></button>
             <button type="button" role="radio" id="fb-normal" data-ask="normal" aria-checked="true"><span>Normal</span><i aria-hidden="true">★★</i></button>
@@ -881,7 +888,9 @@
             <button type="button" role="radio" id="fb-legend" data-ask="legend" aria-checked="false"><span>Legend</span><i aria-hidden="true">★★★★</i></button>
           </div>
           <button type="button" id="fb-go" data-ask="go"><span id="fb-go-words">Kick off</span> <kbd>Enter</kbd></button>
-          <div class="fb-more"><button type="button" id="fb-to-table" data-ask="table">Table</button><button type="button" id="fb-settings" aria-controls="farm-settings">Settings</button><button type="button" id="fb-leave" data-ask="leave">Leave the pitch</button></div>
+          <div class="fb-more"><button type="button" data-ask="table">Table</button><button type="button" data-ask="controls">Controls</button><button type="button" id="fb-settings" aria-controls="farm-settings">Settings</button><button type="button" id="fb-leave" data-ask="leave">Leave the pitch</button></div></div>
+          <div id="fb-controls-panel" class="fb-match-panel"><div class="fb-bindings"><button type="button" id="fb-bind-0" data-ask="bind-0">Up</button><button type="button" id="fb-bind-1" data-ask="bind-1">Down</button><button type="button" id="fb-bind-2" data-ask="bind-2">Left</button><button type="button" id="fb-bind-3" data-ask="bind-3">Right</button><button type="button" id="fb-bind-4" data-ask="bind-4">Pass</button><button type="button" id="fb-bind-5" data-ask="bind-5">Through</button><button type="button" id="fb-bind-6" data-ask="bind-6">Shoot</button><button type="button" id="fb-bind-7" data-ask="bind-7">Lob</button><button type="button" id="fb-bind-8" data-ask="bind-8">Trick</button><button type="button" id="fb-bind-9" data-ask="bind-9">Dash</button><button type="button" id="fb-bind-10" data-ask="bind-10">Taunt</button><button type="button" id="fb-bind-11" data-ask="bind-11">Call run</button></div><p id="fb-binding" role="status" hidden></p><div class="fb-accessibility"><button type="button" id="fb-assist" data-ask="assist">Aim assist On</button><button type="button" id="fb-motion" data-ask="motion">Motion Full</button><button type="button" id="fb-flashes" data-ask="flashes">Effects Full</button></div><button type="button" data-ask="default-keys">Default controls</button><p id="fb-controls-help"></p><button type="button" class="fb-back" data-ask="back">Back</button></div>
+          <p id="fb-problem" role="alert" hidden></p>
         </div>
         <div id="fb-table" hidden>
           <h2 id="fb-table-title">Valley League</h2>
@@ -895,7 +904,7 @@
               <tr id="fb-row-4"><th scope="row"><svg class="fb-crest" aria-hidden="true"><use id="fb-row-4-crest" href="#fb-crest-blaze"/></svg><span id="fb-row-4-name"></span><svg class="fb-cup" id="fb-row-4-cup" role="img" aria-label="Holds the cup" hidden><use href="#fb-i-cup"/></svg></th><td id="fb-row-4-played"></td><td id="fb-row-4-won"></td><td id="fb-row-4-drawn"></td><td id="fb-row-4-lost"></td><td id="fb-row-4-goals"></td><td id="fb-row-4-points"></td></tr>
             </tbody>
           </table>
-          <button type="button" data-ask="table">Back</button>
+          <button type="button" data-ask="back">Back</button>
         </div>
       </div>
     </section>
@@ -1928,7 +1937,28 @@
       const button = event.target.closest("button[data-ask]");
       if (!button) return;
       football.dataset.command = button.dataset.ask;
-      canvas.focus({ preventScroll: true });
+      const details = button.closest("details");
+      if (details) { details.open = false; details.querySelector("summary").focus(); }
+      if (["go", "pause", "skip"].includes(button.dataset.ask) || button.dataset.ask.startsWith("bind-")) canvas.focus({ preventScroll: true });
+    });
+
+    const matchCard = document.querySelector("#fb-card");
+    new MutationObserver(() => {
+      const panel = matchCard.dataset.panel;
+      const region = panel === "controls" ? document.querySelector("#fb-controls-panel") : panel === "table" ? document.querySelector("#fb-table-panel") : document.querySelector("#fb-match-main");
+      if (!matchCard.hidden) region.querySelector("button:not([hidden]):not(:disabled), summary")?.focus({ preventScroll: true });
+    }).observe(matchCard, { attributes: true, attributeFilter: ["data-panel"] });
+    football.addEventListener("keydown", event => {
+      if (matchCard.hidden) return;
+      if (event.key === "Escape" && matchCard.dataset.panel !== "match" && document.querySelector("#fb-binding").hidden) {
+        football.dataset.command = "back"; event.preventDefault(); return;
+      }
+      if (event.key !== "Tab") return;
+      const stops = [...matchCard.querySelectorAll("button:not(:disabled), summary")].filter(element => element.getClientRects().length > 0);
+      if (!stops.length) return;
+      const current = stops.indexOf(document.activeElement);
+      const next = (current + (event.shiftKey ? -1 : 1) + stops.length) % stops.length;
+      stops[next].focus(); event.preventDefault();
     });
 
     // WebGL 2 is the default for Full, WebGPU for low graphics, where it halves the processor's

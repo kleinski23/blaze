@@ -14,10 +14,13 @@ mod field;
 mod hud;
 mod league;
 mod marks;
+mod matchday;
 mod paint;
 mod pitch;
 mod play;
 mod replay;
+mod settings;
+mod setup;
 mod sound;
 mod sparks;
 mod squad;
@@ -39,9 +42,11 @@ use crate::{
 use controls::Controls;
 pub(crate) use league::{League, RIVALS, Terms};
 use league::{PLACES, Starter};
+use matchday::{Mode, Profile, Tactic};
 use play::ALL;
 use play::{Act, BICYCLE_CONTACT, Body, Event, Input, Level, Phase, Play, STEP, Timing};
 use replay::{Reel, Replay};
+use setup::Panel;
 #[cfg(test)]
 pub(crate) use squad::CLIPS;
 
@@ -93,12 +98,29 @@ impl Teams {
     pub(crate) fn name(&self, who: usize) -> &'static str {
         self.sides[who].name()
     }
+
+    /// Lets the match know how they play and what each of them is good at.
+    fn brief(&self, play: &mut Play) {
+        play.tactic = Tactic::of(self.club);
+        play.gifts = league::gifts(&self.sides);
+    }
 }
 
 /// The kickabout as it stands, with the step before, to draw what lies between them.
 #[derive(Resource)]
 pub(crate) struct Kickabout {
     before: Play,
+    mode: Mode,
+    panel: Panel,
+    profile: Profile,
+    original_profile: Option<String>,
+    dirty_profile: bool,
+    profile_blocked: bool,
+    problem: &'static str,
+    recorded: bool,
+    remapping: Option<usize>,
+    intro: f32,
+    flashes: bool,
     now: Play,
     /// Time gone by that has not been played yet.
     owed: f32,
@@ -124,6 +146,17 @@ impl Kickabout {
     fn new(seed: u32, level: Level) -> Self {
         let play = Play::new(seed, level);
         Self {
+            mode: Mode::Season,
+            panel: Panel::Match,
+            profile: Profile::default(),
+            original_profile: None,
+            dirty_profile: false,
+            profile_blocked: false,
+            problem: "",
+            recorded: false,
+            remapping: None,
+            intro: 1.4,
+            flashes: true,
             before: play.clone(),
             now: play,
             owed: 0.0,
@@ -154,7 +187,7 @@ impl Kickabout {
             return true;
         }
         // The one with the ball at kick-off starts when they like.
-        if self.now.awaits() && input == Input::default() {
+        if self.now.awaits() && input == Input::default() && !self.now.second_active() {
             return false;
         }
         let hangs = |body: &Body| {
@@ -175,7 +208,7 @@ impl Kickabout {
             self.reel.keep(&self.now);
             self.happened.extend(&self.now.events);
             self.feel();
-            if self.now.events.contains(&Event::Shot(Timing::Gold)) {
+            if self.flashes && self.now.events.contains(&Event::Shot(Timing::Gold)) {
                 self.freeze = FREEZE;
             }
             if self.trail.len() == TRAIL {
@@ -384,12 +417,16 @@ fn kick_off(mut commands: Commands, time: Res<Time<Real>>, farm: Option<Res<crat
     let club = club.unwrap_or_else(|| league.next());
     let teams = Teams::new(league, club);
     let mut game = Kickabout::new(seed(&time), hud::last_level());
-    game.now.gifts = league::gifts(&teams.sides);
+    teams.brief(&mut game.now);
     commands.insert_resource(teams);
     game.card = Some(Card::Start);
-    game.steady = hud::wants_less_motion();
+    game.load_profile();
+    let controls = Controls::load();
+    game.steady = hud::wants_less_motion() || controls.options.calm;
+    game.flashes = controls.options.flashes;
+    game.now.assist = controls.options.assist;
     commands.insert_resource(game);
-    commands.init_resource::<Controls>();
+    commands.insert_resource(controls);
     commands.insert_resource(hud::Board::new());
 }
 
@@ -400,7 +437,24 @@ fn run(
     mut teams: ResMut<Teams>,
     mut farm: Option<ResMut<crate::farm::Farm>>,
     mut over: Local<f32>,
+    mut retry_save: Local<f32>,
 ) {
+    game.result(teams.club);
+    *retry_save -= time.delta_secs();
+    if *retry_save <= 0.0 {
+        game.save_profile();
+        if controls.dirty_options && controls.options.save() {
+            controls.dirty_options = false;
+            if game.problem == settings::SAVE_FAILED {
+                game.problem = "";
+            }
+        }
+        *retry_save = 2.0;
+    }
+    controls.coop = game.mode == Mode::Coop;
+    game.now.assist = controls.options.assist;
+    game.steady = controls.options.calm || hud::wants_less_motion();
+    game.flashes = controls.options.flashes;
     if game.card.is_some() {
         // Nothing new happens under it, and what is pressed is meant for the card.
         game.happened.clear();
@@ -414,6 +468,9 @@ fn run(
     };
     if *over > LINGER {
         game.card = Some(Card::Over);
+        if game.mode.drill().is_some() {
+            return;
+        }
         let [ours, theirs] = game.now.goals;
         // Nobody has to be drawn again for it.
         let teams = teams.bypass_change_detection();
@@ -425,7 +482,15 @@ fn run(
             }
         }
     }
-    if game.play(time.delta_secs(), controls.input()) {
+    let input = controls.input();
+    let second = controls.second();
+    game.now.second_input(second);
+    if input != Input::default() || second != Input::default() {
+        game.intro = 0.0;
+    } else {
+        game.intro = (game.intro - time.delta_secs()).max(0.0);
+    }
+    if game.play(time.delta_secs(), input) {
         controls.taken();
     }
 }
@@ -444,8 +509,17 @@ pub(crate) enum Asked {
     Meet(usize),
     /// Put somebody else in this place beside the farmer.
     Swap(usize),
-    /// Turn the card over to the table, or back.
+    Mode(Mode),
+    Modes,
     Table,
+    Controls,
+    Back,
+    Bind(usize),
+    Assist,
+    Motion,
+    Flashes,
+    DefaultKeys,
+    Navigate,
 }
 
 impl Asked {
@@ -457,7 +531,6 @@ impl Asked {
             "pause" => Some(Self::Pause),
             "leave" => Some(Self::Leave),
             "skip" => Some(Self::Skip),
-            "table" => Some(Self::Table),
             _ if RIVALS.contains(&name) => {
                 RIVALS.iter().position(|club| *club == name).map(Self::Meet)
             }
@@ -466,6 +539,20 @@ impl Asked {
                 .ok()
                 .filter(|place| *place < PLACES)
                 .map(Self::Swap),
+            "modes" => Some(Self::Modes),
+            "table" => Some(Self::Table),
+            "controls" => Some(Self::Controls),
+            "back" => Some(Self::Back),
+            "assist" => Some(Self::Assist),
+            "motion" => Some(Self::Motion),
+            "flashes" => Some(Self::Flashes),
+            "default-keys" => Some(Self::DefaultKeys),
+            _ if name.starts_with("mode-") => Mode::named(&name[5..]).map(Self::Mode),
+            _ if name.starts_with("bind-") => name[5..]
+                .parse::<usize>()
+                .ok()
+                .filter(|&i| i < settings::ACTIONS.len())
+                .map(Self::Bind),
             _ => Level::ALL.into_iter().find(level).map(Self::Level),
         }
     }
@@ -509,40 +596,111 @@ impl Kickabout {
             }
             Asked::Pause => {}
             Asked::Skip => self.skip = true,
+            Asked::Go if self.panel != Panel::Match => {
+                self.panel = Panel::Match;
+                self.remapping = None;
+            }
             Asked::Go if self.card == Some(Card::Over) => {
-                *self = Self {
-                    steady: self.steady,
-                    ..Self::new(seed, self.now.level)
-                };
+                self.prepare(seed);
+                self.card = None;
             }
             // Of the sides, and not of the match.
-            Asked::Meet(_) | Asked::Swap(_) | Asked::Table => {}
+            Asked::Meet(_) | Asked::Swap(_) => {}
             Asked::Go => self.card = None,
             Asked::Level(level) => {
                 self.now.level = level;
                 hud::keep_level(level);
             }
+            other => return self.extended_answer(other, seed),
         }
         false
     }
 }
 
 fn choose(
-    keys: Res<ButtonInput<KeyCode>>,
-    time: Res<Time<Real>>,
+    input: (Res<ButtonInput<KeyCode>>, Res<Time<Real>>),
     farm: Option<Res<Aside>>,
     mut home: Option<ResMut<crate::farm::Farm>>,
     mut teams: ResMut<Teams>,
     mut game: ResMut<Kickabout>,
     mut board: ResMut<hud::Board>,
+    mut controls: ResMut<Controls>,
     mut next: ResMut<NextState<Session>>,
 ) {
-    let asked = hud::asked(&mut board).or_else(|| Asked::pressed(&keys, game.card, game.now.level));
-    let Some(asked) = asked else { return };
-    // With the table up, any key that would leave the card turns it back first.
-    if asked == Asked::Table || board.table {
-        board.table = !board.table && game.card.is_some();
+    let (keys, time) = input;
+    if let Some(action) = game.remapping {
+        if keys.just_pressed(KeyCode::Escape) {
+            game.remapping = None;
+            return;
+        }
+        if let Some(name) = keys.get_just_pressed().find_map(|&key| settings::code(key)) {
+            controls.options.bind(action, &name);
+            game.remapping = None;
+            controls.dirty_options = !controls.options.save();
+            if controls.dirty_options {
+                game.problem = settings::SAVE_FAILED;
+            } else if game.problem == settings::SAVE_FAILED {
+                game.problem = "";
+            }
+        }
         return;
+    }
+    let asked = hud::asked(&mut board).or_else(|| {
+        if game.panel != Panel::Match && keys.just_pressed(KeyCode::Escape) {
+            Some(Asked::Back)
+        } else if controls.pause {
+            Some(if game.card.is_some() {
+                Asked::Go
+            } else {
+                Asked::Pause
+            })
+        } else {
+            Asked::pressed(&keys, game.card, game.now.level)
+        }
+    });
+    let Some(asked) = asked else { return };
+    let changed = match asked {
+        Asked::Assist => {
+            controls.options.assist = !controls.options.assist;
+            true
+        }
+        Asked::Motion => {
+            controls.options.calm = !controls.options.calm;
+            true
+        }
+        Asked::Flashes => {
+            controls.options.flashes = !controls.options.flashes;
+            true
+        }
+        Asked::DefaultKeys => {
+            controls.options = settings::Options::default();
+            true
+        }
+        _ => false,
+    };
+    if changed {
+        controls.dirty_options = !controls.options.save();
+        if controls.dirty_options {
+            game.problem = settings::SAVE_FAILED;
+        } else if game.problem == settings::SAVE_FAILED {
+            game.problem = "";
+        }
+        return;
+    }
+    if asked == Asked::Go
+        && game.mode == Mode::Coop
+        && controls.options.custom
+        && controls
+            .options
+            .keys
+            .iter()
+            .any(|name| name.starts_with("Arrow"))
+    {
+        game.problem = "Arrow keys belong to Player 2. Change Player 1's bindings in Controls.";
+        return;
+    }
+    if game.problem.starts_with("Arrow keys belong") {
+        game.problem = "";
     }
     // Only between matches.
     if matches!(game.card, Some(Card::Start | Card::Over)) {
@@ -560,16 +718,11 @@ fn choose(
                 home.league = teams.league.clone();
             }
             // What was played is over and done with.
-            let steady = game.steady;
-            *game = Kickabout::new(seed(&time), game.now.level);
-            (game.card, game.steady) = (Some(Card::Start), steady);
+            game.prepare(seed(&time));
         }
     }
     let again = game.answer(asked, seed(&time));
-    let gifts = league::gifts(&teams.sides);
-    if game.now.gifts != gifts {
-        game.now.gifts = gifts;
-    }
+    teams.brief(&mut game.now);
     if again {
         // Back to the court, unless the address led straight here.
         next.set(if farm.is_some() {

@@ -237,6 +237,7 @@ pub(crate) fn place(
             .lean
             .lerp(lean, 1.0 - (-time.delta_secs() / 0.065).exp());
         *at = standing(&game.body(who), player.grown, player.lean);
+        at.translation.y += game.now.wall_height(who);
     }
 }
 
@@ -497,6 +498,7 @@ mod tests {
                     trick: step % 240 > 200,
                     dash: beat == 40,
                     taunt: step % 900 == 10,
+                    run: false,
                 };
                 game.play(STEP, input);
                 for who in 0..ALL {
