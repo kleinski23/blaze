@@ -199,8 +199,17 @@ impl Sparks {
         for &event in &game.happened {
             match event {
                 Event::Shot(timing) => self.struck(ball, play.shot, timing),
-                Event::Pass => {
-                    self.ring(ball, play.ball.velocity, PALE, 0.52, 0.17);
+                Event::Pass | Event::Lob | Event::Throw => {
+                    let lofted = event != Event::Pass;
+                    let color = if lofted { ICE } else { PALE };
+                    self.ring(
+                        ball,
+                        play.ball.velocity,
+                        color,
+                        if lofted { 0.95 } else { 0.7 },
+                        0.28,
+                    );
+                    self.flash(8, ball, color, 3.2);
                     self.burst(4, ball.with_y(0.05), clod(), 1.2);
                 }
                 Event::Slide(who) => {
@@ -210,6 +219,8 @@ impl Sparks {
                         WATER
                     };
                     self.sweep(&play.bodies[who], color);
+                    let body = &play.bodies[who];
+                    self.burst(12, Vec3::new(body.at.x, 0.08, body.at.y), clod(), 2.8);
                 }
                 Event::SlideHit => {
                     self.impact(ball.with_y(0.36), 0.94, GOLD);
@@ -278,6 +289,21 @@ impl Sparks {
                     let at = Vec3::new(near.x, 0.8, near.y);
                     let color = power.color().to_linear().to_vec4();
                     self.burst(34, at, soft(color, 0.26, 0.7), 4.0);
+                    let affected = if power == Power::Frost {
+                        1 - side
+                    } else {
+                        side
+                    };
+                    for who in play::outfield(affected) {
+                        let body = &play.bodies[who];
+                        self.ring(
+                            Vec3::new(body.at.x, 0.08, body.at.y),
+                            Vec3::Y,
+                            color,
+                            1.5,
+                            0.6,
+                        );
+                    }
                 }
                 _ => {}
             }
@@ -349,10 +375,23 @@ impl Sparks {
             if body.act == Act::Slide && body.velocity.length() > 2.0 {
                 let ahead = body.heading * 0.5;
                 let at = foot + Vec3::new(ahead.x, 0.0, ahead.y);
-                self.burst(2, at, clod(), 1.5);
+                self.burst(3, at, clod(), 2.1);
+                self.add(Spark {
+                    at,
+                    velocity: Vec3::new(-body.velocity.x, 0.2, -body.velocity.y) * 0.35,
+                    look: Look::Streak,
+                    weight: 0.0,
+                    ..soft(PALE.with_w(0.5), 0.045, 0.23)
+                });
             }
-            if play::keeps(who) {
-                continue;
+            if play::keeps(who) && play.has(side, Power::Wall) && self.roll() < 0.10 {
+                self.ring(
+                    foot + Vec3::Y * 1.0,
+                    Vec3::new(body.heading.x, 0.0, body.heading.y),
+                    Power::Wall.color().to_linear().to_vec4(),
+                    2.2,
+                    0.5,
+                );
             }
             let quick = play.has(side, Power::Boots) && body.velocity.length() > 2.5;
             if quick && self.roll() < 0.7 {
@@ -360,19 +399,24 @@ impl Sparks {
                 let color = Power::Boots.color().to_linear().to_vec4();
                 self.add(Spark {
                     at: foot + way + Vec3::Y * 0.1,
-                    weight: -0.6,
-                    ..soft(color, 0.13, 0.5)
+                    velocity: Vec3::new(-body.velocity.x, 0.1, -body.velocity.y) * 0.55,
+                    look: Look::Streak,
+                    weight: 0.0,
+                    ..soft(color, 0.065, 0.35)
                 });
             }
             let cold = play.has(if side == HOME { AWAY } else { HOME }, Power::Frost);
-            if cold && self.roll() < 0.5 {
+            if cold && self.roll() < 0.07 {
+                self.ring(foot, Vec3::Y, WATER.with_w(0.7), 1.15, 0.65);
+            }
+            if cold && self.roll() < 0.6 {
                 let way = self.any();
                 self.add(Spark {
                     at: foot + Vec3::new(way.x * 0.4, 0.8 + way.y * 0.7, way.z * 0.4),
                     velocity: Vec3::new(way.z * 0.2, -0.3, way.x * 0.2),
                     weight: 0.3,
                     look: Look::Star,
-                    ..soft(ICE, 0.09, 0.8)
+                    ..soft(ICE, 0.17, 0.85)
                 });
             }
         }
@@ -404,7 +448,20 @@ impl Sparks {
         let play = &game.now;
         let shot = play.shot;
         let speed = play.ball.velocity.length();
-        if !play.is_shot() || speed < 8.0 {
+        if speed < 8.0 || play.holder != Holder::Nobody {
+            return;
+        }
+        if !play.is_shot() {
+            if play.phase == Phase::Play {
+                let lofted = ball.y > 0.65;
+                self.add(Spark {
+                    at: ball,
+                    velocity: play.ball.velocity * 0.08,
+                    look: Look::Streak,
+                    weight: 0.0,
+                    ..soft(if lofted { ICE } else { PALE }, 0.035, 0.18)
+                });
+            }
             return;
         }
         let color = tint(shot);
@@ -413,8 +470,18 @@ impl Sparks {
         match shot.style {
             // It pushes the air aside, now here and now there.
             Style::Knuckle => {
-                if self.roll() < 0.35 {
-                    self.ring(ball + way * 0.12, play.ball.velocity, ICE, 0.55, 0.35);
+                if self.roll() < 0.5 {
+                    self.ring(ball + way * 0.22, play.ball.velocity, ICE, 0.95, 0.4);
+                }
+                let aside = Vec3::Y.cross(play.ball.velocity).normalize_or_zero();
+                for sign in [-1.0, 1.0] {
+                    self.add(Spark {
+                        at: ball + aside * sign * RADIUS * 1.6,
+                        velocity: aside * sign * 1.8 - play.ball.velocity * 0.08,
+                        look: Look::Streak,
+                        weight: 0.0,
+                        ..soft(ICE, 0.055, 0.32)
+                    });
                 }
             }
             Style::Bicycle => {
@@ -903,6 +970,72 @@ mod tests {
         assert!(sparks.live.iter().any(|s| s.look == Look::Impact));
         sparks.fly(0.6);
         assert!(sparks.live.is_empty());
+    }
+
+    #[test]
+    fn passes_lobs_and_throws_have_contact_and_flight_effects() {
+        let mut game = Kickabout::new(4, Level::Normal);
+        let mut sparks = Sparks {
+            live: Vec::new(),
+            dice: 3,
+            owed: 0.0,
+        };
+        for event in [Event::Pass, Event::Lob, Event::Throw] {
+            sparks.live.clear();
+            game.happened = vec![event];
+            sparks.hear(&game);
+            assert!(sparks.live.iter().any(|s| s.look == Look::Ring));
+            assert!(sparks.live.iter().any(|s| s.look == Look::Streak));
+        }
+        sparks.live.clear();
+        game.now.holder = Holder::Nobody;
+        game.now.ball.velocity = Vec3::new(12.0, 3.0, 0.0);
+        game.now.ball.at.y = 1.0;
+        sparks.trail(&game, game.now.ball.at);
+        assert!(sparks.live.iter().any(|s| s.color == ICE));
+        sparks.fly(1.0);
+        assert!(sparks.live.is_empty());
+    }
+
+    #[test]
+    fn each_power_marks_its_players_and_expires_within_the_particle_budget() {
+        for power in Power::ALL {
+            let mut game = Kickabout::new(4, Level::Normal);
+            game.now.pads.clear();
+            game.now.pads.push(play::Pad {
+                at: game.now.bodies[0].at,
+                power,
+                age: 0.0,
+            });
+            game.now.step(Input::default());
+            assert!(game.now.has(HOME, power));
+            game.now.holder = Holder::Feet(0);
+            game.now.bodies[0].velocity = Vec2::X * 4.0;
+            let mut sparks = Sparks {
+                live: Vec::new(),
+                dice: 3,
+                owed: 0.0,
+            };
+            for _ in 0..60 {
+                sparks.once(&game);
+                sparks.fly(STEP);
+            }
+            assert!(!sparks.live.is_empty(), "{power:?}");
+            assert!(sparks.live.len() < MOST, "{power:?}");
+            if power == Power::Frost {
+                assert!(
+                    sparks
+                        .live
+                        .iter()
+                        .any(|s| s.look == Look::Star && s.color == ICE)
+                );
+            }
+            if power == Power::Wall {
+                assert!(sparks.live.iter().any(|s| s.look == Look::Ring));
+            }
+            sparks.fly(4.0);
+            assert!(sparks.live.is_empty());
+        }
     }
 
     #[test]

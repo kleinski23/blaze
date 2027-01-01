@@ -12,6 +12,12 @@ use crate::visual::{self, Piece, Shape::*, Visuals};
 #[derive(Component)]
 pub(crate) struct Selection;
 
+pub(super) fn can_tend_nursery(farm: &Farm) -> bool {
+    farm.nursery.ready
+        || farm.nursery.sown_count() < farm.nursery.trays()
+            && farm.market.seeds[farm.seed as usize] > 0
+}
+
 /// Where fruit hangs on the apple and pear trees, from the foot of the trunk.
 pub(super) const FRUIT: [[(f32, f32, f32); 5]; 2] = [
     [
@@ -1286,7 +1292,12 @@ pub(super) fn prompts(farm: &Farm, position: Vec2) -> (String, Vec<(String, Comm
     } else if marina::slip_near(position, marina::boarding).is_some() {
         add("B  Board".into(), Command::Sail, true);
     }
-    if ashore && offers.forage && !offers.name && !farm.at_door(position) {
+    if ashore
+        && offers.forage
+        && !offers.name
+        && !farm.at_door(position)
+        && !near_nursery(&farm.sites, position)
+    {
         let label = farm
             .order_label()
             .unwrap_or_else(|| forage_label(farm, position).to_string());
@@ -1321,6 +1332,14 @@ pub(super) fn prompts(farm: &Farm, position: Vec2) -> (String, Vec<(String, Comm
     }
     if ashore && near_nursery(&farm.sites, position) {
         let nursery = farm.nursery;
+        let tending = if nursery.ready {
+            "F  Collect seeds".to_owned()
+        } else if nursery.sown_count() == nursery.trays() {
+            "Sprouting overnight".to_owned()
+        } else {
+            format!("F  Sow {}", farm.seed.name())
+        };
+        add(tending, Command::Forage, can_tend_nursery(farm));
         let (bigger, can) = farm.bigger_offer();
         add(bigger, Command::Nursery(Action::Upgrade), can);
         let roof = ROOFS[usize::from(nursery.roof)].0;
@@ -1612,7 +1631,7 @@ fn update_web(
     let offers = offers(farm, position);
     for (id, hidden) in [
         ("work", !offers.work || farm.building.is_some()),
-        ("forage", !offers.forage),
+        ("forage", !offers.forage || at_nursery),
         ("farm-bed", !offers.name),
         (
             "visit-shop",
@@ -1865,11 +1884,64 @@ fn update_web(_: &str, _: &str, _: &str, _: &Farm, _: Option<&(&str, String)>, _
 fn update_nursery_web(doc: &web_sys::Document, farm: &Farm) {
     let nursery = farm.nursery;
     if let Some(label) = doc.get_element_by_id("nursery-heading") {
+        label.set_text_content(Some("Nursery"));
+    }
+    if let Some(label) = doc.get_element_by_id("nursery-capacity") {
         label.set_text_content(Some(&format!(
-            "Nursery size {} · Farm level {}",
-            nursery.size + 1,
-            farm.level()
+            "{}/{} trays planted",
+            nursery.sown_count(),
+            nursery.trays()
         )));
+    }
+    for (i, crop) in std::iter::once(nursery.sown)
+        .chain(nursery.extra)
+        .enumerate()
+    {
+        let Some(tray) = doc.get_element_by_id(&format!("nursery-tray-{i}")) else {
+            continue;
+        };
+        let _ = if i < nursery.trays() {
+            tray.remove_attribute("hidden")
+        } else {
+            tray.set_attribute("hidden", "")
+        };
+        let image = crop.map_or_else(
+            || "assets/farm/ui/paper/tile.webp".to_owned(),
+            |crop| {
+                let (col, row) = packet(crop as usize);
+                format!(
+                    "assets/farm/items/kush-rarity/r{:02}-c{:02}.png",
+                    row + 1,
+                    col + 1
+                )
+            },
+        );
+        if let Ok(Some(img)) = tray.query_selector("img") {
+            let _ = img.set_attribute("src", &image);
+        }
+        if let Ok(Some(name)) = tray.query_selector("strong") {
+            name.set_text_content(Some(crop.map_or("Empty", Crop::name)));
+        }
+        if let Ok(Some(state)) = tray.query_selector("span") {
+            state.set_text_content(Some(if crop.is_none() {
+                ""
+            } else if nursery.ready {
+                "Ready · 3 seeds"
+            } else {
+                "Tomorrow"
+            }));
+        }
+    }
+    if let Some(button) = doc.get_element_by_id("nursery-tend") {
+        let label = if nursery.ready {
+            "Collect seeds".to_owned()
+        } else if nursery.sown_count() == nursery.trays() {
+            "Sprouting overnight".to_owned()
+        } else {
+            format!("Sow {}", farm.seed.name())
+        };
+        button.set_text_content(Some(&label));
+        set_disabled(&button, !can_tend_nursery(farm));
     }
     let (bigger, can) = farm.bigger_offer();
     let paint = [
@@ -2047,6 +2119,23 @@ pub(crate) fn ride_deck(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tending_requires_seed_stock_or_ready_trays() {
+        let mut farm = Farm::default();
+        farm.market.seeds.fill(0);
+        assert!(!can_tend_nursery(&farm));
+        farm.market.seeds[farm.seed as usize] = 1;
+        assert!(can_tend_nursery(&farm));
+        farm.nursery.sown = Some(farm.seed);
+        assert!(!can_tend_nursery(&farm));
+        farm.nursery.ready = true;
+        farm.market.seeds.fill(0);
+        assert!(can_tend_nursery(&farm));
+        farm.tend_nursery();
+        assert_eq!(farm.market.seeds[farm.seed as usize], 3);
+        assert_eq!(farm.nursery.sown_count(), 0);
+    }
 
     #[test]
     fn seat_inherits_the_hull_pose_and_releases_on_landing() {

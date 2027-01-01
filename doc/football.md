@@ -64,6 +64,10 @@ Bodies 0 to 3 are Blaze outfield, 4 their keeper, 5 to 8 Town outfield, 9 their 
 
 The page asks for a skip with `data-ask="skip"`. The kick-off step must stay off the tape, or the goal on it is lost; `Reel::keep` sees to that.
 
+## Match effects
+
+Shot charge fills 40% faster (0.464 seconds rather than 0.65); the timing zones stay proportional. Clean knuckleballs use stronger lateral air force and paired slipstreams. Passes, throws and lobs have contact wakes and short flight trails; slides throw turf and leave ground streaks. Frost marks the affected side, quick boots trail gold, fire stays on the ball, and giant keepers carry a shield-like air ring. All effects share the existing capped particle mesh and expire normally.
+
 ## Tuning
 
 | To change | Where |

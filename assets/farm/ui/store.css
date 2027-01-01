@@ -46,6 +46,7 @@
 #farm-store [data-rarity="epic"] { --tone: var(--epic); }
 #farm-store [data-rarity="legendary"] { --tone: var(--legendary); }
 #farm-store img { display: block; max-width: 100%; height: auto; aspect-ratio: 1; }
+#farm-store .store-item-art { display: block; max-width: 100%; aspect-ratio: 1; background-image: url('../store/items-atlas-v1.webp'); background-size: 800% 800%; background-repeat: no-repeat; }
 
 /* Buttons: walnut, and gold for the one that matters most. */
 #farm-ui #farm-store button {

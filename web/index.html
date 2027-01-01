@@ -117,7 +117,7 @@
   <link rel="stylesheet" href="assets/farm/ui/workshops.css?v=bench-1">
   <link rel="stylesheet" href="assets/farm/ui/controls.css?v=aligned-12">
   <link rel="stylesheet" href="assets/farm/ui/store.css?v=9">
-  <link rel="stylesheet" href="assets/farm/ui/football.css?v=27">
+  <link rel="stylesheet" href="assets/farm/ui/football.css?v=28">
   <link rel="stylesheet" href="assets/farm/ui/opening.css?v=10">
   <link rel="stylesheet" href="assets/farm/ui/creator.css?v=2">
   <link rel="stylesheet" href="assets/farm/ui/hud-styles.css?v=2">
@@ -178,7 +178,7 @@
             <strong id="farm-day">Day 1</strong>
             <span id="farm-clock-time" role="timer" aria-label="Time of day">6:00 AM</span>
           </div>
-          <button type="button" id="hud-portrait" aria-label="Character" title="Character"><img src="assets/farm/ui/paper/portrait.webp" alt=""><b id="hud-level">Lv. 1</b></button>
+          <button type="button" id="hud-portrait" aria-label="Character" title="Character"><img src="assets/farm/ui/generated/market/player-badge.webp" alt=""><b id="hud-level">Lv. 1</b></button>
           <div id="hud-vitals">
             <p>Stamina <b id="hud-stamina">100%</b></p><i style="--fill: #a6cf54; --left: 100%"></i>
             <p>XP <b id="hud-xp">0%</b></p><i style="--fill: #6bbade"></i>
@@ -532,6 +532,15 @@
         <div id="farm-bench" popover="manual" role="dialog" aria-modal="true" aria-label="Breeding table" tabindex="-1" hidden></div>
         <section id="farm-nursery" aria-labelledby="nursery-heading" hidden>
           <h2 id="nursery-heading">Nursery</h2>
+          <p id="nursery-capacity"></p>
+          <div id="nursery-trays" role="group" aria-label="Propagation trays">
+            <article id="nursery-tray-0"><img alt="" width="58" height="58"><strong></strong><span></span></article>
+            <article id="nursery-tray-1" hidden><img alt="" width="58" height="58"><strong></strong><span></span></article>
+            <article id="nursery-tray-2" hidden><img alt="" width="58" height="58"><strong></strong><span></span></article>
+            <article id="nursery-tray-3" hidden><img alt="" width="58" height="58"><strong></strong><span></span></article>
+          </div>
+          <button id="nursery-tend" type="button" data-action="forage" aria-keyshortcuts="F">Sow seed</button>
+          <details class="nursery-customise"><summary>Customise</summary>
           <div class="prompts">
             <button id="nursery-upgrade" type="button" data-action="nursery-upgrade" aria-keyshortcuts="U">Build bigger</button>
             <button id="nursery-roof" type="button" data-action="nursery-roof" aria-keyshortcuts="C">Roof</button>
@@ -540,6 +549,7 @@
             <button id="nursery-addon-1" type="button" data-action="nursery-addon-1">Lanterns</button>
             <button id="nursery-addon-2" type="button" data-action="nursery-addon-2">Weathervane</button>
           </div>
+          </details>
         </section>
         <section id="farm-decor" aria-label="Furniture" hidden>
           <div class="tabs" role="group" aria-label="Kinds"></div>
@@ -905,7 +915,7 @@
     import { setupHotbar } from "./assets/farm/ui/hotbar.js?v=bench-2";
     import { setupBench } from "./assets/farm/ui/bench.js";
     import { setupSolar } from "./assets/farm/ui/solar.js";
-    import { setupStore } from "./assets/farm/ui/store.js?v=6";
+    import { setupStore } from "./assets/farm/ui/store.js?v=7";
     const canvas = document.querySelector("#yard");
     const rename = document.querySelector("#sign-rename");
     const renameInput = document.querySelector("#rename-input");

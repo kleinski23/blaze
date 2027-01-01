@@ -85,6 +85,7 @@ struct Tile {
 #[derive(Clone, Default, PartialEq)]
 pub(super) struct Look {
     kind: Kind,
+    nursery: Option<crate::farm::nursery::Nursery>,
     title: String,
     note: String,
     /// The note tells of a fish that got away.
@@ -395,13 +396,26 @@ impl Panel {
                 self.word("Esc  Stay up", Command::StayUp, true, false);
             }
             Kind::Place if view == View::Yard && !farm.shopping => {
+                if !farm.sailing
+                    && !farm.is_diving()
+                    && !farm.is_indoors()
+                    && crate::farm::near_nursery(&farm.sites, at)
+                {
+                    self.look.nursery = Some(farm.nursery);
+                }
                 let (title, acts) = scenery::prompts(farm, at);
                 // On the water the sea HUD says where this is.
                 if !farm.is_sailing() && !farm.is_diving() {
                     self.look.title = plain(&title);
                 }
                 for (name, command, open) in acts {
-                    self.word(&name, command, open, false);
+                    let tending = self.look.nursery.is_some() && matches!(command, Command::Forage);
+                    self.word(
+                        &name,
+                        command,
+                        open && (!tending || scenery::can_tend_nursery(farm)),
+                        tending,
+                    );
                 }
             }
             Kind::Place => {}
@@ -658,7 +672,7 @@ fn faded(color: Color, open: bool) -> Color {
 }
 
 fn word_button(cmd: &mut Commands, parent: Entity, hit: Hit, text: &str, open: bool, lit: bool) {
-    let mut node = sized(0., 40.);
+    let mut node = sized(0., 44.);
     node.width = auto();
     node.padding = UiRect::horizontal(px(12.));
     node.border = UiRect::all(px(1.5));
@@ -690,7 +704,11 @@ impl Look {
             position_type: PositionType::Absolute,
             left: px(0.),
             bottom: px(if self.kind == Kind::Place {
-                self.lift
+                if self.nursery.is_some() {
+                    94.
+                } else {
+                    self.lift
+                }
             } else {
                 14.
             }),
@@ -719,6 +737,10 @@ impl Look {
             words(cmd, note, &self.note, 16., PAPER);
         }
         if full || self.empty() {
+            return;
+        }
+        if let Some(nursery) = self.nursery {
+            self.draw_nursery(cmd, foot, room, assets, nursery);
             return;
         }
         let tiled = !self.tiles.is_empty() || !self.tabs.is_empty();
@@ -833,11 +855,137 @@ impl Look {
         }
         turner(cmd, RIGHT, 1, self.page + 1 < self.pages);
     }
+
+    fn draw_nursery(
+        &self,
+        cmd: &mut Commands,
+        foot: Entity,
+        room: Vec2,
+        assets: &AssetServer,
+        nursery: crate::farm::nursery::Nursery,
+    ) {
+        let card = button(
+            cmd,
+            foot,
+            Node {
+                width: px(640.),
+                max_width: px(room.x - 24.),
+                padding: UiRect::new(px(32.), px(32.), px(100.), px(30.)),
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::Center,
+                row_gap: px(12.),
+                ..default()
+            },
+            Hit::Panel,
+        );
+        cmd.entity(card).insert(paper_frame(assets, "nursery"));
+        words(
+            cmd,
+            card,
+            &format!(
+                "Nursery · {}/{} trays",
+                nursery.sown_count(),
+                nursery.trays()
+            ),
+            23.,
+            RED,
+        );
+        let trays = cmd.spawn((ChildOf(card), row(10.))).id();
+        for crop in std::iter::once(nursery.sown)
+            .chain(nursery.extra)
+            .take(nursery.trays())
+        {
+            let tray = cmd
+                .spawn((
+                    ChildOf(trays),
+                    Node {
+                        width: px(112.),
+                        flex_direction: FlexDirection::Column,
+                        align_items: AlignItems::Center,
+                        row_gap: px(4.),
+                        ..default()
+                    },
+                ))
+                .id();
+            let image = crop.map_or_else(
+                || "farm/ui/paper/tile.webp".to_owned(),
+                |crop| {
+                    let (row, col) = crop.seed_art();
+                    item_path(&format!("k{row}{col}"))
+                },
+            );
+            cmd.spawn((
+                ChildOf(tray),
+                sized(58., 58.),
+                ImageNode::new(assets.load(image)),
+            ));
+            words(cmd, tray, crop.map_or("Empty", Crop::name), 14., INK);
+            if crop.is_some() {
+                words(
+                    cmd,
+                    tray,
+                    if nursery.ready {
+                        "Ready · 3 seeds"
+                    } else {
+                        "Tomorrow"
+                    },
+                    14.,
+                    GREEN,
+                );
+            }
+        }
+        for primary in [true, false] {
+            let actions = cmd.spawn((ChildOf(card), row(6.))).id();
+            for (i, act) in self
+                .acts
+                .iter()
+                .enumerate()
+                .filter(|(_, act)| act.lit == primary)
+            {
+                word_button(cmd, actions, Hit::Do(i), &act.name, act.open, act.lit);
+            }
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nursery_card_tracks_trays_and_keeps_one_tending_action() {
+        let mut farm = Farm::default();
+        let at = farm.sites.at(crate::farm::Site::Nursery) + Vec2::Y * 1.6;
+        let mut panel = Panel::default();
+        farm.market.seeds.fill(0);
+        panel.refresh(View::Yard, &farm, at, (false, false), 0.);
+        assert_eq!(panel.look.nursery, Some(farm.nursery));
+        let primary: Vec<_> = panel
+            .look
+            .acts
+            .iter()
+            .enumerate()
+            .filter(|(_, act)| act.lit)
+            .collect();
+        assert_eq!(primary.len(), 1);
+        assert!(panel.order(primary[0].0).is_none());
+        farm.market.seeds[farm.seed as usize] = 1;
+        panel.refresh(View::Yard, &farm, at, (false, false), 0.);
+        let index = panel.look.acts.iter().position(|act| act.lit).unwrap();
+        assert!(matches!(
+            panel.order(index),
+            Some(Order::Farm(Command::Forage))
+        ));
+        farm.tend_nursery();
+        panel.refresh(View::Yard, &farm, at, (false, false), 0.);
+        assert_eq!(panel.look.nursery.unwrap().sown_count(), 1);
+        assert!(!panel.look.acts.iter().find(|act| act.lit).unwrap().open);
+        farm.nursery.next_day();
+        panel.refresh(View::Yard, &farm, at, (false, false), 0.);
+        assert!(panel.look.acts.iter().find(|act| act.lit).unwrap().open);
+        panel.refresh(View::Yard, &farm, at + Vec2::splat(20.), (false, false), 0.);
+        assert!(panel.look.nursery.is_none());
+    }
 
     #[test]
     fn every_picture_exists_and_every_tab_has_something() {

@@ -105,7 +105,7 @@ const TAKEN_IN: f32 = 2.6;
 /// How much harder a curved shot bends than its spin alone would have it.
 const SWERVE: f32 = 3.6;
 /// How hard the air shoves a ball struck without spin.
-const SWIMS: f32 = 24.0;
+const SWIMS: f32 = 34.0;
 /// How long a kick keeps the kicker busy, foot to ground again.
 pub(crate) const PASS_TIME: f32 = 0.34;
 pub(crate) const SHOT_TIME: f32 = 0.52;
@@ -122,14 +122,14 @@ const TAP: f32 = 0.12;
 const WINDS: f32 = 0.45;
 
 /// How long the bar takes to fill, and where on it the gold lies.
-pub(crate) const FILL: f32 = 0.65;
+pub(crate) const FILL: f32 = 0.65 / 1.4;
 pub(crate) const GOLD: (f32, f32) = (0.54, 0.92);
 /// Around the gold a shot is still a good one.
 pub(crate) const GOOD: (f32, f32) = (0.32, 1.0);
 /// Held past this the shot goes off by itself, too late.
 pub(crate) const SPENT: f32 = 1.32;
 /// How fast the star crosses the goal, and how far in from the posts it stays.
-const STEER: f32 = 6.0;
+const STEER: f32 = 6.0 * 1.4;
 const STAR_EDGE: f32 = 0.27;
 /// How much more room there must be in the near corner for the star to start there.
 const NEARER: f32 = 0.12;
@@ -2631,6 +2631,26 @@ mod tests {
         play
     }
 
+    #[test]
+    fn shot_meter_reaches_gold_within_three_tenths_of_a_second() {
+        let mut play = facing_goal(3, Vec2::new(4.0, 1.0));
+        let input = Input {
+            shoot: true,
+            ..Input::default()
+        };
+        assert!(hold(&mut play, input, 0.30, |play| {
+            play.aim
+                .is_some_and(|aim| Timing::of(aim.fill()) == Timing::Gold)
+        }));
+        play.step(Input::default());
+        assert!(hold(
+            &mut play,
+            Input::default(),
+            0.3,
+            happened(Event::Shot(Timing::Gold))
+        ));
+    }
+
     const KEEPER: usize = 9;
 
     /// Holds `input` until `done`, and says whether it ever was.
@@ -2830,7 +2850,7 @@ mod tests {
 
     #[test]
     fn a_short_hold_and_a_longer_one_both_hit_gold() {
-        for seconds in [0.4, 0.55] {
+        for seconds in [FILL * 0.62, FILL * 0.85] {
             let mut play = facing_goal(5, Vec2::new(6.0, 1.0));
             let shot = Input {
                 shoot: true,
@@ -3093,7 +3113,7 @@ mod tests {
                 shoot: true,
                 ..Input::default()
             };
-            hold(&mut play, input, 0.8, |_| false);
+            hold(&mut play, input, FILL * 1.2, |_| false);
             let at = star(play.aim.unwrap().star);
             assert!((at.z - steer * (MOUTH - STAR_EDGE)).abs() < 0.01, "{at}");
             assert!((1.4..BAR - 0.2).contains(&at.y), "{at}");

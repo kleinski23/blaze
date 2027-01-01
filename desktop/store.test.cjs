@@ -7,6 +7,54 @@ const root = path.join(__dirname, '..');
 const catalog = JSON.parse(fs.readFileSync(path.join(root, 'assets/farm/store/catalog.json'), 'utf8'));
 const load = () => import('../assets/farm/ui/store-rules.js');
 
+test('the marketplace atlas maps every catalogue item to a distinct cell', () => {
+  const atlas = JSON.parse(fs.readFileSync(path.join(root, 'assets/farm/store/items-atlas.json'), 'utf8'));
+  assert.equal(atlas.columns, 8);
+  assert.equal(atlas.rows, 8);
+  assert.equal(atlas.width, atlas.height);
+  assert.deepEqual(Object.keys(atlas.items).sort(), catalog.items.map(item => item.id).sort());
+  const cells = Object.values(atlas.items);
+  assert.equal(new Set(cells).size, catalog.items.length);
+  assert(cells.every(cell => Number.isInteger(cell) && cell >= 0 && cell < 64));
+  assert.equal(64 - cells.length, 9);
+  assert(fs.existsSync(path.join(root, 'assets/farm/store', atlas.image)));
+});
+
+test('national football kits pair with boots, take dyes and survive save loading', async () => {
+  const { newState, buy, wear, dye, look, readState } = await load();
+  assert.equal(catalog.sets.football, 'Football');
+  for (const nation of ['france', 'brazil', 'argentina']) {
+    const kit = catalog.items.find(item => item.id === `${nation}-kit`);
+    const boots = catalog.items.find(item => item.id === `${nation}-cleats`);
+    assert.equal(kit.set, 'football');
+    assert.equal(boots.set, 'football');
+    let state = { ...newState(), embers: 1000 };
+    state = buy(buy(state, catalog, kit.id), catalog, boots.id);
+    state = wear(wear(state, catalog, kit.id), catalog, boots.id);
+    state = dye(state, catalog, kit.id, { top: catalog.dyes.Plum });
+    const dressed = look(state, catalog);
+    assert.equal(state.worn.outfit, kit.id);
+    assert.equal(state.worn.shoes, boots.id);
+    for (const part of kit.parts) assert.equal(dressed.wear[part].top, catalog.dyes.Plum);
+    assert.deepEqual(dressed.wear['shoes.cleats'], boots.colors);
+    for (const old of ['top.shirt', 'top.vest', 'bottom.trousers', 'shoes.boots']) assert(dressed.hide.includes(old));
+    const loaded = readState(JSON.parse(JSON.stringify(state)), catalog);
+    assert.deepEqual(look(loaded, catalog), dressed);
+  }
+});
+
+test('every football clothing part is exported with a skin in the wearable wardrobe', async () => {
+  const { readGlbInventory } = await import('../web/workspace/glb-file.js');
+  const file = fs.readFileSync(path.join(root, 'assets/farm/store/wardrobe.glb'));
+  const model = await readGlbInventory(new Blob([file]));
+  for (const item of catalog.items.filter(item => item.set === 'football')) {
+    for (const part of item.parts) {
+      const node = model.nodes.find(node => node.name === part);
+      assert(node && Number.isInteger(node.mesh) && Number.isInteger(node.skin), `${item.id}: ${part} must be wearable`);
+    }
+  }
+});
+
 /** The same numbers every run. */
 function seeded(seed) {
   return () => {

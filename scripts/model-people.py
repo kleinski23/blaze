@@ -7861,9 +7861,27 @@ def football_shirt(m, cloth, number, upto):
     numbered(m, cloth, number, on_chest(0, 1.150), 0.125)
 
 
-def outfield(m, number):
+def outfield(m, number, pattern=None):
     """Short sleeves, worn loose over the shorts."""
+    first = len(m.faces)
     cloth = bodice(m, "top", 4, 0.019, grow=0.018, low=0.968, flare=0.020, over=True)
+    if pattern:
+        torso = lambda p: abs(p.x) < 0.17
+        if pattern == "vertical":
+            for x in (-0.14, -0.07, 0.0, 0.07, 0.14):
+                m.cut(first, (x, 0, 0), (1, 0, 0), torso)
+        else:
+            for z in (1.180, 1.215, 1.250):
+                m.cut(first, (0, 0, z), (0, 0, 1), torso)
+        for n in range(first, len(m.faces)):
+            center = sum((m.verts[i] for i in m.faces[n]), Vector()) / len(m.faces[n])
+            if not torso(center):
+                continue
+            if pattern == "vertical" and int((center.x + 0.21) / 0.07) % 2 == 0:
+                m.paints[n] = "band"
+            elif pattern == "chest" and 1.180 < center.z < 1.250:
+                m.paints[n] = "band" if center.z < 1.215 else "white"
+        cloth = Cloth(m, first)
     football_shirt(m, cloth, number, 4)
     for a in (0, 90, 180, 270):
         crease(m, cloth, [oval(TORSO, 0.985, radians(a + b), 0.08) for b in (0, 30, 60, 91)], 0.0018, "top", 0.70, 0.0014, 8, 1.0)
@@ -7874,6 +7892,16 @@ def outfield(m, number):
 @part("top.kit10")
 def kit10(m):
     outfield(m, "10")
+
+
+@part("top.kitfrance")
+def kit_france(m):
+    outfield(m, "10", "chest")
+
+
+@part("top.kitargentina")
+def kit_argentina(m):
+    outfield(m, "10", "vertical")
 
 
 @part("top.kit7")

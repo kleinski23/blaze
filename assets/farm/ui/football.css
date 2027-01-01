@@ -73,6 +73,24 @@
   font-size: 16px;
   white-space: nowrap;
 }
+/* Power colour describes the effect; the left stripe still identifies its owner. */
+.fb-powers li[data-power] { padding-left: 28px; --effect: var(--gold); }
+.fb-powers li[data-power="fire"] { --effect: #f7a25c; }
+.fb-powers li[data-power="frost"] { --effect: #bde9f7; background: #183b50ed; }
+.fb-powers li[data-power="wall"] { --effect: #b9d199; }
+.fb-powers li::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  width: 12px;
+  height: 14px;
+  background: var(--effect);
+}
+.fb-powers li[data-power="fire"]::before { clip-path: polygon(55% 0, 100% 58%, 85% 90%, 50% 100%, 10% 82%, 0 50%, 30% 65%); }
+.fb-powers li[data-power="boots"]::before { clip-path: polygon(35% 0, 95% 0, 62% 39%, 100% 39%, 15% 100%, 38% 55%, 0 55%); }
+.fb-powers li[data-power="frost"]::before { clip-path: polygon(40% 0, 60% 0, 60% 33%, 88% 16%, 100% 33%, 70% 50%, 100% 67%, 88% 84%, 60% 67%, 60% 100%, 40% 100%, 40% 67%, 12% 84%, 0 67%, 30% 50%, 0 33%, 12% 16%, 40% 33%); }
+.fb-powers li[data-power="wall"]::before { clip-path: polygon(0 0, 100% 0, 100% 55%, 80% 82%, 50% 100%, 20% 82%, 0 55%); }
 .fb-powers.fb-ours { --team: var(--ours); }
 .fb-powers.fb-theirs { --team: var(--theirs); }
 .fb-powers li::after {
@@ -80,7 +98,7 @@
   position: absolute;
   inset: auto 0 0;
   height: 3px;
-  background: var(--gold);
+  background: var(--effect, var(--gold));
   scale: var(--left, 1) 1;
   transform-origin: left;
 }

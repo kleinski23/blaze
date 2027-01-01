@@ -23,7 +23,7 @@
     "back": { "name": "Back", "replaces": ["extra.satchel"] },
     "extra": { "name": "Extra", "replaces": ["extra.satchel"] }
   },
-  "sets": { "winter": "Winter & Christmas" },
+  "sets": { "winter": "Winter & Christmas", "football": "Football" },
   "dyes": {
     "Snow": "#f6f1e8", "Oat": "#e0cda6", "Sand": "#c9a06a", "Clay": "#b5683f", "Bark": "#6b4630", "Soot": "#35302f",
     "Ember": "#c8402f", "Brick": "#8f2f2c", "Rust": "#c9622e", "Marigold": "#eaa42f", "Butter": "#f3d978", "Moss": "#7d8a45",
@@ -34,6 +34,12 @@
   "designs": [{ "id": "", "name": "First" }, { "id": "kindled", "name": "Kindled", "threads": 150 }, { "id": "radiant", "name": "Radiant", "threads": 300 }],
   "underHat": { "hides": "hair.swept", "wears": "hair.cropped", "colors": { "hair": "#a6644c" } },
   "items": [
+    { "id": "france-kit", "name": "France Home Kit", "set": "football", "slot": "outfit", "rarity": "common", "parts": ["top.kitfrance", "bottom.kit"], "colors": { "top": "#244b98", "trim": "#f6f1e8", "band": "#b53835", "bottom": "#f6f1e8" }, "areas": { "top": "Jersey", "trim": "Collar & number", "band": "Chest band", "bottom": "Shorts" }, "note": "Blue jersey, tricolour chest band and white shorts." },
+    { "id": "brazil-kit", "name": "Brazil Home Kit", "set": "football", "slot": "outfit", "rarity": "common", "parts": ["top.kit10", "bottom.kit"], "colors": { "top": "#efcc36", "trim": "#2d7249", "bottom": "#28569e" }, "areas": { "top": "Jersey", "trim": "Collar & number", "bottom": "Shorts" }, "note": "Yellow jersey, green trim and blue shorts." },
+    { "id": "argentina-kit", "name": "Argentina Home Kit", "set": "football", "slot": "outfit", "rarity": "common", "parts": ["top.kitargentina", "bottom.kit"], "colors": { "top": "#f6f1e8", "trim": "#273347", "band": "#78b6d8", "bottom": "#273347" }, "areas": { "top": "Jersey", "trim": "Collar & number", "band": "Stripes", "bottom": "Shorts" }, "note": "Sky-blue stripes, a dark number ten and navy shorts." },
+    { "id": "france-cleats", "name": "France Socks & Boots", "set": "football", "slot": "shoes", "rarity": "common", "parts": ["shoes.cleats"], "colors": { "top": "#b53835", "trim": "#f6f1e8", "shoes": "#292b31", "sole": "#e4d9c4" }, "areas": { "top": "Socks", "trim": "Sock bands", "shoes": "Boots", "sole": "Studs" }, "note": "Red match socks and dark studded boots." },
+    { "id": "brazil-cleats", "name": "Brazil Socks & Boots", "set": "football", "slot": "shoes", "rarity": "common", "parts": ["shoes.cleats"], "colors": { "top": "#f6f1e8", "trim": "#2d7249", "shoes": "#292b31", "sole": "#e4d9c4" }, "areas": { "top": "Socks", "trim": "Sock bands", "shoes": "Boots", "sole": "Studs" }, "note": "White match socks, green bands and dark studded boots." },
+    { "id": "argentina-cleats", "name": "Argentina Socks & Boots", "set": "football", "slot": "shoes", "rarity": "common", "parts": ["shoes.cleats"], "colors": { "top": "#f6f1e8", "trim": "#78b6d8", "shoes": "#292b31", "sole": "#e4d9c4" }, "areas": { "top": "Socks", "trim": "Sock bands", "shoes": "Boots", "sole": "Studs" }, "note": "White match socks, sky-blue bands and dark studded boots." },
     { "id": "harbor-beanie", "name": "Harbor Beanie", "slot": "hat", "rarity": "common", "covers": true, "parts": ["hat.beanie"], "colors": { "hat": "#2f5d66", "band": "#e3d3a8" }, "areas": { "hat": "Knit", "band": "Brim" }, "note": "Knitted on the dock between bites." },
     { "id": "courier-cap", "name": "Courier Cap", "slot": "hat", "rarity": "common", "covers": true, "parts": ["hat.cap"], "colors": { "hat": "#d9574a", "band": "#f2ead8", "accent": "#f2ead8" }, "areas": { "hat": "Crown", "band": "Peak", "accent": "Button" }, "prints": ["hat"], "note": "Crosses town in four minutes." },
     { "id": "ledger-specs", "name": "Ledger Specs", "slot": "face", "rarity": "common", "parts": ["face.readers"], "colors": { "liner": "#33201d" }, "areas": { "liner": "Frames" }, "note": "For reading very small seed labels." },

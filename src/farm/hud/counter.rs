@@ -441,29 +441,24 @@ impl Counter {
         farm: &Farm,
     ) {
         let Some(mode) = self.mode else { return };
-        let (title, col, row) = match mode {
-            Shop => ("Farm shop", 0., 0.),
-            Seeds => ("Greenhouse", 1., 0.),
-            Supplies => ("Supplies", 1., 0.),
-            Products => ("Finished products", 1., 1.),
-            Basket => ("Sell basket", 1., 1.),
+        let (title, skin) = match mode {
+            Shop => ("Farm shop", "shop"),
+            Seeds => ("Seed catalogue", "greenhouse"),
+            Supplies => ("Supplies", "greenhouse"),
+            Products => ("Finished products", "shop"),
+            Basket => ("Sell basket", "greenhouse"),
         };
-        let panel = button(
+        let page = button(
             cmd,
             root,
-            rect((room.x - 544.) / 2., (room.y - 272.) / 2., 544., 272.),
+            rect((room.x - 640.) / 2., (room.y - 416.) / 2., 640., 416.),
             Hit::Panel,
         );
-        let start = Vec2::new(col * 887., row * 443.5);
-        cmd.entity(panel).insert(ImageNode {
-            rect: Some(Rect::from_corners(start, start + Vec2::new(887., 443.5))),
-            image: assets.load("farm/ui/field-notes/windows.png"),
-            ..default()
-        });
+        cmd.entity(page).insert(paper_frame(assets, skin));
         let x = button(
             cmd,
-            panel,
-            rect(495., 1., 44., 44.),
+            page,
+            rect(586., 20., 44., 44.),
             Hit::Counter(Choice::Close),
         );
         cmd.spawn((
@@ -471,16 +466,13 @@ impl Counter {
             rect(5., 5., 34., 34.),
             sprite(&art.keys, 0, 312., 4),
         ));
-        let top = match mode {
-            Shop => 70.,
-            _ => 37.,
-        };
-        label(cmd, panel, rect(69., top, 406., 25.), title, 19., RED);
+        label(cmd, page, rect(160., 85., 320., 30.), title, 24., RED);
+        let panel = cmd.spawn((ChildOf(page), rect(48., 116., 544., 272.))).id();
         if self.feedback && !farm.message.is_empty() {
             let toast = cmd
                 .spawn((
                     ChildOf(panel),
-                    rect(4., 273., 536., 46.),
+                    rect(4., 282., 536., 46.),
                     BackgroundColor(DARK),
                 ))
                 .id();
@@ -497,10 +489,7 @@ impl Counter {
             self.sales(cmd, panel, assets, farm, mode);
             return;
         }
-        let y = match mode {
-            Shop => 98.,
-            _ => 70.,
-        };
+        let y = 12.;
         let options: Vec<_> = (0..Crop::COUNT)
             .filter(|&i| offered(farm, mode, i))
             .collect();
@@ -573,11 +562,11 @@ impl Counter {
                     let (name, _, price, _, _) = supply(farm, i);
                     (name, price)
                 };
-                label(cmd, panel, rect(46., 139., 452., 32.), name, 19., INK);
+                label(cmd, panel, rect(46., 91., 452., 32.), name, 23., INK);
                 label(
                     cmd,
                     panel,
-                    rect(46., 165., 452., 22.),
+                    rect(46., 124., 452., 22.),
                     format!(
                         "{} held   /   {} coins",
                         if mode == Seeds {
@@ -595,11 +584,11 @@ impl Counter {
                 } else {
                     (Choice::Seeds, "Seeds")
                 };
-                control(cmd, panel, rect(60., 193., 121., 44.), choice, other, false);
+                control(cmd, panel, rect(48., 170., 144., 44.), choice, other, false);
                 control(
                     cmd,
                     panel,
-                    rect(189., 193., 121., 44.),
+                    rect(200., 170., 144., 44.),
                     Choice::Sell,
                     "Sell basket",
                     false,
@@ -612,7 +601,7 @@ impl Counter {
                 control(
                     cmd,
                     panel,
-                    rect(318., 193., 166., 44.),
+                    rect(352., 170., 144., 44.),
                     Choice::Use,
                     &buy,
                     true,
@@ -622,20 +611,19 @@ impl Counter {
                 label(
                     cmd,
                     panel,
-                    rect(42., 158., 460., 22.),
+                    rect(42., 94., 460., 26.),
                     format!(
                         "{name}   /   {} loose   /   {} cured",
                         farm.harvest[i], farm.shed.cured[i]
                     ),
-                    17.,
+                    19.,
                     INK,
                 );
                 for (index, (choice, text)) in [
-                    (Choice::Bag, "Bag (1)"),
-                    (Choice::Jar, "Jar (2)"),
-                    (Choice::Roll, "Roll"),
+                    (Choice::Bag, "Pack (1)"),
+                    (Choice::Jar, "Fill jar (2)"),
+                    (Choice::Roll, "Roll joint"),
                     (Choice::Display, "Display"),
-                    (Choice::Sell, "Sell"),
                 ]
                 .into_iter()
                 .enumerate()
@@ -643,12 +631,20 @@ impl Counter {
                     control(
                         cmd,
                         panel,
-                        rect(39. + index as f32 * 94., 187., 90., 44.),
+                        rect(40. + index as f32 * 118., 136., 110., 44.),
                         choice,
                         text,
-                        index == 4,
+                        false,
                     );
                 }
+                control(
+                    cmd,
+                    panel,
+                    rect(142., 196., 260., 44.),
+                    Choice::Sell,
+                    &format!("Sell products · {} coins", farm.product_value()),
+                    true,
+                );
             }
             _ => {}
         }
@@ -702,7 +698,7 @@ impl Counter {
             }
         }
         if let Some(item) = items.get(self.focus) {
-            label(cmd, panel, rect(89., 137., 366., 24.), &item.name, 17., INK);
+            label(cmd, panel, rect(89., 152., 366., 24.), &item.name, 17., INK);
         }
         if start > 0 {
             control(
@@ -732,7 +728,7 @@ impl Counter {
         label(
             cmd,
             panel,
-            rect(92., 162., 360., 22.),
+            rect(92., 181., 360., 22.),
             format!(
                 "{} {}   /   {price} coins",
                 items.len(),
@@ -744,7 +740,7 @@ impl Counter {
         control(
             cmd,
             panel,
-            rect(94., 192., 114., 44.),
+            rect(94., 213., 114., 44.),
             Choice::Back,
             "Back",
             false,
@@ -752,7 +748,7 @@ impl Counter {
         control(
             cmd,
             panel,
-            rect(217., 192., 219., 44.),
+            rect(217., 213., 219., 44.),
             Choice::Confirm,
             if mode == Products {
                 "Sell all products"
@@ -776,13 +772,13 @@ fn slot(
     let id = button(
         cmd,
         panel,
-        rect(at.x, at.y, 54., 56.),
+        rect(at.x, at.y, 54., 70.),
         Hit::Counter(Choice::Select(index)),
     );
     inventory::highlight(cmd, id, selected);
-    cmd.spawn((ChildOf(id), rect(2., 2., 50., 52.), BackgroundColor(PAPER)));
-    cmd.spawn((ChildOf(id), rect(8., 1., 38., 38.), image));
-    label(cmd, id, rect(0., 37., 54., 18.), count, 14., INK);
+    cmd.spawn((ChildOf(id), rect(2., 2., 50., 66.), BackgroundColor(PAPER)));
+    cmd.spawn((ChildOf(id), rect(4., 2., 46., 46.), image));
+    label(cmd, id, rect(0., 48., 54., 18.), count, 14., INK);
     id
 }
 

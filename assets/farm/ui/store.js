@@ -2,12 +2,12 @@
 // everything for sale is in assets/farm/store/catalog.json.
 import { capsuleMachine } from './capsule-machine.js?v=2';
 import { restFarm, wakeFarm } from './farm-rest.js';
-import { dressWith, isMade, showLook } from './farmer.js';
+import { dressWith, showLook } from './farmer.js';
 import { dyedPictures } from './store-dyes.js?v=2';
 import { RARITIES, Refusal, buy, byId, chance, colorsOf, design, designOf, dye, look, newState, print, printsOf, pull, pullPrice, readState, topUp, upgrade, wear } from './store-rules.js?v=5';
 
 const ART = 'assets/farm/store/';
-const TABS = [['capsules', 'Capsules'], ['shop', 'Shop'], ['wardrobe', 'Wardrobe'], ['topup', 'Top up']];
+const TABS = [['shop', 'Shop'], ['wardrobe', 'Wardrobe'], ['capsules', 'Capsules'], ['topup', 'Top up']];
 
 function el(tag, options = {}, ...children) {
   const { data, ...rest } = options;
@@ -43,6 +43,25 @@ export async function setupStore(controls, canvas) {
   }
   const items = byId(catalog);
   const { coin, thread, rarities, pity, slots, sets, dyes, designs } = catalog;
+  let atlas = null;
+  try {
+    const answer = await fetch(`${ART}items-atlas.json`, { cache: 'no-cache' });
+    const art = answer.ok ? await answer.json() : null;
+    const cells = Object.values(art?.items ?? {});
+    if (art?.image === 'items-atlas-v1.webp' && art.columns === 8 && art.rows === 8
+      && cells.length && new Set(cells).size === cells.length
+      && cells.every(cell => Number.isInteger(cell) && cell >= 0 && cell < 64)) {
+      const texture = new Image();
+      texture.src = `${ART}${art.image}`;
+      await texture.decode();
+      if (texture.naturalWidth !== art.width || texture.naturalHeight !== art.height
+        || art.width !== art.height) throw new Error('Marketplace atlas dimensions do not match.');
+      atlas = art;
+    }
+    else console.warn('Marketplace artwork is unavailable; using the clothing renders.');
+  } catch {
+    console.warn('Marketplace artwork could not load; using the clothing renders.');
+  }
 
   function read() {
     const text = localStorage.getItem(storageKey);
@@ -72,7 +91,7 @@ export async function setupStore(controls, canvas) {
   controls.append(panel);
 
   let state = newState();
-  let tab = 'capsules';
+  let tab = 'shop';
   let slot = 'all';
   let chosen = null;
   // While an item is being changed: its colours and prints so far, the area being worked on, and
@@ -115,6 +134,14 @@ export async function setupStore(controls, canvas) {
 
   const badge = rarity => el('span', { className: 'rarity', data: { rarity } }, rarities[rarity].name);
   const picture = (item, size = 160) => el('img', { src: `${ART}${item.id}.webp`, alt: '', width: size, height: size, loading: 'lazy' });
+  function itemPicture(item, size = 160) {
+    const cell = atlas?.items[item.id];
+    if (cell === undefined) return picture(item, size);
+    const icon = el('span', { className: 'store-item-art', ariaHidden: 'true', data: { item: item.id } });
+    icon.style.width = `${size}px`;
+    icon.style.backgroundPosition = `${(cell % 8) * 100 / 7}% ${Math.floor(cell / 8) * 100 / 7}%`;
+    return icon;
+  }
   const dyed = dyedPictures(ART, designs.map(({ id }) => id), id => {
     if (panel.open && tab === 'wardrobe' && state.owned.includes(id)) paint();
   });
@@ -154,6 +181,7 @@ export async function setupStore(controls, canvas) {
   }
 
   async function wakeMachine() {
+    if (tab !== 'capsules') return;
     if (machine || loading) return machine?.run();
     loading = true;
     try {
@@ -233,7 +261,7 @@ export async function setupStore(controls, canvas) {
       el('p', { className: 'eyebrow' }, one ? 'From your capsule' : 'From your ten capsules'),
       el('ul', { data: { many: drops.length > 1 } }, ...drops.map((drop, i) => {
         const item = items.get(drop.id);
-        const card = el('li', { data: { rarity: drop.rarity } }, el('span', { className: 'halo' }, picture(item, one ? 260 : 160)), badge(drop.rarity),
+        const card = el('li', { data: { rarity: drop.rarity } }, el('span', { className: 'halo' }, itemPicture(item, one ? 260 : 160)), badge(drop.rarity),
           el('b', {}, item.name), one ? el('p', {}, item.note) : null,
           drop.again ? el('small', {}, 'Repeat: +', money(drop.refund, 'thread')) : el('small', { className: 'new' }, 'New'));
         card.style.setProperty('--i', i);
@@ -268,10 +296,10 @@ export async function setupStore(controls, canvas) {
       const single = pullPrice(catalog, 1), ten = pullPrice(catalog, 10);
       parts.push(el('div', { className: 'store-pitch' },
         el('p', { className: 'eyebrow' }, 'Valley Capsules'),
-        el('h3', {}, 'Turn the handle, see what rolls out'),
-        el('p', {}, 'Every capsule holds something to wear. Outfits are for looks only and never change how the farm plays.'),
+        el('h3', {}, 'Capsules'),
+        el('p', {}, 'Cosmetic outfits. No gameplay bonuses.'),
         el('ul', { className: 'store-prizes', ariaLabel: 'Legendary outfits inside' }, ...best.map(item =>
-          el('li', { data: { rarity: item.rarity } }, el('span', { className: 'halo' }, picture(item)), el('b', {}, item.name)))),
+          el('li', { data: { rarity: item.rarity } }, el('span', { className: 'halo' }, itemPicture(item)), el('b', {}, item.name)))),
         el('div', { className: 'store-promises' }, guarantee('rare', pity.rare, state.sinceRare), guarantee('legendary', pity.legendary, state.sinceLegendary)),
         el('div', { className: 'store-actions store-open' },
           press('open-1', () => open(1), { className: 'gold' }, el('span', {}, 'Open 1'), money(single)),
@@ -385,10 +413,11 @@ export async function setupStore(controls, canvas) {
   function paintDetail(item) {
     if (item && vat?.id === item.id) return paintVat(item);
     if (!item) {
-      return el('aside', { className: 'store-detail' },
-        // The picture is of the first farmer.
-        isMade() ? null : el('span', { className: 'halo' }, el('img', { src: `${ART}farmer.webp`, alt: '', width: 240, height: 240 })),
-        el('p', {}, tab === 'shop' ? 'Choose something to see it closer.' : 'Choose something to wear.'));
+      const empty = tab === 'wardrobe' && !state.owned.length;
+      return el('aside', { className: 'store-detail store-detail-empty' },
+        el('h3', {}, empty ? 'Your wardrobe is empty' : 'No matching clothes'),
+        press('browse', () => { if (empty) show('shop'); else { slot = 'all'; paint(); } },
+          { className: 'gold' }, empty ? 'Browse clothes' : 'Show all'));
     }
     const owned = state.owned.includes(item.id);
     const worn = state.worn[item.slot] === item.id;
@@ -427,7 +456,10 @@ export async function setupStore(controls, canvas) {
     const wardrobe = tab === 'wardrobe';
     const pool = catalog.items.filter(item => !wardrobe || state.owned.includes(item.id));
     const shown = pool.filter(item => slot === 'all' || item.slot === slot || item.set === slot);
-    if (!shown.includes(items.get(chosen))) chosen = vat = null;
+    if (!shown.includes(items.get(chosen))) {
+      chosen = shown[0]?.id ?? null;
+      vat = trial = null;
+    }
     const filters = el('div', { className: 'store-filters', role: 'group', ariaLabel: 'Show' },
       ...[['all', 'All'], ...Object.entries(sets), ...Object.entries(slots).map(([key, { name }]) => [key, name])].map(([key, name]) =>
         press(`slot-${key}`, () => { slot = key; paint(); }, { ariaPressed: String(slot === key) }, name)),
@@ -441,19 +473,19 @@ export async function setupStore(controls, canvas) {
         paint();
         page.querySelector('.store-detail').scrollIntoView({ block: 'nearest' });
       }, { className: 'store-card', ariaPressed: String(chosen === item.id), data: { rarity: item.rarity } },
-      el('span', { className: 'halo' }, wardrobe ? ownPicture(item, 160) : picture(item)), el('b', {}, item.name), badge(item.rarity),
+      el('span', { className: 'halo' }, wardrobe ? ownPicture(item, 160) : itemPicture(item)), el('b', {}, item.name), badge(item.rarity),
       worn ? el('small', { className: 'on' }, 'Wearing') : owned ? el('small', {}, 'Owned') : money(rarities[item.rarity].price));
     });
-    const empty = el('p', { className: 'store-empty' }, pool.length
-      ? 'Nothing of this kind yet.' : 'Nothing here yet. Open a capsule or visit the shop.');
-    return el('div', { className: 'store-shelf' }, filters,
-      cards.length ? el('div', { className: 'store-cards' }, ...cards) : empty, paintDetail(items.get(chosen)));
+    return el('div', { className: `store-shelf${cards.length ? '' : ' store-shelf-empty'}` },
+      wardrobe && !pool.length ? null : filters,
+      cards.length ? el('div', { className: 'store-cards' }, ...cards) : null,
+      paintDetail(items.get(chosen)));
   }
 
   function paintTopUp() {
     return el('div', { className: 'store-topup' },
       el('p', { className: 'eyebrow' }, `Get ${coin.many}`),
-      el('h3', {}, 'Keep the fire going'),
+      el('h3', {}, coin.many),
       el('p', { className: 'store-terms' }, testing
         ? `Test mode: these add ${coin.many} for free, and no money is taken.`
         : `${coin.many} are not on sale yet. Prices below may change.`),
@@ -466,6 +498,7 @@ export async function setupStore(controls, canvas) {
   }
 
   function paint() {
+    panel.dataset.view = tab;
     const focused = panel.contains(document.activeElement) ? document.activeElement.dataset.key : null;
     const oddsOpen = page.querySelector('.store-odds')?.open;
     purse.replaceChildren(el('span', {}, money(state.embers),
@@ -490,6 +523,7 @@ export async function setupStore(controls, canvas) {
     say('');
     paint();
     page.scrollTop = 0;
+    if (tab === 'capsules') wakeMachine();
   }
 
   tabs.addEventListener('keydown', event => {

@@ -37,6 +37,22 @@ const RANKS: [&str; 8] = [
 const PAGE: usize = 24;
 const BELT: usize = 6;
 
+fn paper_frame(assets: &AssetServer, name: &str) -> ImageNode {
+    ImageNode {
+        image: assets.load(format!("farm/ui/generated/market/{name}.webp")),
+        visual_box: VisualBox::BorderBox,
+        image_mode: NodeImageMode::Sliced(TextureSlicer {
+            border: BorderRect {
+                min_inset: Vec2::new(384., 280.),
+                max_inset: Vec2::new(384., 100.),
+            },
+            max_corner_scale: 0.4,
+            ..default()
+        }),
+        ..default()
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum View {
     Yard,
@@ -935,8 +951,17 @@ fn draw(
                 border_radius: BorderRadius::px(12., 12., 12., 12.),
                 ..rect(155., 23., 392., 80.)
             },
-            BorderColor::all(EDGE),
-            BackgroundColor(DARK),
+            BorderColor::all(INK.with_alpha(0.2)),
+            ImageNode {
+                image: assets.load("farm/ui/paper/page.webp"),
+                visual_box: VisualBox::BorderBox,
+                image_mode: NodeImageMode::Sliced(TextureSlicer {
+                    border: BorderRect::all(90.),
+                    max_corner_scale: 0.25,
+                    ..default()
+                }),
+                ..default()
+            },
         ))
         .id();
     for (gauge, y, color) in [
@@ -963,12 +988,21 @@ fn draw(
         sprite(&art.profile, 0, 887., 2),
     ));
     let portrait = button(&mut cmd, root, rect(120., 7., 112., 112.), Hit::Portrait);
-    art.portrait(&mut cmd, portrait, 112., hud.equipped);
-    cmd.spawn((
-        ChildOf(portrait),
-        rect(30., 88., 52., 19.),
-        BackgroundColor(PAPER),
-    ));
+    let canvas_badge = matches!(hud.equipped, None | Some(0));
+    if canvas_badge {
+        cmd.spawn((
+            ChildOf(portrait),
+            rect(0., 0., 112., 112.),
+            ImageNode::new(assets.load("farm/ui/generated/market/player-badge.webp")),
+        ));
+    } else {
+        art.portrait(&mut cmd, portrait, 112., hud.equipped);
+        cmd.spawn((
+            ChildOf(portrait),
+            rect(30., 88., 52., 19.),
+            BackgroundColor(PAPER),
+        ));
+    }
     cmd.spawn((
         ChildOf(panel),
         rect(252., 14., 1.5, 49.),
@@ -980,16 +1014,22 @@ fn draw(
         sprite(&art.icons, 14, 313.5, 4),
     ));
     for (y, name) in [(7., "Stamina"), (40., "XP")] {
-        let id = label(&mut cmd, panel, rect(88., y, 90., 22.), name, 16., PAPER);
+        let id = label(&mut cmd, panel, rect(88., y, 90., 22.), name, 16., INK);
         cmd.entity(id).insert(TextLayout::justify(Justify::Left));
     }
     for (parent, node, kind, font, color) in [
         (root, rect(17., 36., 96., 28.), Stat::Day, 23., RED),
         (root, rect(17., 71., 96., 21.), Stat::Clock, 16., INK),
-        (portrait, rect(30., 89., 52., 18.), Stat::Level, 14., INK),
-        (panel, rect(298., 26., 86., 26.), Stat::Coins, 19., PAPER),
-        (panel, rect(168., 7., 70., 22.), Stat::Stamina, 16., PAPER),
-        (panel, rect(168., 40., 70., 22.), Stat::Xp, 16., PAPER),
+        (
+            portrait,
+            rect(30., if canvas_badge { 81. } else { 89. }, 52., 18.),
+            Stat::Level,
+            14.,
+            INK,
+        ),
+        (panel, rect(298., 26., 86., 26.), Stat::Coins, 19., INK),
+        (panel, rect(168., 7., 70., 22.), Stat::Stamina, 16., INK),
+        (panel, rect(168., 40., 70., 22.), Stat::Xp, 16., INK),
     ] {
         let id = label(&mut cmd, parent, node, kind.value(stats), font, color);
         let side = match kind {

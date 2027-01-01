@@ -268,6 +268,14 @@ pub(crate) fn show(
     ] {
         let share = play.left(side, power) / power.lasts();
         board.hide_unless(id, share > 0.0);
+        if power == Power::Frost {
+            let frozen = if side == HOME {
+                "Rivals slowed"
+            } else {
+                "Blaze slowed"
+            };
+            board.tell(id, TEXT, frozen.to_string());
+        }
         if share > 0.0 {
             // In steps no finer than anybody sees.
             board.tell(id, "style", format!("--left:{:.2}", share));
