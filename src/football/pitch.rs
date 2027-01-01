@@ -446,7 +446,7 @@ fn ends(side: usize) -> [Vec2; 2] {
 }
 
 /// How long the picture on the boards is before it comes round again, and one mesh of wire.
-const SIGNS: f32 = 13.8;
+const SIGNS: f32 = (BOARDS - 0.05) * 12.0;
 const LINK: f32 = 0.15;
 /// How far behind the line that the ball bounces off the boards stand.
 const BEHIND: f32 = 0.03;

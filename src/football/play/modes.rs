@@ -19,6 +19,9 @@ pub(crate) struct Training {
     pub(crate) kind: usize,
     pub(crate) score: u8,
     pub(crate) attempts: u8,
+    pub(crate) technique: Style,
+    pub(crate) free_aim: Option<f32>,
+    pub(crate) touch: Option<FreeTap>,
     pub(super) flight: f32,
     pub(super) pause: f32,
 }
@@ -217,6 +220,9 @@ impl Play {
             kind,
             score: 0,
             attempts: 0,
+            technique: Style::Curl,
+            free_aim: None,
+            touch: None,
             flight: 0.0,
             pause: 0.0,
         });
@@ -228,6 +234,10 @@ impl Play {
     }
     pub(super) fn reset_training(&mut self, kind: usize) {
         self.settle();
+        if let Some(drill) = &mut self.training {
+            drill.touch = None;
+            drill.free_aim = None;
+        }
         self.phase = Phase::Play;
         self.fresh = false;
         self.lead = 0;
@@ -287,6 +297,8 @@ impl Play {
             self.clock = (self.clock - STEP).max(0.0);
             drill.pause = (drill.pause - STEP).max(0.0);
             if drill.pause == 0.0 {
+                drill.touch = None;
+                drill.free_aim = None;
                 self.training = Some(drill);
                 self.reset_training(drill.kind);
             }

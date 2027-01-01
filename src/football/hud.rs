@@ -1,6 +1,9 @@
 //! The score, the clock, the shot bar, the calls, the keys and the card that starts a match, drawn
 //! by the page over the game. On the desktop `caption.rs` draws the same, from the same words.
 
+#[cfg(target_arch = "wasm32")]
+mod free_kick;
+
 use std::collections::HashMap;
 
 use bevy::prelude::*;
@@ -153,6 +156,8 @@ fn zone(timing: Timing) -> &'static str {
 /// What the page shows now.
 #[derive(Resource, Default)]
 pub(crate) struct Board {
+    #[cfg(target_arch = "wasm32")]
+    guide_cache: Option<(play::GuideKey, play::FlightGuide)>,
     call: Option<(Call, f32)>,
     word: Option<(Timing, f32)>,
     /// Who of the player's side shot last.
@@ -458,6 +463,8 @@ pub(crate) fn show(
         let words = if said { word(timing) } else { "" };
         board.tell("fb-word", TEXT, words.into());
     }
+    #[cfg(target_arch = "wasm32")]
+    free_kick::show(&mut board, &game, cameras.single().ok(), place);
     show_goal(&mut board, &game, &teams);
 
     // Goals have a banner of their own, and nothing is called out while one is shown again.
@@ -1068,9 +1075,9 @@ fn free_kick_keys(controls: &Controls) -> String {
     } else {
         ["Up/Down", "D", "A", "F", "W"].map(str::to_owned)
     };
-    let [aim, shoot, curve, knuckle, drive] = keys;
+    let [aim, shoot, curve, _knuckle, drive] = keys;
     format!(
-        "{aim} Aim · Hold {shoot} Shoot · {curve} Curve · {knuckle} Knuckle · {drive} Low power"
+        "{aim} Aim · Hold {shoot} Power · {curve} Curve · {drive} Low · Tap {shoot} at contact: Knuckle"
     )
 }
 
@@ -1135,7 +1142,7 @@ fn write(id: &str, attribute: &str, value: &str) {
     match attribute {
         TEXT => element.set_text_content(Some(value)),
         HIDDEN | "disabled" if value.is_empty() => {
-            let _ = element.remove_attribute(HIDDEN);
+            let _ = element.remove_attribute(attribute);
         }
         _ => {
             let _ = element.set_attribute(attribute, value);
@@ -1190,11 +1197,11 @@ mod tests {
     fn free_kick_guide_tracks_custom_bindings_and_gamepad() {
         let mut controls = Controls::default();
         controls.options.bind(6, "KeyH");
-        assert!(free_kick_keys(&controls).contains("Hold H Shoot"));
+        assert!(free_kick_keys(&controls).contains("Hold H Power"));
         controls.gamepad = true;
         let guide = free_kick_keys(&controls);
-        assert!(guide.contains("Hold B Shoot"));
-        assert!(guide.contains("X Low power"));
+        assert!(guide.contains("Hold B Power"));
+        assert!(guide.contains("X Low"));
     }
     #[test]
     fn fouls_call_advantage_for_the_side_with_the_ball() {

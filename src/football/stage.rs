@@ -165,7 +165,7 @@ pub(crate) fn set(
         ));
     }
     let signs = StandardMaterial {
-        base_color_texture: Some(picture("boards.png")),
+        base_color_texture: Some(picture("sponsor-boards.png")),
         cull_mode: None,
         perceptual_roughness: 0.7,
         ..default()

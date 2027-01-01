@@ -409,10 +409,25 @@ impl Pen<'_, '_, '_> {
         let image = self.assets.load(format!("farm/football/crest-{club}.png"));
         let crest = (
             ChildOf(parent),
-            sized(height * 32. / 36., height),
+            sized(height, height),
             ImageNode::new(image),
         );
         self.cmd.spawn(crest).id()
+    }
+
+    fn frame(&mut self, entity: Entity, name: &str, border: Vec2) {
+        self.cmd.entity(entity).insert(ImageNode {
+            image: self.assets.load(format!("farm/football/art/{name}.png")),
+            image_mode: NodeImageMode::Sliced(TextureSlicer {
+                border: BorderRect {
+                    min_inset: border,
+                    max_inset: border,
+                },
+                max_corner_scale: 0.25,
+                ..default()
+            }),
+            ..default()
+        });
     }
 
     /// A player as `scripts/render-football-portraits.py` took them.
@@ -471,6 +486,7 @@ impl Pen<'_, '_, '_> {
             height: px(36.),
             ..default()
         });
+        self.frame(bug, "score-strip", Vec2::new(200., 18.));
         for ours in [true, false] {
             let mut node = flex(11.);
             node.padding = UiRect::horizontal(px(11.));
@@ -479,13 +495,13 @@ impl Pen<'_, '_, '_> {
             } else {
                 UiRect::right(px(5.))
             };
-            let side = self.lay(bug, node, PAPER);
+            let side = self.lay(bug, node, Color::NONE);
             let edge = if ours { OURS } else { board.theirs() };
             self.cmd.entity(side).insert(BorderColor::all(edge));
             if ours {
                 self.crest(side, BLAZE, 26.);
-                self.write(side, "BLZ", 24., INK);
-                self.write(side, board.text("fb-ours"), 28., INK);
+                self.write(side, "BLZ", 24., PAPER);
+                self.write(side, board.text("fb-ours"), 28., PAPER);
                 let urgent = board.says("fb-clock", "data-urgent") == "true";
                 let mut node = flex(0.);
                 node.min_width = px(62.);
@@ -493,8 +509,8 @@ impl Pen<'_, '_, '_> {
                 let clock = self.lay(bug, node, if urgent { RED } else { INK });
                 self.write(clock, board.text("fb-clock"), 21., PAPER);
             } else {
-                self.write(side, board.text("fb-theirs"), 28., INK);
-                self.write(side, board.text("fb-tag-score"), 24., INK);
+                self.write(side, board.text("fb-theirs"), 28., PAPER);
+                self.write(side, board.text("fb-tag-score"), 24., PAPER);
                 self.crest(side, board.rival(), 26.);
             }
         }
@@ -533,9 +549,9 @@ impl Pen<'_, '_, '_> {
         node.border_radius = BorderRadius::all(px(3.));
         let id = self.lay(root, node, GLASS);
         self.press(id, "pause");
-        for _ in 0..2 {
-            self.lay(id, sized(4., 16.), PAPER);
-        }
+        let image = self.assets.load("farm/football/art/pause.png");
+        self.cmd
+            .spawn((ChildOf(id), sized(30., 30.), ImageNode::new(image)));
     }
 
     fn call(&mut self, root: Entity, board: &Board) {
@@ -612,6 +628,19 @@ impl Pen<'_, '_, '_> {
             for Use { keys, does, gold } in uses {
                 let tired = does == "Dash" && of("data-dash") != "ready";
                 let item = self.lay(row, flex(6.), Color::NONE);
+                let icon = match does.as_str() {
+                    "Pass" => Some("pass"),
+                    "Hold to shoot" => Some("shoot"),
+                    "Lob" | "Long kick" => Some("lob"),
+                    "Dash" => Some("dash"),
+                    "Poke" | "Slide" => Some("tackle"),
+                    _ => None,
+                };
+                if let Some(icon) = icon {
+                    let image = self.assets.load(format!("farm/football/art/{icon}.png"));
+                    self.cmd
+                        .spawn((ChildOf(item), sized(22., 22.), ImageNode::new(image)));
+                }
                 let set = self.lay(item, flex(2.), Color::NONE);
                 for key in keys {
                     let color = if gold { GOLD } else { PAPER };
@@ -648,8 +677,16 @@ impl Pen<'_, '_, '_> {
             Live::Name(part),
         ));
         let color = Color::WHITE.with_alpha(if part == Part::Mate { 0.8 } else { 1. });
-        let id = self.write(spot, board.text(part.id()), size, color);
-        self.shaded(id);
+        let mut plate = flex(0.);
+        plate.padding = UiRect::axes(px(9.), px(5.));
+        let plate = self.lay(spot, plate, Color::NONE);
+        self.frame(plate, "name-plate", Vec2::new(40., 20.));
+        self.write(
+            plate,
+            board.text(part.id()),
+            size,
+            INK.with_alpha(color.alpha()),
+        );
         if part == Part::Rival {
             let image = self.assets.load("farm/ui/coast/home.png");
             self.cmd.spawn((
@@ -838,8 +875,11 @@ impl Pen<'_, '_, '_> {
         let banner = self.lay(root, node, Color::NONE);
         let mut node = column();
         node.min_width = px(inset + tall * 1.9);
-        let shout = self.lay(banner, node, if ours { OURS } else { board.theirs() });
-        self.checks(shout);
+        let shout = self.lay(banner, node, Color::NONE);
+        self.frame(shout, "goal-ribbon", Vec2::new(90., 18.));
+        self.cmd
+            .entity(shout)
+            .insert(BorderColor::all(if ours { OURS } else { board.theirs() }));
         let mut node = flex(0.);
         node.flex_grow = 1.;
         node.padding = UiRect::new(px(inset), px(tall * 0.2), px(0.), px(0.));
@@ -1167,7 +1207,7 @@ impl Pen<'_, '_, '_> {
             let name = self.lay(row, node, Color::NONE);
             self.write(name, board.text(line.name), 20., INK);
             if board.up(line.cup) {
-                let image = self.assets.load("farm/football/cup.png");
+                let image = self.assets.load("farm/football/art/cup.png");
                 self.cmd
                     .spawn((ChildOf(name), sized(22., 22.), ImageNode::new(image)));
             }

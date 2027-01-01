@@ -528,6 +528,7 @@ pub(crate) enum Asked {
     /// Put somebody else in this place beside the farmer.
     Swap(usize),
     Mode(Mode),
+    Technique(play::Style),
     Modes,
     Table,
     Controls,
@@ -560,6 +561,9 @@ impl Asked {
                 .ok()
                 .filter(|place| *place < PLACES)
                 .map(Self::Swap),
+            "free-normal" => Some(Self::Technique(play::Style::Curl)),
+            "free-curve" => Some(Self::Technique(play::Style::Curve)),
+            "free-low" => Some(Self::Technique(play::Style::Drive)),
             "modes" => Some(Self::Modes),
             "table" => Some(Self::Table),
             "controls" => Some(Self::Controls),
@@ -613,6 +617,9 @@ impl Kickabout {
     /// Does what was asked of the card. Says whether that was to leave.
     fn answer(&mut self, asked: Asked, seed: u32) -> bool {
         match asked {
+            Asked::Technique(style) => {
+                self.now.select_free_technique(style);
+            }
             Asked::Leave => return true,
             Asked::Pause if self.card.is_none() && self.now.phase != Phase::Over => {
                 self.card = Some(Card::Paused);

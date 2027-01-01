@@ -18,6 +18,9 @@ use super::{
 };
 
 use super::matchday::Tactic;
+pub(crate) use free_kick::FreeTap;
+#[cfg(target_arch = "wasm32")]
+pub(crate) use free_kick::{FlightGuide, GuideKey};
 pub(crate) use mind::Level;
 use modes::Advantage;
 pub(crate) use modes::{Pair, Stats, Training};
@@ -1220,6 +1223,7 @@ impl Play {
         self.foresee();
         self.send_pressers();
         self.pick_lead();
+        self.free_controls(input);
         self.take_aim(input);
         self.listen(input);
         self.partner_actions();
@@ -1300,6 +1304,8 @@ impl Play {
     }
 
     fn take_aim(&mut self, input: Input) {
+        let free = self.is_free_kick();
+        let technique = self.training.map_or(Style::Curl, |drill| drill.technique);
         let mine = self.holder == Holder::Feet(self.lead);
         let coming = self.bound == Some(self.lead) && self.holder == Holder::Nobody;
         if !(mine || coming) || self.kick.is_some() {
@@ -1324,14 +1330,16 @@ impl Play {
                 self.bodies[self.lead].act = Act::Move;
                 self.aim = Some(Aim {
                     held: 0.0,
-                    star: if self.assist {
+                    star: if free {
+                        self.free_aim_at()
+                    } else if self.assist {
                         self.open_corner() * 0.8
                     } else {
                         0.0
                     },
-                    trick: input.trick,
-                    curve: input.lob,
-                    drive: input.through,
+                    trick: input.trick && !free,
+                    curve: input.lob || (free && technique == Style::Curve),
+                    drive: input.through || (free && technique == Style::Drive),
                     way,
                 });
             }
@@ -1339,7 +1347,7 @@ impl Play {
         };
         aim.held += STEP;
         // The last one asked for is the one they get.
-        if input.trick && !self.was.trick {
+        if !free && input.trick && !self.was.trick {
             (aim.trick, aim.curve, aim.drive) = (true, false, false);
         } else if input.lob && !self.was.lob {
             (aim.trick, aim.curve, aim.drive) = (false, true, false);
@@ -1645,10 +1653,14 @@ impl Play {
         let Some(Kick { who, what, power }) = self.kick else {
             return;
         };
-        let contact = match what {
-            What::Pass(_) | What::Through(_) => PASS_CONTACT,
-            What::Lob(_) => SHOT_CONTACT,
-            What::Shot(_, _, style) => style.contact(),
+        let contact = if self.is_free_kick() && matches!(what, What::Shot(..)) {
+            free_kick::CONTACT
+        } else {
+            match what {
+                What::Pass(_) | What::Through(_) => PASS_CONTACT,
+                What::Lob(_) => SHOT_CONTACT,
+                What::Shot(_, _, style) => style.contact(),
+            }
         };
         if self.bodies[who].since < contact {
             return;
@@ -1849,6 +1861,10 @@ impl Play {
         };
         self.ball.spin = spin;
         (self.ball.wobble, self.ball.swerve) = (wobble, swerve);
+        if self.is_free_kick() && style == Style::Knuckle {
+            self.ball.wobble *= 1.25;
+            self.read.delay += 0.06;
+        }
         self.events.push(Event::Shot(timing));
     }
 

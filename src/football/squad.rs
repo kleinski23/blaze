@@ -255,7 +255,11 @@ fn gait(speed: f32) -> [(usize, f32); 3] {
 /// The clips that show what `body` is doing, each with its share and, if the act sets it, the
 /// time in it.
 fn clips(who: usize, body: &Body, game: &Kickabout) -> Vec<(usize, f32, Option<f32>)> {
-    let since = body.since;
+    let since = if body.act == Act::Shoot && game.now.is_free_kick() {
+        game.now.free_shot_clock(body.since)
+    } else {
+        body.since
+    };
     let whole = |clip, time: f32| vec![(clip, 1.0, Some(time.max(0.0)))];
     // A one-off gives way to the run again before it ends.
     let fading = |clip, time: f32, until: f32| {

@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "clubs": [
+    "blaze",
+    "town",
+    "harbour",
+    "foundry",
+    "summit"
+  ],
+  "sponsors": [
+    "cinder-cola",
+    "tideline-sport",
+    "valley-dairy",
+    "cedar-works"
+  ],
+  "actions": [
+    "shoot",
+    "pass",
+    "lob",
+    "dash",
+    "tackle",
+    "skill",
+    "pause",
+    "camera",
+    "replay"
+  ],
+  "management": [
+    "ball",
+    "training",
+    "tactics",
+    "calendar",
+    "scout",
+    "contract",
+    "coins",
+    "medical",
+    "stadium",
+    "transfer",
+    "sponsor",
+    "kit",
+    "cup",
+    "supporters",
+    "stopwatch",
+    "captain"
+  ],
+  "hud": [
+    "score-strip",
+    "goal-ribbon",
+    "name-plate",
+    "ours-plate",
+    "theirs-plate",
+    "meter-track",
+    "meter-track-blue",
+    "meter-orange",
+    "meter-blue",
+    "touch-ball",
+    "joystick"
+  ],
+  "badgeSheets": [
+    {
+      "image": "brand/01-patch-bases-6x6.webp",
+      "columns": 6,
+      "rows": 6,
+      "cellWidth": 209,
+      "cellHeight": 209,
+      "recolorable": true
+    },
+    {
+      "image": "brand/02-heraldic-animals-6x6.webp",
+      "columns": 6,
+      "rows": 6,
+      "cellWidth": 209,
+      "cellHeight": 209,
+      "recolorable": true
+    },
+    {
+      "image": "brand/03-football-local-symbols-6x6.webp",
+      "columns": 6,
+      "rows": 6,
+      "cellWidth": 209,
+      "cellHeight": 209,
+      "recolorable": true
+    },
+    {
+      "image": "brand/04-insignia-ornaments-6x6.webp",
+      "columns": 6,
+      "rows": 6,
+      "cellWidth": 209,
+      "cellHeight": 209,
+      "recolorable": true
+    },
+    {
+      "image": "brand/05-borders-ribbons-6x6.webp",
+      "columns": 6,
+      "rows": 6,
+      "cellWidth": 209,
+      "cellHeight": 209,
+      "recolorable": true
+    }
+  ]
+}

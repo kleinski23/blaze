@@ -53,10 +53,20 @@
 
 /* The score, and under it whatever power either side has, running out along its foot. */
 .fb-score { position: absolute; top: var(--gap); left: var(--gap); display: grid; justify-items: start; gap: 4px; }
-.fb-bug { display: flex; height: 36px; font-size: 24px; line-height: 36px; box-shadow: 0 2px 6px #0004; }
-.fb-crest { display: block; flex: none; aspect-ratio: 32 / 36; }
+.fb-bug { position: relative; isolation: isolate; display: flex; height: 36px; color: var(--paper); font-size: 24px; line-height: 36px; }
+.fb-bug::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: solid transparent;
+  border-width: 4px 40px;
+  border-image: url("../football/art/score-strip.png") 18 200 fill / 4px 40px / 0 stretch;
+  pointer-events: none;
+}
+.fb-crest { display: block; flex: none; aspect-ratio: 1; }
 .fb-bug .fb-crest { height: 26px; align-self: center; margin: 0 -3px; }
-.fb-bug span { display: flex; gap: 11px; padding: 0 11px; background: var(--paper); }
+.fb-bug span { display: flex; gap: 11px; padding: 0 11px; }
 .fb-bug span.fb-ours { border-left: 5px solid var(--ours); }
 .fb-bug span.fb-theirs { border-right: 5px solid var(--theirs); }
 .fb-bug abbr { text-decoration: none; letter-spacing: .03em; }
@@ -105,7 +115,7 @@
 
 #football-ui .fb-corner { position: absolute; top: var(--gap); right: var(--gap); display: grid; place-items: center; width: 44px; padding: 0; border-radius: 3px; background: var(--glass); }
 #football-ui .fb-corner:hover { background: var(--ink); }
-.fb-corner i { width: 5px; height: 16px; border: solid var(--paper); border-width: 0 4px; }
+.fb-corner i { width: 30px; height: 30px; background: url("../football/art/pause.png") center / contain no-repeat; }
 #football-ui #fb-skip { position: absolute; right: var(--gap); bottom: var(--gap); z-index: 3; padding: 0 18px; border-radius: 3px; background: var(--glass); color: var(--paper); font-size: 19px; }
 #football-ui #fb-skip:hover { background: var(--ink); }
 #fb-skip kbd { margin-left: 7px; }
@@ -214,6 +224,8 @@
 .fb-buttons svg { width: calc(var(--u) * .4); height: calc(var(--u) * .4); fill: none; stroke: var(--gold); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .fb-buttons .held svg { stroke: currentColor; }
 .fb-buttons .fb-without svg { stroke: #9cc7ee; }
+.fb-stick b { background: url("../football/art/joystick.png") center / contain no-repeat; }
+.fb-stick i { background: url("../football/art/touch-ball.png") center / contain no-repeat; }
 /* The breath comes back from the foot of the panel up. */
 .fb-buttons .fb-dash::before {
   content: "";
@@ -299,11 +311,15 @@
 .fb-name {
   position: absolute;
   translate: -50% -100%;
-  color: #fff;
+  padding: 5px 9px !important;
+  border: solid transparent;
+  border-width: 3px 9px;
+  border-image: url("../football/art/name-plate.png") 20 40 fill / 3px 9px / 0 stretch;
+  color: var(--ink);
   font-size: clamp(12px, .82vw, 15px);
   line-height: 1;
   white-space: nowrap;
-  text-shadow: 0 1px 2px #000c, 0 0 5px #0009;
+  text-shadow: none;
 }
 #fb-lead { font-size: clamp(13px, .94vw, 17px); }
 #fb-mate { opacity: .8; }
@@ -405,7 +421,9 @@
   grid-template-rows: 1fr auto;
   min-width: calc(var(--tall) * 2.1);
   padding-left: calc(var(--gap) * .4 + var(--tall) * 1.66);
-  background: var(--side);
+  border: solid transparent;
+  border-width: 3px 18px;
+  border-image: url("../football/art/goal-ribbon.png") 18 90 fill / 3px 18px / 0 stretch;
 }
 /* The flags of the crowd, let into the colour behind the player. */
 .fb-shout::before, .fb-art::before { content: ""; position: absolute; inset: 0; background: var(--checks) 0 0 / 44px 44px; opacity: .13; }
@@ -690,3 +708,27 @@
 #football-ui[data-doing="aim"] .fb-buttons [data-act="through"] { --right: 3; --up: 1.9; --big: 1; opacity: 1; pointer-events: auto; }
 
 #football-ui[data-mode="free-kick"] #fb-objective { width: max-content; }
+
+/* The set-piece guide uses the same projected ball flight as the simulation. */
+#fb-flight { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; --flight: #f4d68b; }
+#fb-flight [hidden], #fb-flight[hidden] { display: none; }
+#fb-flight[data-style="curve"] { --flight: #95ddc2; }
+#fb-flight[data-style="knuckle"] { --flight: #b7e4fb; }
+#fb-flight path { vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+#fb-flight-zone { fill: #efc66320; stroke: #f4d68b; stroke-width: 2; stroke-dasharray: 5 5; }
+#fb-flight-path { fill: none; stroke: var(--flight); stroke-width: 3; stroke-dasharray: 8 6; }
+#fb-flight-shadow { fill: none; stroke: #1f243070; stroke-width: 2; stroke-dasharray: 3 8; }
+#fb-flight-aim { fill: #fff8; stroke: var(--flight); stroke-width: 2; }
+#fb-flight-spread { fill: #b7e4fb28; stroke: none; }
+#fb-flight-block { fill: none; stroke: #e57958; stroke-width: 3; }
+#fb-free-shots { position: absolute; top: calc(var(--gap) + 111px); left: 50%; translate: -50% 0; display: flex; background: var(--paper); max-width: calc(100% - 2 * var(--gap)); }
+#football-ui #fb-free-shots button { min-height: 44px; padding: 0 14px; font-size: 17px; white-space: nowrap; border-bottom: 3px solid transparent; }
+#football-ui #fb-free-shots button[aria-pressed="true"] { background: var(--ink); color: var(--gold); border-color: var(--gold); }
+#fb-contact { position: absolute; translate: -50% 12px; display: grid; justify-items: center; gap: 4px; pointer-events: none; color: var(--paper); font-size: 15px; }
+.fb-contact-track { position: relative; display: block; width: 132px; height: 9px; background: var(--ink); border: 1px solid var(--paper); }
+.fb-contact-track i { position: absolute; inset: 0 0 0 77.4%; background: #e1c375; }
+.fb-contact-track b { position: absolute; left: var(--contact); top: -4px; width: 2px; height: 17px; background: white; translate: -50% 0; }
+#fb-contact-word { padding: 2px 6px; background: var(--ink); white-space: nowrap; }
+#fb-contact[data-state="ready"] .fb-contact-track i, #fb-contact[data-state="perfect"] .fb-contact-track i { background: #a7dfcc; }
+#fb-contact[data-state="perfect"] #fb-contact-word { color: #b7e4fb; }
+#fb-contact[data-state="miss"] #fb-contact-word { color: #efb69c; }

@@ -59,6 +59,12 @@ Open `http://localhost:8053/?dev&play=football`. `?dev` uses its own save, so th
 
 ## Where things are
 
+The approved patch crests are shared by the desktop and browser: `crest-blaze`, `crest-town`, `crest-harbour` (Rovers), `crest-foundry` and `crest-summit`. Club IDs and saved league records are unchanged. `sponsor-boards.png` repeats four fictional sponsors at their original 3:1 proportions; `SIGNS` in `pitch.rs` matches the strip's 12:1 ratio. The generated HUD frames use nine-slicing rather than stretching their ends.
+
+`assets/farm/football/art.json` lists the action/management icons, HUD cuts and five neutral embroidered badge sheets (6×6, 209 px cells). The latter are a prepared asset library, not an enabled player badge editor. Additional scarf/pennant and management icons are imported for future club screens; existing crowd sprites still carry their own recolorable scarves. Reimport the approved sources with `python scripts/import-football-art.py H:/Football-Club-Art/Blaze-Town-01 H:/Football-Club-Art/Badge-Creator-01` (Pillow required). Keep the source packs outside the shipped asset directory.
+
+`node scripts/test-football-art.cjs` checks image decoding, badge proportions, touch targets and compact layouts at three viewport sizes, with Playwright and the same browser overrides as `test-market-hud.cjs`. It stubs only the simulation; also check the rebuilt game at the address above.
+
 | File | What it holds |
 | --- | --- |
 | `src/football.rs` | `Kickabout`: runs the steps, kick-off waiting, replay, cards, commands from the page |
@@ -129,7 +135,11 @@ Practice lasts 60 seconds, ending at five successes or ten attempts. Shooting ma
 
 Free kicks is a separate 90-second challenge: five marked-corner goals from at most ten kicks, cycling five left, right and central positions (roughly 12–18 metres). Two to four defenders form a solid wall 4.8 metres from the ball, scaled for this small pitch. Selected walls jump for half a second after contact. Swept ball/body collision prevents fast shots tunnelling through; blocked kicks count as misses. The keeper uses the selected difficulty. The taker cannot dribble or pass. The camera frames taker, wall and goal before aiming.
 
-Hold Shoot with Lob for a curve, Trick for a knuckleball, or Through for a low power shot. Low shots use `Style::Drive`, stay near the turf and can pass below a jumping wall. They also work in ordinary matches. `play/free_kick.rs` owns positions, wall geometry, jumps and collision; `modes.rs` owns attempts and results. `Profile.free_kick_best` is additive with a zero default so existing three-drill records retain their format.
+The browser challenge has Normal, Curve and Low power selectors and pre-aim before charging. Its SVG overlay projects a representative flight from the actual ball solver, including curve, a ground trace, the valid scoring strip, an aim reticle and a swept-wall warning. The guide assumes gold timing while planning; once released it uses the queued release quality. It excludes keeper saves and does not promise an exact result. A timed knuckleball shows a flight corridor. The expensive flight calculation is cached until the ball, aim, technique, release quality or wall geometry changes.
+
+In Free kicks, release Shoot to begin a 0.62-second wind-up, then press Shoot once more during the final 0.14 seconds. Good/gold initial releases can become knuckleballs; early, late or weak second presses keep the selected shot, and only one timing attempt is allowed per kick. Animation time maps the foot contact to the timing window. Knuckleballs have stronger lateral flutter and a slightly longer keeper read delay. The old Trick modifier remains unchanged in ordinary matches. Web UI is the current review target; the Vulkan build is deferred.
+
+Hold Shoot with Lob for a curve or Through for a low power shot. Low shots use `Style::Drive`, stay near the turf and can pass below a jumping wall. They also work in ordinary matches. `play/free_kick.rs` owns positions, wall geometry, jumps and collision; `modes.rs` owns attempts and results. `Profile.free_kick_best` is additive with a zero default so existing three-drill records retain their format.
 
 Local co-op controls two Blaze players. Player 1 uses WASD and J/U/K/L/I/Space/T/Q; Player 2 uses arrows and Num0–7 (pass, shoot, through/slide, lob/switch, trick, dash, call run, taunt). Connected controllers use left stick or D-pad, A pass, B shoot, X through/slide, Y lob/switch, LB trick, RB dash, L3 call run, R3 taunt and Start pause. Custom Player 1 bindings cannot reserve the arrow keys in co-op. Options and bindings are shared by web and native UI; system reduced motion is always respected.
 

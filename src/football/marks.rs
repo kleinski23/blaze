@@ -363,7 +363,7 @@ pub(crate) fn show(
                 .map(|who| flat(game.body(who).at, 0.03, 1.0)),
             Mark::TrainingTarget => play
                 .training_target()
-                .filter(|_| playing)
+                .filter(|_| playing && !(cfg!(target_arch = "wasm32") && play.is_free_kick()))
                 .map(Transform::from_translation),
             Mark::Called => play
                 .called_run()
@@ -382,6 +382,7 @@ pub(crate) fn show(
                 (playing && useful).then(|| flat(mate.at, 0.026, 1.0))
             }
             Mark::Line { gold, curved } => aim
+                .filter(|_| !(cfg!(target_arch = "wasm32") && play.is_free_kick()))
                 .filter(|aim| gold == (Timing::of(aim.fill()) == Timing::Gold))
                 .filter(|aim| curved == (aim.style() == Style::Curve))
                 .map(|aim| {
