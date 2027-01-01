@@ -30,7 +30,7 @@ Each player who can be recruited has one gift: `pace`, `shot`, `tackle` or `glov
 
 Table on the match card shows the league (`League::table`): everybody plays everybody once, three points a win, and only Blaze's best result against each club counts. The other clubs' results are fixed (`ELSEWHERE`) and come in as Blaze meet more of them. Level on points, the holders of the cup stay ahead. Once Blaze beat Summit the cup leaves their roof and stands by the Blaze clubhouse door (`src/farm/cup.rs`, `club-cup` in `scripts/model-clubhouses.py`).
 
-Still to do: scarves in the visitors' colours (the crowd's pictures have Town's blue; only the flags change).
+The visitors in the crowd have flags and scarves in the colour of their club. In the pictures those scarves are a pure green, which `crowd.wesl` dyes.
 
 | Club | Strip | Players | Clubhouse (`assets/farm/town/`) |
 | --- | --- | --- | --- |
@@ -194,7 +194,7 @@ In `sparks.rs`, the impact burst faces the camera and the slide arc lies along t
 The match is the subject, so hardly anything behind the pitch is a model. Focus falls off step by step, never all at once:
 
 1. The cage, sharp: painted boards (`pitch::cage`) with wire over them. The camera's side has boards only, and the close views leave out whatever side is in the way.
-2. The crowd, sharp (`crowd.rs`): pictures of the villagers that turn to the camera, all in one mesh. Two in three are for Blaze, the rest for Town. `Feeling` in `crowd.rs` turns what happens into moods: a side jumps up for its goals, puts its hands to its cheeks for its misses, and claps saves, slides and tricks. At the end the winners cheer and the rest clap. Some wear scarves, which are in the pictures, and seven wave a flag, which `crowd.wesl` draws.
+2. The crowd, sharp (`crowd.rs`): pictures of the villagers that turn to the camera, all in one mesh. Two in three are for Blaze, the rest for the visitors. `Feeling` in `crowd.rs` turns what happens into moods: a side jumps up for its goals, puts its hands to its cheeks for its misses, and claps saves, slides and tricks. At the end the winners cheer and the rest clap. Some wear scarves, which are in the pictures, and seven wave a flag, which `crowd.wesl` draws.
 3. The green, nearly sharp, then the village, softer, then the hills and sky, softest. Each is a picture on a drum of its own, so that they slide past one another as the camera moves.
 
 There is no out: this is futsal in a cage (the owner's rule, 2026-12-28). The boards and the wire send the ball back on all sides at any height, over the crossbar too, and play goes on. The camera's side has wire for the ball though none is drawn.

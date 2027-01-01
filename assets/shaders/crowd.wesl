@@ -15,7 +15,7 @@ struct Moods {
     sides: array<vec4<f32>, 2>,
     /// x: 1 where they may move. y: how far over the next picture lies.
     all: vec4<f32>,
-    /// What the flags of the visitors are dyed in.
+    /// What the flags and scarves of the visitors are dyed in.
     visitors: vec4<f32>,
 }
 
@@ -24,7 +24,7 @@ struct Moods {
 @group(3) @binding(2) var sheet_sampler: sampler;
 
 /// Where they stand is in the position. The normal holds how far this corner is from there, to
-/// the right and up, and the colour their own number, whether they are for Town and whether this
+/// the right and up, and the colour their own number, whether they are for the visitors and whether this
 /// is their flag.
 @vertex
 fn vertex(in: Vertex) -> VertexOutput {
@@ -90,9 +90,19 @@ fn flag(uv: vec2<f32>, town: f32, own: f32) -> vec3<f32> {
     return mix(team, vec3<f32>(0.86, 0.78, 0.62), pale) * fold;
 }
 
+/// The visitors' scarves are a green in the pictures that nobody wears, lit to four fifths.
+fn dyed(picture: vec3<f32>) -> vec3<f32> {
+    let green = picture.g - max(picture.r, picture.b);
+    let share = clamp(green / 0.8, 0.0, 1.0) * smoothstep(0.20, 0.28, green);
+    return picture + (moods.visitors.rgb - vec3<f32>(0.0, 1.0, 0.0)) * 0.8 * share;
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> FragmentOutput {
-    let picture = textureSample(sheet, sheet_sampler, in.uv);
+    var picture = textureSample(sheet, sheet_sampler, in.uv);
+    if in.color.y > 0.5 {
+        picture = vec4<f32>(dyed(picture.rgb), picture.a);
+    }
     let cloth = flag(in.uv, in.color.y, in.color.x);
     let color = select(picture, vec4<f32>(cloth, 1.0), in.color.z > 0.5);
     if color.a < 0.03 {
