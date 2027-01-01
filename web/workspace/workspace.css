@@ -309,3 +309,10 @@ textarea { resize: vertical; margin-bottom: .55rem; }
 #asset-file-list { max-height: 260px; overflow: auto; list-style: none; padding: 0; }
 #asset-file-list a { display: block; padding: 12px 8px; overflow-wrap: anywhere; }
 #asset-file-count { margin-inline: 12px; }
+#upgrade-list { list-style: none; margin: 0; padding: 0; }
+#upgrade-list a { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: 1.5rem; align-items: center; padding: 1rem 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+#upgrade-list img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+#upgrade-list h2 { margin: 0 0 .35rem; }
+#upgrade-list p { margin: .35rem 0 0; max-width: 65ch; color: var(--text); }
+#upgrade-list time { color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { #upgrade-list a { grid-template-columns: minmax(0, 1fr); gap: .75rem; } }

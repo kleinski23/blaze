@@ -2,7 +2,7 @@
 
 use bevy::prelude::*;
 
-use super::{flora, ground::Ground, mottle, past_coast, relief, town};
+use super::{flora, ground::Ground, mottle, past_turf, relief, town};
 use crate::farm;
 
 /// How far from the pond, a ravine and the coast each is still felt.
@@ -276,7 +276,7 @@ impl Shade {
         Spot {
             damp: soil.max(water).clamp(0.0, 1.0),
             shade,
-            shore: near(-past_coast(at.x, at.y), SHORE_REACH),
+            shore: near(-past_turf(at.x, at.y), SHORE_REACH),
             slope: rise.length().min(1.0),
         }
     }

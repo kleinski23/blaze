@@ -144,7 +144,7 @@ pub(crate) fn lift(x: f32, z: f32) -> f32 {
 /// The lift before build mode reshaped anything.
 pub(super) fn natural_lift(x: f32, z: f32) -> f32 {
     if x > YARD {
-        return 0.0;
+        return super::beach_lift(x, z);
     }
     let at = Vec2::new(x, z);
     let beds = at.distance(at.clamp(BEDS.0, BEDS.1));
@@ -170,7 +170,7 @@ pub(crate) fn footing(at: Vec2) -> f32 {
         super::crossing::HEIGHT
     } else if crate::farm::on_quay(at) {
         0.17
-    } else if super::sculpt::rock(at) {
+    } else if crate::farm::on_pier(at) || super::sculpt::rock(at) {
         0.0
     } else if on_bridge(at) {
         DECK
@@ -468,7 +468,8 @@ mod tests {
     #[test]
     fn the_farm_itself_stays_level() {
         for z in -33..=46 {
-            for x in -8..=13 {
+            // East of this the beach begins.
+            for x in -8..=12 {
                 let at = Vec2::new(x as f32, z as f32);
                 assert_eq!(lift(at.x, at.y), 0.0);
                 let deck = x >= 12 && (-30..=-20).contains(&z);

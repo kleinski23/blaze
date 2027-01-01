@@ -12,6 +12,7 @@
   <script type="module" src="module-lab.js"></script>
   <script type="module" src="town-editor.js"></script>
   <script type="module" src="tripo-inbox.js"></script>
+  <script type="module" src="upgrades.js"></script>
   <script type="module" src="command-palette.js"></script>
   <script type="module" src="agents.js"></script>
   <script type="module" src="agent-chat.js"></script>
@@ -28,6 +29,7 @@
       <a href="#lab">Module Lab</a>
       <a href="#town">Town Editor</a>
       <a href="#bible">Game Design Document</a>
+      <a href="#upgrades-log">Upgrades</a>
     </nav>
     <div class="app-actions">
       <button class="button" id="commands-open" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k">Commands <kbd>Ctrl K</kbd></button>
@@ -376,6 +378,11 @@
             <p id="town-status" class="result" role="status"></p>
           </article>
         </div>
+      </section>
+      <section id="upgrades-log" class="page" hidden>
+        <header class="page-head"><h1>Upgrades</h1></header>
+        <ol id="upgrade-list"></ol>
+        <p id="upgrade-status" role="status">Loading upgrades…</p>
       </section>
       <section id="bible" class="page" hidden>
         <header class="page-head"><h1>Game Design Document</h1></header>

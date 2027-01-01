@@ -22,7 +22,7 @@ use super::{CHUNK, Cleared, Field, changed_chunks, corners, tracks::Snowpack};
 use crate::{
     character::Player,
     farm::{self, Farm},
-    world::{Land, height, mottle, past_coast, paths, relief, sculpt, town},
+    world::{Land, height, mottle, past_turf, paths, relief, sculpt, town},
 };
 
 /// How deep the snow ever gets, in metres: over the ankle, with grass tips still showing.
@@ -91,7 +91,7 @@ impl Field<'_> {
     /// How much of the fall settles at `at`: none on water, walls or worked beds, less where
     /// feet and paving are, so that lanes and roads still read.
     fn settles(&self, at: Vec2) -> f32 {
-        if past_coast(at.x, at.y) - 6.0 * sculpt::dry(at) > -0.7
+        if past_turf(at.x, at.y) - 6.0 * sculpt::dry(at) > -0.7
             || farm::pond::within(at) > -0.12
             || sculpt::wet_share(at) > 0.12
             || relief::steep(at)

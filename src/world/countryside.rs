@@ -26,12 +26,14 @@ fn bank() -> impl Iterator<Item = (&'static str, Vec3, f32, f32)> {
         let open = [(farm::dock_at().y, 4.2), (2.5, 2.6), (36.0, 8.0)]
             .iter()
             .all(|(middle, half)| (z - middle).abs() > *half);
-        let heaped = (z * 0.61).sin() + (z * 0.23 + 1.0).sin() > -0.15;
+        let heaped = (z * 0.61).sin() + (z * 0.23 + 1.0).sin() > -0.15 + 0.9 * farm::sandy(z);
         (open && heaped).then(|| {
             let (model, size) = BANK[(random(2.0) * BANK.len() as f32) as usize % BANK.len()];
             let size = size * (0.75 + 0.5 * random(3.0));
             let out = 0.12 + 0.5 * random(4.0);
-            let at = Vec3::new(farm::coast(z) + out, -0.62 - 0.35 * out, z);
+            // Half sunk in the sand of a beach, at the foot of the harbour bank.
+            let low = -0.62 - 0.35 * out * (1.0 - farm::sandy(z));
+            let at = Vec3::new(farm::coast(z) + out, low, z);
             (model, at, size, random(5.0) * TAU)
         })
     })
@@ -64,7 +66,7 @@ mod tests {
 
     #[test]
     fn stones_lie_at_the_foot_of_the_bank_and_leave_the_docks_clear() {
-        assert!(bank().count() > 50);
+        assert!(bank().count() > 20);
         for (_, at, ..) in bank() {
             assert!(at.x > farm::coast(at.z), "{at}");
             assert!((at.z - farm::dock_at().y).abs() > 4.0, "{at}");

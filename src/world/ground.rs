@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use bevy::prelude::*;
 
-use super::{aprons, earth, height, in_camp, land_mesh, mottle, past_coast, paths, sculpt};
+use super::{aprons, earth, height, in_camp, land_mesh, mottle, past_turf, paths, sculpt};
 use crate::farm::{PLOT_ORIGIN as FARM_ORIGIN, Painted, Sites, Tile, grid, road};
 const PLOT_ORIGIN: Vec2 = Vec2::new(-1.55, 0.64);
 
@@ -89,7 +89,7 @@ impl Ground {
     /// How bare the swept ground is at `at`, from grass (0) to earth (1). It wanders about its
     /// outline instead of keeping to the hexes.
     pub(super) fn swept(&self, at: Vec2) -> f32 {
-        if past_coast(at.x, at.y) >= -0.45 {
+        if past_turf(at.x, at.y) >= -0.45 {
             return 0.0;
         }
         // Metres inside a rounded outline, near enough at its edge.
@@ -116,7 +116,7 @@ impl Ground {
     fn apron(&self, cell: IVec2) -> bool {
         let at = middle(cell);
         // The beach is the terrain's own.
-        past_coast(at.x, at.y) < -0.45
+        past_turf(at.x, at.y) < -0.45
             && (self.yard && ((at.x + 0.3) / 2.7).powi(2) + ((at.y + 0.9) / 1.5).powi(2) < 1.0
                 || in_camp(at)
                 || self

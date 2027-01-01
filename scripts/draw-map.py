@@ -25,6 +25,10 @@ ys=np.arange(H*K)/K-240; zz=(ys-160)/6.5; sway=1.3*np.sin(zz*.31+1)+.9*np.sin(zz
 for z0,r in ((-25,5),(2.5,3.5),(12,4.5),(36,7)): sway*=1-np.exp(-((zz-z0)/r)**4)
 BARE=__import__('sys').argv[1:]==['bare']  # the editor's: true to the metre, with nothing on it
 if not BARE: coast=coast+sway[:,None]*np.clip(1-abs(coast)/12,0,1)
+# The beach between the meadow and the sea, as `sands` in src/farm/shore.rs; the harbour at z = -25 has none.
+along=zz+25; clear=np.clip(np.maximum(along-8.7,-7.9-along)/6,0,1)
+sands=(clear*clear*(3-2*clear)*(3.7+.45*np.sin(zz*.21+.6)+.18*np.sin(zz*.57+2)))[:,None]
+coast=coast+sands
 land=np.maximum(np.maximum(coast,-isle),-99); land=np.minimum(land,np.where(pond>-3,-pond,99))
 rng=np.random.default_rng(4)
 def noise(s,o=4):
@@ -40,7 +44,7 @@ wob=(n2-.5)*1.1
 L=land+wob*.5
 grass=mix(mix(paper,C('9da765'),.72+(n1-.5)*.7*0+0*n1),C('7f9150'),(n1-.45)*1.4)
 sand=mix(paper,C('e3cb95'),np.full(n1.shape,.7))
-img=mix(grass,sand,1-(L/1.3))
+img=mix(grass,sand,1-(L-np.where(coast>=-isle,sands,0))/1.3)
 sea=mix(paper,C('6fa3a0'),.62+np.clip(-L/22,0,.3)); 
 for d in (1.2,2.8,4.8):  # engraved lines off the shore
     sea=mix(sea,C('3f7478'),np.clip(1-abs(-L-d)/.17,0,1)*(.75-d*.1))

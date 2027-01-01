@@ -12,6 +12,17 @@ The browser draft is automatic, but belongs to that browser and address, includi
 
 **Play** previews the editor draft with the development game save. **Back to game** returns from an embedded editor. Saving a JSON file does not replace the repository's built-in town. The desktop editor's **Make it the town** is a separate action that writes `assets/farm/town.json`, keeps the previous file, and requires a game rebuild.
 
+## Record an upgrade
+
+**Upgrades** in the workspace lists a before and after report for each visual upgrade, newest first. To add one:
+
+1. Take the same view before and after the change, from the running game at 1280 × 720.
+2. Make `web/workspace/upgrades/<date>-<name>/` with an `index.html` and its pictures beside it as JPEG. Start from the newest report.
+3. Say what changed, what it costs to run with measured numbers, and what is unfinished or unchecked.
+4. Add the folder to the top of `web/workspace/upgrades/upgrades.json`.
+
+Never rewrite an old report. Commit each one with the change it describes.
+
 ## Lay out the prototype
 
 - Keep the main town inland to the west and reserve the farm's expansion side before adding decoration. **Market town** is a starting layout, not a finished simulation.

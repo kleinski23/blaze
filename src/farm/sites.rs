@@ -5,8 +5,8 @@ use bevy::{prelude::*, window::PrimaryWindow};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    BUILDING_SCALE, Farm, LAND_MAX, LAND_MIN, POND, Unpainted, coast, coop, dock_at, horizontal,
-    house_at, in_field, ladder, pointer, solid, stand_at,
+    BUILDING_SCALE, Farm, LAND_MAX, LAND_MIN, POND, Unpainted, coop, dock_at, horizontal, house_at,
+    in_field, ladder, pointer, solid, stand_at, turf_line,
 };
 use crate::{
     character::Player,
@@ -281,7 +281,7 @@ impl Farm {
         let home = at == Sites::default().at(site);
         let clear = ground.into_iter().all(|point| {
             let open = point.x >= LAND_MIN.x
-                && point.x <= coast(point.y) - 0.6
+                && point.x <= turf_line(point.y) - 0.6
                 && point.y >= LAND_MIN.z + 0.5
                 && point.y <= 28.0
                 && !in_field(point)

@@ -1,5 +1,6 @@
 use bevy::{
     asset::RenderAssetUsages,
+    camera::primitives::Aabb,
     mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
     pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
@@ -120,11 +121,34 @@ pub(crate) fn bank(z: f32) -> f32 {
     5.12 + GAIN + swell
 }
 
-/// Where the land ends, as an x coordinate along the coast.
-pub(crate) fn coast(z: f32) -> f32 {
+/// Where the meadow gives way to the beach, as an x coordinate along the coast.
+pub(crate) fn turf_line(z: f32) -> f32 {
     let wander = 0.24 * (z * 0.83 + 0.4).sin() + 0.11 * (z * 2.17 + 1.3).sin();
     // Straighten beside the dock so the planks keep their footing.
     bank(z) + wander * (((z - dock_at().y).abs() - 0.6) / 1.4).clamp(0.0, 1.0)
+}
+
+/// How wide the beach is at `z`. The harbour has none: its quay stands in deep water.
+pub(crate) fn sands(z: f32) -> f32 {
+    let along = z - dock_at().y;
+    let clear = (along - 8.7).max(-7.9 - along);
+    let wide = 3.7 + 0.45 * (z * 0.21 + 0.6).sin() + 0.18 * (z * 0.57 + 2.0).sin();
+    smooth(clear / 6.0) * wide
+}
+
+/// Where the sea begins at rest, as an x coordinate along the coast.
+pub(crate) fn coast(z: f32) -> f32 {
+    turf_line(z) + sands(z)
+}
+
+/// From 0 to 1, whether the coast at `z` is open sand rather than the harbour's stone bank.
+pub(crate) fn sandy(z: f32) -> f32 {
+    smooth(sands(z) / 2.0)
+}
+
+/// Whether a hull would touch bottom on the beach at `at`.
+pub(super) fn aground(at: Vec2) -> bool {
+    at.x < coast(at.y) + 1.3 * sandy(at.y)
 }
 
 /// The pier's lamps, the marina's and those on the harbour's jetties. Matches `water.wesl`.
@@ -190,73 +214,49 @@ impl Material for Water {
     }
 }
 
+/// The sea in strips along the coast, so those out of view are not drawn. All hang on the
+/// first and share its material.
 pub(super) fn water(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<Water>,
 ) -> Entity {
-    commands
-        .spawn((
-            Mesh3d(meshes.add(surface())),
-            MeshMaterial3d(materials.add(Water {
-                posts: super::port::surf(),
-                lamps: sea_lamps(),
-                ..default()
-            })),
-        ))
-        .id()
+    let material = materials.add(Water {
+        posts: super::port::surf(),
+        lamps: sea_lamps(),
+        ..default()
+    });
+    let mut first = None;
+    for (mesh, bounds) in strips().chain([pond()]) {
+        let mut strip = commands.spawn((
+            Mesh3d(meshes.add(mesh)),
+            MeshMaterial3d(material.clone()),
+            bounds,
+        ));
+        match first {
+            Some(parent) => {
+                strip.insert(ChildOf(parent));
+            }
+            None => first = Some(strip.id()),
+        }
+    }
+    first.expect("the sea has strips")
 }
 
-/// A grid from just inside the shoreline to the horizon, fine wherever the boat can go.
-fn surface() -> Mesh {
-    const ROWS: u32 = 435;
-    const COLS: u32 = 173;
-    let mut positions = Vec::with_capacity((ROWS * COLS) as usize);
-    let mut shore = Vec::with_capacity(positions.capacity());
-    let mut indices = Vec::with_capacity(((ROWS - 1) * (COLS - 1) * 6) as usize);
-    for row in 0..ROWS {
-        // Only widen the spacing past the sailing area.
-        let depth = row as f32 - 217.0;
-        let z = depth * 0.3 + depth.signum() * (depth.abs() - 200.0).max(0.0) * 0.9;
-        for col in 0..COLS {
-            // Finest at the beach, even across the sea, coarse toward the horizon.
-            let out = -0.5
-                + 34.5 * (col.min(100) as f32 / 100.0).powf(1.7)
-                + (col.clamp(100, 160) - 100) as f32 * 0.6
-                + (col.max(160) - 160) as f32 * 1.8;
-            positions.push([coast(z) + out, WATER_LEVEL, z]);
-            shore.push([out, 0.0]);
-            if row + 1 < ROWS && col + 1 < COLS {
-                let index = row * COLS + col;
-                indices.extend([
-                    index,
-                    index + COLS,
-                    index + 1,
-                    index + 1,
-                    index + COLS,
-                    index + COLS + 1,
-                ]);
-            }
-        }
-    }
-    // The pond shares the sea material, weather and rain rings in the same draw.
-    const POND_CELLS: u32 = 60;
-    let span = POND_CELLS as f32 * 0.25;
-    for row in 0..=POND_CELLS {
-        for col in 0..=POND_CELLS {
-            let delta = Vec2::new(col as f32, row as f32) * 0.5 - Vec2::splat(span);
-            let at = super::POND + delta;
-            let i = positions.len() as u32;
-            positions.push([at.x, WATER_LEVEL, at.y]);
-            shore.push([super::pond::within(at) * 0.58, 0.]);
-            // Only about the pond itself: the sheet would otherwise show in the ravine.
-            let middle = at + Vec2::splat(0.25);
-            if row < POND_CELLS && col < POND_CELLS && super::pond::within(middle) > -1.0 {
-                let below = i + POND_CELLS + 1;
-                indices.extend([i, below, i + 1, i + 1, below, below + 1]);
-            }
-        }
-    }
+const ROWS: u32 = 435;
+const COLS: u32 = 184;
+/// Columns that lie on the sand, where the waves run up and back.
+const WASH: u32 = 12;
+/// How far up the beach the waves ever run.
+const WASH_REACH: f32 = 2.6;
+
+/// A patch of water, and a box with room for the swell about it.
+fn sheet(positions: Vec<[f32; 3]>, shore: Vec<[f32; 2]>, indices: Vec<u32>) -> (Mesh, Aabb) {
+    let (low, high) = positions
+        .iter()
+        .fold((Vec3::MAX, Vec3::MIN), |(low, high), &at| {
+            (low.min(at.into()), high.max(at.into()))
+        });
     let mut mesh = Mesh::new(
         PrimitiveTopology::TriangleList,
         RenderAssetUsages::default(),
@@ -264,7 +264,77 @@ fn surface() -> Mesh {
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, shore);
     mesh.insert_indices(Indices::U32(indices));
-    mesh
+    (mesh, Aabb::from_min_max(low - Vec3::Y, high + Vec3::Y))
+}
+
+/// Grids from the top of the wash to the horizon, fine wherever the boat can go.
+fn strips() -> impl Iterator<Item = (Mesh, Aabb)> {
+    const DEEP: u32 = 62;
+    (0..ROWS - 1).step_by(DEEP as usize).map(|from| {
+        let to = (from + DEEP).min(ROWS - 1);
+        let (mut positions, mut shore, mut indices) = (Vec::new(), Vec::new(), Vec::new());
+        for row in from..=to {
+            // Only widen the spacing past the sailing area.
+            let depth = row as f32 - 217.0;
+            let z = depth * 0.3 + depth.signum() * (depth.abs() - 200.0).max(0.0) * 0.9;
+            let (edge, sandy) = (coast(z), sandy(z));
+            for col in 0..COLS {
+                // Finest at the beach, even across the sea, coarse toward the horizon.
+                let out = if col < WASH {
+                    -WASH_REACH * (1.0 - col as f32 / WASH as f32)
+                } else {
+                    let col = col - WASH;
+                    34.0 * (col.min(99) as f32 / 99.0).powf(1.7)
+                        + (col.clamp(99, 159) - 99) as f32 * 0.6
+                        + (col.max(159) - 159) as f32 * 1.8
+                };
+                let x = edge + out;
+                // Up the beach the sheet lies just over the sand.
+                let y = if out < 0.0 && sandy > 0.0 {
+                    WATER_LEVEL.max(crate::world::height(x, z) + 0.03)
+                } else {
+                    WATER_LEVEL
+                };
+                positions.push([x, y, z]);
+                shore.push([out, sandy]);
+                if row < to && col + 1 < COLS {
+                    let index = (row - from) * COLS + col;
+                    indices.extend([
+                        index,
+                        index + COLS,
+                        index + 1,
+                        index + 1,
+                        index + COLS,
+                        index + COLS + 1,
+                    ]);
+                }
+            }
+        }
+        sheet(positions, shore, indices)
+    })
+}
+
+/// The pond shares the sea's material, weather and rain rings.
+fn pond() -> (Mesh, Aabb) {
+    const CELLS: u32 = 60;
+    let span = CELLS as f32 * 0.25;
+    let (mut positions, mut shore, mut indices) = (Vec::new(), Vec::new(), Vec::new());
+    for row in 0..=CELLS {
+        for col in 0..=CELLS {
+            let delta = Vec2::new(col as f32, row as f32) * 0.5 - Vec2::splat(span);
+            let at = super::POND + delta;
+            let i = positions.len() as u32;
+            positions.push([at.x, WATER_LEVEL, at.y]);
+            shore.push([super::pond::within(at) * 0.58, 0.]);
+            // Only about the pond itself: the sheet would otherwise show in the ravine.
+            let middle = at + Vec2::splat(0.25);
+            if row < CELLS && col < CELLS && super::pond::within(middle) > -1.0 {
+                let below = i + CELLS + 1;
+                indices.extend([i, below, i + 1, i + 1, below, below + 1]);
+            }
+        }
+    }
+    sheet(positions, shore, indices)
 }
 
 pub(super) fn boulders() -> impl Iterator<Item = (Vec2, f32)> {
@@ -298,53 +368,45 @@ pub(super) fn landmarks(commands: &mut Commands, assets: &AssetServer) {
         );
     }
 
-    // Leave open stretches between beds, especially around the fishing jetty.
-    for (index, center) in [
-        -15.6, -6.1, -4.5, -0.8, 7.9, 9.3, 17.5, 24.6, 32.0, 40.2, 46.0,
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let turn = index as f32 * 2.4;
-        for (offset, out, size) in [(-0.52, 0.22, 0.78), (0.0, 0.34, 1.35), (0.42, 0.56, 0.92)] {
-            let z = center + offset;
-            let at = Vec3::new(coast(z) + out, WATER_LEVEL - 0.03, z);
+    // Marram and what the sea leaves behind. Steady numbers vary each piece.
+    for i in 0..110 {
+        let k = i as f32;
+        let random = |salt: f32| ((k * 12.9898 + salt).sin() * 43_758.547).fract().abs();
+        let z = -58.0 + k * 1.08 + random(1.0) * 0.9;
+        let landing = |root: Vec2| (z - root.y).abs() < 1.9;
+        if sands(z) < 2.4 || landing(super::port::ROOT) || landing(super::marina::ROOT) {
+            continue;
+        }
+        let mut lay = |path, x: f32, size: f32| {
+            let at = Vec3::new(x, crate::world::height(x, z) - 0.01, z);
             model(
                 commands,
-                "farm/world/reeds.glb#Scene0",
+                path,
                 at,
                 size,
-                turn + offset * 4.0,
+                random(2.0) * std::f32::consts::TAU,
+            );
+        };
+        if random(3.0) < 0.55 {
+            let x = turf_line(z) + 0.1 + 1.1 * random(4.0);
+            lay(
+                "farm/flora/seed-grass.glb#Scene0",
+                x,
+                0.9 + 0.6 * random(5.0),
             );
         }
-    }
-
-    // Lily pads by the bank, riding the swell; the open sea stays clear.
-    for (index, (x, z)) in [
-        (coast(-6.2) + 1.5, -6.2),
-        (coast(-4.4) + 1.2, -4.4),
-        (9.6 + GAIN, -8.0),
-        (coast(8.6) + 1.3, 8.6),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let float = commands
-            .spawn((
-                Floating,
-                Transform::from_xyz(x, 0.0, z),
-                Visibility::Inherited,
-            ))
-            .id();
-        let place = Transform::from_xyz(0.0, WATER_LEVEL + 0.012, 0.0)
-            .with_rotation(Quat::from_rotation_y(index as f32 * 2.1));
-        visual::scene(
-            commands,
-            assets,
-            "farm/world/lilies.glb#Scene0",
-            place,
-            Some(float),
-        );
+        // The wrack line, where the highest waves turn back.
+        let wrack = coast(z) - 1.5 - 0.5 * random(6.0);
+        match (random(7.0) * 16.0) as u32 {
+            0 | 1 => lay("farm/reef/find-shell.glb#Scene0", wrack, 0.9),
+            2 | 3 => lay("farm/reef/starfish.glb#Scene0", wrack + 0.3, 0.8),
+            4 => lay("farm/reef/conch.glb#Scene0", wrack, 0.9),
+            5 => lay("farm/reef/crab.glb#Scene0", wrack - 0.3, 0.8),
+            6 => lay("farm/world/driftwood.glb#Scene0", wrack - 0.6, 0.9),
+            7 | 8 => lay("farm/reef/ulva.glb#Scene0", wrack + 0.5, 0.6),
+            9 => lay("farm/flora/pebbles.glb#Scene0", wrack, 0.9),
+            _ => {}
+        }
     }
 }
 
@@ -363,6 +425,15 @@ mod tests {
             hull_ride(Vec2::ZERO, Quat::IDENTITY, 1.0),
             (0.0, Quat::IDENTITY)
         );
+    }
+
+    #[test]
+    fn a_hull_keeps_off_the_beach_and_floats_in_every_berth() {
+        assert!(aground(Vec2::new(coast(6.0) + 0.5, 6.0)));
+        assert!(!aground(Vec2::new(coast(6.0) + 2.0, 6.0)));
+        for slip in 0..super::super::marina::SLIP_COUNT {
+            assert!(!aground(super::super::marina::berth(slip)), "{slip}");
+        }
     }
 
     #[test]
