@@ -1,11 +1,12 @@
 """Takes the pictures of everybody who watches the football: at rest, cheering, aghast and clapping.
 
-    blender -b --factory-startup --python-exit-code 1 -P scripts/render-football-crowd.py
+    blender -b --factory-startup --python-exit-code 1 -P scripts/render-football-crowd.py -- [id ...]
 
-It writes assets/farm/football/crowd.png, a sheet of `ACROSS` pictures by `DOWN`. Each villager of
-cast.json has five next to one another: at rest, cheering, hands to their cheeks, and clapping
+It writes assets/farm/football/crowd.png, a sheet of `ACROSS` pictures by `DOWN`; with names, only
+theirs are taken again. Each of the first `FACES` villagers of cast.json has five next to one another: at rest, cheering, hands to their cheeks, and clapping
 with the hands apart and together. The first `SEATED` sit when at rest and when they clap. One in
-three is for Town, and every other one wears a scarf. `src/football/crowd.rs` has the same numbers.
+three is for the visitors, and every other one wears a scarf. The visitors' are in `DYED`, which the
+game turns into the colour of their club. `src/football/crowd.rs` has the same numbers.
 """
 import sys
 from math import cos, pi, sin
@@ -25,6 +26,7 @@ exec(compile(source, str(WARDROBE), "exec"), people)
 
 ACROSS, DOWN = 15, 11
 CELL = (160, 208)
+FACES = 32
 SEATED = 22
 # How many metres of a figure a picture is high. The game draws them at 0.78 of that.
 TALL = 2.36
@@ -44,8 +46,10 @@ ARMS = {
     "apart": ((0.50, -0.45, -0.80), (0.10, -0.80, 0.50)),
     "together": ((0.42, -0.50, -0.80), (-0.62, -0.62, 0.42)),
 }
-# Blaze and Town, each with the stripes of its scarf.
-TEAMS = (("#e2622b", "#fff3dc"), ("#2f74b5", "#fff3dc"))
+# A green nobody wears, so that `crowd.wesl` finds it.
+DYED = "#00ff00"
+# Blaze and the visitors, each with the stripes of its scarf.
+TEAMS = (("#e2622b", "#fff3dc"), (DYED, "#fff3dc"))
 
 
 def point(rig, name, way):
@@ -123,9 +127,15 @@ def posed(rig, look, clip, share, seated, arms=None):
     bpy.context.view_layer.update()
 
 
-sheet = np.zeros((DOWN * CELL[1], ACROSS * CELL[0], 4), np.float32)
-crew = [look for look in people["CAST"]["villagers"] if not look.get("captain")]
+crew = [look for look in people["CAST"]["villagers"] if not look.get("captain")][:FACES]
 only = [a for a in sys.argv[sys.argv.index("--") + 1:]] if "--" in sys.argv else []
+if only:
+    before = bpy.data.images.load(str(OUT))
+    before.colorspace_settings.name = "Non-Color"
+    before.alpha_mode = "STRAIGHT"
+    sheet = np.array(before.pixels[:], np.float32).reshape(DOWN * CELL[1], ACROSS * CELL[0], 4)
+else:
+    sheet = np.zeros((DOWN * CELL[1], ACROSS * CELL[0], 4), np.float32)
 for index, look in enumerate(crew):
     if only and look["id"] not in only:
         continue

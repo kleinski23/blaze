@@ -60,7 +60,8 @@ const CLOTH: Vec2 = Vec2::new(0.80, 0.50);
 /// In how many pieces the cloth waves.
 const FOLDS: usize = 8;
 
-/// Whether this villager is here for the visitors. Their scarves are in the pictures.
+/// Whether this villager is here for the visitors. Their scarves are in the pictures, in a green
+/// that `crowd.wesl` dyes.
 fn visits(who: usize) -> bool {
     who % 3 == 1
 }
@@ -379,7 +380,7 @@ impl Feeling {
     }
 }
 
-/// Gives the visitors flags in the colour of their club.
+/// Gives the visitors flags and scarves in the colour of their club.
 pub(crate) fn flag(
     teams: Res<Teams>,
     stands: Query<&MeshMaterial3d<Crowd>>,
