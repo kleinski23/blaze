@@ -147,6 +147,8 @@ pub(super) struct Snapshot {
     joints: [u32; Crop::COUNT],
     #[serde(default)]
     errands: super::errands::Errands,
+    #[serde(default)]
+    league: crate::football::League,
 }
 
 fn full_can() -> u8 {
@@ -237,6 +239,7 @@ impl Snapshot {
             high: farm.high.kept(),
             joints: farm.joints,
             errands: farm.errands.clone(),
+            league: farm.league.clone(),
         }
     }
 
@@ -330,6 +333,7 @@ impl Snapshot {
         farm.high = self.high.restore();
         farm.joints = self.joints;
         farm.errands = self.errands;
+        farm.league = self.league.clamped();
     }
 
     pub(super) fn decode(value: &str) -> Option<Self> {
@@ -1534,6 +1538,19 @@ mod tests {
         value["version"] = 24.into();
         let save = Snapshot::decode(&value.to_string()).expect("a version 24 save loads");
         assert_eq!(save.harvest, crate::farm::sold([1, 2, 3, 4, 5, 6, 7, 8]));
+    }
+
+    #[test]
+    fn who_has_joined_is_saved_and_an_older_save_has_nobody() {
+        let old = Snapshot::decode(BEFORE_THE_REGISTRY).unwrap();
+        assert_eq!(old.league, crate::football::League::default());
+        let mut farm = Farm::default();
+        farm.league.beat("town");
+        assert!(farm.league.join("jonah"));
+        let text = serde_json::to_string(&Snapshot::capture(&farm)).unwrap();
+        let mut back = Farm::default();
+        Snapshot::decode(&text).unwrap().restore(&mut back);
+        assert_eq!(back.league, farm.league);
     }
 
     #[test]

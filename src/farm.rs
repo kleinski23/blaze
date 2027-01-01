@@ -13,9 +13,11 @@ mod boons;
 mod build;
 use build::Kit;
 mod builder;
+mod cup;
 pub(crate) use assembly::{assemble, tint as tint_ghosts};
 pub(crate) use build::fixtures;
 pub(crate) use builder::preview as preview_build;
+pub(crate) use cup::show as show_cup;
 #[cfg(target_arch = "wasm32")]
 pub(crate) use catch::fish_hud;
 pub(crate) use catch::hold_up;
@@ -817,6 +819,10 @@ pub(crate) struct Farm {
     lost: Option<Loss>,
     /// Whether a football match was just agreed on.
     kickoff: bool,
+    /// The clubs, and who has joined Blaze from them.
+    pub(crate) league: crate::football::League,
+    /// Who the next match is against, if it is settled.
+    pub(crate) rival: Option<&'static str>,
     seed: Crop,
     picked_crop: Crop,
     picked_plants: u8,
@@ -929,6 +935,8 @@ impl Default for Farm {
             fanning: false,
             lost: None,
             kickoff: false,
+            league: default(),
+            rival: None,
             seed: Crop::Radish,
             picked_crop: Crop::Radish,
             picked_plants: 0,
@@ -2923,8 +2931,13 @@ pub(crate) fn interact(
                 transform.rotation = Quat::IDENTITY;
             }
         }
+        Command::Forage if farm.player_here().is_some() => {
+            player.stop();
+            farm.ask_player();
+        }
         Command::Forage if farm.by_captain(location) => {
             player.stop();
+            farm.rival = None;
             farm.kickoff = true;
         }
         Command::Forage if farm.table_near(location).is_some() => farm.tend_table(location),
@@ -3211,6 +3224,30 @@ mod tests {
             &Session::Pitch
         );
         assert!(!app.world().resource::<Farm>().kickoff);
+    }
+
+    #[test]
+    fn a_player_is_played_first_and_then_taken_in() {
+        let mut farm = Farm {
+            company: Some("finn"),
+            ..default()
+        };
+        assert_eq!(farm.order_label().unwrap(), "Play Harbour Rovers");
+        farm.ask_player();
+        assert!(farm.kickoff && farm.rival == Some("harbour"));
+        assert!(!farm.league.has("finn"));
+
+        farm.league.beat("harbour");
+        assert_eq!(farm.order_label().unwrap(), "Recruit Finn");
+        assert_eq!(farm.asks("finn", false).unwrap(), villagers::offer("finn"));
+        farm.ask_player();
+        assert!(farm.league.has("finn"));
+        assert_eq!((farm.player_here(), farm.order_label()), (None, None));
+        // The champions wait, and a neighbour is no player.
+        for who in ["magnus", "kaia"] {
+            farm.company = Some(who);
+            assert!(farm.player_here().is_none(), "{who}");
+        }
     }
 
     #[test]

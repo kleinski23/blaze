@@ -12,6 +12,7 @@ picks its own colours.
     blender -b --factory-startup --python-exit-code 1 -P scripts/model-people.py
     ... -- --preview DIR [ID...]     also renders those characters, or all of them, to DIR
     ... -- --only-preview DIR [ID...]     renders without rebuilding the models
+    ... -- --only-preview DIR ID... --club CLUB     shows players in the strip of another club
     ... -- --player    only rebuilds the farmer
     ... -- --store     only rebuilds the clothes the store sells, after a change to its catalog.json
     ... -- --football     only rebuilds the footballers' kit and moves
@@ -42,6 +43,33 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets/farm"
 OUT = ASSETS / "people"
 CAST = json.loads((OUT / "cast.json").read_text(encoding="utf-8"))
+
+
+def kitted(look, clubs):
+    """A player of a club puts on its shirt, their number and boots. `kitted` in villagers.rs does the same."""
+    if "club" not in look:
+        return look
+    club = clubs[look["club"]]
+    keeper = look["number"] == "1"
+    worn = ["top.keeper", "extra.keepers"] if keeper else [*club["parts"], "number." + look["number"]]
+    colors = {**club["colors"], **(club["keeper"] if keeper else {}), **look["colors"]}
+    return {**look, "parts": [*look["parts"], *worn, "bottom.kit", "shoes.cleats"], "colors": colors}
+
+
+def squads():
+    """Everybody in each club's strip, club by club, as the portraits and the match have them."""
+    everyone = {look["id"]: look for look in [*CAST["villagers"], *CAST["footballers"]]}
+    left_home = ("extra.football", "extra.medal")
+    return [(name, kitted({**everyone[who], "club": name, "parts": [p for p in everyone[who]["parts"] if p not in left_home]}, CAST["clubs"]))
+            for name, club in CAST["clubs"].items() for who in club["squad"]]
+
+
+SQUADS = squads()
+if "--club" in sys.argv:
+    for _look in CAST["villagers"]:
+        if "club" in _look:
+            _look["club"] = sys.argv[sys.argv.index("--club") + 1]
+CAST["villagers"] = [kitted(look, CAST["clubs"]) for look in CAST["villagers"]]
 # What a player can choose for their farmer.
 CREATOR = json.loads((OUT / "creator.json").read_text(encoding="utf-8"))
 # The choices that still show under a football shirt.
@@ -7830,6 +7858,522 @@ def plus_phoenix(m):
             diamond(m, big.at(x, z), (0.0160, 0.0110, 0.0135)[k % 3], big.moves, "flame")
 
 
+# --- trades: what the town's fishers, cooks and keepers wear and carry --------------------------
+
+STEEL = "glass"
+
+
+def brimmed(m, e, reach, drop, start=0.040, n=64):
+    """A soft brim whose width and fall change with the bearing: `reach(a)` out from the skull and `drop(a)` down."""
+    base = hair_at(0, e, 0.0).z
+
+    def brim(a, f, under=0.0):
+        p = hair_at(degrees(a), e, mix(start, reach(a), f))
+        p.z = base + 0.016 + drop(a) * f ** 1.25 + under
+        return p
+    first = len(m.faces)
+    m.loft([*[([brim(a, f) for a in around(n)], H) for f in (0, 0.2, 0.4, 0.6, 0.8, 1.0)], *[([brim(a, f, -0.011) for a in around(n)], H) for f in (1.0, 0.6, 0.2)]],
+           "hat", tone=[0.74, 0.92, 1, 1, 1, 0.98, 0.62, 0.6, 0.55])
+    return brim, Cloth(m, first)
+
+
+@part("hat.souwester")
+def souwester(m):
+    """An oilskin rain hat: six panels, short over the eyes and long down the neck."""
+    _, cloth = crown(m, "hat", 22, 22, 22, 0.048, 0.034, shape=lambda a, f: 0.006 * abs(cos(a * 3)) * sin(pi * f))
+    back = lambda a: smooth(turn(a) / pi)
+    brim, round_ = brimmed(m, 22, lambda a: mix(0.105, 0.250, back(a)), lambda a: mix(0.020, -0.165, back(a)))
+    for a in range(30, 390, 60):
+        crease(m, cloth, [over_hat(a, e, 0.12, 0.03) for e in (26, 44, 62, 84)], 0.0030, "hat", 0.60, 0.0016, 10, 1.0)
+    for f in (0.35, 0.62, 0.86):
+        for a in range(0, 360, 60):
+            stitches(m, round_, [brim(radians(a + b), f, 0.04) for b in (0, 20, 40, 59)], "hat", 0.70, 0.017, 0.0017)
+    binding(m, [brim(a, 1.0, -0.005) for a in around(64)], "band", 0.0070, 1.0, lambda p: H, True)
+    hat_band(m, 25, 0.050, "band", 0.012, 0.004)
+    # The shine of wax.
+    crease(m, cloth, [over_hat(a, 52, 0.12, 0.03) for a in (-52, -38, -24)], 0.0110, "hat", 1.4, 0.0018)
+
+
+def stiff_crown(m, e, lift, rows, paint, tone=1.0, n=64):
+    """A crown standing up from the ring at elevation `e`: rows of (height, scale, how far back). Gives that ring's place."""
+    base = [hair_at(degrees(a), e, lift) for a in around(n)]
+    low = sum(base, Vector()) / n
+    m.loft([([low + (p - low) * s + Vector((0, y, z)) for p in base], H) for z, s, y in rows], paint, ends=(False, True), tone=tone)
+    return base, low
+
+
+@part("hat.skipper")
+def skipper(m):
+    """A captain's cap: a wide white top, a dark band with a gold anchor and a short black peak."""
+    stiff_crown(m, 24, 0.044, ((-0.012, 0.95, 0), (-0.012, 1.0, 0), (0.058, 1.0, 0), (0.060, 0.97, 0)), "band")
+    stiff_crown(m, 24, 0.044, ((0.050, 0.98, 0), (0.072, 1.06, 0), (0.104, 1.20, 0.004), (0.128, 1.23, 0.008), (0.156, 1.16, 0.012), (0.178, 0.80, 0.012), (0.186, 0.30, 0.010)), "hat",
+                [0.72, 0.84, 0.94, 1, 1.03, 1.05, 1.05])
+    peak = lambda a, f, g=0.0: hair_at(degrees(a), 24, mix(0.040, 0.140 - 0.080 * (a / radians(56)) ** 2, f)) + Vector((0, 0, -0.040 * f ** 1.4 - 0.008 + g))
+    angles = [radians(-56 + 112 * i / 20) for i in range(21)]
+    m.loft([*[([peak(a, f) for a in angles], H) for f in (0, 0.35, 0.7, 1.0)], *[([peak(a, f, -0.010) for a in angles], H) for f in (1.0, 0.6, 0.0)]], "pupil", closed=False, tone=[1.2, 1.5, 1.7, 1.5, 1, 1, 1])
+    # A gold cord over the peak, with a button at each end.
+    cord = [hair_at(a, 24, 0.056) + Vector((0, 0, 0.004)) for a in range(-64, 65, 8)]
+    m.tube(cord, [0.0062] * len(cord), H, "metal", sides=7, ink=0.0020)
+    for end in (cord[0], cord[-1]):
+        m.ball(end, 0.0115, H, "metal", sides=10, rows=6, ink=0.0020)
+    c = hair_at(0, 24, 0.052) + Vector((0, 0, 0.056))
+    at_ = lambda x, z: c + Vector((x, 0.10 * x * x / 0.03, z))
+    m.tube([at_(0, z) for z in (-0.024, 0.0, 0.022)], [0.0050] * 3, H, "metal", sides=7, ink=0.0020)
+    m.tube([at_(x, 0.013) for x in (-0.013, 0, 0.013)], [0.0040] * 3, H, "metal", sides=6, ink=0.0018)
+    m.tube([at_(0.026 * sin(t), -0.004 - 0.022 * cos(t)) for t in around(9, -1.45, 1.45)], [0.0046] * 9, H, "metal", sides=6, ink=0.0020)
+    ring(m, at_(0, 0.030), 0.0075, 0.0075, 0.0030, H, "metal", Matrix.Rotation(pi / 2, 3, "X"), n=12, ink=0.0016)
+
+
+@part("hat.boater")
+def boater(m):
+    """A flat straw boater with a striped ribbon."""
+    rows = ((0.0, 1.0, 0), *((0.018 * k, 1.004 + 0.008 * (k % 2), 0) for k in range(1, 8)), (0.140, 0.97, 0), (0.147, 0.72, 0), (0.151, 0.40, 0), (0.153, 0.12, 0))
+    base, low = stiff_crown(m, 27, 0.044, rows, "hat", [0.8 + 0.2 * (k % 2) for k in range(9)] + [0.98, 1.06, 1.0])
+    place = lambda k, s, z: low + (base[k] - low) * s + Vector((0, 0, z))
+    m.loft([*[([place(k, s, z + 0.002 * (i % 2)) for k in range(64)], H) for i, (s, z) in enumerate(((0.98, 0.004), (1.10, 0.005), (1.22, 0.005), (1.34, 0.005), (1.46, 0.004)))],
+            *[([place(k, s, -0.008) for k in range(64)], H) for s in (1.46, 1.2, 0.98)]], "hat", tone=[0.8, 1, 0.92, 1.02, 0.96, 0.64, 0.6, 0.55])
+    for z, tall, paint in ((0.036, 0.029, "band"), (0.036, 0.008, "trim")):
+        grow = 1.030 if paint == "band" else 1.042
+        m.loft([([place(k, g, z + dz) for k in range(64)], H) for dz, g in ((-tall, 0.99), (-tall, grow), (tall, grow), (tall, 0.99))], paint, ink=FINE if paint == "band" else 0)
+    knot = place(16, 1.06, 0.036)
+    for g in (-1, 1):
+        m.ball(knot + Vector((0.004, g * 0.022, 0)), (0.0075, 0.021, 0.017), H, "band", sides=10, rows=6, ink=0.0024)
+    m.ball(knot + Vector((0.004, 0, 0)), (0.010, 0.008, 0.012), H, "trim", sides=8, rows=5, ink=0.0020)
+
+
+@part("hat.diner")
+def diner(m):
+    """A counter cook's folded paper cap, tipped forward."""
+    n = 64
+    base = [hair_at(degrees(a), 40, 0.046) for a in around(n)]
+    low = sum(base, Vector()) / n
+    lean = Matrix.Rotation(radians(7), 3, "X")
+
+    def place(p, z, s, g=0.0):
+        off = p - low
+        return low + lean @ Vector((off.x * s * (1 + g), off.y * (1 + g) * (1 + 0.10 * z / 0.12), z + 0.020 * (off.y / 0.2) ** 2 * (z > 0.05)))
+    first = len(m.faces)
+    m.loft([([place(p, z, s) for p in base], H) for z, s in ((-0.012, 1.0), (0.020, 0.98), (0.056, 0.88), (0.086, 0.68), (0.104, 0.42), (0.100, 0.20))], "white", ends=(False, True), tone=[0.90, 1, 1.02, 1.04, 1.06, 0.8])
+    m.loft([([place(p, z, s, g) for p in base], H) for z, s, g in ((-0.016, 1.0, -0.02), (-0.016, 1.0, 0.030), (0.040, 0.96, 0.036), (0.041, 0.94, 0.0))], "white", tone=[0.7, 0.98, 1.05, 0.8], ink=FINE)
+    fold = Cloth(m, first)
+    for z in (0.000, 0.026):
+        m.loft([([place(p, z + dz, 0.99, g) for p in base], H) for dz, g in ((-0.005, 0.030), (-0.004, 0.040), (0.004, 0.041), (0.005, 0.030))], "band", ink=0)
+    p, out, _ = fold.on(place(base[0], 0.012, 1.0, 0.3), 0.006)
+    m.ball(p, (0.022, 0.022, 0.005), H, "band", facing(out), sides=16, rows=4, ink=0.0020)
+
+
+@part("hat.mask")
+def mask(m):
+    """A diving mask pushed up on the hair, its snorkel at the left ear."""
+    line = lambda a: mix(36, 4, smooth(turn(a) / pi))
+    m.loft([([hair_at(degrees(a), line(a), 0.078 + g) + Vector((0, 0, dz)) for a in around(56)], H) for dz, g in ((-0.015, -0.010), (-0.014, 0.006), (0.014, 0.006), (0.015, -0.010))], "pupil", ink=FINE, tone=1.5)
+    c = hair_at(0, 38, 0.088)
+    out = (c - SKULL).normalized()
+    out = (out + Vector((0, -0.25, 0))).normalized()
+    side_ = Vector((1, 0, 0))
+    up = side_.cross(out) * -1
+    up = up if up.z > 0 else -up
+    shape = lambda t, s: side_ * (0.122 * s * bend(cos(t), 3.0)) + up * (0.062 * s * bend(sin(t), 3.0) - 0.020 * s * max(0, 1 - abs(cos(t)) * 3.2) * (sin(t) < 0) * -1)
+    row = lambda s, d: [c + shape(t, s) + out * (d - 1.6 * shape(t, s).x ** 2) for t in around(44)]
+    m.loft([(row(s, d), H) for s, d in ((0.94, -0.030), (1.05, -0.012), (1.08, 0.014), (1.04, 0.026), (0.92, 0.027), (0.90, 0.014))], "band", tone=[0.7, 0.9, 1, 1.08, 1.0, 0.7])
+    m.loft([(row(s, 0.017), H) for s in (0.93, 0.5, 0.05)], "sky", ends=(False, True), tone=[1.0, 1.25, 1.35], ink=0)
+    for x, w in ((-0.062, 0.016), (-0.032, 0.007)):
+        m.add([c + side_ * (x + dx) + up * dz + out * (0.020 - 1.6 * (x + dx) ** 2) for dx, dz in ((0.030, 0.042), (0.030 + w, 0.042), (w, -0.034), (0, -0.034))], [(0, 1, 2, 3)], H, "glint", 1.0, 0)
+    # The snorkel, held by the strap.
+    ear = hair_at(80, 16, 0.104)
+    pipe = curve([ear + Vector((0.004, -0.070, -0.130)), ear + Vector((0.010, -0.010, -0.120)), ear + Vector((0.012, 0.008, -0.050)), ear, ear + Vector((-0.006, 0.016, 0.110)), ear + Vector((-0.020, 0.030, 0.200))], 16)
+    m.tube(pipe, [0.0125] * 17, H, "accent", sides=10, ink=FINE)
+    m.tube([pipe[-2], pipe[-1] + (pipe[-1] - pipe[-2]) * 0.6], [0.0165, 0.0165], H, "sun", sides=10, ink=FINE)
+    m.ball(pipe[0], (0.016, 0.013, 0.013), H, "pupil", sides=9, rows=5, ink=0.0020, tone=1.5)
+
+
+@part("face.pipe")
+def pipe(m):
+    """A briar pipe at the corner of the mouth."""
+    lip = on_face(0.052, 1.512, 0.002)
+    stem = curve([lip + Vector((-0.004, 0.012, 0.002)), lip + Vector((0.010, -0.028, -0.004)), lip + Vector((0.026, -0.066, -0.026)), lip + Vector((0.034, -0.090, -0.034))], 8)
+    m.tube(stem, [mix(0.0062, 0.0092, i / 8) for i in range(9)], H, "pupil", sides=8, ink=0.0024, tone=1.5)
+    bowl = stem[-1] + Vector((0.002, -0.010, -0.004))
+    up = lambda z: bowl + Vector((0.10 * z, -0.18 * z, z))
+    m.tube([up(z) for z in (-0.020, -0.014, 0.004, 0.034, 0.042, 0.040, 0.030)], [0.010, 0.020, 0.0265, 0.0250, 0.0225, 0.0165, 0.0150], H, "wood", sides=14, ink=FINE, tone=[0.8, 0.85, 0.95, 1.05, 1.1, 0.7, 0.4])
+    ring(m, up(0.032), 0.0255, 0.0255, 0.0024, H, "metal", n=16, ink=0)
+    m.ball(up(0.034), (0.0145, 0.0145, 0.005), H, "clay", sides=10, rows=4, ink=0, tone=0.8)
+
+
+def fish(m, nose, along, flat, size, weights, paint, belly_="white"):
+    """A fish from its nose down `along`, seen side-on from `flat`."""
+    along, flat = Vector(along).normalized(), Vector(flat)
+    flat = (flat - along * flat.dot(along)).normalized()
+    fin = along.cross(flat)
+    spot = lambda s, u, v=0.0: Vector(nose) + (along * s + fin * u + flat * v) * size
+    rows = ((0.0, .012, .012), (0.05, .055, .035), (0.16, .108, .055), (0.32, .135, .062), (0.50, .115, .052), (0.68, .066, .032), (0.80, .034, .018), (0.86, .036, .012))
+    first = len(m.faces)
+    m.loft([([spot(s, w * cos(t), d * sin(t)) for t in around(16)], weights) for s, w, d in rows], paint, ends=(True, True), ink=FINE,
+           tone=[lambda p, s=s: 1.0 + 0.16 * (sin(s * 40) > 0.4) for s, _, _ in rows])
+    # The belly is pale; it is the half to the right of the spine.
+    for face in range(first, len(m.faces)):
+        middle = sum((m.verts[i] for i in m.faces[face]), Vector()) / len(m.faces[face])
+        if (middle - spot(0, 0)).dot(fin) < -0.045 * size:
+            m.paints[face] = belly_
+    for tip in (-1, 1):
+        points = [spot(0.82, 0.0), spot(0.98, tip * 0.135), spot(1.06, tip * 0.120), spot(0.95, tip * 0.010)]
+        m.add([p + flat * (g * 0.010 * size) for g in (-1, 1) for p in points], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], weights, paint, 0.86, 0)
+    points = [spot(0.24, 0.118), spot(0.36, 0.205), spot(0.56, 0.165), spot(0.60, 0.085)]
+    m.add([p + flat * (g * 0.010 * size) for g in (-1, 1) for p in points], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], weights, paint, 0.86, 0)
+    for g in (-1, 1):
+        m.ball(spot(0.105, 0.030, g * 0.043), 0.021 * size, weights, "white", sides=9, rows=6, ink=0.0014)
+        m.ball(spot(0.100, 0.030, g * 0.056), 0.013 * size, weights, "pupil", sides=8, rows=5, ink=0)
+        gill = [spot(0.20 + 0.020 * cos(t), 0.075 * sin(t), g * 0.060) for t in around(7, -1.1, 1.1)]
+        m.tube(gill, [0.0024] * 7, weights, paint, sides=5, tone=0.62, ink=0)
+
+
+@part("extra.catch")
+def catch(m):
+    """Three fish on a cord, from the left hand."""
+    hold, hand_ = grip(1)
+    start = len(m.verts)
+    c = hold + Vector((0.036, -0.004, 0))
+    loop = [hold + Vector((0.004 + 0.020 * (1 - cos(t)), 0.026 * sin(t), 0.012 * cos(t))) for t in around(14)]
+    m.tube([*loop, loop[0]], [0.0046] * 15, hand_, "lace", sides=6, ends=(False, False), ink=0.0018)
+    for (x, y, z), way, size, paint in (((-0.020, -0.034, -0.090), (-0.16, -0.06, -1), 0.300, "sky"), ((0.030, 0.000, -0.110), (0.05, 0.0, -1), 0.350, "accent"), ((0.066, 0.034, -0.080), (0.26, 0.06, -1), 0.280, "rose")):
+        nose = c + Vector((x, y, z))
+        m.tube(curve([c + Vector((0, 0, -0.006)), (c + nose) / 2 + Vector((0, y * 0.2, 0)), nose - Vector((0, 0, 0.012))], 6), [0.0034] * 7, hand_, "lace", sides=5, ink=0.0014)
+        fish(m, nose, way, (0.45, -1, 0), size, hand_, paint)
+    held_bigger(m, start, hold, 1.25, 1)
+
+
+@part("extra.rod")
+def rod(m):
+    """A cane rod in the left hand, held upright, with its reel, its line and a red float."""
+    hold, hand_ = grip(1)
+    way = Vector((0.30, -0.40, 1)).normalized()
+    at_ = lambda s: hold + way * s + Vector((0, 0.10 * max(s - 0.3, 0) ** 2 * -1, 0))
+    m.tube([at_(s) for s in (-0.250, -0.245, -0.060, 0.120, 0.125)], [0.014, 0.0195, 0.0175, 0.0175, 0.014], hand_, "lace", sides=10, ink=FINE, tone=[0.8, 0.9, 1, 1.05, 0.9])
+    marks = [0.12 + 1.12 * i / 14 for i in range(15)]
+    m.tube([at_(s) for s in marks], [mix(0.0135, 0.0050, i / 14) for i in range(15)], hand_, "wood", sides=8, ink=0.0026)
+    for s, r in ((0.13, 0.0165), (0.36, 0.0145), (0.62, 0.0125), (0.88, 0.0105), (1.10, 0.0088)):
+        m.tube([at_(s - 0.010), at_(s + 0.010)], [r, r], hand_, "band", sides=8, ink=0.0016)
+    front = (Vector((0, -1, 0)) - way * Vector((0, -1, 0)).dot(way)).normalized()
+    aside = way.cross(front)
+    reel = at_(0.085) + front * 0.052
+    m.tube([reel + aside * g for g in (-0.024, -0.022, -0.014, 0.014, 0.022, 0.024)], [0.030, 0.034, 0.024, 0.024, 0.034, 0.030], hand_, "metal", sides=18, ink=FINE)
+    m.box((at_(0.085) + reel) / 2, (0.007, 0.007, 0.020), hand_, "metal", facing(front), ink=0.0018)
+    m.tube([reel + aside * 0.024, reel + aside * 0.040, reel + aside * 0.041 + way * 0.028], [0.0045] * 3, hand_, "metal", sides=6, ink=0.0016)
+    m.ball(reel + aside * 0.048 + way * 0.028, 0.0095, hand_, "pupil", sides=8, rows=5, ink=0.0018, tone=1.6)
+    # The line runs through the rings and hangs from the tip.
+    rings = [at_(s) + front * 0.014 for s in (0.36, 0.62, 0.88, 1.10)]
+    for p in rings:
+        ring(m, p, 0.0075, 0.0075, 0.0022, hand_, "metal", facing(way), n=9, ink=0.0012)
+    tip = at_(1.24)
+    m.tube([reel + front * 0.02, *rings, tip], [0.0016] * 6, hand_, "white", sides=4, ink=0)
+    drop = tip + Vector((0.004, -0.020, -0.270))
+    m.tube(curve([tip, tip + Vector((0.004, -0.016, -0.10)), drop], 8), [0.0016] * 9, hand_, "white", sides=4, ink=0)
+    m.ball(drop, (0.029, 0.029, 0.033), hand_, "white", sides=12, rows=8, ink=0.0024)
+    m.ball(drop + Vector((0, 0, 0.004)), (0.0300, 0.0300, 0.0305), hand_, "band", sides=12, rows=5, ink=0, base=0)
+    m.tube([drop + Vector((0, 0, 0.020)), drop + Vector((0, 0, 0.056))], [0.0046, 0.0036], hand_, "band", sides=6, ink=0.0014)
+
+
+@part("extra.net")
+def net(m):
+    """A landing net slung across the back, its hoop above the left shoulder."""
+    chest = both("Spine1", "Spine2")
+    c = oval(TORSO, 1.165, pi, 0.075)
+    tilt = Matrix.Rotation(radians(42), 3, "Y")
+    place = lambda x, y, z: c + tilt @ Vector((x, y, z))
+    m.tube([place(0, 0, z) for z in (-0.340, -0.334, -0.10, 0.20, 0.400)], [0.012, 0.0165, 0.0155, 0.0150, 0.0145], chest, "wood", sides=10, ink=FINE)
+    for z in (-0.30, 0.385):
+        m.tube([place(0, 0, z - 0.020), place(0, 0, z + 0.020)], [0.0185, 0.0185], chest, "metal", sides=10, ink=0.0022)
+    hoop = lambda t, s=1.0, y=0.0: place(0.150 * s * sin(t), y, 0.585 - 0.180 * s * cos(t))
+    rim = [hoop(t) for t in around(36)]
+    m.tube([*rim, rim[0]], [0.0115] * 37, chest, "accent", sides=8, ends=(False, False), ink=FINE)
+    # The bag: cords round and down, open between.
+    deep = lambda f: (cos(f * 1.45), 0.170 * sin(f * 1.45))
+    for f in (0.28, 0.52, 0.76):
+        s, y = deep(f)
+        row = [hoop(t, s, y) for t in around(24)]
+        m.tube([*row, row[0]], [0.0030] * 25, chest, "lace", sides=5, ends=(False, False), ink=0.0010)
+    for k in range(16):
+        for spin in (-0.55, 0.55):
+            cord = [hoop(k * pi / 8 + spin * f, *deep(f)) for f in (0, 0.25, 0.5, 0.75, 1.0)]
+            m.tube(cord, [0.0026] * 5, chest, "lace", sides=4, ink=0)
+    shoulder_strap(m, taut(oval(TORSO, 1.045, radians(-105), 0.050), 1, False), "leather", 0.0150)
+    shoulder_strap(m, [Vector((0.094, 0.046, 1.484)), Vector((0.110, 0.096, 1.450)), place(0, -0.006, 0.230)], "leather", 0.0150)
+    shoulder_strap(m, [oval(TORSO, 1.045, radians(-105), 0.050), oval(TORSO, 1.030, radians(-135), 0.054), place(0, -0.006, -0.200)], "leather", 0.0150)
+
+
+@part("extra.airtank")
+def airtank(m):
+    """A yellow air bottle on the back, with its harness and a hose to the chest."""
+    chest = both("Spine1", "Spine2")
+    c = oval(TORSO, 1.190, pi, 0.098)
+    up = lambda z, y=0.0: c + Vector((0, y, z))
+    m.tube([up(z) for z in (-0.215, -0.205, -0.170, 0.130, 0.165, 0.190, 0.200)], [0.050, 0.066, 0.072, 0.072, 0.062, 0.036, 0.020], chest, "sun", sides=22, tone=[0.7, 0.85, 1, 1, 1.05, 1.1, 1])
+    m.tube([up(z) for z in (-0.222, -0.216, -0.166, -0.162)], [0.060, 0.074, 0.077, 0.070], chest, "pupil", sides=22, tone=1.5, ink=FINE)
+    for z in (-0.080, 0.070):
+        ring(m, up(z), 0.0735, 0.0735, 0.0050, chest, "pupil", n=24, tall=0.013, ink=FINE, tone=1.5)
+    m.tube([up(0.196), up(0.232)], [0.016, 0.016], chest, "metal", sides=10, ink=FINE)
+    m.tube([up(0.222) + Vector((x, 0, 0)) for x in (-0.040, -0.036, -0.018, 0.018, 0.026)], [0.013, 0.016, 0.009, 0.009, 0.006], chest, "metal", sides=10, across=(0, 1, 0), ink=0.0024)
+    for side, _ in SIDES:
+        line = curve([up(0.090, -0.060) + Vector((side * 0.060, 0, 0)), Vector((side * 0.098, 0.060, 1.482)), oval(TORSO, 1.385, side * radians(46), 0.032), oval(TORSO, 1.270, side * radians(60), 0.034), oval(TORSO, 1.150, side * radians(96), 0.034), up(-0.120, -0.050) + Vector((side * 0.070, 0, 0))], 20)
+        m.tube(line, [(0.0170, 0.0070)] * 21, [torso_weights(p) for p in line], "pupil", sides=8, ink=FINE, tone=1.6)
+    ring(m, Vector((0, table(TORSO, 1.075)[2], 1.075)), table(TORSO, 1.075)[0] + 0.026, table(TORSO, 1.075)[1] + 0.026, 0.0060, torso_weights, "pupil", n=36, tall=0.015, ink=FINE, tone=1.6)
+    m.box(oval(TORSO, 1.075, 0, 0.034), (0.020, 0.006, 0.017), torso_weights, "metal", ink=0.0020)
+    # The breathing piece rests on the chest.
+    end = oval(TORSO, 1.245, radians(16), 0.044)
+    hose = curve([up(0.222) + Vector((0.026, 0, 0)), Vector((0.150, 0.110, 1.490)), Vector((0.158, -0.010, 1.440)), oval(TORSO, 1.330, radians(44), 0.050), end], 18)
+    m.tube(hose, [0.0095] * 19, [torso_weights(p) for p in hose], "pupil", sides=8, ink=0.0024, tone=1.5)
+    out = Vector((end.x * 0.6, -0.2, 0)).normalized()
+    m.ball(end, (0.031, 0.031, 0.017), torso_weights, "band", facing(out), sides=16, rows=7, ink=FINE)
+    m.ball(end + out * 0.015, (0.015, 0.015, 0.006), torso_weights, "white", facing(out), sides=10, rows=4, ink=0.0016)
+
+
+def upright(side=1):
+    """For something held in a fist that stands up when the forearm is raised: where a point `s` along it lies, and the hand's weights.
+    `x` is out to the side and `f` on past the knuckles."""
+    hold, hand_ = grip(side)
+    return hold, hand_, lambda s, x=0.0, f=0.0: hold + Vector((side * x, -s, -f))
+
+
+@part("extra.ladle")
+def ladle(m):
+    """A soup ladle nearly as long as an arm, in the left fist."""
+    hold, hand_, spot = upright()
+    m.tube([spot(s) for s in (-0.130, -0.124, -0.050, 0.050, 0.056)], [0.009, 0.0150, 0.0135, 0.0125, 0.009], hand_, "wood", sides=10, ink=FINE)
+    m.tube([spot(-0.128), spot(-0.146)], [0.0060, 0.0060], hand_, "metal", sides=8, ink=0.0018)
+    m.tube(curve([spot(0.050), spot(0.200), spot(0.310), spot(0.345, 0, 0.006)], 10), [0.0082] * 11, hand_, STEEL, sides=8, ink=0.0026, tone=0.82)
+    # The bowl opens ahead.
+    c = spot(0.385, 0, 0.030)
+    rows = ((1.00, 0.0), (0.94, -0.026), (0.74, -0.048), (0.40, -0.060), (0.05, -0.063))
+    bowl = lambda r, d: [c + Vector((0.070 * r * cos(t), 0.070 * r * sin(t), -d - 0.030)) for t in around(24)]
+    m.loft([(bowl(r * 0.86, d * 0.84), hand_) for r, d in reversed(rows)] + [(bowl(r, d), hand_) for r, d in rows], STEEL, ends=(True, True), ink=FINE, tone=[0.60, 0.62, 0.66, 0.70, 0.8, 1.05, 0.95, 0.85, 0.78, 0.75])
+
+
+@part("extra.pan")
+def pan(m):
+    """A black skillet with a fried egg in it, held out by its handle."""
+    hold, hand_ = grip(1)
+    start = len(m.verts)
+    # Level when the forearm is: the pan faces ahead when the arm hangs, and up when it is raised.
+    spot = lambda x, up, f: hold + Vector((x, -up, -f))
+    m.tube([spot(0, 0, f) for f in (-0.060, -0.054, 0.040, 0.110)], [(0.010, 0.006), (0.0165, 0.0100), (0.0140, 0.0090), (0.0110, 0.0075)], hand_, "wood", sides=10, ink=FINE)
+    c = 0.232
+    disc = lambda r, up: ([spot(r * cos(t), up, c + r * sin(t)) for t in around(36)], hand_)
+    m.loft([disc(r, up) for r, up in ((0.02, -0.016), (0.106, -0.016), (0.118, -0.008), (0.132, 0.026), (0.126, 0.027), (0.112, -0.002), (0.02, -0.004))], "pupil", ends=(True, True), tone=[1.4, 1.5, 1.7, 2.2, 2.4, 1.6, 1.8], ink=FINE)
+    white = lambda r, up: ([spot(-0.012 + r * (1 + 0.13 * sin(3 * t) + 0.07 * cos(5 * t)) * cos(t), up, c + 0.006 + r * (1 + 0.13 * sin(3 * t) + 0.07 * cos(5 * t)) * sin(t)) for t in around(36)], hand_)
+    m.loft([white(r, up) for r, up in ((0.072, -0.002), (0.074, 0.004), (0.060, 0.009), (0.01, 0.010))], "white", ends=(False, True), ink=0.0018, tone=[0.86, 1, 1.04, 1.05])
+    m.ball(spot(-0.020, 0.010, c), (0.029, 0.016, 0.029), hand_, "sun", sides=14, rows=8, ink=0.0016)
+    m.ball(spot(-0.010, 0.024, c - 0.010), (0.006, 0.003, 0.004), hand_, "glint", sides=7, rows=4, ink=0)
+    # A strip of bacon, as wavy as it comes.
+    strip_ = [([spot(0.062 + g * 0.012 + 0.006 * sin(i * 1.3), 0.006 + 0.005 * sin(i * 1.9) + d, c - 0.052 + 0.0125 * i) for g, d in ((-1, 0), (1, 0), (1, 0.005), (-1, 0.005))], hand_) for i in range(9)]
+    m.loft(strip_, "clay", ends=(True, True), ink=0.0018, tone=[0.9 + 0.35 * (i % 2) for i in range(9)])
+    bigger(m, start, hold, 1.2)
+
+
+@part("extra.sausages")
+def sausages(m):
+    """A string of sausages worn like a scarf."""
+    line = curve([oval(TORSO, 1.050, radians(24), 0.092), oval(TORSO, 1.200, radians(27), 0.070), oval(TORSO, 1.330, radians(30), 0.062), oval(TORSO, 1.405, radians(44), 0.052), Vector((0.118, 0.060, 1.482)), Vector((0.060, 0.128, 1.482)), Vector((-0.060, 0.128, 1.482)),
+                  Vector((-0.118, 0.060, 1.482)), oval(TORSO, 1.405, radians(-44), 0.052), oval(TORSO, 1.330, radians(-30), 0.062), oval(TORSO, 1.170, radians(-26), 0.072)], 200)
+    run = [0.0]
+    for a, b in zip(line, line[1:]):
+        run.append(run[-1] + (b - a).length)
+
+    def on(s):
+        k = min(max(sum(r <= s for r in run) - 1, 0), len(line) - 2)
+        return line[k].lerp(line[k + 1], (s - run[k]) / max(run[k + 1] - run[k], 1e-6))
+    count = 9
+    long = run[-1] / count
+    for i in range(count):
+        path = [on((i + f) * long) for f in (0.04, 0.10, 0.22, 0.5, 0.78, 0.90, 0.96)]
+        blend = torso_weights(path[3])
+        m.tube(path, [0.007, 0.0250, 0.0350, 0.0375, 0.0350, 0.0250, 0.007], blend, "clay", sides=12, ink=FINE, tone=[0.75, 0.92, 1.05, 1.1, 1.05, 0.92, 0.75])
+        m.ball(on((i + 1.0) * long if i < count - 1 else run[-1] * 0.999), 0.0120, blend, "lace", sides=7, rows=5, ink=0.0016)
+
+
+@part("extra.gelato")
+def gelato(m):
+    """Three scoops in a cone, far too tall, in the left fist."""
+    hold, hand_, spot = upright()
+    start = len(m.verts)
+    m.tube([spot(s) for s in (-0.105, -0.095, 0.060, 0.066)], [0.004, 0.009, 0.0450, 0.0460], hand_, "lace", sides=18, ink=FINE, tone=[0.8, 0.85, 1.0, 1.1])
+    first = len(m.faces) - 18 * 3 - 2
+    cone = Cloth(m, first)
+    for spin in (-1, 1):
+        for k in range(6):
+            wind = [spot(s, 0.07 * cos(k * pi / 3 + spin * s * 9), 0.07 * sin(k * pi / 3 + spin * s * 9)) for s in (-0.060, -0.020, 0.020, 0.056)]
+            crease(m, cone, wind, 0.0030, "wood", 0.9, 0.0014, 8, 1.0)
+    for s, x, f, r, paint in ((0.092, 0, 0, 0.060, "rose"), (0.164, 0.010, 0.004, 0.054, "white"), (0.230, -0.004, -0.004, 0.047, "hemp")):
+        m.ball(spot(s, x, f), (r, r * 0.92, r), hand_, paint, sides=18, rows=10, ink=FINE, tone=1.12)
+        # The skirt a scoop leaves.
+        for t in around(9):
+            m.ball(spot(s - r * 0.55, x + r * 0.84 * cos(t), f + r * 0.84 * sin(t)), (r * 0.27, r * 0.20, r * 0.27), hand_, paint, sides=8, rows=5, ink=0.0014, tone=1.06)
+    m.ball(spot(0.286, -0.004, -0.004), 0.0165, hand_, "band", sides=10, rows=7, ink=0.0024)
+    m.tube(curve([spot(0.298, -0.004, -0.004), spot(0.322, 0.004, 0.002), spot(0.338, 0.016, 0.006)], 4), [0.0026] * 5, hand_, "hemp", sides=5, ink=0.0014, tone=0.7)
+    m.tube([spot(0.215, 0.030, 0.014), spot(0.305, 0.062, 0.026)], [0.0100, 0.0100], hand_, "lace", sides=9, ink=0.0022, tone=0.9)
+    bigger(m, start, hold, 1.35)
+
+
+@part("extra.stethoscope")
+def stethoscope(m):
+    """Round the neck, its cup on the chest."""
+    fork = oval(TORSO, 1.265, radians(-10), 0.050)
+    for side, z in ((-1, 1.265), (1, 1.265)):
+        line = curve([fork, oval(TORSO, 1.330, side * radians(26), 0.048), oval(TORSO, 1.400, side * radians(42), 0.046), Vector((side * 0.112, 0.054, 1.476)), Vector((side * 0.062, 0.124, 1.478)), Vector((0, 0.140, 1.474))], 18)
+        m.tube(line, [0.0092] * 19, [torso_weights(p) for p in line], "accent", sides=8, ink=0.0026)
+    line = curve([fork, oval(TORSO, 1.210, radians(-6), 0.052), oval(TORSO, 1.165, radians(8), 0.052), oval(TORSO, 1.185, radians(24), 0.050)], 12)
+    m.tube(line, [0.0092] * 13, [torso_weights(p) for p in line], "accent", sides=8, ink=0.0026)
+    m.ball(fork, (0.0135, 0.0125, 0.0165), torso_weights, "metal", sides=10, rows=6, ink=0.0020)
+    cup = line[-1]
+    out = Vector((cup.x * 0.9, -0.2, 0)).normalized()
+    m.ball(cup, (0.033, 0.033, 0.013), torso_weights, "metal", facing(out), sides=18, rows=6, ink=FINE)
+    m.ball(cup + out * 0.010, (0.022, 0.022, 0.006), torso_weights, "white", facing(out), sides=14, rows=4, ink=0.0016)
+
+
+@part("extra.wrench")
+def wrench(m):
+    """A big spanner in the left fist."""
+    hold, hand_ = grip(1)
+    start = len(m.verts)
+    way = Vector((0.34, -0.42, -0.84)).normalized()
+    flat = Vector((0.45, -1, 0))
+    flat = (flat - way * flat.dot(way)).normalized()
+    wide = way.cross(flat)
+    spot = lambda s, u, v=0.0: hold + way * s + wide * u + flat * v
+    m.loft([([spot(s, w * bend(cos(t), 4), 0.0085 * bend(sin(t), 4)) for t in around(16)], hand_) for s, w in ((-0.155, 0.017), (-0.10, 0.0165), (0.10, 0.0165), (0.205, 0.020))], STEEL, ends=(True, True), ink=FINE, tone=0.80)
+    # An open jaw at one end and a ring at the other.
+    jaw_ = [(0.052, 0.62), (0.058, 0.95), (0.058, 1.5), (0.057, 2.2), (0.056, pi), (0.057, 2 * pi - 2.2), (0.058, 2 * pi - 1.5), (0.058, 2 * pi - 0.95), (0.052, 2 * pi - 0.62)]
+    path = [spot(0.250 + r * cos(t) * 0.80, r * sin(t) * 0.74) for r, t in jaw_]
+    m.tube(path, [(0.0125, 0.0190)] * 9, hand_, STEEL, sides=10, across=flat, ink=FINE, tone=0.84)
+    eye = [spot(-0.186 + 0.034 * cos(t), 0.034 * sin(t)) for t in around(18)]
+    m.tube([*eye, eye[0]], [0.0125] * 19, hand_, STEEL, sides=8, ends=(False, False), ink=FINE, tone=0.84)
+    held_bigger(m, start, hold, 1.35, 1)
+
+
+@part("extra.books")
+def books(m):
+    """Four library books in a strap, from the left hand."""
+    hold, hand_ = grip(1)
+    start = len(m.verts)
+    c = hold + Vector((0.066, -0.004, -0.115))
+    z = 0.0
+    sizes = ((0.076, 0.104, 0.020, "band", 4), (0.080, 0.112, 0.029, "accent", -5), (0.070, 0.100, 0.017, "sun", 7), (0.082, 0.108, 0.025, "plum", -2))
+    for x, y, tall, paint, spin in sizes:
+        turned_ = Matrix.Rotation(radians(spin), 3, "Z")
+        middle = c - Vector((0, 0, z + tall))
+        m.box(middle, (x - 0.004, y - 0.004, tall - 0.004), hand_, "white", turned_, soft=0.1, ink=0, tone=0.94)
+        for g in (-1, 1):
+            m.box(middle + Vector((0, 0, g * (tall - 0.0024))), (x, y, 0.0032), hand_, paint, turned_, soft=0.3, ink=FINE)
+        m.box(middle + turned_ @ Vector((x - 0.002, 0, 0)), (0.0052, y, tall), hand_, paint, turned_, soft=0.5, ink=FINE, tone=0.94)
+        for g in (-0.6, 0.6):
+            m.box(middle + turned_ @ Vector((x + 0.0030, g * y, 0)), (0.0022, 0.005, tall * 0.94), hand_, "metal", turned_, ink=0)
+        z += 2 * tall
+    loop = [c + Vector((0.089 * bend(cos(t), 9), 0.034, -z / 2 + (z / 2 + 0.006) * bend(sin(t), 9))) for t in around(40)]
+    for y in (-0.034, 0.034):
+        m.tube([*(p + Vector((0, y - 0.034, 0)) for p in loop), loop[0] + Vector((0, y - 0.034, 0))], [(0.011, 0.0038)] * 41, hand_, "leather", sides=8, across=(0, 1, 0), ends=(False, False), ink=0.0022)
+    m.tube(curve([c + Vector((0, 0.034, 0.004)), c + Vector((-0.030, 0.034, 0.070)), hold + Vector((0, 0.020, 0.004)), hold + Vector((0, -0.020, 0.004)), c + Vector((-0.030, -0.034, 0.070)), c + Vector((0, -0.034, 0.004))], 18), [0.0075] * 19, hand_, "leather", sides=8, ink=0.0024)
+    held_bigger(m, start, hold, 1.2, 1)
+
+
+@part("extra.skateboard")
+def skateboard(m):
+    """A deck strapped across the back, wheels out."""
+    chest = both("Spine1", "Spine2")
+    c = oval(TORSO, 1.260, pi, 0.092)
+    tilt = Matrix.Rotation(radians(38), 3, "Y")
+    place = lambda x, y, z: c + tilt @ Vector((x, y, z))
+    kick = lambda z: -0.050 * smooth((abs(z) - 0.235) / 0.12) ** 1.2
+
+    first, start = len(m.faces), len(m.verts)
+    # Rows from end to end, so that the deck can bend.
+    rows = []
+    for i in range(25):
+        z = 0.340 * sin(pi * (i / 24 - 0.5))
+        x = 0.095 * max(1 - (abs(z) / 0.3405) ** 5, 0.02) ** 0.5
+        rows.append(([place(x, kick(z) - 0.008, z), place(x, kick(z) + 0.008, z), place(x * 0.3, kick(z) + 0.009, z), place(-x * 0.3, kick(z) + 0.009, z), place(-x, kick(z) + 0.008, z), place(-x, kick(z) - 0.008, z)], chest))
+    m.loft(rows, "sky", ends=(True, True), ink=FINE)
+    deck = Cloth(m, first)
+    # A lightning bolt down the middle, between the wheels.
+    bolt = [(0.030, 0.120), (-0.046, -0.016), (-0.006, -0.010), (-0.030, -0.120), (0.048, 0.022), (0.008, 0.016)]
+    decal(m, deck, lambda x, z: place(x, 0.06, z), bolt, "sun", 1.0, 0.0030, (0.0, 0.003))
+    for z in (-0.185, 0.185):
+        m.box(place(0, 0.018, z), (0.030, 0.007, 0.036), chest, "metal", tilt, ink=0.0022, tone=0.9)
+        m.tube([place(x, 0.040, z) for x in (-0.074, 0, 0.074)], [0.0085, 0.0150, 0.0085], chest, "metal", sides=9, across=(0, 1, 0), ink=0.0024, tone=0.85)
+        for g in (-1, 1):
+            m.tube([place(g * x, 0.044, z) for x in (0.058, 0.062, 0.086, 0.090)], [0.025, 0.030, 0.030, 0.024], chest, "band", sides=16, across=(0, 1, 0), ink=FINE)
+            m.ball(place(g * 0.090, 0.044, z), (0.004, 0.011, 0.011), chest, "metal", tilt, sides=9, rows=5, ink=0.0014)
+    bigger(m, start, c, 1.3)
+    shoulder_strap(m, taut(oval(TORSO, 1.045, radians(-105), 0.050), 1, False), "pupil", 0.0150, tone=1.6)
+    shoulder_strap(m, [Vector((0.094, 0.046, 1.484)), Vector((0.106, 0.092, 1.450)), place(0.0, -0.010, 0.200)], "pupil", 0.0150, tone=1.6)
+    shoulder_strap(m, [oval(TORSO, 1.045, radians(-105), 0.050), oval(TORSO, 1.045, radians(-135), 0.050), place(0, -0.010, -0.180)], "pupil", 0.0150, tone=1.6)
+
+
+@part("extra.binoculars")
+def binoculars(m):
+    """Field glasses on a strap, resting on the chest."""
+    chest = only("Spine2")
+    c = oval(TORSO, 1.205, 0, 0.075)
+    for side, _ in SIDES:
+        up = lambda z: c + Vector((side * (0.036 + 0.05 * max(-z, 0)), -0.03 * max(-z, 0), z))
+        m.tube([up(z) for z in (0.062, 0.060, 0.044, 0.034, 0.010, -0.020, -0.052, -0.066, -0.068)], [0.016, 0.0215, 0.0215, 0.0185, 0.0250, 0.0270, 0.0330, 0.0335, 0.0270], chest, "pupil", sides=16, ink=FINE, tone=1.7)
+        ring(m, up(-0.050), 0.0335, 0.0335, 0.0030, chest, "metal", n=18, ink=0.0012)
+        ring(m, up(0.040), 0.0205, 0.0205, 0.0028, chest, "metal", n=16, ink=0.0012)
+        m.ball(up(-0.067), (0.026, 0.026, 0.004), chest, "sky", sides=14, rows=4, ink=0)
+        line = curve([up(0.030) + Vector((side * 0.024, 0, 0)), oval(TORSO, 1.330, side * radians(26), 0.046), oval(TORSO, 1.400, side * radians(42), 0.044), Vector((side * 0.110, 0.054, 1.474)), Vector((side * 0.060, 0.120, 1.476)), Vector((0, 0.134, 1.472))], 18)
+        m.tube(line, [(0.0100, 0.0044)] * 19, [torso_weights(p) for p in line], "leather", sides=8, ink=0.0022)
+    m.box(c + Vector((0, 0, 0.004)), (0.018, 0.012, 0.024), chest, "pupil", ink=0.0022, tone=1.5)
+    m.tube([c + Vector((0, -0.004, z)) for z in (0.026, 0.046)], [0.0100, 0.0100], chest, "metal", sides=10, ink=0.0020)
+
+
+@part("extra.palette")
+def palette_(m):
+    """A painter's board with its dabs, held level, and two brushes through the thumb hole."""
+    hold, hand_ = grip(1)
+    spot = lambda x, up, f: hold + Vector((x, -up, -f))
+    middle = (0.075, 0.075)
+    edge = lambda t: (1 + 0.10 * cos(2 * t + 0.6) - 0.30 * max(cos(t - 3.9), 0) ** 6)
+    row = lambda s, up: ([spot(middle[0] + 0.150 * s * edge(t) * cos(t), up, middle[1] + 0.112 * s * edge(t) * sin(t)) for t in around(44)], hand_)
+    m.loft([row(s, up) for s, up in ((0.10, 0.018), (0.98, 0.018), (1.0, 0.024), (0.98, 0.031), (0.10, 0.031))], "wood", ends=(True, True), ink=FINE, tone=[0.8, 0.86, 0.95, 1.18, 1.18])
+    for k, paint in enumerate(("band", "sun", "hemp", "sky", "plum", "white", "rose")):
+        t = -1.15 + 0.52 * k
+        x, f = middle[0] + 0.112 * cos(t), middle[1] + 0.078 * sin(t)
+        m.ball(spot(x, 0.032, f), (0.0185, 0.0085, 0.0160), hand_, paint, sides=11, rows=6, ink=0.0016)
+        m.ball(spot(x + 0.006, 0.037, f + 0.004), (0.0100, 0.0070, 0.0085), hand_, paint, sides=8, rows=5, ink=0, tone=1.15)
+    for x, lean, paint in ((-0.010, -0.16, "band"), (0.012, 0.10, "sky")):
+        way = Vector((lean, -1, -0.10)).normalized()
+        at_ = lambda s: spot(x, 0, 0) + way * s
+        m.tube([at_(s) for s in (-0.060, -0.055, 0.060, 0.145)], [0.0030, 0.0055, 0.0068, 0.0048], hand_, "lace", sides=7, ink=0.0020)
+        m.tube([at_(0.143), at_(0.172)], [0.0066, 0.0076], hand_, "metal", sides=8, ink=0.0018)
+        m.tube([at_(s) for s in (0.170, 0.184, 0.206, 0.216)], [0.0078, 0.0115, 0.0080, 0.0015], hand_, paint, sides=8, ink=0.0020)
+
+
+@part("extra.butcher")
+def butcher(m):
+    """A long striped apron, plain at the hem, tied in front."""
+    chest = lambda z, a, g: oval(TORSO, z, a, 0.034 + g + over_belt(z))
+    lap = lambda z, a, g: pleat(z, a, 0.032 + g, 5)
+    waist = both("Hips", "Spine", .3)
+    cloths = []
+    first = len(m.faces)
+    slab(m, lambda u, v, g: chest(mix(1.035, 1.345, v), radians(mix(-1, 1, u) * mix(50, 30, v)), g), 14, 8, "accent", torso_weights, 0.009)
+    cloths.append(Cloth(m, first))
+    first = len(m.faces)
+    slab(m, lambda u, v, g: lap(mix(0.620, 1.045, v), radians(mix(-74, 74, u)), g), 40, 9, "accent", hang, 0.009, tone=pleat_tone(5))
+    cloths.append(Cloth(m, first))
+    for a in range(-60, 61, 15):
+        crease(m, cloths[1], [lap(z, radians(a), 0.05) for z in (1.020, 0.90, 0.78, 0.628)], 0.0085, "white", 1.0, 0.0022, 12, 1.0)
+        top = 1.335 if abs(a) < 28 else 1.335 - 0.0105 * (abs(a) - 28)
+        if abs(a) < 48:
+            crease(m, cloths[0], [chest(z, radians(a), 0.05) for z in (1.060, (1.06 + top) / 2, top)], 0.0085, "white", 1.0, 0.0022, 8, 1.0)
+    m.loft([([oval(SKIRT, 1.040 + dz, a, g) for a in around(36)], waist) for dz, g in ((-0.014, 0.026), (-0.012, 0.044), (0.012, 0.046), (0.014, 0.030))], "white", ink=FINE, tone=0.94)
+    knot = oval(SKIRT, 1.040, radians(14), 0.054)
+    m.ball(knot, (0.014, 0.011, 0.012), waist, "white", ink=0.0024)
+    for x, z in ((-0.030, -0.085), (0.026, -0.105)):
+        m.tube(curve([knot, knot + Vector((x * 0.6, -0.014, z * 0.45)), knot + Vector((x, -0.010, z))], 6), [(0.0085, 0.0040)] * 7, hang, "white", sides=7, ink=0.0022)
+    for side, _ in SIDES:
+        line = curve([chest(1.335, side * radians(27), 0.002), oval(TORSO, 1.400, side * radians(36), 0.040), Vector((side * 0.088, 0.050, 1.478)), Vector((side * 0.050, 0.120, 1.478)), Vector((0, 0.134, 1.474))], 16)
+        m.tube(line, [(0.0125, 0.0050)] * 17, [torso_weights(p) for p in line], "white", sides=8, tone=0.94, ink=0.0026)
+
+
 # --- football ---------------------------------------------------------------------------------
 
 # The strokes of a shirt number, in a box as high as one and standing on zero.
@@ -7838,16 +8382,21 @@ STROKES = {"0": [[(0.27 * sin(t), 0.5 + 0.5 * cos(t)) for t in (2 * pi * k / 12 
            "4": [[(0.10, 0.0), (0.10, 0.5), (0.10, 1.0)], [(0.08, 0.98), (-0.12, 0.64), (-0.30, 0.30)], [(-0.30, 0.28), (0.0, 0.28), (0.29, 0.28)]],
            "5": [[(0.25, 1.0), (0.0, 1.0), (-0.24, 1.0)], [(-0.24, 0.98), (-0.25, 0.76), (-0.27, 0.55)],
                  [(-0.27, 0.53), (-0.05, 0.63), (0.17, 0.57), (0.28, 0.34), (0.18, 0.09), (-0.04, 0.0), (-0.28, 0.08)]],
-           "7": [[(-0.29, 1.0), (0.0, 1.0), (0.29, 1.0)], [(0.27, 1.0), (0.08, 0.52), (-0.10, 0.0)]]}
+           "7": [[(-0.29, 1.0), (0.0, 1.0), (0.29, 1.0)], [(0.27, 1.0), (0.08, 0.52), (-0.10, 0.0)]],
+           "2": [[(-0.27, 0.76), (-0.18, 0.95), (0.02, 1.0), (0.22, 0.92), (0.26, 0.70), (0.10, 0.42), (-0.12, 0.20), (-0.28, 0.0)], [(-0.28, 0.0), (0.0, 0.0), (0.28, 0.0)]],
+           "3": [[(-0.25, 0.86), (-0.10, 0.99), (0.12, 0.98), (0.24, 0.80), (0.16, 0.60), (-0.06, 0.54)], [(-0.06, 0.54), (0.18, 0.48), (0.28, 0.26), (0.16, 0.05), (-0.08, 0.0), (-0.28, 0.12)]],
+           "6": [[(0.20, 0.97), (0.0, 0.94), (-0.18, 0.72), (-0.27, 0.40), (-0.24, 0.16)], [(0.27 * sin(t), 0.29 + 0.29 * cos(t)) for t in (2 * pi * k / 12 for k in range(13))]],
+           "8": [[(0.23 * sin(t), 0.76 + 0.24 * cos(t)) for t in (2 * pi * k / 12 for k in range(13))], [(0.28 * sin(t), 0.27 + 0.27 * cos(t)) for t in (2 * pi * k / 12 for k in range(13))]],
+           "9": [[(0.27 * sin(t), 0.71 + 0.29 * cos(t)) for t in (2 * pi * k / 12 for k in range(13))], [(0.24, 0.84), (0.27, 0.60), (0.18, 0.28), (0.0, 0.06), (-0.20, 0.03)]]}
 
 
-def numbered(m, cloth, number, place, tall, paint="trim"):
+def numbered(m, cloth, number, place, tall, paint="trim", lift=0.0030):
     """A number printed on a shirt, its foot at `place(0, 0)`."""
     # A one is narrow, and stands nearer to what follows it.
-    left = {"10": (-0.31, 0.22)}.get(number, (0.0,))
+    left = {"10": (-0.31, 0.22), "11": (-0.13, 0.27)}.get(number, (0.0,))
     for x, digit in zip(left, number):
         for line in STROKES[digit]:
-            crease(m, cloth, [place(tall * (x + u), tall * v) for u, v in line], tall * 0.088, paint, 1.0, 0.0030, 14, 1.0)
+            crease(m, cloth, [place(tall * (x + u), tall * v) for u, v in line], tall * 0.088, paint, 1.0, lift, 14, 1.0)
 
 
 def football_shirt(m, cloth, number, upto):
@@ -7968,6 +8517,205 @@ def keeper_gloves(m):
         r = radii[8] + 0.013
         m.loft([([path[8] + way @ Vector(((r + g) * cos(a), (r + g) * sin(a), z)) for a in around(20)], weights[9]) for z, g in ((0.068, -0.012), (0.068, 0.001), (0.044, 0.003), (0.014, 0.004), (0.006, 0.003), (0.006, -0.010))],
                "band", tone=[0.6, 1.0, 1.0, 1.0, 0.9, 0.5], ink=FINE)
+
+
+# --- the clubs' shirts --------------------------------------------------------------------------
+
+# Every club shirt has the one cut, so that any number and any crest lies on any of them. A club in cast.json names
+# its shirt and crest, a player their number. The shirt is `top` and the pattern in it `accent`.
+
+def club_cloth(m):
+    return bodice(m, "top", 4, 0.019, grow=0.018, low=0.968, flare=0.020, over=True)
+
+
+_club_cloth = []
+
+
+def on_shirt():
+    """The bare cloth of a club shirt, to lay a print on that is a part of its own."""
+    if not _club_cloth:
+        _club_cloth.append(club_cloth(Mesh()))
+    return _club_cloth[0]
+
+
+# Where the front of a shirt ends and the back begins, and how far out the sleeves are set in.
+SEAM, SLEEVE = 0.036, 0.172
+
+
+def behind_number(p):
+    """The plain square on the back that a number stands on."""
+    return p.y > SEAM and abs(p.x) < 0.1125 and 1.100 < p.z < 1.375
+
+
+def club_shirt(m, cuts=(), dyed=lambda p: False):
+    """A football shirt slit along the planes `cuts`, with the pattern's colour wherever `dyed(middle)` holds."""
+    cloth = club_cloth(m)
+    rumple(m, cloth, "top", 4)
+    armhole_seam(m, cloth, "top")
+    for a in (0, 90, 180, 270):
+        crease(m, cloth, [oval(TORSO, 0.985, radians(a + b), 0.08) for b in (0, 30, 60, 91)], 0.0018, "top", 0.70, 0.0014, 8, 1.0)
+    for point, normal in cuts:
+        m.cut(0, point, normal, lambda p: True)
+    for i, face in enumerate(m.faces):
+        if dyed(sum((m.verts[k] for k in face), Vector()) / len(face)):
+            m.paints[i] = "accent"
+    collar(m, "trim", 1.0, thread=None)
+    for side, _ in SIDES:
+        cuff(m, side, 4, 0.031, 0.013, "trim", 0.007)
+
+
+BACKING = [((x, 0, 0), (1, 0, 0)) for x in (-0.1125, 0.1125)] + [((0, 0, z), (0, 0, 1)) for z in (1.100, 1.375)] + [((0, SEAM, 0), (0, 1, 0))]
+
+
+@part("top.clubplain")
+def club_plain(m):
+    club_shirt(m)
+
+
+@part("top.clubchevron")
+def club_chevron(m):
+    """A broad flame of a V across the chest, a thin one under it."""
+    steep = 0.62
+    rows = ((1.150, 1.212), (1.112, 1.130))
+    cuts = [((0, 0, z), Vector((-side * steep, 0, 1)).normalized()) for side, _ in SIDES for row in rows for z in row]
+    club_shirt(m, [*cuts, ((0, 0, 0), (1, 0, 0)), ((0, SEAM, 0), (0, 1, 0)), *(((side * SLEEVE, 0, 0), (1, 0, 0)) for side, _ in SIDES)],
+               lambda p: p.y < SEAM and abs(p.x) < SLEEVE and any(low < p.z - steep * abs(p.x) < high for low, high in rows))
+
+
+@part("top.clubstripes")
+def club_stripes(m):
+    """Upright stripes, with plain sleeves."""
+    wide = 0.045
+    edges = [wide * (k + 0.5) for k in range(-4, 4)]
+    club_shirt(m, [*(((x, 0, 0), (1, 0, 0)) for x in edges), *BACKING],
+               lambda p: abs(p.x) < 3.5 * wide and round(p.x / wide) % 2 == 1 and not behind_number(p))
+
+
+@part("top.clubhoops")
+def club_hoops(m):
+    """Hoops round the body and one round each sleeve."""
+    tall, foot = 0.064, 0.920
+    ring_ = (0.232, 0.276)
+    club_shirt(m, [*(((0, 0, foot + tall * k), (0, 0, 1)) for k in range(1, 9)), *(((side * x, 0, 0), (1, 0, 0)) for side, _ in SIDES for x in (SLEEVE, *ring_)), *BACKING],
+               lambda p: ring_[0] < abs(p.x) < ring_[1] or abs(p.x) < SLEEVE and p.z < 1.432 and int((p.z - foot) / tall) % 2 == 1 and not behind_number(p))
+
+
+@part("top.clubhalves")
+def club_halves(m):
+    """One side in each colour, sleeves and all."""
+    club_shirt(m, [((0, 0, 0), (1, 0, 0)), *BACKING], lambda p: p.x > 0 and not behind_number(p))
+
+
+@part("top.clubsash")
+def club_sash(m):
+    """A sash from the right shoulder to the left hip."""
+    way = Vector((0.80, 0, 1)).normalized()
+    middle = Vector((0, 0, 1.200))
+    club_shirt(m, [*((middle + way * d, way) for d in (-0.043, 0.043)), ((0, SEAM, 0), (0, 1, 0)), *(((side * SLEEVE, 0, 0), (1, 0, 0)) for side, _ in SIDES)],
+               lambda p: p.y < SEAM and abs(p.x) < SLEEVE and abs((p - middle).dot(way)) < 0.043)
+
+
+def add_number(number):
+    @part("number." + number)
+    def print_(m):
+        numbered(m, on_shirt(), number, on_chest(180, 1.135), 0.205 if len(number) == 1 else 0.180, "trim", 0.0046)
+
+
+for _number in range(1, 12):
+    add_number(str(_number))
+
+
+# What each club has on its shield, round the middle of it and in halves of its width.
+SHIELD = [(-1, 1.05), (0, 1.20), (1, 1.05), (0.96, 0.10), (0.62, -0.66), (0, -1.15), (-0.62, -0.66), (-0.96, 0.10)]
+EMBLEMS = {
+    "flame": [[(0, 0.86), (0.22, 0.42), (0.40, 0.48), (0.52, 0.02), (0.36, -0.50), (0, -0.72), (-0.36, -0.50), (-0.52, 0.0), (-0.30, 0.22), (-0.16, 0.10), (-0.18, 0.48)]],
+    "tower": [[(-0.46, 0.72), (-0.24, 0.72), (-0.24, 0.50), (-0.11, 0.50), (-0.11, 0.72), (0.11, 0.72), (0.11, 0.50), (0.24, 0.50), (0.24, 0.72), (0.46, 0.72), (0.40, 0.20), (0.42, -0.60), (-0.42, -0.60), (-0.40, 0.20)]],
+    "anchor": [[(-0.09, 0.78), (0.09, 0.78), (0.09, -0.66), (-0.09, -0.66)], [(-0.36, 0.44), (0.36, 0.44), (0.36, 0.28), (-0.36, 0.28)],
+               [(-0.62, -0.06), (-0.40, -0.20), (0, -0.52), (0.40, -0.20), (0.62, -0.06), (0.44, -0.54), (0, -0.82), (-0.44, -0.54)]],
+    "cog": [[(r * sin(t), 0.02 + r * cos(t)) for k, t in enumerate(around(32)) for r in (0.64 if k // 2 % 2 else 0.46,)]],
+    "peak": [[(-0.70, -0.44), (-0.26, 0.36), (-0.08, 0.14), (0.20, 0.72), (0.70, -0.44)]],
+}
+
+
+def add_crest(name):
+    @part("crest." + name)
+    def crest(m):
+        """A small shield over the heart."""
+        cloth, size = on_shirt(), 0.030
+        place = on_chest(27, 1.300)
+        to = lambda line, grow=1.0: [(size * grow * x, size * grow * y) for x, y in line]
+        decal(m, cloth, place, to(SHIELD, 1.16), "trim", 0.62, 0.0044, (0, 0))
+        decal(m, cloth, place, to(SHIELD), "trim", 1.0, 0.0056, (0, 0))
+        for shape in EMBLEMS[name]:
+            decal(m, cloth, place, to(shape), "top", 0.92, 0.0068)
+        if name == "cog":
+            decal(m, cloth, place, to([(0.2 * x, 0.02 + 0.2 * y) for x, y in disc(1, 14)]), "trim", 1.0, 0.0080)
+
+
+for _name in EMBLEMS:
+    add_crest(_name)
+
+
+@part("hat.sweatband")
+def sweatband(m):
+    """Towelling, low on the brow; it goes with any hair."""
+    line = lambda a: mix(25, -4, smooth(turn(a) / pi))
+    m.loft([([hair_at(degrees(a), line(a), 0.058 + g) + Vector((0, 0, dz)) for a in around(64)], H) for dz, g in ((-0.026, -0.012), (-0.024, 0.008), (-0.012, 0.013), (0.012, 0.013), (0.024, 0.008), (0.026, -0.012))],
+           "band", ink=FINE, tone=[0.7, 0.92, 1.0, 1.05, 1.0, 0.8])
+
+
+@part("extra.armband")
+def armband(m):
+    """The captain's, on the left arm."""
+    cloth = on_shirt()
+    ring_ = [[cloth.on(on_arm(1, s, a), lift) for a in range(0, 360, 20)] for s, lift in ((2.10, -0.004), (2.10, 0.0125), (2.27, 0.0135), (2.44, 0.0135), (2.62, 0.0125), (2.62, -0.004))]
+    base = [p for row in ring_ for p, _, _ in row]
+    m.add(base, [(r * 18 + k, r * 18 + (k + 1) % 18, (r + 1) * 18 + (k + 1) % 18, (r + 1) * 18 + k) for r in range(5) for k in range(18)],
+          [w for row in ring_ for _, _, w in row], "band", 1.0, FINE)
+
+
+@part("extra.wristbands")
+def wristbands(m):
+    for side, _ in SIDES:
+        ribs(m, side, 9, 0.004, 0.024, "band", 0.009)
+
+
+@part("extra.medal")
+def medal(m):
+    """A winner's medal on a ribbon."""
+    line = strand(m, 1.262, 30, 0.046)
+    line = [*line, line[0]]
+    m.tube(line, [(0.0110, 0.0030)] * len(line), [torso_weights(p) for p in line], "band", sides=6, ends=(False, False), ink=0.0018)
+    c, chest = oval(TORSO, 1.222, 0, 0.056), only("Spine2")
+    m.ball(c, (0.036, 0.036, 0.009), chest, "metal", facing(Vector((0, -1, 0))), sides=20, rows=6, ink=FINE)
+    m.ball(c + Vector((0, -0.007, 0)), (0.022, 0.022, 0.006), chest, "metal", facing(Vector((0, -1, 0))), sides=16, rows=5, tone=0.80, ink=0)
+
+
+@part("extra.football")
+def ball_in_hand(m):
+    """A match ball balanced on the left fist, for the `carry` stance."""
+    hold, hand_, spot = upright()
+    r = 0.122
+    c = spot(0.036 + r)
+    m.ball(c, r, hand_, "white", sides=26, rows=16, ink=FINE)
+    first = 0
+    skin = Cloth(m, first)
+    # The twelve black panels of the old ball, and the seams that run out from their corners.
+    g = (1 + 5 ** 0.5) / 2
+    tips = [Vector(v).normalized() for v in ((0, 1, g), (0, -1, g), (0, 1, -g), (0, -1, -g), (1, g, 0), (-1, g, 0), (1, -g, 0), (-1, -g, 0), (g, 0, 1), (-g, 0, 1), (g, 0, -1), (-g, 0, -1))]
+    tilt = Matrix.Rotation(0.35, 3, "X") @ Matrix.Rotation(0.3, 3, "Z")
+    for tip in tips:
+        near = sorted((t for t in tips if t is not tip), key=lambda t: -t.dot(tip))[:5]
+        u = (near[0] - tip * near[0].dot(tip)).normalized()
+        v = tip.cross(u)
+        near.sort(key=lambda t: atan2(t.dot(v), t.dot(u)))
+        corner = [tip.lerp(near[k] + near[(k + 1) % 5], 0.205).normalized() for k in range(5)]
+        rows = [[c + tilt @ tip.lerp(p, f).normalized() * (r + 0.0016) for q in range(5) for h in (0, 0.5) for p in (corner[q].lerp(corner[(q + 1) % 5], h),)] for f in (0.5, 1.0)]
+        m.add([c + tilt @ tip * (r + 0.0016), *rows[0], *rows[1]],
+              [(0, 1 + k, 1 + (k + 1) % 10) for k in range(10)] + [(1 + k, 11 + k, 11 + (k + 1) % 10, 1 + (k + 1) % 10) for k in range(10)], hand_, "pupil", 1.0, 0)
+        for k in range(5):
+            far = (tip + near[k] + near[(k + 1) % 5]).normalized()
+            crease(m, skin, [c + tilt @ corner[k].lerp(far, f).normalized() * (r + 0.01) for f in (0, 0.5, 1)], 0.0022, "white", 0.55, 0.0014, 4, 1.0)
 
 
 # --- assembly ---------------------------------------------------------------------------------
@@ -8577,7 +9325,7 @@ def make_villagers():
     """One wardrobe for every villager; the game picks each one's parts and colours."""
     rig = bare_rig(VILLAGER_CLIPS)
     materials = {name: material(name, code) for name, code in palette({}).items()}
-    for name in carried([*(outfit(look) for look in CAST["villagers"]), [n for n in creator_parts() if n not in CAST["player"]["parts"]]]):
+    for name in carried([*(outfit(look) for look in CAST["villagers"]), *(club["parts"] for club in CAST["clubs"].values()), [n for n in creator_parts() if n not in CAST["player"]["parts"]]]):
         build(name, rig, materials)
     export(OUT / "villagers.glb", rig)
 
@@ -8587,7 +9335,7 @@ def make_football():
     rig = bare_rig(("idle", "walk", "run"))
     football.moves(rig)
     materials = {name: material(name, code) for name, code in palette({}).items()}
-    for name in carried([*(outfit(look) for look in CAST["footballers"]), creator_parts(FACES_OF_PLAYERS)]):
+    for name in carried([*(outfit(look) for _, look in SQUADS), [name for name in PARTS if name.startswith("number.")], creator_parts(FACES_OF_PLAYERS)]):
         build(name, rig, materials)
     export(OUT / "football.glb", rig)
 
@@ -8739,7 +9487,7 @@ def dressed(look, parts=None):
 
 
 def looks():
-    return {look["id"]: look for look in [{"id": "farmer", **CAST["player"]}, *CAST["villagers"], *CAST["footballers"]]}
+    return {look["id"]: look for look in [{"id": "farmer", **CAST["player"]}, *CAST["villagers"], *(look for _, look in SQUADS if look["id"] not in {v["id"] for v in CAST["villagers"]})]}
 
 
 VIEWS = (("front", 0), ("angle", 35), ("side", 90), ("rear", 145), ("back", 180))

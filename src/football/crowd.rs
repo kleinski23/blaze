@@ -14,10 +14,11 @@ use bevy::{
 };
 
 use super::{
-    Card, Kickabout, field,
+    Card, Kickabout, Teams, field,
     pitch::{self, Work},
     play::{self, AWAY, Event, HOME, Phase},
 };
+use crate::character::villagers::club_color;
 
 /// The sheet: how many pictures it has across and down, how many of each villager, how many
 /// villagers are on it, and how many of those, the first ones, sit when nothing happens.
@@ -66,9 +67,10 @@ fn visits(who: usize) -> bool {
 
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
 pub(crate) struct Crowd {
-    /// As `crowd.wesl` has it: the moods of either side, and what holds for all.
+    /// As `crowd.wesl` has it: the moods of either side, what holds for all, and the colour of
+    /// the visitors.
     #[uniform(0)]
-    moods: [Vec4; 3],
+    moods: [Vec4; 4],
     #[texture(1)]
     #[sampler(2)]
     sheet: Handle<Image>,
@@ -81,6 +83,7 @@ impl Crowd {
                 Vec4::ZERO,
                 Vec4::ZERO,
                 Vec4::new(1.0, 1.0 / ACROSS as f32, 0.0, 0.0),
+                Vec4::ONE,
             ],
             sheet,
         }
@@ -373,6 +376,20 @@ impl Feeling {
             _ => {}
         }
         Vec3::from_array(mood.map(f32::from))
+    }
+}
+
+/// Gives the visitors flags in the colour of their club.
+pub(crate) fn flag(
+    teams: Res<Teams>,
+    stands: Query<&MeshMaterial3d<Crowd>>,
+    mut crowds: ResMut<Assets<Crowd>>,
+) {
+    let color = Srgba::hex(club_color(teams.club)).expect("the cast has hex colours");
+    for stand in &stands {
+        if let Some(mut crowd) = crowds.get_mut(&stand.0) {
+            crowd.moods[3] = LinearRgba::from(color).to_vec4();
+        }
     }
 }
 

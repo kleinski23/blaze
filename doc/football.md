@@ -1,6 +1,6 @@
 # Football: how it stands and how to go on
 
-Last updated 2026-12-26. Player-facing controls are in the [README](../README.md); this is for whoever works on it next.
+Last updated 2027-01-01. Player-facing controls are in the [README](../README.md); this is for whoever works on it next.
 
 ## What it is meant to be
 
@@ -15,6 +15,33 @@ Tricks are one button, and the way the player pushes picks which (`Play::trick` 
 Pass, through ball and lob go when the button is let go (`Play::wind_up`). A tap is a plain one; held, it goes harder and to somebody further off. When the player's keeper has the ball they wait up to four seconds (`ASKED`) to be told: pass from the ground, throw, or a long kick. Left alone, a keeper of either side picks one.
 
 House rules: Rust only, football effects follow Master volume, nothing Filipino, no helper text a better layout would make needless.
+
+## The clubs
+
+Five clubs have a clubhouse in the valley, and four of them players to win over.
+
+1. Talk to a club's player and press F, or to Rafi, to play that club in its own strip. The match card lists all four clubs. Summit only play once the other three are beaten.
+2. A first win opens that club: its players offer to join, and F beside them takes them in. Nico joins whoever asks, Tove after any first win.
+3. Whoever joins puts on orange at once, and stands by the Blaze clubhouse the next time the farmer is well away. A town without that clubhouse leaves them where they were.
+4. They start in place of Kaia, Juna, Otis or Theo. With anybody on the bench the match card shows the line-up, and a click on a place brings on the next. Only keepers play in goal.
+5. Beating Summit makes Blaze champions.
+
+Each player who can be recruited has one gift: `pace`, `shot`, `tackle` or `gloves` (`Gift` in `play.rs`). Some of Summit's others have one too. A club that has lost players fields the next in its `squad`. The rules are in `src/football/league.rs`, and the farm saves them as `league`.
+
+Table on the match card shows the league (`League::table`): everybody plays everybody once, three points a win, and only Blaze's best result against each club counts. The other clubs' results are fixed (`ELSEWHERE`) and come in as Blaze meet more of them. Level on points, the holders of the cup stay ahead. Once Blaze beat Summit the cup leaves their roof and stands by the Blaze clubhouse door (`src/farm/cup.rs`, `club-cup` in `scripts/model-clubhouses.py`).
+
+Still to do: scarves in the visitors' colours (the crowd's pictures have Town's blue; only the flags change).
+
+| Club | Strip | Players | Clubhouse (`assets/farm/town/`) |
+| --- | --- | --- | --- |
+| Blaze, ours | orange, teal chevron | the farmer, Kaia 7, Juna 5, Otis 4, Theo 1 | `club-blaze`: a patched shed under a fire lookout, by the court |
+| Harbour Rovers | green and cream hoops | Finn 8 (captain), Marina 9, Boone 1 | `club-harbour`: an upturned hull for a roof, by the piers |
+| Foundry Athletic | black and amber halves | Rocco 5 (captain), Petra 6 | `club-foundry`: a brick works with a chimney, west end of the south street |
+| Town | blue and cream stripes | Elise 10, Jonah 7 | `club-town`: a social club with a scoreboard, south street |
+| Summit United, champions | burgundy, gold sash | Magnus 10 (captain), Ingrid 4, Cassius 1 | `club-summit`: white towers and a golden cup, by the mayor's |
+| No club | grey | Nico 11, Tove 3 (a retired champion) | |
+
+Strips and players are in `assets/farm/people/cast.json`: see [characters.md](characters.md#football-clubs). ![The clubhouses](../design/clubhouses.png) They are built by `scripts/model-clubhouses.py`.
 
 ## See it
 
@@ -47,6 +74,7 @@ Open `http://localhost:8053/?dev&play=football`. `?dev` uses its own save, so th
 | `src/football/crowd.rs` | Who watches, and the stand and benches |
 | `src/football/squad.rs`, `marks.rs`, `sparks.rs` | Players and their clips; rings and arrows; effects |
 | `src/football/sound.rs` | Contact sounds, footsteps, whistle, crowd and replay transport |
+| `src/football/league.rs` | Who has been beaten, who has joined, the line-up, and both sides of a match |
 | `src/football/hud.rs`, `controls.rs` | Fills the page's HUD; keys for both hands |
 | `src/football/court.rs` | The small court in town, and Rafi |
 | `assets/shaders/backdrop.wesl`, `crowd.wesl`, `turf.wesl`, `pitch.wesl` | Backdrop, crowd, ground with tree shade, everything else |

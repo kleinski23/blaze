@@ -10,11 +10,13 @@ import bevy_pbr::render::{
 const GAIN: f32 = 1.45;
 
 struct Moods {
-    /// How glad, aghast and full of applause those for Blaze are, and those for Town, from none
+    /// How glad, aghast and full of applause those for Blaze are, and those for the visitors, from none
     /// to one.
     sides: array<vec4<f32>, 2>,
     /// x: 1 where they may move. y: how far over the next picture lies.
     all: vec4<f32>,
+    /// What the flags of the visitors are dyed in.
+    visitors: vec4<f32>,
 }
 
 @group(3) @binding(0) var<uniform> moods: Moods;
@@ -79,7 +81,7 @@ fn flag(uv: vec2<f32>, town: f32, own: f32) -> vec3<f32> {
     if uv.x < 0.0 {
         return vec3<f32>(0.24, 0.13, 0.06);
     }
-    let team = mix(vec3<f32>(0.76, 0.12, 0.024), vec3<f32>(0.028, 0.17, 0.46), town);
+    let team = mix(vec3<f32>(0.76, 0.12, 0.024), moods.visitors.rgb, town);
     // From one to minus one and back at every line between two checks.
     let line = abs(fract(uv * vec2<f32>(1.5, 1.0)) - 0.5) * 2.0;
     let check = clamp((line - 0.5) / edge, vec2<f32>(-1.0), vec2<f32>(1.0));

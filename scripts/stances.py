@@ -57,6 +57,16 @@ def chin():
                 left_hand=("chest", (-0.10, -0.24, 1.07)), left_elbow=(1, 0.3, -0.5), left_palm=(0, 1, 0), left_curl=24)
 
 
+def carrying():
+    """A forearm out in front, to show what is in that fist; the other hand on the hip."""
+    return dict(**RIGHT_HIP, left_hand=("chest", (0.265, -0.255, 1.13)), left_elbow=(0.8, 0.9, -0.6), left_palm=(-1, 0, 0), left_curl=60)
+
+
+def thumbs():
+    """Thumbs behind the straps, well pleased."""
+    return dict(**hands(0.135, -0.215, 1.27), **both("elbow", 1, 0.35, -0.5), **both("palm", -0.3, 1, 0), **both("curl", 62, 62))
+
+
 def swaying():
     """Moving to music only they can hear."""
     def to(side, lift):
@@ -206,6 +216,8 @@ STANCES = {
     "clasped": lambda: shifting(clasped(), 0.9, 2),
     "folded": lambda: shifting(folded(), 0.8),
     "chin": lambda: shifting(chin(), -0.7, 6),
+    "carry": lambda: shifting(carrying(), -0.7),
+    "thumbs": lambda: shifting(thumbs(), 0.6, -5, back=-4),
     "stoop": lambda: shifting(behind(), 0.4, 2, stoop=20),
     "sway": swaying,
     "bounce": bouncing,
