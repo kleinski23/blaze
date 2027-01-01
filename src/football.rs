@@ -13,10 +13,13 @@ mod crowd;
 mod field;
 mod hud;
 mod marks;
+mod matchday;
 mod paint;
 mod pitch;
 mod play;
 mod replay;
+mod settings;
+mod setup;
 mod sound;
 mod sparks;
 mod squad;
@@ -36,8 +39,10 @@ use crate::{
     still,
 };
 use controls::Controls;
+use matchday::{Club, Mode, Profile};
 use play::{Act, BICYCLE_CONTACT, Body, Event, Input, Level, Phase, Play, STEP, Timing};
 use replay::{Reel, Replay};
+use setup::Panel;
 #[cfg(test)]
 pub(crate) use {play::ALL, squad::CLIPS};
 
@@ -64,6 +69,18 @@ pub(crate) enum Card {
 #[derive(Resource)]
 pub(crate) struct Kickabout {
     before: Play,
+    mode: Mode,
+    chosen_club: Club,
+    panel: Panel,
+    profile: Profile,
+    original_profile: Option<String>,
+    dirty_profile: bool,
+    profile_blocked: bool,
+    problem: &'static str,
+    recorded: bool,
+    remapping: Option<usize>,
+    intro: f32,
+    flashes: bool,
     now: Play,
     /// Time gone by that has not been played yet.
     owed: f32,
@@ -89,6 +106,18 @@ impl Kickabout {
     fn new(seed: u32, level: Level) -> Self {
         let play = Play::new(seed, level);
         Self {
+            mode: Mode::Match,
+            chosen_club: Club::Town,
+            panel: Panel::Match,
+            profile: Profile::default(),
+            original_profile: None,
+            dirty_profile: false,
+            profile_blocked: false,
+            problem: "",
+            recorded: false,
+            remapping: None,
+            intro: 1.4,
+            flashes: true,
             before: play.clone(),
             now: play,
             owed: 0.0,
@@ -119,7 +148,7 @@ impl Kickabout {
             return true;
         }
         // The one with the ball at kick-off starts when they like.
-        if self.now.awaits() && input == Input::default() {
+        if self.now.awaits() && input == Input::default() && !self.now.second_active() {
             return false;
         }
         let hangs = |body: &Body| {
@@ -140,7 +169,7 @@ impl Kickabout {
             self.reel.keep(&self.now);
             self.happened.extend(&self.now.events);
             self.feel();
-            if self.now.events.contains(&Event::Shot(Timing::Gold)) {
+            if self.flashes && self.now.events.contains(&Event::Shot(Timing::Gold)) {
                 self.freeze = FREEZE;
             }
             if self.trail.len() == TRAIL {
@@ -344,9 +373,13 @@ fn seed(time: &Time<Real>) -> u32 {
 fn kick_off(mut commands: Commands, time: Res<Time<Real>>) {
     let mut game = Kickabout::new(seed(&time), hud::last_level());
     game.card = Some(Card::Start);
-    game.steady = hud::wants_less_motion();
+    game.load_profile();
+    let controls = Controls::load();
+    game.steady = hud::wants_less_motion() || controls.options.calm;
+    game.flashes = controls.options.flashes;
+    game.now.assist = controls.options.assist;
     commands.insert_resource(game);
-    commands.init_resource::<Controls>();
+    commands.insert_resource(controls);
     commands.insert_resource(hud::Board::new());
 }
 
@@ -355,7 +388,24 @@ fn run(
     mut controls: ResMut<Controls>,
     mut game: ResMut<Kickabout>,
     mut over: Local<f32>,
+    mut retry_save: Local<f32>,
 ) {
+    game.result();
+    *retry_save -= time.delta_secs();
+    if *retry_save <= 0.0 {
+        game.save_profile();
+        if controls.dirty_options && controls.options.save() {
+            controls.dirty_options = false;
+            if game.problem == settings::SAVE_FAILED {
+                game.problem = "";
+            }
+        }
+        *retry_save = 2.0;
+    }
+    controls.coop = game.mode == Mode::Coop;
+    game.now.assist = controls.options.assist;
+    game.steady = controls.options.calm || hud::wants_less_motion();
+    game.flashes = controls.options.flashes;
     if game.card.is_some() {
         // Nothing new happens under it, and what is pressed is meant for the card.
         game.happened.clear();
@@ -370,7 +420,15 @@ fn run(
     if *over > LINGER {
         game.card = Some(Card::Over);
     }
-    if game.play(time.delta_secs(), controls.input()) {
+    let input = controls.input();
+    let second = controls.second();
+    game.now.second_input(second);
+    if input != Input::default() || second != Input::default() {
+        game.intro = 0.0;
+    } else {
+        game.intro = (game.intro - time.delta_secs()).max(0.0);
+    }
+    if game.play(time.delta_secs(), input) {
         controls.taken();
     }
 }
@@ -385,6 +443,20 @@ pub(crate) enum Asked {
     /// Get on with it, after a goal.
     Skip,
     Level(Level),
+    Mode(Mode),
+    Opponent(Club),
+    Modes,
+    Opponents,
+    Table,
+    Controls,
+    Back,
+    Bind(usize),
+    Assist,
+    Motion,
+    Flashes,
+    DefaultKeys,
+    NewSeason,
+    Navigate,
 }
 
 impl Asked {
@@ -396,6 +468,23 @@ impl Asked {
             "pause" => Some(Self::Pause),
             "leave" => Some(Self::Leave),
             "skip" => Some(Self::Skip),
+            "modes" => Some(Self::Modes),
+            "opponents" => Some(Self::Opponents),
+            "table" => Some(Self::Table),
+            "controls" => Some(Self::Controls),
+            "back" => Some(Self::Back),
+            "assist" => Some(Self::Assist),
+            "motion" => Some(Self::Motion),
+            "flashes" => Some(Self::Flashes),
+            "default-keys" => Some(Self::DefaultKeys),
+            "new-season" => Some(Self::NewSeason),
+            _ if name.starts_with("mode-") => Mode::named(&name[5..]).map(Self::Mode),
+            _ if name.starts_with("club-") => Club::named(&name[5..]).map(Self::Opponent),
+            _ if name.starts_with("bind-") => name[5..]
+                .parse::<usize>()
+                .ok()
+                .filter(|&i| i < settings::ACTIONS.len())
+                .map(Self::Bind),
             _ => Level::ALL.into_iter().find(level).map(Self::Level),
         }
     }
@@ -439,35 +528,117 @@ impl Kickabout {
             }
             Asked::Pause => {}
             Asked::Skip => self.skip = true,
+            Asked::Go if self.panel != Panel::Match => {
+                self.panel = Panel::Match;
+                self.remapping = None;
+            }
+            Asked::Go if self.mode == Mode::Season && self.profile.opponent().is_none() => {
+                self.panel = Panel::Table
+            }
+            Asked::Go if self.mode == Mode::Season && self.profile_blocked => {}
             Asked::Go if self.card == Some(Card::Over) => {
-                *self = Self {
-                    steady: self.steady,
-                    ..Self::new(seed, self.now.level)
-                };
+                self.prepare(seed);
+                self.card = None;
             }
             Asked::Go => self.card = None,
             Asked::Level(level) => {
                 self.now.level = level;
                 hud::keep_level(level);
             }
+            other => return self.extended_answer(other, seed),
         }
         false
     }
 }
 
 fn choose(
-    keys: Res<ButtonInput<KeyCode>>,
-    time: Res<Time<Real>>,
+    input: (Res<ButtonInput<KeyCode>>, Res<Time<Real>>),
     farm: Option<Res<Aside>>,
     mut home: Option<ResMut<crate::farm::Farm>>,
     mut game: ResMut<Kickabout>,
     mut board: ResMut<hud::Board>,
+    mut controls: ResMut<Controls>,
     mut next: ResMut<NextState<Session>>,
 ) {
-    let asked = hud::asked(&mut board).or_else(|| Asked::pressed(&keys, game.card, game.now.level));
+    let (keys, time) = input;
+    if let Some(action) = game.remapping {
+        if keys.just_pressed(KeyCode::Escape) {
+            game.remapping = None;
+            return;
+        }
+        if let Some(name) = keys.get_just_pressed().find_map(|&key| settings::code(key)) {
+            controls.options.bind(action, &name);
+            game.remapping = None;
+            controls.dirty_options = !controls.options.save();
+            if controls.dirty_options {
+                game.problem = settings::SAVE_FAILED;
+            } else if game.problem == settings::SAVE_FAILED {
+                game.problem = "";
+            }
+        }
+        return;
+    }
+    let asked = hud::asked(&mut board).or_else(|| {
+        if game.panel != Panel::Match && keys.just_pressed(KeyCode::Escape) {
+            Some(Asked::Back)
+        } else if controls.pause {
+            Some(if game.card.is_some() {
+                Asked::Go
+            } else {
+                Asked::Pause
+            })
+        } else {
+            Asked::pressed(&keys, game.card, game.now.level)
+        }
+    });
     let Some(asked) = asked else { return };
+    let changed = match asked {
+        Asked::Assist => {
+            controls.options.assist = !controls.options.assist;
+            true
+        }
+        Asked::Motion => {
+            controls.options.calm = !controls.options.calm;
+            true
+        }
+        Asked::Flashes => {
+            controls.options.flashes = !controls.options.flashes;
+            true
+        }
+        Asked::DefaultKeys => {
+            controls.options = settings::Options::default();
+            true
+        }
+        _ => false,
+    };
+    if changed {
+        controls.dirty_options = !controls.options.save();
+        if controls.dirty_options {
+            game.problem = settings::SAVE_FAILED;
+        } else if game.problem == settings::SAVE_FAILED {
+            game.problem = "";
+        }
+        return;
+    }
+    if asked == Asked::Go
+        && game.mode == Mode::Coop
+        && controls.options.custom
+        && controls
+            .options
+            .keys
+            .iter()
+            .any(|name| name.starts_with("Arrow"))
+    {
+        game.problem = "Arrow keys belong to Player 2. Change Player 1's bindings in Controls.";
+        return;
+    }
+    if game.problem.starts_with("Arrow keys belong") {
+        game.problem = "";
+    }
     let [ours, theirs] = game.now.goals;
     if game.card == Some(Card::Over)
+        && game.mode.drill().is_none()
+        && matches!(asked, Asked::Go | Asked::Leave | Asked::NewSeason)
         && ours > theirs
         && let Some(home) = &mut home
     {

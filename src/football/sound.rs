@@ -89,6 +89,7 @@ impl Listener {
                 Event::Post => play(Cue::Strike, 0.5, 1.45),
                 Event::Goal(_) => play(Cue::Cheer, 0.42, 1.0),
                 Event::Over => play(Cue::Whistle, 0.22, 0.94),
+                Event::Foul(_) | Event::FreeKick(_) => play(Cue::Whistle, 0.18, 1.12),
                 _ => {}
             }
         }
@@ -173,6 +174,16 @@ pub(super) fn play(
 mod tests {
     use super::*;
     use crate::football::play::Level;
+
+    #[test]
+    fn a_foul_whistles_but_a_miss_has_no_ball_contact_sound() {
+        let mut game = Kickabout::new(5, Level::Normal);
+        let mut listener = Listener::default();
+        let mut heard = Vec::new();
+        game.happened = vec![Event::SlideMiss(0), Event::Foul(5)];
+        listener.hear(&game, |cue, _, _| heard.push(cue));
+        assert_eq!(heard, vec![Cue::Whistle]);
+    }
 
     #[test]
     fn steps_follow_the_lead_and_pause_does_not_repeat_contacts() {

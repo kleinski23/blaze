@@ -79,14 +79,17 @@ impl Play {
                 self.pads.push(Pad {
                     at,
                     power,
-                    age: 0.0,
+                    age: -2.0,
                 });
             }
         }
         for side in [HOME, AWAY] {
             for who in outfield(side) {
                 let at = self.bodies[who].at;
-                let Some(index) = self.pads.iter().position(|pad| pad.at.distance(at) < NEAR)
+                let Some(index) = self
+                    .pads
+                    .iter()
+                    .position(|pad| pad.age >= 0.0 && pad.at.distance(at) < NEAR)
                 else {
                     continue;
                 };
@@ -105,7 +108,11 @@ impl Play {
             1.0
         };
         let frost = if self.has(1 - side, Power::Frost) {
-            0.45
+            if self.has(side, Power::Boots) {
+                0.70
+            } else {
+                0.45
+            }
         } else {
             1.0
         };
@@ -120,5 +127,36 @@ impl Play {
         }
         let near = |pad: &&Pad| pad.at.distance(body.at) < 4.5;
         self.pads.iter().find(near).map(|pad| pad.at)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::football::play::Level;
+    #[test]
+    fn a_pickup_cannot_be_collected_during_its_warning() {
+        let mut play = Play::new(4, Level::Normal);
+        play.due = f32::MAX;
+        play.pads.push(Pad {
+            at: play.bodies[0].at,
+            power: Power::Fire,
+            age: -0.5,
+        });
+        play.power_up();
+        assert!(!play.has(HOME, Power::Fire));
+        assert_eq!(play.pads.len(), 1);
+        play.pads[0].age = 0.0;
+        play.power_up();
+        assert!(play.has(HOME, Power::Fire));
+        assert!(play.pads.is_empty());
+    }
+    #[test]
+    fn quick_boots_mitigate_frost_without_making_it_faster_than_normal() {
+        let mut play = Play::new(4, Level::Normal);
+        play.powers[AWAY][Power::Frost as usize] = 2.0;
+        let cold = play.haste(HOME);
+        play.powers[HOME][Power::Boots as usize] = 2.0;
+        assert!(play.haste(HOME) > cold && play.haste(HOME) < 1.0);
     }
 }

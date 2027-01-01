@@ -60,13 +60,15 @@ pub(super) enum Part {
     Lead,
     Mate,
     Rival,
+    Partner,
+    Session,
     Tape,
     Banner,
     Skip,
     Card,
 }
 
-const PARTS: [Part; 13] = [
+const PARTS: [Part; 15] = [
     Part::Shade,
     Part::Score,
     Part::Pause,
@@ -76,6 +78,8 @@ const PARTS: [Part; 13] = [
     Part::Lead,
     Part::Mate,
     Part::Rival,
+    Part::Partner,
+    Part::Session,
     Part::Tape,
     Part::Banner,
     Part::Skip,
@@ -136,7 +140,12 @@ impl Part {
         let quiet = card || doing == "replay" || board.up("fb-banner");
         match self {
             Self::Shade => card.then(String::new),
-            Self::Score => (!quiet).then(|| {
+            Self::Score => (!quiet
+                && !matches!(
+                    board.says("football-ui", "data-mode"),
+                    "shooting" | "passing" | "tackling" | "free-kick"
+                ))
+            .then(|| {
                 let powers: Vec<_> = POWERS
                     .iter()
                     .filter(|(id, _)| board.up(id))
@@ -151,7 +160,9 @@ impl Part {
             Self::Keys => {
                 let paused = board.says("fb-card", "data-card") == "paused";
                 let novice = board.says("football-ui", "data-novice") == "yes";
-                let told = novice || matches!(doing, "scored" | "keeper");
+                let told = novice
+                    || board.says("football-ui", "data-mode") == "free-kick"
+                    || matches!(doing, "scored" | "keeper");
                 let shown = if card {
                     paused
                 } else {
@@ -165,6 +176,7 @@ impl Part {
                         of("data-hands"),
                         of("data-dash"),
                         of("data-chosen"),
+                        board.text("fb-custom-keys"),
                         &text(&["fb-trick-key", "fb-air-key"]),
                     ]
                     .join("|")
@@ -172,9 +184,12 @@ impl Part {
             }
             Self::Meter => (!card && board.up("fb-meter"))
                 .then(|| text(&["fb-word"]) + board.says("fb-meter", "data-zone")),
-            Self::Lead | Self::Mate | Self::Rival => {
+            Self::Lead | Self::Mate | Self::Rival | Self::Partner => {
                 (!card && board.up(self.id())).then(|| text(&[self.id()]))
             }
+            Self::Session => (!card
+                && (board.up("fb-session") || board.up("fb-intro") || board.up("fb-objective")))
+            .then(|| text(&["fb-session", "fb-intro", "fb-objective"])),
             Self::Tape => (!card && board.up("fb-cam")).then(|| {
                 text(&["fb-cam-pace", "fb-cam-who", "fb-cam-when"])
                     + board.says("fb-cam", "data-tape")
@@ -201,7 +216,24 @@ impl Part {
                     "fb-card-theirs",
                     "fb-ours-by",
                     "fb-theirs-by",
-                ]) + &levels.concat()
+                    "fb-mode-text",
+                    "fb-club-text",
+                    "fb-progress",
+                    "fb-table",
+                    "fb-stats",
+                    "fb-rivalry",
+                    "fb-problem",
+                    "fb-binding",
+                    "fb-assist",
+                    "fb-motion",
+                    "fb-flashes",
+                ]) + &super::hud::BIND_IDS
+                    .iter()
+                    .map(|id| board.text(id))
+                    .collect::<Vec<_>>()
+                    .join("|")
+                    + board.says("fb-card", "data-panel")
+                    + &levels.concat()
                     + board.says("fb-card", "data-card")
             }),
         }
@@ -212,6 +244,7 @@ impl Part {
             Self::Lead => "fb-lead",
             Self::Mate => "fb-mate",
             Self::Rival => "fb-rival",
+            Self::Partner => "fb-partner",
             _ => "",
         }
     }
@@ -426,7 +459,7 @@ impl Pen<'_, '_, '_> {
                 self.write(clock, board.text("fb-clock"), 21., PAPER);
             } else {
                 self.write(side, board.text("fb-theirs"), 28., INK);
-                self.write(side, "TWN", 24., INK);
+                self.write(side, board.text("fb-rival-code"), 24., INK);
                 self.crest(side, false, 26.);
             }
         }
@@ -490,6 +523,21 @@ impl Pen<'_, '_, '_> {
     }
 
     fn keys(&mut self, root: Entity, board: &Board) {
+        if board.says("football-ui", "data-custom") == "yes" {
+            let mut node = across();
+            node.bottom = px(self.gap);
+            node.max_width = px(self.size.x - self.gap * 2.0);
+            let row = self.lay(root, node, GLASS);
+            let text = self.write(row, board.text("fb-custom-keys"), 15., PAPER);
+            self.cmd.entity(text).insert((
+                TextLayout::default(),
+                Node {
+                    max_width: px(self.size.x - self.gap * 2.0 - 20.0),
+                    ..default()
+                },
+            ));
+            return;
+        }
         let doing = if board.up("fb-card") {
             "paused"
         } else {
@@ -773,7 +821,7 @@ impl Pen<'_, '_, '_> {
         let size = tall * 0.27;
         for (ours, name, id) in [
             (true, "BLZ", "fb-banner-ours"),
-            (false, "TWN", "fb-banner-theirs"),
+            (false, board.text("fb-rival-code"), "fb-banner-theirs"),
         ] {
             let mut node = flex(size * 0.45);
             node.flex_grow = 1.;
@@ -814,8 +862,12 @@ impl Pen<'_, '_, '_> {
 
     /// Before the match, while it waits, and after it.
     fn card(&mut self, root: Entity, board: &Board) {
+        if !matches!(board.says("fb-card", "data-panel"), "" | "match") {
+            self.matchday_panel(root, board);
+            return;
+        }
         const WIDE: f32 = 480.;
-        const FACE: f32 = 150.;
+        const FACE: f32 = 112.;
         let kind = board.says("fb-card", "data-card");
         let own = board.says("football-ui", "data-own") == "yes";
         let mut row = across();
@@ -917,7 +969,7 @@ impl Pen<'_, '_, '_> {
                 self.write(square, board.text(id), 35., PAPER);
             }
             let side = self.lay(line, grow(true), Color::NONE);
-            self.write(side, "Town", 26., INK);
+            self.write(side, board.text("fb-card-club"), 26., INK);
             self.crest(line, false, 38.);
         }
         if board.up("fb-card-by") {
@@ -940,6 +992,37 @@ impl Pen<'_, '_, '_> {
         node.row_gap = px(6.);
         node.padding = UiRect::new(px(22.), px(22.), px(16.), px(0.));
         let sheet = self.lay(card, node, Color::NONE);
+        let mut row = flex(8.);
+        row.flex_wrap = FlexWrap::Wrap;
+        let choices = self.lay(sheet, row, Color::NONE);
+        for (ask, id) in [("modes", "fb-mode-text"), ("opponents", "fb-club-text")] {
+            if ask == "opponents"
+                && !matches!(board.says("football-ui", "data-mode"), "match" | "coop")
+            {
+                continue;
+            }
+            let mut node = flex(6.);
+            node.min_height = px(44.);
+            node.flex_grow = 1.;
+            node.justify_content = JustifyContent::Center;
+            let item = self.lay(choices, node, Color::NONE);
+            if kind != "paused" {
+                self.press(item, ask);
+            }
+            self.write(item, board.text(id), 18., INK);
+        }
+        if board.up("fb-progress") {
+            self.write(sheet, board.text("fb-progress"), 16., INK);
+        }
+        if board.up("fb-rivalry") {
+            self.write(sheet, board.text("fb-rivalry"), 14., INK);
+        }
+        if board.up("fb-stats") {
+            self.write(sheet, board.text("fb-stats"), 15., INK);
+        }
+        if board.up("fb-problem") {
+            self.write(sheet, board.text("fb-problem"), 15., RED);
+        }
         let mut node = sized(0., 48.);
         node.width = percent(100.);
         node.border = UiRect::all(px(2.));
@@ -971,11 +1054,161 @@ impl Pen<'_, '_, '_> {
         self.press(go, "go");
         self.write(go, board.text("fb-go-words"), 27., Color::WHITE);
         self.key(go, "Enter", PAPER);
-        let mut node = middle;
-        node.flex_basis = px(44.);
-        let leave = self.lay(sheet, node, Color::NONE);
-        self.press(leave, "leave");
-        self.write(leave, "Leave the pitch", 18., INK);
+        let mut node = flex(8.);
+        node.min_height = px(44.);
+        node.justify_content = JustifyContent::SpaceBetween;
+        let footer = self.lay(sheet, node, Color::NONE);
+        for (ask, label) in [
+            ("table", "Table"),
+            ("controls", "Controls"),
+            ("leave", "Leave the pitch"),
+        ] {
+            let mut node = flex(4.);
+            node.min_height = px(44.);
+            node.align_items = AlignItems::Center;
+            let button = self.lay(footer, node, Color::NONE);
+            self.press(button, ask);
+            self.write(button, label, 17., INK);
+        }
+    }
+}
+
+impl Pen<'_, '_, '_> {
+    fn session(&mut self, root: Entity, board: &Board) {
+        if board.up("fb-session") {
+            let mut node = flex(8.);
+            node.position_type = PositionType::Absolute;
+            node.left = px(self.gap);
+            node.top = px(self.gap + 105.);
+            let row = self.lay(root, node, GLASS);
+            self.write(row, board.text("fb-session"), 17., PAPER);
+        }
+        if board.up("fb-objective") {
+            let mut node = across();
+            node.top = px(self.gap + 60.);
+            let row = self.lay(root, node, INK);
+            self.write(row, board.text("fb-objective"), 19., PAPER);
+        }
+        if board.up("fb-intro") {
+            let mut node = across();
+            node.top = percent(20.);
+            let row = self.lay(root, node, INK);
+            self.write(row, board.text("fb-intro"), 22., PAPER);
+        }
+    }
+    fn matchday_panel(&mut self, root: Entity, board: &Board) {
+        let panel = board.says("fb-card", "data-panel");
+        let title = match panel {
+            "table" => "League table",
+            "controls" => "Controls",
+            "modes" => "Match mode",
+            _ => "Opponent",
+        };
+        let mut node = across();
+        node.height = percent(100.);
+        node.align_items = AlignItems::Center;
+        let row = self.lay(root, node, Color::NONE);
+        let mut node = column();
+        node.width = px(480.0_f32.min(self.size.x - self.gap * 2.));
+        node.padding = UiRect::all(px(20.));
+        node.row_gap = px(10.);
+        let sheet = self.lay(row, node, PAPER);
+        self.write(sheet, title, 32., INK);
+        if panel == "table" {
+            let text = self.write(sheet, board.text("fb-table"), 20., INK);
+            self.cmd.entity(text).insert(TextFont {
+                font: self.faces.tape.clone().into(),
+                font_size: 20.0.into(),
+                ..default()
+            });
+            if board.up("fb-new-season") {
+                self.menu_button(sheet, "new-season", "New season", false);
+            }
+        } else if panel == "controls" {
+            for ids in super::hud::BIND_IDS.chunks(3) {
+                let mut node = flex(8.);
+                node.justify_content = JustifyContent::SpaceBetween;
+                let row = self.lay(sheet, node, Color::NONE);
+                for &id in ids {
+                    self.menu_button(
+                        row,
+                        id.strip_prefix("fb-").unwrap_or(""),
+                        board.text(id),
+                        false,
+                    );
+                }
+            }
+            if board.up("fb-binding") {
+                self.write(sheet, board.text("fb-binding"), 17., RED);
+            }
+            let row = self.lay(sheet, flex(6.), Color::NONE);
+            for (ask, id) in [
+                ("assist", "fb-assist"),
+                ("motion", "fb-motion"),
+                ("flashes", "fb-flashes"),
+            ] {
+                if board.says(id, "disabled") == "yes" {
+                    self.write(row, board.text(id), 16., INK.with_alpha(0.55));
+                } else {
+                    self.menu_button(row, ask, board.text(id), false);
+                }
+            }
+            self.menu_button(sheet, "default-keys", "Default controls", false);
+            let text = self.write(sheet, board.text("fb-controls-help"), 14., INK);
+            self.cmd.entity(text).insert(TextLayout::default());
+        } else if panel == "modes" {
+            const COMMANDS: [&str; 7] = [
+                "mode-match",
+                "mode-season",
+                "mode-shooting",
+                "mode-passing",
+                "mode-tackling",
+                "mode-coop",
+                "mode-free-kick",
+            ];
+            for (i, mode) in super::matchday::Mode::ALL.into_iter().enumerate() {
+                self.menu_button(
+                    sheet,
+                    COMMANDS[i],
+                    mode.name(),
+                    board.says(super::hud::MODE_IDS[i], "aria-checked") == "true",
+                );
+            }
+        } else {
+            const COMMANDS: [&str; 4] = ["club-town", "club-rovers", "club-foundry", "club-summit"];
+            for (i, club) in super::matchday::Club::ALL.into_iter().enumerate() {
+                let locked = board.says(super::hud::CLUB_IDS[i], "disabled") == "yes";
+                if locked {
+                    self.write(
+                        sheet,
+                        format!("{} · Locked", club.name()),
+                        19.,
+                        INK.with_alpha(0.55),
+                    );
+                } else {
+                    self.menu_button(
+                        sheet,
+                        COMMANDS[i],
+                        club.name(),
+                        board.says(super::hud::CLUB_IDS[i], "aria-checked") == "true",
+                    );
+                }
+            }
+        }
+        if board.up("fb-problem") {
+            self.write(sheet, board.text("fb-problem"), 15., RED);
+        }
+        self.menu_button(sheet, "back", "Back", false);
+    }
+    fn menu_button(&mut self, root: Entity, asks: &'static str, text: &str, chosen: bool) {
+        let mut node = flex(6.);
+        node.min_height = px(44.);
+        node.flex_grow = 1.;
+        node.align_items = AlignItems::Center;
+        node.justify_content = JustifyContent::Center;
+        let button = self.lay(root, node, if chosen { INK } else { Color::NONE });
+        self.press(button, asks);
+        self.write(button, text, 18., if chosen { GOLD } else { INK });
     }
 }
 
@@ -1045,6 +1278,7 @@ fn uses(doing: &str, letters: bool, (trick, air): (&str, &str), chosen: &str) ->
             gold(shoot, "Release on gold", true),
             gold(lob, "Curve", chosen == "curve"),
             gold(turn, "Knuckleball", chosen == "knuckle"),
+            gold(through, "Low power", chosen == "drive"),
         ]],
         "cross" => vec![vec![
             gold(shoot, &format!("Hold for a {air}"), true),
@@ -1085,15 +1319,111 @@ fn uses(doing: &str, letters: bool, (trick, air): (&str, &str), chosen: &str) ->
 /// What was clicked, for `choose` to answer like a click on the page.
 pub(super) fn click(
     mouse: Res<ButtonInput<MouseButton>>,
-    presses: Query<(&Press, &RelativeCursorPosition)>,
+    keys: Res<ButtonInput<KeyCode>>,
+    presses: Query<(Entity, &Press, &RelativeCursorPosition, Option<&Outline>)>,
     mut board: ResMut<Board>,
+    mut commands: Commands,
+    mut focused: Local<Option<&'static str>>,
 ) {
-    if !mouse.just_pressed(MouseButton::Left) {
-        return;
+    if board.up("fb-card") && !board.up("fb-binding") {
+        let order = menu_order(board.says("fb-card", "data-panel"));
+        let available: Vec<_> = order
+            .iter()
+            .copied()
+            .filter(|name| presses.iter().any(|(_, press, _, _)| press.0 == *name))
+            .collect();
+        if !available.contains(&focused.unwrap_or("")) {
+            *focused = None;
+        }
+        let backward = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight])
+            || keys.just_pressed(KeyCode::ArrowUp);
+        let navigate = keys.any_just_pressed([KeyCode::Tab, KeyCode::ArrowUp, KeyCode::ArrowDown]);
+        if navigate && !available.is_empty() {
+            let next =
+                match focused.and_then(|name| available.iter().position(|&item| item == name)) {
+                    Some(i) if backward => (i + available.len() - 1) % available.len(),
+                    Some(i) => (i + 1) % available.len(),
+                    None if backward => available.len() - 1,
+                    None => 0,
+                };
+            *focused = Some(available[next]);
+            board.asked = Some(Asked::Navigate);
+        } else if keys.any_just_pressed([KeyCode::Enter, KeyCode::Space])
+            && let Some(name) = *focused
+        {
+            board.asked = Asked::named(name);
+        }
     }
-    let hit = presses.iter().find(|(_, at)| at.cursor_over());
-    if let Some(asked) = hit.and_then(|(press, _)| Asked::named(press.0)) {
-        board.asked = Some(asked);
+    for (entity, press, _, outline) in &presses {
+        let chosen = board.up("fb-card") && *focused == Some(press.0);
+        if chosen && outline.is_none() {
+            commands.entity(entity).insert(Outline {
+                width: px(2.),
+                offset: px(1.),
+                color: INK,
+            });
+        } else if !chosen && outline.is_some() {
+            commands.entity(entity).remove::<Outline>();
+        }
+    }
+    if mouse.just_pressed(MouseButton::Left)
+        && let Some((_, press, _, _)) = presses.iter().find(|(_, _, at, _)| at.cursor_over())
+    {
+        *focused = Some(press.0);
+        board.asked = Asked::named(press.0);
+    }
+}
+fn menu_order(panel: &str) -> &'static [&'static str] {
+    match panel {
+        "modes" => &[
+            "mode-match",
+            "mode-season",
+            "mode-shooting",
+            "mode-passing",
+            "mode-tackling",
+            "mode-coop",
+            "mode-free-kick",
+            "back",
+        ],
+        "opponents" => &[
+            "club-town",
+            "club-rovers",
+            "club-foundry",
+            "club-summit",
+            "back",
+        ],
+        "table" => &["new-season", "back"],
+        "controls" => &[
+            "bind-0",
+            "bind-1",
+            "bind-2",
+            "bind-3",
+            "bind-4",
+            "bind-5",
+            "bind-6",
+            "bind-7",
+            "bind-8",
+            "bind-9",
+            "bind-10",
+            "bind-11",
+            "assist",
+            "motion",
+            "flashes",
+            "default-keys",
+            "back",
+        ],
+        _ => &[
+            "modes",
+            "opponents",
+            "easy",
+            "normal",
+            "hard",
+            "legend",
+            "go",
+            "table",
+            "controls",
+            "leave",
+        ],
     }
 }
 
@@ -1164,7 +1494,8 @@ pub(super) fn draw(
             Part::Call => pen.call(root, &board),
             Part::Keys => pen.keys(root, &board),
             Part::Meter => pen.meter(root, &board),
-            Part::Lead | Part::Mate | Part::Rival => pen.name(root, part, &board),
+            Part::Lead | Part::Mate | Part::Rival | Part::Partner => pen.name(root, part, &board),
+            Part::Session => pen.session(root, &board),
             Part::Tape => pen.tape(root, &board),
             Part::Banner => pen.banner(root, &board),
             Part::Skip => pen.skip(root),
@@ -1216,6 +1547,16 @@ mod tests {
         board
     }
 
+    #[test]
+    fn every_native_setup_action_is_reachable_and_understood() {
+        for panel in ["match", "modes", "opponents", "table", "controls"] {
+            let order = menu_order(panel);
+            assert!(!order.is_empty());
+            for &command in order {
+                assert!(Asked::named(command).is_some(), "{panel}: {command}");
+            }
+        }
+    }
     #[test]
     fn the_card_puts_everything_else_away() {
         let mut board = told(&[

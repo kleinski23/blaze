@@ -150,7 +150,23 @@ impl Play {
         if side == HOME {
             MATES
         } else {
-            self.level.skill()
+            let mut skill = self.level.skill();
+            match self.club {
+                super::Club::Town => {}
+                super::Club::Rovers => {
+                    skill.eager = (skill.eager + 0.12).min(1.0);
+                    skill.think *= 0.85;
+                }
+                super::Club::Foundry => {
+                    skill.slide += 0.12;
+                    skill.range += 1.2;
+                }
+                super::Club::Summit => {
+                    skill.flair += 0.2;
+                    skill.astray *= 0.65;
+                }
+            }
+            skill
         }
     }
 
@@ -230,7 +246,11 @@ impl Play {
         let Holder::Feet(who) = self.holder else {
             return;
         };
-        if side(who) == HOME || self.kick.is_some() || self.bodies[who].act != Act::Move {
+        if side(who) == HOME
+            || self.training.is_some()
+            || self.kick.is_some()
+            || self.bodies[who].act != Act::Move
+        {
             return;
         }
         self.mull += STEP;
@@ -251,7 +271,13 @@ impl Play {
         let pressed = self.room(other, at);
         let sight = self.lane(other, self.ball.spot(), field::goal());
         let square = (HALF.x - at.x) > at.y.abs() * 0.45;
-        let eager = if far < skill.range * 0.62 { 0.55 } else { 0.2 };
+        let mut eager = if far < skill.range * 0.62 { 0.55 } else { 0.2 };
+        if self.club == super::Club::Summit {
+            eager *= 0.65;
+        }
+        if self.club == super::Club::Foundry && far < 8.0 {
+            eager *= 1.3;
+        }
         if far < skill.range && square && sight > 0.45 && self.roll() < eager {
             let (timing, star) = self.pick_shot(skill);
             let knuckle = far > 7.0 && self.roll() < skill.flair * 0.7;
@@ -296,7 +322,12 @@ impl Play {
             self.taunt(who);
             return;
         }
-        let wanted = (hurried && value > 1.6) || (value > 3.9 && self.roll() < 0.4);
+        let threshold = if self.club == super::Club::Summit {
+            3.0
+        } else {
+            3.9
+        };
+        let wanted = (hurried && value > 1.6) || (value > threshold && self.roll() < 0.4);
         if !wanted {
             return;
         }
@@ -317,6 +348,7 @@ impl Play {
             let trick = self.roll() < skill.flair * 0.6;
             self.waiting = Some(Waiting {
                 curve: false,
+                drive: false,
                 who: best,
                 timing,
                 star,
@@ -398,6 +430,11 @@ impl Play {
 
     /// Room ahead of the ball and to both sides of it, with one always behind.
     fn support(&self, who: usize, ball: Vec2) -> (Vec2, f32) {
+        if let Some((runner, at, _)) = self.called
+            && runner == who
+        {
+            return (at, SPRINT);
+        }
         // Nearer the goal the wings come inside, for a ball across it.
         let near = ((ball.x - 2.0) / 7.0).clamp(0.0, 1.0);
         let lean = if ball.y > 0.0 { -1.0 } else { 1.0 };
@@ -407,6 +444,13 @@ impl Play {
             2 => Vec2::new(ball.x + 2.6, 6.4 - 2.8 * near),
             _ => Vec2::new(ball.x - 5.0, ball.y * 0.35),
         };
+        if side(who) == AWAY {
+            match self.club {
+                super::Club::Foundry if who % 5 == 3 => spot.x -= 1.5,
+                super::Club::Summit if who % 5 != 3 => spot.x -= 1.0,
+                _ => {}
+            }
+        }
         if matches!(self.holder, Holder::Hands(_)) {
             spot = [(4.0, 0.0), (-5.0, -5.8), (-5.0, 5.8), (-7.6, 1.5)][who % 5].into();
         }
@@ -420,12 +464,23 @@ impl Play {
         }
         let inside = |p: Vec2| p.clamp(Vec2::new(-10.0, -7.6), Vec2::new(HALF.x - 3.2, 7.6));
         let mut spot = inside(spot);
-        // Step out of a marker's shadow while keeping the assigned wing.
+        // Leave a moving marker's shadow and avoid offering the same lane as a teammate.
         let other = 1 - side(who);
-        if self.lane(other, ball, spot) < 0.95 && !matches!(self.holder, Holder::Hands(_)) {
+        let spacing = |p: Vec2| {
+            outfield(side(who))
+                .filter(|&mate| mate != who)
+                .map(|mate| p.distance(self.bodies[mate].at))
+                .fold(4.0, f32::min)
+        };
+        if !matches!(self.holder, Holder::Hands(_))
+            && (self.passing_room(other, ball, spot) < 0.95 || spacing(spot) < 2.0)
+        {
             let across = (spot - ball).normalize_or_zero().perp() * 1.8;
-            let score =
-                |p: Vec2| self.lane(other, ball, p).min(1.5) + self.room(other, p).min(2.2) * 0.5;
+            let score = |p: Vec2| {
+                self.passing_room(other, ball, p).min(1.5)
+                    + self.room(other, p).min(2.2) * 0.5
+                    + spacing(p).min(2.4) * 0.5
+            };
             let mut best = score(spot) + 0.35;
             for candidate in [inside(spot + across), inside(spot - across)] {
                 let value = score(candidate);
@@ -457,6 +512,7 @@ impl Play {
             let beat = self.clock * 0.55 + (who % 5) as f32 * 0.37;
             let waits = matches!(self.holder, Holder::Feet(_))
                 && beat.fract() > self.skill(side(who)).eager;
+            let waits = waits && !(side(who) == AWAY && self.club == super::Club::Rovers);
             let off = match (ahead, waits) {
                 (false, _) => 1.6,
                 (true, true) => 1.3,
@@ -523,7 +579,7 @@ impl Play {
             let at = self.bodies[who].at;
             let near = (5.0 - at.distance(from)).max(0.0);
             let mine = if who == self.lead { 0.8 } else { 0.0 };
-            self.room(1 - side, at).min(4.0) + self.lane(1 - side, from, at).min(2.0) + mine
+            self.room(1 - side, at).min(4.0) + self.passing_room(1 - side, from, at).min(2.0) + mine
                 - near * 2.0
         };
         outfield(side)
@@ -540,7 +596,7 @@ impl Play {
             let to = self.lead_pass(from, &self.bodies[mate], power);
             let clear = self.passing_room(1 - side(who), from, to).min(1.0);
             gap.normalize_or_zero().dot(way) * 3.0
-                + clear * 0.7
+                + clear * if self.assist { 0.7 } else { 0.0 }
                 + gap.length() * (0.17 * power - 0.05)
         };
         outfield(side(who))
@@ -553,6 +609,36 @@ impl Play {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rival_clubs_change_decisions_without_speed_bonuses() {
+        let mut play = Play::new(4, Level::Normal);
+        let ordinary = play.skill(AWAY);
+        play.club = super::super::Club::Rovers;
+        assert!(play.skill(AWAY).eager > ordinary.eager);
+        assert_eq!(play.skill(AWAY).pace, ordinary.pace);
+        play.club = super::super::Club::Foundry;
+        assert!(play.skill(AWAY).slide > ordinary.slide);
+        play.club = super::super::Club::Summit;
+        assert!(play.skill(AWAY).astray < ordinary.astray);
+        assert_eq!(play.skill(HOME).pace, MATES.pace);
+    }
+    #[test]
+    fn support_moves_out_of_a_teammates_passing_lane() {
+        let mut play = Play::new(4, Level::Normal);
+        for who in outfield(AWAY) {
+            play.bodies[who].at = Vec2::new(12.0, 7.0);
+        }
+        let ball = Vec2::ZERO;
+        play.bodies[2].at = Vec2::new(2.6, -6.4);
+        let (spot, _) = play.support(1, ball);
+        assert!(spot.distance(play.bodies[2].at) >= 1.7, "{spot}");
+        assert!(spot.y < -3.0, "the runner must keep their wing");
+        assert!(
+            play.support(3, ball).0.x < ball.x,
+            "keep a safe outlet behind"
+        );
+    }
 
     #[test]
     fn a_crossing_defender_closes_a_pass_before_arriving() {
