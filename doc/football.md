@@ -185,6 +185,8 @@ The camcorder lies on a bench with its screen folded out square to its side, the
 
 The television is an old mustard-coloured one on the referee's table, with a cup, a ball, cards, a whistle and so on. The view goes back from the match on its screen until the table shows, then comes in to the front of the set and stays there while the goal plays, dials and all. `scripts/render-football-tv.py` renders it into `tv-wide.bin` and `tv-tall.bin`; the tall one has its dials under the screen. It is never blue: the owner's reference was, and they asked for another colour.
 
+On the desktop, `screen.rs` and `assets/shaders/replay.wesl` bend the match onto the screen in the same pictures, and Goal replay is in the same settings, which also open from the match card.
+
 The raised broadcast camera tracks both touchlines and leads loose balls by up to 2.5 metres. The staggered opening wings keep the default pass in frame. The pitch camera uses neutral colour grading independently of the farm.
 
 In `sparks.rs`, the impact burst faces the camera and the slide arc lies along the grass. `Slide(who)` starts the sweep and `SlideHit` marks a successful tackle. Headers have their own blue impact ring at head height.

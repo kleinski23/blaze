@@ -60,6 +60,26 @@ struct Page;
 #[derive(Component)]
 struct Action;
 
+/// The wood of a button.
+#[derive(Component)]
+struct Grain;
+
+/// The painting behind the pages.
+#[derive(Component)]
+struct Vista;
+
+/// What runs while the farm loads.
+#[derive(Component)]
+struct Wait;
+
+impl Curtain {
+    /// As if the page's button was clicked.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn press(&mut self) {
+        self.pressed = true;
+    }
+}
+
 impl Plugin for Opening {
     fn build(&self, app: &mut App) {
         app.init_state::<Session>()
@@ -80,7 +100,7 @@ impl Plugin for Opening {
             .add_systems(OnEnter(Session::Pitch), warm_up)
             .add_systems(
                 Update,
-                (advance, highlight).run_if(resource_exists::<Curtain>),
+                (advance, highlight, cover_window).run_if(resource_exists::<Curtain>),
             )
             .add_systems(
                 Last,
@@ -187,7 +207,8 @@ fn cover(commands: &mut Commands) -> Curtain {
         .spawn((
             Camera2d,
             Camera {
-                order: 1,
+                // Over the one that shows a smaller picture of the yard.
+                order: 2,
                 clear_color: ClearColorConfig::Custom(Color::srgb(0.12, 0.17, 0.14)),
                 ..default()
             },
@@ -205,6 +226,7 @@ fn cover(commands: &mut Commands) -> Curtain {
 
 fn page(
     commands: &mut Commands,
+    assets: &AssetServer,
     curtain: &Curtain,
     pages: &Query<Entity, With<Page>>,
     kind: &str,
@@ -221,77 +243,235 @@ fn page(
         return;
     }
 
-    let ink = Color::srgb(0.98, 0.93, 0.81);
-    commands
+    // The farmer's own page is drawn with them (character/creator/page.rs).
+    if kind == "character" {
+        return;
+    }
+    let ink = Color::srgb(0.97, 0.93, 0.82);
+    let pale = Color::srgb(1.0, 0.89, 0.69);
+    let whole = Node {
+        position_type: PositionType::Absolute,
+        width: percent(100),
+        height: percent(100),
+        ..default()
+    };
+    let root = commands
         .spawn((
             Page,
             UiTargetCamera(curtain.camera),
             Node {
-                width: percent(100),
-                height: percent(100),
-                justify_content: JustifyContent::Center,
-                align_items: AlignItems::Center,
-                padding: UiRect::all(px(16)),
-                ..default()
+                overflow: Overflow::clip(),
+                ..whole.clone()
             },
         ))
-        .with_children(|root| {
-            root.spawn((
-                Node {
-                    width: percent(100),
-                    max_width: px(420),
-                    flex_direction: FlexDirection::Column,
-                    row_gap: px(16),
-                    padding: UiRect::all(px(20)),
-                    border: UiRect::top(px(2)),
-                    ..default()
-                },
-                BorderColor::all(Color::srgb(0.80, 0.63, 0.35)),
-            ))
-            .with_children(|panel| {
-                panel.spawn((
-                    Text::new(title),
-                    TextFont::from_font_size(32.0),
-                    TextColor(ink),
-                ));
-                if !body.is_empty() {
-                    panel.spawn((
-                        Text::new(body),
-                        TextFont::from_font_size(17.0),
-                        TextColor(ink),
-                    ));
-                }
-                if let Some(label) = action {
-                    panel
-                        .spawn((
-                            Hovered::default(),
-                            Action,
-                            Node {
-                                min_height: px(48),
-                                padding: UiRect::horizontal(px(16)),
-                                justify_content: JustifyContent::Center,
-                                align_items: AlignItems::Center,
-                                ..default()
-                            },
-                            BackgroundColor(Color::srgb(0.87, 0.73, 0.48)),
-                        ))
-                        .observe(|click: On<PointerClick>, mut curtain: ResMut<Curtain>| {
-                            if click.button == PointerButton::Primary {
-                                curtain.pressed = true;
-                            }
-                        })
-                        .with_child((
-                            Text::new(label),
-                            TextFont::from_font_size(18.0),
-                            TextColor(Color::srgb(0.13, 0.17, 0.13)),
-                        ));
+        .id();
+    let vista = ImageNode::new(assets.load("farm/ui/opening/vista.webp"));
+    commands.spawn((ChildOf(root), Vista, whole.clone(), vista));
+    // Dusk gathers on the side the words stand on.
+    let recap = kind == "recap";
+    let dusk =
+        |share: f32, at: f32| ColorStop::new(Color::srgba(0.11, 0.078, 0.047, share), percent(at));
+    let stops = if recap {
+        vec![dusk(0.8, 0.0), dusk(0.62, 30.0), dusk(0.0, 56.0)]
+    } else {
+        vec![dusk(0.5, 0.0), dusk(0.26, 30.0), dusk(0.0, 52.0)]
+    };
+    let column = Node {
+        flex_direction: FlexDirection::Column,
+        justify_content: JustifyContent::Center,
+        align_items: AlignItems::FlexStart,
+        row_gap: vh(3.4),
+        padding: UiRect::all(vw(5)),
+        ..whole
+    };
+    let shade = BackgroundGradient(vec![Gradient::Linear(LinearGradient::to_right(stops))]);
+    let column = commands.spawn((ChildOf(root), column, shade)).id();
+    if !recap {
+        let node = Node {
+            width: vw(46),
+            max_width: px(720),
+            aspect_ratio: Some(1500.0 / 760.0),
+            flex_shrink: 0.0,
+            margin: UiRect::left(vw(-3.4)),
+            ..default()
+        };
+        let mark = ImageNode::new(assets.load("farm/ui/opening/wordmark.webp"));
+        commands.spawn((ChildOf(column), node, mark));
+    }
+    let words = Node {
+        flex_direction: FlexDirection::Column,
+        align_items: AlignItems::FlexStart,
+        row_gap: px(18),
+        width: px(400),
+        max_width: percent(100),
+        ..default()
+    };
+    let words = commands.spawn((ChildOf(column), words)).id();
+    let say = |commands: &mut Commands, on: Entity, text: &str, size: f32, color: Color| {
+        let font = TextFont::from_font_size(size);
+        commands.spawn((ChildOf(on), Text::new(text), font, TextColor(color)));
+    };
+    // The wordmark is the heading of the first page, and the recap goes by its day.
+    let mut lines: Vec<_> = body.lines().filter(|line| !line.is_empty()).collect();
+    if recap {
+        let day = lines
+            .first()
+            .and_then(|line| line.strip_prefix("Farm day "))
+            .map(|day| format!("Day {day}"));
+        if day.is_some() {
+            lines.remove(0);
+        }
+        say(commands, words, day.as_deref().unwrap_or(title), 52.0, pale);
+    } else if kind == "loading" {
+        say(commands, words, title, 17.0, ink);
+        let track = Node {
+            width: px(232),
+            height: px(3),
+            overflow: Overflow::clip(),
+            border_radius: BorderRadius::MAX,
+            ..default()
+        };
+        let back = BackgroundColor(ink.with_alpha(0.2));
+        let track = commands.spawn((ChildOf(words), track, back)).id();
+        let run = Node {
+            width: percent(38),
+            height: percent(100),
+            border_radius: BorderRadius::MAX,
+            ..default()
+        };
+        let gold = BackgroundColor(Color::srgb(0.94, 0.706, 0.361));
+        commands.spawn((ChildOf(track), Wait, run, gold));
+    }
+    // "Eggs in the coop: 3" is a row of the recap; any other line is said below the rows.
+    let (rows, said): (Vec<_>, Vec<_>) = lines.into_iter().partition(|line| tally(line).is_some());
+    for (name, count) in rows.into_iter().filter_map(tally) {
+        let row = Node {
+            width: percent(100),
+            justify_content: JustifyContent::SpaceBetween,
+            align_items: AlignItems::Center,
+            padding: UiRect::vertical(px(11)),
+            margin: UiRect::bottom(px(-18)),
+            border: UiRect::top(px(1)),
+            ..default()
+        };
+        let edge = BorderColor::all(ink.with_alpha(0.24));
+        let row = commands.spawn((ChildOf(words), row, edge)).id();
+        say(commands, row, name, 17.0, ink);
+        say(commands, row, count, 21.0, Color::srgb(1.0, 0.84, 0.54));
+    }
+    if !said.is_empty() {
+        let gap = Node {
+            margin: UiRect::top(px(18)),
+            ..default()
+        };
+        let gap = commands.spawn((ChildOf(words), gap)).id();
+        say(commands, gap, &said.join("\n"), 17.0, ink);
+    }
+    if let Some(label) = action {
+        let gap = Node {
+            margin: UiRect::top(px(if recap { 18 } else { 0 })),
+            ..default()
+        };
+        let gap = commands.spawn((ChildOf(words), gap)).id();
+        let button = walnut(commands, assets, gap, label, 232.0);
+        commands
+            .entity(button)
+            .observe(|click: On<PointerClick>, mut curtain: ResMut<Curtain>| {
+                if click.button == PointerButton::Primary {
+                    curtain.pressed = true;
                 }
             });
-        });
+    }
+}
+
+fn tally(line: &str) -> Option<(&str, &str)> {
+    line.rsplit_once(": ")
+        .filter(|(_, count)| !count.is_empty() && count.bytes().all(|digit| digit.is_ascii_digit()))
+}
+
+/// A walnut button: two ends, and a middle that repeats rather than stretches.
+pub(crate) fn walnut(
+    commands: &mut Commands,
+    assets: &AssetServer,
+    on: Entity,
+    label: &str,
+    wide: f32,
+) -> Entity {
+    const TALL: f32 = 60.0;
+    let end = TALL * 44.0 / 90.0;
+    let button = Node {
+        width: px(wide),
+        height: px(TALL),
+        flex_shrink: 0.0,
+        justify_content: JustifyContent::Center,
+        align_items: AlignItems::Center,
+        ..default()
+    };
+    let button = commands
+        .spawn((ChildOf(on), Hovered::default(), Action, button))
+        .id();
+    for (side, left, width) in [
+        ("left", 0.0, end),
+        ("middle", end, wide - end * 2.0),
+        ("right", wide - end, end),
+    ] {
+        let node = Node {
+            position_type: PositionType::Absolute,
+            left: px(left),
+            width: px(width),
+            height: px(TALL),
+            ..default()
+        };
+        let mut image = ImageNode::new(assets.load(format!("farm/ui/walnut/normal-{side}.webp")));
+        if side == "middle" {
+            image.image_mode = NodeImageMode::Tiled {
+                tile_x: true,
+                tile_y: false,
+                stretch_value: TALL / 90.0,
+            };
+        }
+        commands.spawn((ChildOf(button), Grain, node, image));
+    }
+    commands.spawn((
+        ChildOf(button),
+        Text::new(label),
+        TextFont::from_font_size(21.0),
+        TextColor(Color::srgb(1.0, 0.914, 0.753)),
+    ));
+    button
+}
+
+/// Keeps the painting over the whole window without stretching it, and the wait running.
+fn cover_window(
+    time: Res<Time<Real>>,
+    windows: Query<&Window>,
+    mut vistas: Query<&mut Node, (With<Vista>, Without<Wait>)>,
+    mut waits: Query<&mut Node, With<Wait>>,
+) {
+    for mut node in &mut waits {
+        // There and back in three seconds.
+        let way = (time.elapsed_secs() / 1.5 * std::f32::consts::PI).cos();
+        node.left = percent(31.0 - 31.0 * way);
+    }
+    let Ok(window) = windows.single() else { return };
+    let size = window.size();
+    let wide = size.x.max(size.y * 16.0 / 9.0);
+    let fits = Node {
+        left: px((size.x - wide) / 2.0),
+        top: px((size.y - wide * 9.0 / 16.0) / 2.0),
+        width: px(wide),
+        height: px(wide * 9.0 / 16.0),
+        position_type: PositionType::Absolute,
+        ..default()
+    };
+    for mut node in &mut vistas {
+        node.set_if_neq(fits.clone());
+    }
 }
 
 fn sign_in(
     mut commands: Commands,
+    assets: Res<AssetServer>,
     curtain: Option<Res<Curtain>>,
     pages: Query<Entity, With<Page>>,
     mut time: ResMut<Time<Virtual>>,
@@ -318,6 +498,7 @@ fn sign_in(
     };
     page(
         &mut commands,
+        &assets,
         current,
         &pages,
         "title",
@@ -368,11 +549,17 @@ fn wants_football() -> bool {
     std::env::var("ORCHARD_PLAY").is_ok_and(|choice| choice == "football")
 }
 
-fn character(mut commands: Commands, curtain: Res<Curtain>, pages: Query<Entity, With<Page>>) {
+fn character(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    curtain: Res<Curtain>,
+    pages: Query<Entity, With<Page>>,
+) {
     #[cfg(target_arch = "wasm32")]
     mark("orchard:character-select");
     page(
         &mut commands,
+        &assets,
         &curtain,
         &pages,
         "character",
@@ -412,11 +599,17 @@ impl LoadedYard {
 #[derive(Resource)]
 struct SaveLoad(bevy::tasks::Task<LoadedYard>);
 
-fn begin_load(mut commands: Commands, curtain: Res<Curtain>, pages: Query<Entity, With<Page>>) {
+fn begin_load(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    curtain: Res<Curtain>,
+    pages: Query<Entity, With<Page>>,
+) {
     #[cfg(target_arch = "wasm32")]
     mark("orchard:loading-save");
     page(
         &mut commands,
+        &assets,
         &curtain,
         &pages,
         "loading",
@@ -475,6 +668,7 @@ fn utc_day() -> u64 {
 /// Covers the pitch while it is set out.
 fn warm_up(
     mut commands: Commands,
+    assets: Res<AssetServer>,
     curtain: Option<Res<Curtain>>,
     pages: Query<Entity, With<Page>>,
     mut time: ResMut<Time<Virtual>>,
@@ -487,6 +681,7 @@ fn warm_up(
     curtain.yard_started = real.elapsed_secs();
     page(
         &mut commands,
+        &assets,
         &curtain,
         &pages,
         "loading",
@@ -499,6 +694,7 @@ fn warm_up(
 
 fn show_recap(
     mut commands: Commands,
+    assets: Res<AssetServer>,
     mut curtain: ResMut<Curtain>,
     pages: Query<Entity, With<Page>>,
     farm: Res<farm::Farm>,
@@ -519,6 +715,7 @@ fn show_recap(
         }
         page(
             &mut commands,
+            &assets,
             &curtain,
             &pages,
             "recap",
@@ -531,6 +728,7 @@ fn show_recap(
 
 fn advance(
     mut commands: Commands,
+    assets: Res<AssetServer>,
     mut curtain: ResMut<Curtain>,
     state: Res<State<Session>>,
     mut next: ResMut<NextState<Session>>,
@@ -555,6 +753,7 @@ fn advance(
                     farm.acknowledge_recap(day);
                     page(
                         &mut commands,
+                        &assets,
                         &curtain,
                         &pages,
                         "loading",
@@ -603,11 +802,6 @@ pub(crate) fn page_says(name: &str) -> Option<String> {
     opening()?.get_attribute(name)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn page_says(_: &str) -> Option<String> {
-    None
-}
-
 /// Marks the browser's page, or takes the mark off.
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn tell_page(name: &str, on: bool) {
@@ -649,16 +843,19 @@ pub(crate) fn show(id: &str, shown: bool) {
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn show(_: &str, _: bool) {}
 
-fn highlight(mut buttons: Query<(Ref<Hovered>, &mut BackgroundColor), With<Action>>) {
-    for (hovered, mut color) in &mut buttons {
+fn highlight(
+    buttons: Query<(Ref<Hovered>, &Children), With<Action>>,
+    mut grains: Query<&mut ImageNode, With<Grain>>,
+) {
+    for (hovered, parts) in &buttons {
         if !hovered.is_changed() {
             continue;
         }
-        color.0 = if hovered.0 {
-            Color::srgb(0.98, 0.83, 0.57)
-        } else {
-            Color::srgb(0.87, 0.73, 0.48)
-        };
+        let mut parts = grains.iter_many_mut(parts);
+        while let Some(Ok(mut grain)) = parts.fetch_next() {
+            let light = if hovered.0 { 1.0 } else { 0.84 };
+            grain.color = Color::srgb(light, light, light);
+        }
     }
 }
 
@@ -730,6 +927,7 @@ mod tests {
             AssetPlugin::default(),
             bevy::state::app::StatesPlugin,
         ))
+        .init_asset::<Image>()
         .init_resource::<ButtonInput<KeyCode>>()
         .add_plugins(Opening);
         app.update();

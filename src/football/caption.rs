@@ -107,7 +107,7 @@ const LEVELS: [(&str, &str, &str); 4] = [
 ];
 
 impl Board {
-    fn text(&self, id: &'static str) -> &str {
+    pub(super) fn text(&self, id: &'static str) -> &str {
         self.says(id, TEXT)
     }
 
@@ -1115,6 +1115,7 @@ impl Pen<'_, '_, '_> {
         for (ask, label) in [
             ("table", "Table"),
             ("controls", "Controls"),
+            ("settings", "Settings"),
             ("leave", "Leave the pitch"),
         ] {
             let mut node = flex(4.);
@@ -1560,7 +1561,8 @@ fn menu_order(panel: &str) -> &'static [&'static str] {
         ],
         _ => &[
             "modes", "town", "harbour", "foundry", "summit", "place-0", "place-1", "place-2",
-            "place-3", "easy", "normal", "hard", "legend", "go", "table", "controls", "leave",
+            "place-3", "easy", "normal", "hard", "legend", "go", "table", "controls", "settings",
+            "leave",
         ],
     }
 }
@@ -1573,6 +1575,7 @@ pub(super) fn draw(
     assets: Res<AssetServer>,
     cameras: Query<Entity, With<YardCamera>>,
     windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
+    writers: Query<Entity, With<super::screen::Writer>>,
     roots: Query<(Entity, &Part)>,
     mut parts: Query<(&Live, &mut Node, Option<&mut Text>)>,
     mut last: Local<Option<(Vec2, Vec<Option<String>>)>>,
@@ -1606,12 +1609,17 @@ pub(super) fn draw(
             height: percent(100.),
             ..default()
         };
+        // The tape's lettering is on the glass along with the match.
+        let onto = match part {
+            Part::Tape => writers.single().unwrap_or(camera),
+            _ => camera,
+        };
         let root = commands
             .spawn((
                 part,
                 whole,
                 GlobalZIndex(i as i32),
-                UiTargetCamera(camera),
+                UiTargetCamera(onto),
                 DespawnOnExit(Session::Pitch),
             ))
             .id();

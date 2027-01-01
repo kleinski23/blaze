@@ -17,6 +17,9 @@ use super::{
 };
 use crate::startup::{self, Session};
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod page;
+
 const BACKDROP: &str = "farm/people/camp.jpg";
 /// Its width for its height.
 const BACKDROP_SHAPE: f32 = 16.0 / 9.0;
@@ -31,11 +34,27 @@ pub(crate) struct Creator;
 
 impl Plugin for Creator {
     fn build(&self, app: &mut App) {
-        // Only the browser's page has choices to show.
-        if cfg!(not(target_arch = "wasm32")) {
-            return;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            use super::farmer;
+            farmer::show(&farmer::current(), false);
+            app.add_systems(OnEnter(Session::Character), page::enter)
+                .add_systems(OnExit(Session::Character), page::leave)
+                .add_systems(
+                    Update,
+                    (page::stand, page::scroll, page::draw)
+                        .chain()
+                        .before(frame)
+                        .run_if(in_state(Session::Character)),
+                );
         }
-        app.add_systems(OnEnter(Session::Character), enter)
+        #[cfg(target_arch = "wasm32")]
+        app.add_systems(
+            Update,
+            listen.before(frame).run_if(in_state(Session::Character)),
+        );
+        app.init_resource::<Stand>()
+            .add_systems(OnEnter(Session::Character), enter)
             .add_systems(OnExit(Session::Character), leave)
             .add_systems(
                 Update,
@@ -73,7 +92,7 @@ struct Kept {
 
 /// Where on the page the farmer stands, as shares of it, how far they are turned, and whether
 /// their head fills it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq)]
 struct Stand {
     middle: Vec2,
     size: Vec2,
@@ -82,6 +101,7 @@ struct Stand {
 }
 
 impl Stand {
+    #[cfg(any(test, target_arch = "wasm32"))]
     fn read(text: &str) -> Option<Self> {
         let numbers: Vec<f32> = text
             .split_whitespace()
@@ -141,7 +161,12 @@ fn enter(
             Model,
             Wearer,
             Transform::IDENTITY,
-            Visibility::Inherited,
+            // In the browser a painting covers them until they are ready.
+            if cfg!(target_arch = "wasm32") {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            },
         ))
         .with_child((
             Farmer,
@@ -189,7 +214,7 @@ fn enter(
             Tonemapping::None,
             Camera {
                 // Over the curtain, which goes on hiding the farm.
-                order: 2,
+                order: 3,
                 ..default()
             },
             AmbientLight {
@@ -308,19 +333,29 @@ fn breathe(
     }
 }
 
+/// Asks the page where to stand.
+#[cfg(target_arch = "wasm32")]
+fn listen(mut stand: ResMut<Stand>) {
+    if let Some(now) = startup::page_says("data-stand").and_then(|text| Stand::read(&text)) {
+        stand.set_if_neq(now);
+    }
+}
+
 /// Stands the farmer where the page has room for them.
 fn frame(
     time: Res<Time<Real>>,
+    stand: Res<Stand>,
     mut models: Query<&mut Transform, (With<Model>, Without<Eye>, Without<Backdrop>)>,
     mut eyes: Query<(&mut Eye, &mut Transform, &Camera), Without<Backdrop>>,
     mut backdrops: Query<&mut Transform, With<Backdrop>>,
 ) {
-    let (Some(stand), Ok((mut eye, mut at, camera))) = (
-        startup::page_says("data-stand").and_then(|text| Stand::read(&text)),
-        eyes.single_mut(),
-    ) else {
+    let Ok((mut eye, mut at, camera)) = eyes.single_mut() else {
         return;
     };
+    // Until the page has said where.
+    if stand.size == Vec2::ZERO {
+        return;
+    }
     let Some(window) = camera.logical_viewport_size().filter(|size| size.y > 0.0) else {
         return;
     };
@@ -349,12 +384,25 @@ fn frame(
 }
 
 /// Lets the page know when what it shows is what was chosen.
-fn tell(kept: Res<Kept>, assets: Res<AssetServer>, fitting: Res<Fitting>, parts: Query<&Name>) {
+fn tell(
+    kept: Res<Kept>,
+    assets: Res<AssetServer>,
+    fitting: Res<Fitting>,
+    parts: Query<&Name>,
+    #[cfg(not(target_arch = "wasm32"))] mut models: Query<&mut Visibility, With<Model>>,
+) {
     let there = |file: &Handle<Gltf>| assets.is_loaded_with_dependencies(file);
     let ready = there(&kept.farmer)
         && fitting.done()
         && parts.iter().any(|name| name.as_str() == "body.head");
     startup::tell_page("data-ready", ready);
+    // Nobody is seen half dressed. Once there, they stay while another part is fitted.
+    #[cfg(not(target_arch = "wasm32"))]
+    for mut model in &mut models {
+        if ready {
+            model.set_if_neq(Visibility::Inherited);
+        }
+    }
 }
 
 #[cfg(test)]

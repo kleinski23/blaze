@@ -17,10 +17,10 @@ mod cup;
 pub(crate) use assembly::{assemble, tint as tint_ghosts};
 pub(crate) use build::fixtures;
 pub(crate) use builder::preview as preview_build;
-pub(crate) use cup::show as show_cup;
 #[cfg(target_arch = "wasm32")]
 pub(crate) use catch::fish_hud;
 pub(crate) use catch::hold_up;
+pub(crate) use cup::show as show_cup;
 pub(crate) use fishing::Move;
 pub(crate) use marina::untie;
 pub(crate) use shore::bank;
@@ -136,6 +136,8 @@ mod shore;
 mod shorefill;
 pub(crate) mod signs;
 mod skills;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod store;
 mod strain;
 mod tideflat;
 mod undersea;

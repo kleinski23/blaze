@@ -3,7 +3,7 @@
 use super::*;
 use crate::farm::{Leisure, builder, catalogue, cooking, home, shop, skills, yard};
 use bevy::input::mouse::{AccumulatedMouseScroll, MouseScrollUnit};
-use std::sync::LazyLock;
+use std::{cmp::Ordering, sync::LazyLock};
 
 /// How long, in seconds, a message stays up.
 const MESSAGE: f32 = 6.0;
@@ -98,6 +98,29 @@ pub(super) struct Look {
     page: usize,
     pages: usize,
     acts: Vec<Act>,
+    solar: Option<Solar>,
+}
+
+/// How the farm's solar power stands, beside the build bar.
+#[derive(Clone, PartialEq)]
+struct Solar {
+    setup: String,
+    /// The pieces of a kit in order, which is next, and whether it is there to choose.
+    steps: Vec<(&'static str, Ordering, bool)>,
+    /// Where the steps are among the orders.
+    first: usize,
+    summary: String,
+    warning: String,
+    circuits: Vec<Circuit>,
+}
+
+#[derive(Clone, PartialEq)]
+struct Circuit {
+    name: String,
+    state: String,
+    percent: u32,
+    values: String,
+    hint: String,
 }
 
 #[derive(Default)]
@@ -341,17 +364,19 @@ impl Panel {
             self.said = (farm.message, now);
         }
         let fresh = kind != Kind::Place || now - self.said.1 < MESSAGE;
+        let lost = fresh
+            && farm
+                .lost
+                .is_some_and(|lost| lost.snapped && now - lost.at < 1.5);
         self.look = Look {
             kind,
-            note: if fresh {
+            // The rest of what the farm says is in the corner log.
+            note: if lost || kind != Kind::Place {
                 plain(farm.message)
             } else {
                 String::new()
             },
-            lost: fresh
-                && farm
-                    .lost
-                    .is_some_and(|lost| lost.snapped && now - lost.at < 1.5),
+            lost,
             lift: sea::lift(farm),
             ..default()
         };
@@ -450,6 +475,85 @@ impl Panel {
         self.key(TURN, false, "Turn right", Command::Rotate);
         self.key(BIN, false, "Remove", Command::Choose(Choice::Clear));
         self.key(DONE, false, "Done", Command::Build);
+        let lamp = || {
+            BUILDS
+                .iter()
+                .find(|piece| piece.index == held.unwrap_or(usize::MAX))
+        };
+        if KINDS[tab].1 == "solar"
+            || lamp().is_some_and(|piece| piece.image == picture_path("solar-path-light"))
+        {
+            self.solar(farm);
+        }
+    }
+
+    fn solar(&mut self, farm: &Farm) {
+        let report = farm.solar_report();
+        let first = self.orders.len();
+        let steps = [
+            ("1  Panel", "array-1", 1),
+            ("2  Controller", "solar-controller", 2),
+            ("3  Battery", "bank-1", 3),
+            ("Use a torch", "torch-post", 0),
+        ]
+        .into_iter()
+        .map(|(name, picture, step)| {
+            let image = picture_path(picture);
+            let piece = BUILDS.iter().find(|piece| piece.image == image);
+            let choose = Command::Choose(builder::Choice::Select);
+            self.orders
+                .push(Order::Farm(piece.map_or(choose, |piece| piece.command)));
+            let now = if step == 0 {
+                Ordering::Less
+            } else {
+                u8::cmp(&step, &report.stage).reverse()
+            };
+            (name, now, piece.is_some())
+        })
+        .collect();
+        let mut warning = vec![];
+        match report.unconnected_banks {
+            0 => {}
+            1 => warning.push("1 battery bank needs a controller beside it.".into()),
+            n => warning.push(format!("{n} battery banks need a controller beside them.")),
+        }
+        match report.unconnected_panels {
+            0 => {}
+            1 => warning.push("1 panel is not in a complete kit yet.".into()),
+            n => warning.push(format!("{n} panels are not in a complete kit yet.")),
+        }
+        let circuits = report.circuits.iter().enumerate().map(|(i, circuit)| {
+            let lasts = circuit.runtime_minutes.map_or(String::new(), |minutes| {
+                let hours = minutes as f32 / 60.;
+                format!(" About {hours:.1} farm hours at this load.")
+            });
+            Circuit {
+                name: format!("Circuit {}", i + 1),
+                state: plain(circuit.state),
+                percent: circuit.percent.min(100),
+                values: format!(
+                    "{}% / {} of {} Wh / {} W solar / {} W load",
+                    circuit.percent,
+                    circuit.stored_wh,
+                    circuit.capacity_wh,
+                    circuit.solar_w,
+                    circuit.load_w
+                ),
+                hint: plain(&format!("{}{lasts}", circuit.hint)),
+            }
+        });
+        self.look.solar = Some(Solar {
+            setup: plain(farm.solar_status()),
+            steps,
+            first,
+            summary: if report.stage > 3 {
+                plain(&farm.solar_readout())
+            } else {
+                String::new()
+            },
+            warning: warning.join(" "),
+            circuits: circuits.take(2).collect(),
+        });
     }
 
     fn decor(&mut self, farm: &Farm, tab: usize) {
@@ -588,6 +692,125 @@ impl Panel {
                 true,
                 stats,
             ),
+        }
+    }
+}
+
+impl Solar {
+    fn draw(&self, cmd: &mut Commands, root: Entity, assets: &AssetServer) {
+        const WIDE: f32 = 410.;
+        let page = Node {
+            position_type: PositionType::Absolute,
+            left: px(14.),
+            top: px(122.),
+            width: px(WIDE),
+            flex_direction: FlexDirection::Column,
+            row_gap: px(9.),
+            padding: UiRect::axes(px(24.), px(22.)),
+            ..default()
+        };
+        let paper = ImageNode {
+            image: assets.load("farm/ui/paper/page.webp"),
+            visual_box: VisualBox::BorderBox,
+            image_mode: NodeImageMode::Sliced(TextureSlicer {
+                border: BorderRect::all(90.),
+                max_corner_scale: 0.4,
+                ..default()
+            }),
+            ..default()
+        };
+        let page = (ChildOf(root), page, paper, Hit::Panel);
+        let page = cmd.spawn((page, RelativeCursorPosition::default())).id();
+        let write = |cmd: &mut Commands, on: Entity, text: &str, size: f32, color: Color| {
+            if !text.is_empty() {
+                cmd.spawn((
+                    ChildOf(on),
+                    Text::new(text),
+                    TextFont::from_font_size(size),
+                    TextColor(color),
+                ));
+            }
+        };
+        write(cmd, page, &self.setup, 17., RED);
+        let mut line = row(8.);
+        line.justify_content = JustifyContent::FlexStart;
+        let line = cmd.spawn((ChildOf(page), line)).id();
+        for (i, (name, now, open)) in self.steps.iter().enumerate() {
+            let torch = i + 1 == self.steps.len();
+            let mut node = sized(if torch { 362. } else { 115. }, 44.);
+            node.border = UiRect::all(px(1.5));
+            node.border_radius = BorderRadius::all(px(6.));
+            let next = *now == Ordering::Equal;
+            let ink = match now {
+                _ if torch => RED,
+                Ordering::Equal => PAPER,
+                Ordering::Greater => GREEN,
+                Ordering::Less => INK,
+            };
+            let edge = if torch || next {
+                Color::NONE
+            } else {
+                INK.with_alpha(0.35)
+            };
+            let back = match next {
+                true => GREEN,
+                false if torch => Color::NONE,
+                false => PAPER,
+            };
+            let id = cmd
+                .spawn((
+                    ChildOf(line),
+                    node,
+                    BackgroundColor(back),
+                    BorderColor::all(edge),
+                    RelativeCursorPosition::default(),
+                    if *open {
+                        Hit::Do(self.first + i)
+                    } else {
+                        Hit::Panel
+                    },
+                ))
+                .id();
+            write(
+                cmd,
+                id,
+                name,
+                15.,
+                ink.with_alpha(if *open { 1. } else { 0.45 }),
+            );
+        }
+        write(cmd, page, &self.summary, 14., INK);
+        write(cmd, page, &self.warning, 14., RED);
+        for circuit in &self.circuits {
+            let card = Node {
+                flex_direction: FlexDirection::Column,
+                row_gap: px(4.),
+                padding: UiRect::all(px(9.)),
+                border_radius: BorderRadius::all(px(4.)),
+                ..default()
+            };
+            let back = BackgroundColor(Color::srgba(0.5, 0.31, 0.1, 0.09));
+            let card = cmd.spawn((ChildOf(page), card, back)).id();
+            let head = Node {
+                justify_content: JustifyContent::SpaceBetween,
+                ..default()
+            };
+            let head = cmd.spawn((ChildOf(card), head)).id();
+            write(cmd, head, &circuit.name, 15., INK);
+            write(cmd, head, &circuit.state, 15., RED);
+            let track = Node {
+                height: px(9.),
+                ..default()
+            };
+            let back = BackgroundColor(INK.with_alpha(0.2));
+            let track = cmd.spawn((ChildOf(card), track, back)).id();
+            let fill = Node {
+                width: percent(circuit.percent),
+                ..default()
+            };
+            cmd.spawn((ChildOf(track), fill, BackgroundColor(GREEN)));
+            write(cmd, card, &circuit.values, 13., INK);
+            write(cmd, card, &circuit.hint, 13., INK);
         }
     }
 }
@@ -735,6 +958,9 @@ impl Look {
                 ))
                 .id();
             words(cmd, note, &self.note, 16., PAPER);
+        }
+        if let Some(solar) = self.solar.as_ref().filter(|_| !full) {
+            solar.draw(cmd, root, assets);
         }
         if full || self.empty() {
             return;

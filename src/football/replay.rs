@@ -12,8 +12,8 @@ const KEPT: usize = 240;
 const AFTER: f32 = 0.42;
 /// How many steps before the shot it starts.
 const LEAD_UP: usize = 46;
-/// How long winding back takes, which is how long `football-replay.js` turns to the screen for, and
-/// how long the last picture stands.
+/// How long winding back takes, which is how long `football-replay.js` and `screen.rs` turn to the
+/// screen for, and how long the last picture stands.
 const REWIND: f32 = 2.4;
 const STANDS: f32 = 0.35;
 /// How fast it is played up to the shot, and from there on.
@@ -86,6 +86,17 @@ impl Replay {
             stood: 0.0,
             live: live.clone(),
         })
+    }
+
+    /// How long it has been going, and how much of the way in that is: past one, it is over.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn since(&self) -> f32 {
+        self.since
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn turned(&self) -> f32 {
+        self.since / REWIND
     }
 
     pub(crate) fn rewinds(&self) -> bool {

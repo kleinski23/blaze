@@ -1,5 +1,6 @@
 //! Optional window render scale. Browser UI stays at its CSS size.
-#[cfg(target_arch = "wasm32")]
+#[cfg(not(target_arch = "wasm32"))]
+use bevy::camera::{ImageRenderTarget, RenderTarget};
 use bevy::window::PrimaryWindow;
 use bevy::{anti_alias::contrast_adaptive_sharpening::ContrastAdaptiveSharpening, prelude::*};
 
@@ -32,7 +33,6 @@ pub(crate) fn sharpen(
     }
 }
 
-#[cfg(any(target_arch = "wasm32", test))]
 #[derive(Default)]
 pub(crate) struct Adaptive {
     seconds: f32,
@@ -42,7 +42,6 @@ pub(crate) struct Adaptive {
     slow: bool,
 }
 
-#[cfg(any(target_arch = "wasm32", test))]
 impl Adaptive {
     fn sample(&mut self, dt: f32) -> f32 {
         if self.scale == 0.0 {
@@ -75,6 +74,136 @@ impl Adaptive {
         }
         self.scale
     }
+}
+
+/// Shows the smaller picture over the whole window, under every word on the screen.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Component)]
+pub(crate) struct Screen;
+
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Component)]
+pub(crate) struct Shown;
+
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Default)]
+pub(crate) struct Smaller {
+    size: UVec2,
+    picture: Handle<Image>,
+    adaptive: Adaptive,
+    warmup: f32,
+    chosen: Option<usize>,
+}
+
+/// Draws the yard and the pitch smaller than the window where that was asked for. What is written
+/// over them stays at the size of the window.
+#[cfg(not(target_arch = "wasm32"))]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply(
+    mut commands: Commands,
+    time: Res<Time<bevy::time::Real>>,
+    settings: Res<crate::desktop_settings::Settings>,
+    mut images: ResMut<Assets<Image>>,
+    windows: Query<&Window, With<PrimaryWindow>>,
+    mut cameras: Query<(Entity, &mut RenderTarget), With<crate::world::YardCamera>>,
+    screens: Query<Entity, With<Screen>>,
+    mut over: Query<&mut UiTargetCamera, Without<Shown>>,
+    mut shown: Query<(Entity, &mut ImageNode), With<Shown>>,
+    mut smaller: Local<Smaller>,
+) {
+    let Ok(window) = windows.single() else { return };
+    if smaller.chosen != Some(settings.resolution) {
+        smaller.chosen = Some(settings.resolution);
+        smaller.adaptive = default();
+        smaller.warmup = 5.0;
+    }
+    let share = match crate::desktop_settings::RESOLUTIONS[settings.resolution] {
+        Some(part) => f32::from(part) / 100.0,
+        None if smaller.warmup > 0.0 => {
+            smaller.warmup -= time.delta_secs().min(0.1);
+            1.0
+        }
+        None => smaller.adaptive.sample(time.delta_secs()),
+    };
+    let size = (window.physical_size().as_vec2() * share)
+        .round()
+        .as_uvec2();
+    let screen = screens.single().ok();
+    if share >= 1.0 || size.min_element() == 0 {
+        let Some(screen) = screen else { return };
+        for (camera, mut target) in &mut cameras {
+            *target = default();
+            for mut onto in over.iter_mut().filter(|onto| onto.0 == screen) {
+                onto.0 = camera;
+            }
+        }
+        for (root, _) in &shown {
+            commands.entity(root).despawn();
+        }
+        commands.entity(screen).despawn();
+        (smaller.size, smaller.picture) = default();
+        return;
+    }
+    if smaller.size != size {
+        smaller.size = size;
+        smaller.picture = images.add(sheet(size));
+        for (_, mut image) in &mut shown {
+            image.image = smaller.picture.clone();
+        }
+    }
+    let Some(screen) = screen else {
+        let screen = commands
+            .spawn((
+                Screen,
+                Camera2d,
+                Camera {
+                    order: 1,
+                    ..default()
+                },
+            ))
+            .id();
+        commands.spawn((
+            Shown,
+            UiTargetCamera(screen),
+            GlobalZIndex(i32::MIN),
+            Pickable::IGNORE,
+            Node {
+                position_type: PositionType::Absolute,
+                width: percent(100),
+                height: percent(100),
+                ..default()
+            },
+            ImageNode {
+                image: smaller.picture.clone(),
+                image_mode: NodeImageMode::Stretch,
+                ..default()
+            },
+        ));
+        return;
+    };
+    for (camera, mut target) in &mut cameras {
+        if target.as_image() != Some(&smaller.picture) {
+            // The same size in the units everything is laid out in.
+            *target = RenderTarget::Image(ImageRenderTarget {
+                handle: smaller.picture.clone(),
+                scale_factor: window.scale_factor() * share,
+            });
+        }
+        for mut onto in over.iter_mut().filter(|onto| onto.0 == camera) {
+            onto.0 = screen;
+        }
+    }
+}
+
+/// A picture for a camera to draw into, with nothing in it yet.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn sheet(size: UVec2) -> Image {
+    let format = bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb;
+    let mut sheet = Image::new_target_texture(size.x, size.y, format, None);
+    // Nothing to start from, and so no smaller copies of it either.
+    sheet.data = None;
+    sheet.copy_on_resize = false;
+    sheet
 }
 
 #[cfg(target_arch = "wasm32")]

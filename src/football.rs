@@ -11,7 +11,7 @@ mod controls;
 pub(crate) mod court;
 mod crowd;
 mod field;
-mod hud;
+pub(crate) mod hud;
 mod league;
 mod marks;
 mod matchday;
@@ -19,6 +19,8 @@ mod paint;
 mod pitch;
 mod play;
 mod replay;
+#[cfg(not(target_arch = "wasm32"))]
+mod screen;
 mod settings;
 mod setup;
 mod sound;
@@ -345,7 +347,12 @@ impl Plugin for Football {
             MaterialPlugin::<paint::Paint>::default(),
         ));
         #[cfg(not(target_arch = "wasm32"))]
-        app.init_resource::<caption::Faces>();
+        {
+            app.add_plugins(screen::ScreenPlugin)
+                .init_resource::<caption::Faces>()
+                .add_systems(OnEnter(Session::Pitch), screen::load)
+                .add_systems(OnExit(Session::Pitch), screen::put_away);
+        }
         app.add_systems(
             OnEnter(Session::Pitch),
             (
@@ -367,8 +374,8 @@ impl Plugin for Football {
                 (
                     controls::read,
                     #[cfg(not(target_arch = "wasm32"))]
-                    caption::click.run_if(startup::playing),
-                    choose.run_if(startup::playing),
+                    caption::click.run_if(startup::playing.and_then(at_hand)),
+                    choose.run_if(startup::playing.and_then(at_hand)),
                     squad::change.run_if(resource_exists_and_changed::<Teams>),
                     crowd::flag.run_if(resource_exists_and_changed::<Teams>),
                     run.run_if(startup::playing),
@@ -384,7 +391,7 @@ impl Plugin for Football {
                     (squad::animate, marks::show, marks::streak, sparks::show),
                     hud::show,
                     #[cfg(not(target_arch = "wasm32"))]
-                    caption::draw,
+                    (screen::show, caption::draw).chain(),
                 )
                     .chain(),
             ),
@@ -403,6 +410,17 @@ impl Plugin for Football {
                 .before(VisibilitySystems::VisibilityPropagate),
         );
     }
+}
+
+/// Whether the card is to be had, and not under the settings.
+#[cfg(not(target_arch = "wasm32"))]
+fn at_hand(hud: Option<Res<crate::farm::hud::Hud>>) -> bool {
+    hud.is_none_or(|hud| !hud.adjusts())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn at_hand() -> bool {
+    true
 }
 
 /// Another game every time, but one a test can play again.
@@ -518,6 +536,9 @@ pub(crate) enum Asked {
     Assist,
     Motion,
     Flashes,
+    /// The farm's settings, over the card.
+    #[cfg(not(target_arch = "wasm32"))]
+    Settings,
     DefaultKeys,
     Navigate,
 }
@@ -546,6 +567,8 @@ impl Asked {
             "assist" => Some(Self::Assist),
             "motion" => Some(Self::Motion),
             "flashes" => Some(Self::Flashes),
+            #[cfg(not(target_arch = "wasm32"))]
+            "settings" => Some(Self::Settings),
             "default-keys" => Some(Self::DefaultKeys),
             _ if name.starts_with("mode-") => Mode::named(&name[5..]).map(Self::Mode),
             _ if name.starts_with("bind-") => name[5..]
@@ -618,6 +641,7 @@ impl Kickabout {
 }
 
 fn choose(
+    #[cfg(not(target_arch = "wasm32"))] mut commands: Commands,
     input: (Res<ButtonInput<KeyCode>>, Res<Time<Real>>),
     farm: Option<Res<Aside>>,
     mut home: Option<ResMut<crate::farm::Farm>>,
@@ -645,7 +669,13 @@ fn choose(
         }
         return;
     }
-    let asked = hud::asked(&mut board).or_else(|| {
+    let asked = hud::asked(&mut board);
+    #[cfg(not(target_arch = "wasm32"))]
+    if asked == Some(Asked::Settings) {
+        commands.insert_resource(crate::farm::hud::Adjusting);
+        return;
+    }
+    let asked = asked.or_else(|| {
         if game.panel != Panel::Match && keys.just_pressed(KeyCode::Escape) {
             Some(Asked::Back)
         } else if controls.pause {
@@ -731,6 +761,30 @@ fn choose(
             Session::SignIn
         });
     }
+}
+
+/// What `native_tour.rs` asks for on the pitch: a goal, or whatever a button there does.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn told(what: &str, game: &mut Kickabout, board: &mut hud::Board) -> bool {
+    if what != "goal" {
+        board.asked = Asked::named(what);
+        return board.asked.is_some();
+    }
+    // Everybody else out of the way of a hard one from close by.
+    for who in play::FIVE..play::ALL {
+        game.now.bodies[who].at = Vec2::new(-4.0, who as f32 - 7.0);
+    }
+    game.now.bodies[0].at = Vec2::new(8.0, 1.0);
+    game.now.ball = ball::Ball::resting(Vec2::new(8.5, 0.5));
+    game.now.ball.velocity = Vec3::new(20.0, 3.0, 0.0);
+    game.now.holder = play::Holder::Nobody;
+    for _ in 0..120 {
+        game.play(STEP, Input::default());
+        if matches!(game.now.phase, Phase::Goal(..)) {
+            return true;
+        }
+    }
+    false
 }
 
 fn pack_up(mut commands: Commands) {

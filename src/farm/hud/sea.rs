@@ -70,7 +70,7 @@ pub(super) fn rudder(from: f32, to: f32) -> f32 {
     (-turned / LOCK).clamp(-1., 1.)
 }
 
-fn portrait(name: &str) -> String {
+pub(super) fn portrait(name: &str) -> String {
     format!("farm/icons/catch/{name}.webp")
 }
 

@@ -3,17 +3,25 @@ use super::{Command, Crop, Farm, Player, Session, TOOL_KEYS, Tool, YardCamera, s
 use crate::{startup, world::Daylight};
 use bevy::{prelude::*, ui::RelativeCursorPosition};
 
+mod banter;
+mod belt;
 mod bench;
 mod chart;
+mod chill;
 mod counter;
 mod preferences;
+pub(crate) use preferences::Adjusting;
 mod quests;
 use crate::desktop_settings::{SCALES, Settings};
 mod inventory;
+mod journal;
 use inventory::{Bag, Category};
 mod map;
 mod panel;
 mod sea;
+mod store;
+mod store_dyes;
+mod voice;
 
 const INK: Color = Color::srgb(0.25, 0.14, 0.08);
 const RED: Color = Color::srgb(0.58, 0.15, 0.08);
@@ -35,7 +43,6 @@ const RANKS: [&str; 8] = [
     "Heirloom",
 ];
 const PAGE: usize = 24;
-const BELT: usize = 6;
 
 fn paper_frame(assets: &AssetServer, name: &str) -> ImageNode {
     ImageNode {
@@ -63,6 +70,10 @@ enum View {
     Guide,
     /// Tools, bike, rest and settings.
     Kit,
+    /// The farmer's own leaves of the book.
+    Journal(journal::Page),
+    /// Ember Market.
+    Store,
 }
 
 #[derive(Component, Clone, Copy, PartialEq)]
@@ -84,6 +95,17 @@ enum Hit {
     Scroll,
     Use,
     Tool(usize),
+    /// An empty slot of the item bar, or the one to put something else in.
+    Slot(usize),
+    Assign(Option<usize>),
+    Row(belt::Turn),
+    /// A leaf of the book, or the backpack.
+    Leaf(Option<journal::Page>),
+    Shelf(usize, Option<usize>),
+    Upgrade(super::skills::Kind),
+    Store,
+    /// One of the store's buttons.
+    Market(usize),
     Kit,
     Build,
     /// The panel's nth picture or button.
@@ -217,6 +239,10 @@ pub(crate) struct Hud {
     equipped: Option<usize>,
     items: Vec<Entry>,
     bag: Bag,
+    belt: belt::Belt,
+    shelf: journal::Shelf,
+    chill: Option<chill::Wheel>,
+    market: store::Market,
     counter: counter::Counter,
     panel: panel::Panel,
     /// A press that began on the HUD, which the farm must not see until it is let go.
@@ -238,15 +264,25 @@ impl Hud {
 
     /// Presses a button by name, for the scripted test run.
     pub(crate) fn poke(&mut self, name: &str) -> bool {
+        if let Some(wheel) = &mut self.chill {
+            return wheel.choose(name);
+        }
         if self.counter.open() {
             self.poke = self.counter.named(name).map(Hit::Counter);
             return self.poke.is_some();
         }
+        if self.view == View::Store {
+            self.poke = self.market.named(name);
+            return self.poke.is_some();
+        }
         self.poke = match name {
+            "store" => Some(Hit::Store),
             "build" => Some(Hit::Build),
             "kit" => Some(Hit::Kit),
             "map" => Some(Hit::Map),
             _ => preferences::named(name)
+                .or_else(|| belt::named(name))
+                .or_else(|| journal::named(name))
                 .or_else(|| self.panel.named(name))
                 .or_else(|| bench::named(name).map(Hit::Bench))
                 .or_else(|| sea::named(name)),
@@ -270,7 +306,7 @@ impl Hud {
         let len = match self.view {
             View::Badges => 64,
             View::Bag => self.items.len(),
-            View::Yard | View::Map | View::Kit | View::Settings | View::Guide => return,
+            _ => return,
         };
         if len > 0 {
             self.focus = (self.focus as isize + delta).rem_euclid(len as isize) as usize;
@@ -290,7 +326,7 @@ impl Hud {
                     self.view = View::Yard
                 }
             }
-            View::Yard | View::Map | View::Kit | View::Settings | View::Guide => {}
+            _ => {}
         }
     }
 }
@@ -349,6 +385,10 @@ pub(crate) fn install(app: &mut App) {
             equipped: Some(0),
             items: vec![],
             bag: Bag::default(),
+            belt: belt::Belt::load(),
+            shelf: default(),
+            chill: None,
+            market: default(),
             counter: counter::Counter::new(preview),
             panel: default(),
             held: false,
@@ -369,12 +409,24 @@ pub(crate) fn install(app: &mut App) {
                 map::track.after(draw),
                 chart::paint,
                 sea::draw.after(draw),
+                voice::draw.after(draw),
+                (chill::draw, store::work, store::draw).chain().after(input),
+                journal::scroll
+                    .after(input)
+                    .before(crate::world::follow_player),
                 inventory::animate.after(draw),
                 panel::name.after(draw),
                 bench::animate.after(draw),
             )
                 .in_set(startup::YardSystems)
                 .run_if(startup::playing),
+        )
+        .add_systems(
+            // After the card, or the key that shuts the settings would do something there too.
+            PostUpdate,
+            preferences::on_the_pitch
+                .before(crate::resolution::apply)
+                .run_if(in_state(Session::Pitch).and_then(startup::playing)),
         )
         .add_systems(OnExit(Session::Yard), |mut hud: ResMut<Hud>| {
             hud.view = View::Yard;
@@ -391,7 +443,9 @@ fn input(
     mouse: Res<ButtonInput<MouseButton>>,
     pads: Query<&Gamepad>,
     hits: Query<(&Hit, &RelativeCursorPosition)>,
+    places: Query<(&belt::Place, &RelativeCursorPosition)>,
     mut players: Query<(&mut Player, &Transform)>,
+    windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     editor: Res<super::signs::Editor>,
     mut waypoint: ResMut<map::Waypoint>,
     wheel: Option<ResMut<bevy::input::mouse::AccumulatedMouseScroll>>,
@@ -402,6 +456,7 @@ fn input(
     hud.captured = false;
     hud.action = None;
     let poke = hud.poke.take();
+    let chill = hud.chill.take();
     let pointer = mouse.just_pressed(MouseButton::Left) || poke.is_some();
     let hit = poke.or_else(|| {
         hits.iter()
@@ -467,6 +522,18 @@ fn input(
         );
         return;
     }
+    if old == View::Store {
+        let shut = keys.just_pressed(KeyCode::Escape)
+            || pads.iter().any(|pad| pad.just_pressed(GamepadButton::East));
+        match hit.filter(|_| pointer) {
+            _ if shut => hud.view = View::Yard,
+            Some(Hit::Close) => hud.view = View::Yard,
+            Some(Hit::Market(index)) => hud.market.press(index),
+            _ => (),
+        }
+        hud.captured = true;
+        return;
+    }
     if old == View::Bag && hud.bag.total == 0 {
         hud.open(old, &farm);
     }
@@ -474,12 +541,45 @@ fn input(
         hud.navigate(&farm, &keys, &mouse, &hits, wheel);
     } else if let Some(mut wheel) = wheel
         && wheel.delta.y != 0.
+        && !matches!(old, View::Journal(_))
         && matches!(
             hit,
             Some(Hit::Do(_) | Hit::Tab(_) | Hit::Turn(_) | Hit::Panel)
         )
     {
         hud.panel.wheel(&mut wheel);
+    }
+    let picking = hud.belt.editing();
+    if picking && pointer && hit.is_none() {
+        hud.belt.leave();
+    }
+    // The right button puts something else in a slot.
+    let slot = places
+        .iter()
+        .find(|(_, at)| at.cursor_over)
+        .filter(|_| old == View::Yard && mouse.just_pressed(MouseButton::Right))
+        .map(|(place, _)| Hit::Slot(place.0));
+    if let Ok(window) = windows.single() {
+        let at = window.cursor_position();
+        if let Some(mut wheel) = chill {
+            if mouse.pressed(MouseButton::Right) {
+                wheel.aim(at);
+                hud.chill = Some(wheel);
+            } else if let Some(command) = wheel.command() {
+                hud.action = Some(command);
+                hud.captured = true;
+                return;
+            }
+        } else if old == View::Yard
+            && mouse.just_pressed(MouseButton::Right)
+            && hit.is_none()
+            && slot.is_none()
+            && !hud.panel.takes_the_belt()
+            && !(farm.is_sailing() || farm.is_diving() || farm.is_indoors())
+        {
+            let sitting = players.single().is_ok_and(|(player, _)| player.sitting());
+            hud.chill = Some(chill::Wheel::open(at, window.size(), sitting));
+        }
     }
     let pad = |button| pads.iter().any(|g| g.just_pressed(button));
     if let Ok((mut player, transform)) = players.single_mut() {
@@ -498,9 +598,12 @@ fn input(
         Some(Hit::Map)
     } else if keys.just_pressed(KeyCode::KeyI) || pad(GamepadButton::North) {
         Some(Hit::Pack)
-    } else if old != View::Yard && (keys.just_pressed(KeyCode::Escape) || pad(GamepadButton::East))
+    } else if (old != View::Yard || picking)
+        && (keys.just_pressed(KeyCode::Escape) || pad(GamepadButton::East))
     {
         Some(Hit::Close)
+    } else if slot.is_some() {
+        slot
     } else if pointer {
         hit
     } else if old != View::Yard && (keys.just_pressed(KeyCode::Enter) || pad(GamepadButton::South))
@@ -536,9 +639,20 @@ fn input(
                 waypoint.toggle(at);
             }
         }
+        Some(Hit::Store) => {
+            hud.market.open();
+            hud.open(View::Store, &farm);
+        }
         Some(Hit::Portrait) => hud.open(View::Badges, &farm),
         Some(Hit::Close) => hud.view = View::Yard,
         Some(Hit::Helm(hand)) => hud.action = hand.order(),
+        Some(Hit::Slot(slot)) => hud.belt.edit(slot),
+        Some(Hit::Assign(tool)) => hud.belt.assign(tool),
+        Some(Hit::Leaf(None)) => hud.open(View::Bag, &farm),
+        Some(Hit::Leaf(Some(page))) => hud.open(View::Journal(page), &farm),
+        Some(Hit::Shelf(show, rarity)) => hud.shelf = journal::Shelf { show, rarity },
+        Some(Hit::Upgrade(kind)) => hud.action = Some(Command::Upgrade(kind)),
+        Some(Hit::Row(turn)) => hud.belt.turn(turn),
         Some(Hit::Tool(index)) => hud.action = Some(Command::Tool(index)),
         Some(Hit::Pick(i)) => hud.focus = i,
         Some(Hit::Use) => hud.activate(),
@@ -601,7 +715,11 @@ fn input(
             }
         }
     }
+    if hud.view != View::Yard || matches!(pressed, Some(Hit::Close)) {
+        hud.belt.leave();
+    }
     hud.captured = old != View::Yard
+        || picking
         || hud.view != View::Yard
         || hud.action.is_some()
         || hud.held
@@ -684,6 +802,8 @@ enum Stat {
 }
 #[derive(PartialEq)]
 struct Layout {
+    notes: Option<journal::Notes>,
+    belt: belt::Look,
     settings: (Settings, bool),
     panel: panel::Look,
     quests: Vec<quests::Quest>,
@@ -836,9 +956,19 @@ fn draw(
         (player.bike.is_some(), shown),
         time.elapsed_secs(),
     );
+    let belt = hud.bypass_change_detection().belt.refresh(&farm);
     let hud = &*hud;
     let quests = quests::of(&farm);
+    let notes = match hud.view {
+        View::Journal(page) => {
+            let stamina = (player.stamina() * 100.).round() as u32;
+            Some(journal::Notes::of(page, hud.shelf, &farm, stamina))
+        }
+        _ => None,
+    };
     let layout = Layout {
+        notes,
+        belt,
         settings: (*prefs, shown),
         panel: hud.panel.look.clone(),
         quests: quests.clone(),
@@ -892,7 +1022,10 @@ fn draw(
         table.draw(&mut cmd, root, room, &assets, last);
         return;
     }
-    let (art, _) = cache.art.get_or_insert_with(|| {
+    let Cache {
+        art, layout: drawn, ..
+    } = &mut *cache;
+    let (art, _) = art.get_or_insert_with(|| {
         (
             Art::new(&assets),
             [
@@ -905,17 +1038,11 @@ fn draw(
         hud.counter.draw(&mut cmd, root, room, &assets, art, &farm);
         return;
     }
+    if hud.view == View::Store {
+        return;
+    }
     if matches!(hud.view, View::Settings | View::Guide) {
-        let page = button(
-            &mut cmd,
-            root,
-            rect(room.x / 2. - 555., room.y / 2. - 227., 1110., 454.),
-            Hit::Panel,
-        );
-        cmd.entity(page).insert(ImageNode::new(art.book.clone()));
-        preferences::draw(&mut cmd, page, hud, art, *prefs, shown);
-        let close = button(&mut cmd, page, rect(1045., 5., 48., 48.), Hit::Close);
-        cmd.entity(close).insert(sprite(&art.keys, 0, 312., 4));
+        preferences::book(&mut cmd, root, room, hud, art, (*prefs, shown), false);
         return;
     }
     hud.panel.look.draw(
@@ -924,7 +1051,10 @@ fn draw(
         room,
         &assets,
         art,
-        matches!(hud.view, View::Bag | View::Badges | View::Map),
+        matches!(
+            hud.view,
+            View::Bag | View::Badges | View::Map | View::Journal(_)
+        ),
     );
     if hud.view == View::Yard && !hud.panel.takes_the_belt() {
         hud.counter.prompt(&mut cmd, root, room);
@@ -1039,22 +1169,31 @@ fn draw(
         };
         cmd.entity(id).insert((kind, TextLayout::justify(side)));
     }
-    if matches!(hud.view, View::Bag | View::Badges) {
+    if matches!(hud.view, View::Bag | View::Badges | View::Journal(_)) {
         let page = button(
             &mut cmd,
             root,
             rect(room.x / 2. - 555., room.y / 2. - 212., 1110., 454.),
             Hit::Panel,
         );
-        cmd.entity(page).insert(ImageNode::new(art.book.clone()));
+        let book = match hud.view {
+            View::Journal(_) => assets.load("farm/ui/paper/book-plain.webp"),
+            _ => art.book.clone(),
+        };
+        cmd.entity(page).insert(ImageNode::new(book));
         match hud.view {
             View::Badges => badges(&mut cmd, art, page, hud, &farm),
             View::Bag => {
                 bag(&mut cmd, page, hud, &assets);
                 inventory::turn(&mut cmd, page, hud, art);
             }
-            View::Yard | View::Map | View::Kit | View::Settings | View::Guide => unreachable!(),
+            _ => {
+                if let Some(notes) = drawn.as_ref().and_then(|drawn| drawn.notes.as_ref()) {
+                    journal::draw(&mut cmd, page, notes, hud.equipped, art, &assets);
+                }
+            }
         }
+        journal::tabs(&mut cmd, page, hud.view, art, &assets);
         let close = button(&mut cmd, page, rect(1045., 5., 48., 48.), Hit::Close);
         cmd.entity(close).insert(sprite(&art.keys, 0, 312., 4));
         return;
@@ -1062,51 +1201,20 @@ fn draw(
     if hud.panel.takes_the_belt() {
         return;
     }
-    let index = TOOL_KEYS
-        .iter()
-        .position(|(_, t)| Tool::index(*t) == farm.tool)
-        .unwrap_or_default();
-    let first = (index / BELT * BELT).min(TOOL_KEYS.len() - BELT);
-    for (slot, (_, tool)) in TOOL_KEYS[first..first + BELT].iter().enumerate() {
-        let i = Tool::index(*tool);
-        let id = button(
-            &mut cmd,
-            root,
-            rect(14. + slot as f32 * 65., room.y - 80., 70., 70.),
-            Hit::Tool(i),
-        );
-        let key = if i == farm.tool { 5 } else { 4 };
-        cmd.entity(id).insert(sprite(&art.hud, key, 313.5, 4));
-        let path = match tool {
-            Tool::Hoe => item_path("t31"),
-            Tool::Harvest => item_path("t45"),
-            Tool::Water => item_path("t35"),
-            Tool::Seed(c) => {
-                let (row, col) = c.seed_art();
-                item_path(&format!("k{row}{col}"))
-            }
-            Tool::Irrigator => item_path("c42"),
-            Tool::Mulch => item_path("c11"),
-            Tool::Flowers => item_path("c24"),
-            Tool::Hedge => item_path("c36"),
-        };
-        cmd.spawn((
-            ChildOf(id),
-            rect(14., 14., 42., 42.),
-            ImageNode::new(assets.load(path)),
-        ));
-        let number = cmd
-            .spawn((ChildOf(id), rect(1., 0., 18., 18.), BackgroundColor(PAPER)))
-            .id();
-        label(
-            &mut cmd,
-            number,
-            rect(0., 0., 18., 18.),
-            (b"1234567890-=KYJ"[first + slot] as char).to_string(),
-            14.,
-            INK,
-        );
+    if let Some(layout) = drawn {
+        layout
+            .belt
+            .draw(&mut cmd, root, room, &assets, art, farm.tool);
     }
+    let id = button(
+        &mut cmd,
+        root,
+        rect(room.x - 298., room.y - 80., 70., 70.),
+        Hit::Store,
+    );
+    cmd.entity(id).insert(sprite(&art.hud, 4, 313.5, 4));
+    let ember = ImageNode::new(assets.load("farm/store/ember.webp"));
+    cmd.spawn((ChildOf(id), rect(14., 14., 42., 42.), ember));
     // The gear, the logs and the backpack from the painted tools sheet.
     for (slot, hit, icon) in [
         (2., Hit::Settings, 9),
@@ -1263,6 +1371,14 @@ fn bag(cmd: &mut Commands, page: Entity, hud: &Hud, assets: &AssetServer) {
             18.,
             INK,
         );
+        if let (Some(Command::Light(strain)), View::Bag) = (item.action, hud.view) {
+            let perk = super::high::Perk::of(Crop::ALL[strain]).key();
+            cmd.spawn((
+                ChildOf(page),
+                rect(678., 303., 40., 40.),
+                ImageNode::new(assets.load(format!("farm/ui/journal/{perk}.webp"))),
+            ));
+        }
         if let Some(action) = item.action {
             use_button(
                 cmd,
@@ -1311,6 +1427,10 @@ mod tests {
             equipped: Some(0),
             items: Vec::new(),
             bag: Bag::default(),
+            belt: default(),
+            shelf: default(),
+            chill: None,
+            market: default(),
             counter: counter::Counter::default(),
             panel: default(),
             held: false,

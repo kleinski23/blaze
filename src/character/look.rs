@@ -114,7 +114,7 @@ impl Fitting {
 #[derive(Component)]
 pub(crate) struct Bought;
 
-/// What the page says under a name, as JSON. Natively there is no page.
+/// What the page says under a name, as JSON. Natively `farmer.rs` says it.
 #[cfg(target_arch = "wasm32")]
 fn said(name: &str) -> String {
     web_sys::window()
@@ -125,9 +125,7 @@ fn said(name: &str) -> String {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn said(_: &str) -> String {
-    String::new()
-}
+use super::farmer::said;
 
 /// The look the page asks for; empty for the first farmer in their own clothes.
 fn chosen() -> String {

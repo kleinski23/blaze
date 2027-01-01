@@ -1,4 +1,4 @@
-//! What the farmer says: action messages and "+3 Sour Diesel" over their head in the browser.
+//! What the farmer says: action messages and "+3 Sour Diesel".
 
 use bevy::prelude::*;
 
@@ -81,8 +81,34 @@ fn place(at: Vec2) {
     }
 }
 
+/// What is still to be put in the corner log, and where over the farmer their words go, as
+/// shares of the view.
 #[cfg(not(target_arch = "wasm32"))]
-fn show(_: &str) {}
+static SAID: std::sync::Mutex<(Vec<String>, Vec2)> =
+    std::sync::Mutex::new((Vec::new(), Vec2::ZERO));
 
 #[cfg(not(target_arch = "wasm32"))]
-fn place(_: Vec2) {}
+fn show(text: &str) {
+    if let Ok(mut said) = SAID.lock() {
+        said.0.push(text.to_owned());
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn place(at: Vec2) {
+    if let Ok(mut said) = SAID.lock() {
+        said.1 = at;
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn said() -> Vec<String> {
+    SAID.lock()
+        .map(|mut said| std::mem::take(&mut said.0))
+        .unwrap_or_default()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn over() -> Vec2 {
+    SAID.lock().map(|said| said.1).unwrap_or_default()
+}

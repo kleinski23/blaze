@@ -1,6 +1,22 @@
 use super::{TOOL_KEYS, Tool};
 use bevy::prelude::KeyCode;
 
+/// The row on the screen, as the page keeps it on its bar.
+#[cfg(not(target_arch = "wasm32"))]
+static SHOWN: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn show(row: [Option<usize>; 10]) {
+    // Tests each have a farm of their own, and share this.
+    if cfg!(test) {
+        return;
+    }
+    let row = row.map(|tool| tool.map_or(String::new(), |tool| tool.to_string()));
+    if let Ok(mut shown) = SHOWN.lock() {
+        *shown = Some(row.join(","));
+    }
+}
+
 pub(super) fn tool(key: KeyCode, fallback: Tool) -> Option<usize> {
     #[cfg(target_arch = "wasm32")]
     let row = web_sys::window()
@@ -8,7 +24,7 @@ pub(super) fn tool(key: KeyCode, fallback: Tool) -> Option<usize> {
         .and_then(|doc| doc.get_element_by_id("seeds"))
         .and_then(|bar| bar.get_attribute("data-hotbar"));
     #[cfg(not(target_arch = "wasm32"))]
-    let row: Option<String> = None;
+    let row = SHOWN.lock().ok().and_then(|row| row.clone());
     mapped_tool(key, fallback, row.as_deref())
 }
 

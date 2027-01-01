@@ -29,7 +29,7 @@ fn halve(pixels: &[u8], width: usize, height: usize, smaller: &mut [u8]) {
     }
 }
 
-fn add_levels(image: &mut Image) {
+pub(crate) fn add_levels(image: &mut Image) {
     let size = image.texture_descriptor.size;
     let (mut width, mut height) = (size.width as usize, size.height as usize);
     let Some(data) = &mut image.data else {

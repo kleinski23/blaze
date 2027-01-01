@@ -7,12 +7,12 @@ mod audio;
 mod canopy;
 mod character;
 mod custom_world;
+#[cfg(not(target_arch = "wasm32"))]
+mod desktop_settings;
 #[cfg(target_os = "windows")]
 mod dx12;
 mod farm;
 mod football;
-#[cfg(not(target_arch = "wasm32"))]
-mod desktop_settings;
 mod grade;
 mod grain;
 mod heavens;
@@ -206,7 +206,9 @@ fn main() {
     )
     .add_systems(
         Update,
-        farm::solar_lights.after(farm::show_yard).in_set(YardSystems),
+        farm::solar_lights
+            .after(farm::show_yard)
+            .in_set(YardSystems),
     )
     .add_systems(
         Update,
@@ -438,7 +440,11 @@ fn main() {
         Update,
         (
             farm::strike.after(farm::interact).before(farm::burst),
-            (farm::damage_numbers, farm::shudder, farm::rim.after(farm::choose))
+            (
+                farm::damage_numbers,
+                farm::shudder,
+                farm::rim.after(farm::choose),
+            )
                 .after(farm::strike),
         )
             .in_set(YardSystems),
@@ -494,6 +500,11 @@ fn main() {
     startup::mark("orchard:bevy-run");
     #[cfg(target_arch = "wasm32")]
     app.add_systems(Update, resolution::apply);
+    #[cfg(not(target_arch = "wasm32"))]
+    app.add_systems(
+        PostUpdate,
+        resolution::apply.before(bevy::ui::UiSystems::Prepare),
+    );
     #[cfg(not(target_arch = "wasm32"))]
     desktop_settings::install(&mut app);
     #[cfg(not(target_arch = "wasm32"))]

@@ -4,6 +4,8 @@ mod animate;
 mod attack;
 pub(crate) mod creator;
 mod equipment;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod farmer;
 pub(crate) mod fill;
 pub(crate) mod join;
 mod locomotion;

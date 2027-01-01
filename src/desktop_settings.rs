@@ -21,6 +21,10 @@ pub const SIZES: [(u32, u32); 5] = [
     (1600, 900),
     (1920, 1080),
 ];
+/// The ways into a replay of a goal.
+pub const REPLAYS: [&str; 3] = ["Take turns", "Camcorder", "Television"];
+/// How much of the window the picture is drawn at; none of it is fixed for the last.
+pub const RESOLUTIONS: [Option<u8>; 5] = [Some(100), Some(85), Some(75), Some(50), None];
 pub const SCALES: [u8; 4] = [90, 100, 110, 125];
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,6 +44,9 @@ pub struct Settings {
     pub grade: usize,
     pub transparent: bool,
     pub calm: bool,
+    pub replay: usize,
+    pub resolution: usize,
+    pub soft: bool,
     #[serde(skip)]
     pub error: bool,
 }
@@ -60,6 +67,9 @@ impl Default for Settings {
             grade: 0,
             transparent: true,
             calm: false,
+            replay: 0,
+            resolution: 0,
+            soft: true,
             error: false,
         }
     }
@@ -72,6 +82,12 @@ impl Settings {
         }
         if self.scale >= SCALES.len() {
             self.scale = 1
+        }
+        if self.replay >= REPLAYS.len() {
+            self.replay = 0
+        }
+        if self.resolution >= RESOLUTIONS.len() {
+            self.resolution = 0
         }
         if self.time > 8 {
             self.time = 0
@@ -263,7 +279,7 @@ mod tests {
     #[test]
     fn partial_preferences_keep_defaults_and_invalid_choices_are_safe() {
         let s = serde_json::from_str::<Settings>(
-            r#"{"size":99,"scale":45,"grade":900,"master":120,"music":0,"time":9,"season":4}"#,
+            r#"{"size":99,"scale":45,"grade":900,"master":120,"music":0,"time":9,"season":4,"replay":7,"resolution":9}"#,
         )
         .unwrap()
         .validate();

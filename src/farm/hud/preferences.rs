@@ -1,6 +1,6 @@
 //! The native settings spread uses the same journal, keys and focus colour as the backpack.
 use super::*;
-use crate::desktop_settings::{SCALES, SIZES, Settings};
+use crate::desktop_settings::{REPLAYS, RESOLUTIONS, SCALES, SIZES, Settings};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Setting {
@@ -8,6 +8,7 @@ pub(super) enum Setting {
     Size,
     Vsync,
     Graphics,
+    Resolution,
     Sharpen,
     Scale,
     Stats,
@@ -17,13 +18,18 @@ pub(super) enum Setting {
     Clock,
     Grade,
     SeeThrough,
+    Soft,
     Motion,
+    Replay,
 }
 use Setting::*;
-const ROWS: [Setting; 14] = [
-    Display, Size, Vsync, Graphics, Sharpen, Scale, Stats, Master, Music, Season, Clock, Grade,
-    SeeThrough, Motion,
+const ROWS: [Setting; 17] = [
+    Display, Size, Vsync, Graphics, Resolution, Sharpen, Scale, Stats, Master, Music, Season,
+    Clock, Grade, SeeThrough, Soft, Motion, Replay,
 ];
+/// How many of them are on the left page.
+const LEFT: usize = 8;
+const TALL: f32 = 30.;
 
 impl Setting {
     fn name(self) -> &'static str {
@@ -32,6 +38,7 @@ impl Setting {
             Size => "Window size",
             Vsync => "VSync",
             Graphics => "Graphics",
+            Resolution => "Render resolution",
             Sharpen => "Sharpen",
             Scale => "HUD size",
             Stats => "FPS monitor",
@@ -41,7 +48,9 @@ impl Setting {
             Clock => "Time of day",
             Grade => "Colours",
             SeeThrough => "See-through scenery",
+            Soft => "Soft surroundings",
             Motion => "Reduce motion",
+            Replay => "Goal replay",
         }
     }
     fn value(self, s: Settings, stats: bool) -> String {
@@ -84,7 +93,13 @@ impl Setting {
                 }
             }
             SeeThrough => on(s.transparent),
+            Soft => on(s.soft),
             Motion => on(s.calm),
+            Replay => REPLAYS[s.replay],
+            Resolution => {
+                return RESOLUTIONS[s.resolution]
+                    .map_or("Automatic".into(), |part| format!("{part}%"));
+            }
         }
         .into()
     }
@@ -106,7 +121,10 @@ impl Setting {
             Clock => s.time = cycle(s.time, 9),
             Grade => s.grade = cycle(s.grade, crate::grade::PALETTES.len() + 1),
             SeeThrough => s.transparent = !s.transparent,
+            Soft => s.soft = !s.soft,
             Motion => s.calm = !s.calm,
+            Replay => s.replay = cycle(s.replay, REPLAYS.len()),
+            Resolution => s.resolution = cycle(s.resolution, RESOLUTIONS.len()),
         }
     }
 }
@@ -192,6 +210,7 @@ pub(super) fn draw(
     art: &Art,
     s: Settings,
     stats: bool,
+    pitch: bool,
 ) {
     let guide = hud.view == View::Guide;
     let heads = if guide {
@@ -236,23 +255,23 @@ pub(super) fn draw(
         }
     } else {
         for (i, setting) in ROWS.iter().copied().enumerate() {
-            let x = 75. + (i / 7) as f32 * 512.;
-            let y = 70. + (i % 7) as f32 * 38.;
+            let (x, row) = if i < LEFT { (75., i) } else { (587., i - LEFT) };
+            let y = 70. + row as f32 * TALL;
             // Clear of the plant drawn down the right page.
-            let inset = if i < 7 { 0. } else { 26. };
+            let inset = if i < LEFT { 0. } else { 26. };
             if hud.focus == i {
                 cmd.spawn((
                     ChildOf(page),
-                    rect(x, y, 411., 38.),
+                    rect(x, y, 411., TALL),
                     BackgroundColor(Color::srgba(0.52, 0.29, 0.08, 0.13)),
                 ));
             }
-            words(cmd, page, x + 9., y + 9., setting.name());
+            words(cmd, page, x + 9., y + 5., setting.name());
             let value = setting.value(s, stats);
             label(
                 cmd,
                 page,
-                rect(x + 238. - inset, y + 9., 128., 26.),
+                rect(x + 238. - inset, y + 5., 128., 26.),
                 value,
                 16.,
                 INK,
@@ -264,12 +283,12 @@ pub(super) fn draw(
                 let id = button(
                     cmd,
                     page,
-                    rect(x + offset - inset, y, 44., 38.),
+                    rect(x + offset - inset, y, 44., TALL),
                     Hit::Adjust(i, step),
                 );
                 cmd.spawn((
                     ChildOf(id),
-                    rect(6., 3., 32., 32.),
+                    rect(8., 1., 28., 28.),
                     sprite(&art.keys, key, 312., 4),
                 ));
             }
@@ -290,6 +309,10 @@ pub(super) fn draw(
         (84., Hit::Kit, "Tools / Bike / Rest"),
         (321., Hit::Guide, if guide { "Settings" } else { "Keys" }),
     ] {
+        // The farm is not at hand from the pitch.
+        if pitch && hit == Hit::Kit {
+            continue;
+        }
         let mut node = rect(x, 358., if x < 200. { 225. } else { 132. }, 44.);
         node.border_radius = BorderRadius::all(px(6.));
         let id = button(cmd, page, node, hit);
@@ -303,6 +326,88 @@ pub(super) fn draw(
             PAPER,
         );
     }
+}
+
+/// Asks for the settings from the pitch.
+#[derive(Resource)]
+pub(crate) struct Adjusting;
+
+impl Hud {
+    /// Whether the settings are open.
+    pub(crate) fn adjusts(&self) -> bool {
+        matches!(self.view, View::Settings | View::Guide)
+    }
+}
+
+/// The settings over a match, which has none of the rest of the farm's words on the screen.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn on_the_pitch(
+    mut cmd: Commands,
+    asked: Option<Res<Adjusting>>,
+    assets: Res<AssetServer>,
+    mut hud: ResMut<Hud>,
+    mut prefs: ResMut<Settings>,
+    mut stats: Option<ResMut<crate::perf::Shown>>,
+    (keys, mouse): (Res<ButtonInput<KeyCode>>, Res<ButtonInput<MouseButton>>),
+    hits: Query<(&Hit, &RelativeCursorPosition)>,
+    camera: Query<Entity, With<YardCamera>>,
+    windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
+    roots: Query<Entity, With<Overlay>>,
+    mut last: Local<Option<(Settings, bool, View, usize, Vec2)>>,
+) {
+    if asked.is_some() {
+        cmd.remove_resource::<Adjusting>();
+        hud.view = View::Settings;
+    } else if hud.adjusts() {
+        let hit = hits
+            .iter()
+            .filter(|(_, at)| at.cursor_over)
+            .map(|(hit, _)| *hit)
+            .min_by_key(|hit| *hit == Hit::Panel)
+            .filter(|_| mouse.just_pressed(MouseButton::Left))
+            .or(hud.poke.take());
+        input(&mut hud, &mut prefs, stats.as_deref_mut(), &keys, hit);
+    }
+    let (Ok(camera), Ok(window)) = (camera.single(), windows.single()) else {
+        return;
+    };
+    let size = window.resolution.size();
+    let shown = stats.is_some_and(|stats| stats.0);
+    let now = (hud.adjusts() && size.min_element() > 0.)
+        .then_some((*prefs, shown, hud.view, hud.focus, size));
+    if *last == now && (now.is_none() || !roots.is_empty()) {
+        return;
+    }
+    *last = now;
+    for root in &roots {
+        cmd.entity(root).despawn();
+    }
+    if now.is_none() {
+        return;
+    }
+    let art = Art::new(&assets);
+    let (scale, room) = canvas(size, &prefs);
+    let root = spread(&mut cmd, camera, size, scale, room);
+    cmd.entity(root)
+        .insert((Overlay, GlobalZIndex(50), DespawnOnExit(Session::Pitch)));
+    book(&mut cmd, root, room, &hud, &art, (*prefs, shown), true);
+}
+
+pub(super) fn book(
+    cmd: &mut Commands,
+    root: Entity,
+    room: Vec2,
+    hud: &Hud,
+    art: &Art,
+    (prefs, stats): (Settings, bool),
+    pitch: bool,
+) {
+    let node = rect(room.x / 2. - 555., room.y / 2. - 227., 1110., 454.);
+    let page = button(cmd, root, node, Hit::Panel);
+    cmd.entity(page).insert(ImageNode::new(art.book.clone()));
+    draw(cmd, page, hud, art, prefs, stats, pitch);
+    let close = button(cmd, page, rect(1045., 5., 48., 48.), Hit::Close);
+    cmd.entity(close).insert(sprite(&art.keys, 0, 312., 4));
 }
 
 #[cfg(test)]

@@ -212,10 +212,24 @@ mod page {
 mod page {
     use bevy::prelude::Vec2;
 
+    static HAZE: std::sync::Mutex<Option<(Vec2, f32)>> = std::sync::Mutex::new(None);
+
+    // Drawn from the farm itself.
     pub(super) fn meter(_: super::High) {}
 
-    pub(super) fn haze(_: Option<(Vec2, f32)>) {}
+    pub(super) fn haze(view: Option<(Vec2, f32)>) {
+        if let Ok(mut haze) = HAZE.lock() {
+            *haze = view;
+        }
+    }
+
+    /// Where the farmer stands and how far they see clearly, in hundredths of the view.
+    pub(in crate::farm) fn clear() -> Option<(Vec2, f32)> {
+        HAZE.lock().ok().and_then(|haze| *haze)
+    }
 }
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) use page::clear as haze;
 
 #[cfg(test)]
 mod tests {

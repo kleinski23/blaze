@@ -53,25 +53,25 @@ struct Meter {
 
 #[derive(Serialize)]
 pub(super) struct Report {
-    stage: u8,
-    unconnected_banks: usize,
-    unconnected_panels: usize,
-    circuits: Vec<CircuitReport>,
+    pub(super) stage: u8,
+    pub(super) unconnected_banks: usize,
+    pub(super) unconnected_panels: usize,
+    pub(super) circuits: Vec<CircuitReport>,
 }
 
 #[derive(Serialize)]
-struct CircuitReport {
+pub(super) struct CircuitReport {
     id: String,
     panels: usize,
     banks: usize,
-    percent: u32,
-    stored_wh: u32,
-    capacity_wh: u32,
-    solar_w: u32,
-    load_w: u32,
-    state: &'static str,
-    hint: &'static str,
-    runtime_minutes: Option<u32>,
+    pub(super) percent: u32,
+    pub(super) stored_wh: u32,
+    pub(super) capacity_wh: u32,
+    pub(super) solar_w: u32,
+    pub(super) load_w: u32,
+    pub(super) state: &'static str,
+    pub(super) hint: &'static str,
+    pub(super) runtime_minutes: Option<u32>,
 }
 
 pub(super) struct Circuit {

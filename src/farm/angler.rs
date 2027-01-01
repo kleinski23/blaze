@@ -12,7 +12,7 @@ use super::{
 const HEAVY: u32 = 50_000;
 const MONSTER: u32 = 150_000;
 /// Every rarity, rarest last.
-const RARITIES: [Rarity; 5] = [
+pub(super) const RARITIES: [Rarity; 5] = [
     Rarity::Common,
     Rarity::Uncommon,
     Rarity::Rare,

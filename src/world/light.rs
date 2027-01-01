@@ -26,6 +26,11 @@ pub(crate) struct Daylight {
 }
 
 impl Daylight {
+    /// What part of the day it is, as the clock names it.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn phase(&self) -> &'static str {
+        phase(self.minute)
+    }
     pub(crate) const SUNRISE: u32 = 360;
     pub(crate) const SUNSET: u32 = 1200;
 
@@ -72,7 +77,6 @@ pub(crate) fn minutes(since_morning: f32) -> u32 {
 }
 
 /// Which painted sky sits in the clock.
-#[cfg(any(target_arch = "wasm32", test))]
 fn phase(minutes: u32) -> &'static str {
     match minutes {
         0..420 => "sunrise",

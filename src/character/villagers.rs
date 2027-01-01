@@ -535,7 +535,7 @@ pub(crate) fn transfer(
     }
 }
 
-pub(super) fn hex(code: &str) -> Color {
+pub(crate) fn hex(code: &str) -> Color {
     Srgba::hex(code).map_or(Color::WHITE, Color::Srgba)
 }
 
