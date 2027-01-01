@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use super::builder::{Arm, arm_shown};
 use super::{
-    Command, Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, POND, Sites, assembly, bed_at, boons, coast,
-    coop, dock_at, grid, horizontal, house_at, ladder, pointer, solid, stand_at,
+    Command, Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, POND, Sites, assembly, bed_at, boons, coop,
+    dock_at, grid, horizontal, house_at, ladder, pointer, solid, stand_at, turf_line,
 };
 use crate::world::{
     campfire_at,
@@ -1833,7 +1833,7 @@ fn buildable(at: Vec2) -> bool {
 
 /// The same, keeping `clearance` metres from the middle of a path.
 fn buildable_by(at: Vec2, clearance: f32) -> bool {
-    let ashore = at.x <= coast(at.y) - 0.8 || crate::world::sculpt::dry(at) > 0.9;
+    let ashore = at.x <= turf_line(at.y) - 0.8 || crate::world::sculpt::dry(at) > 0.9;
     let land = at.x >= LAND_MIN.x + 0.5
         && at.x <= LAND_MAX.x - 0.5
         && at.y >= LAND_MIN.z + 1.0
@@ -1849,7 +1849,7 @@ fn buildable_by(at: Vec2, clearance: f32) -> bool {
 /// and of anything solid.
 fn gateway(at: Vec2) -> bool {
     at.x >= LAND_MIN.x + 0.5
-        && at.x <= coast(at.y) + 1.6
+        && at.x <= turf_line(at.y) + 1.6
         && at.y >= LAND_MIN.z + 1.0
         && at.y <= LAND_MAX.z - 0.5
         && bed_at(cell_of(at)).is_none()

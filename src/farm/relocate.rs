@@ -3,7 +3,7 @@
 
 use bevy::prelude::*;
 
-use super::{Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, coast, grid, in_field, pond, shop};
+use super::{Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, grid, in_field, pond, shop, turf_line};
 use crate::football::court;
 use crate::world::{relief, town};
 
@@ -26,7 +26,7 @@ pub(super) fn landing(place: &town::Place, cell: IVec2) -> Vec2 {
     let at = PLOT_ORIGIN + grid::center(cell);
     let at = (at * 10.0).round() / 10.0;
     if place.key == Some("dock") {
-        Vec2::new(coast(at.y) + place.at.x - coast(place.at.y), at.y)
+        Vec2::new(turf_line(at.y) + place.at.x - turf_line(place.at.y), at.y)
     } else {
         at
     }
@@ -75,7 +75,7 @@ impl Farm {
             && footprint(place, cell).into_iter().all(|cell| {
                 let point = PLOT_ORIGIN + grid::center(cell);
                 point.x >= LAND_MIN.x + 0.5
-                    && point.x <= coast(point.y) - 0.2
+                    && point.x <= turf_line(point.y) - 0.2
                     && point.y >= LAND_MIN.z + 0.5
                     && point.y <= LAND_MAX.z - 0.5
                     && !in_field(point)

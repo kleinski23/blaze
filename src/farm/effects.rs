@@ -536,7 +536,7 @@ pub(crate) fn splash(
                 &mut commands,
                 &flecks,
                 &flecks.water,
-                Vec3::new(at.x, 0.03, at.z),
+                Vec3::new(at.x, crate::world::relief::footing(at.xz()) + 0.03, at.z),
                 1,
                 0.3,
                 0.35,

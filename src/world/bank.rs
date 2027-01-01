@@ -1,10 +1,10 @@
-//! The edge of the land along the sea: turf that hangs over a face of soil, on two courses of
+//! The edge of the land along the harbour, where there is no beach: turf that hangs over a face of soil, on two courses of
 //! weathered stone that go down into the water.
 
 use bevy::{asset::RenderAssetUsages, mesh::Indices, mesh::PrimitiveTopology, prelude::*};
 
 use super::{mottle, sculpt};
-use crate::farm::coast;
+use crate::farm::{coast, sands};
 
 /// As much of the coast as the finely drawn ground covers, and some that is only seen from afar.
 const REACH: (f32, f32) = (-62.0, 66.0);
@@ -44,7 +44,7 @@ pub(super) fn turf(at: Vec2) -> Option<f32> {
 
 /// Whether the bank is drawn at `z`. Shaped ground has slopes of its own.
 fn drawn(z: f32) -> bool {
-    (REACH.0..=REACH.1).contains(&z) && !sculpt::near(Vec2::new(coast(z), z))
+    (REACH.0..=REACH.1).contains(&z) && sands(z) < 0.5 && !sculpt::near(Vec2::new(coast(z), z))
 }
 
 /// The face at `z`, from under the turf down to the sea bed: how far out, how high, what colour.
@@ -93,7 +93,10 @@ pub(super) fn mesh() -> Mesh {
     let mut before = false;
     for row in 0..=count {
         let z = REACH.0 + row as f32 * step;
-        let kept = drawn(z);
+        if !drawn(z) {
+            before = false;
+            continue;
+        }
         let profile = face(z);
         let first = positions.len() as u32;
         let wide = profile.len() as u32;
@@ -101,13 +104,13 @@ pub(super) fn mesh() -> Mesh {
             positions.push([coast(z) + out, high, z]);
             colors.push([r, g, b, super::LAND]);
         }
-        if kept && before {
+        if before {
             for i in 0..wide - 1 {
                 let (a, b) = (first - wide + i, first + i);
                 indices.extend([a, b, a + 1, a + 1, b, b + 1]);
             }
         }
-        before = kept;
+        before = true;
     }
     let mut mesh = Mesh::new(
         PrimitiveTopology::TriangleList,
@@ -128,6 +131,9 @@ mod tests {
     fn the_face_covers_the_ground_behind_it_and_reaches_the_sea() {
         for step in 0..600 {
             let z = -45.0 + step as f32 * 0.17;
+            if !drawn(z) {
+                continue;
+            }
             let face = face(z);
             assert!(face.last().unwrap().1 < -1.0);
             for (out, high, _) in &face[2..10] {

@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use super::{Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, bed_at, coast, grid, pond, raised, road::Road};
+use super::{
+    Farm, LAND_MAX, LAND_MIN, PLOT_ORIGIN, bed_at, grid, pond, raised, road::Road, turf_line,
+};
 use crate::world::relief;
 
 /// As many hexes as one save keeps.
@@ -335,7 +337,7 @@ impl Farm {
             });
         let at = PLOT_ORIGIN + grid::center(cell);
         at.x >= LAND_MIN.x + 0.5
-            && (at.x <= coast(at.y) - 0.45
+            && (at.x <= turf_line(at.y) - 0.45
                 || self.sculpt.level(cell).is_some_and(|level| level >= 0))
             && at.y >= LAND_MIN.z + 0.5
             && at.y <= LAND_MAX.z - 0.5

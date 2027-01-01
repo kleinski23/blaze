@@ -3,8 +3,8 @@
 
 use bevy::{asset::RenderAssetUsages, mesh::PrimitiveTopology, prelude::*};
 
-use super::{ground::Ground, height, past_coast, paths, relief, town};
-use crate::farm::{Painted, Sites, coast, dock_at, harbour, in_field, pond};
+use super::{ground::Ground, height, past_turf, paths, relief, town};
+use crate::farm::{Painted, Sites, dock_at, harbour, in_field, pond, turf_line};
 
 /// The step from one course of stones to the next.
 const COURSE: f32 = 0.34;
@@ -200,7 +200,7 @@ impl Paving {
 
 /// Dry level ground, where stones can be bedded, with no other surface on it.
 fn open(at: Vec2) -> bool {
-    past_coast(at.x, at.y) < -0.55 && pond::within(at) < -0.2 && town::laid().at(at).is_none()
+    past_turf(at.x, at.y) < -0.55 && pond::within(at) < -0.2 && town::laid().at(at).is_none()
 }
 
 /// A repeatable number in [0, 1) for one `salt` of one stone.
@@ -352,7 +352,7 @@ fn knot(paving: &mut Paving, at: Vec2, key: u32) {
         };
         let p = at + Vec2::from_angle(random(key, 4) * std::f32::consts::TAU) * spread;
         // Darker where the water keeps them wet.
-        let wet = if past_coast(p.x, p.y) > -0.3 || pond::within(p) > -0.12 {
+        let wet = if past_turf(p.x, p.y) > -0.3 || pond::within(p) > -0.12 {
             0.68
         } else {
             1.0
@@ -375,7 +375,7 @@ fn shingle(paving: &mut Paving, ground: &Ground) {
     for i in 0..260u32 {
         let key = 2_000_000 + i;
         let z = -30.0 + i as f32 * 0.34;
-        let at = Vec2::new(coast(z) - 1.05 + random(key, 20) * 0.72, z);
+        let at = Vec2::new(turf_line(z) - 1.05 + random(key, 20) * 0.72, z);
         if clear(at) {
             knot(paving, at, key);
         }

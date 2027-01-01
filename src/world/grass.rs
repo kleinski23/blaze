@@ -27,7 +27,7 @@ use bevy::{
 };
 
 use super::{
-    Land, bank, ground::Ground, height, mottle, past_coast, paths, relief, sculpt, sculpt::Sculpt,
+    Land, bank, ground::Ground, height, mottle, past_turf, paths, relief, sculpt, sculpt::Sculpt,
     town,
 };
 use crate::{
@@ -188,14 +188,14 @@ impl<'a> Field<'a> {
             || worn >= 1.0
             // A ragged edge where the turf gives way to the beach.
             || bank::turf(at).is_none()
-                && past_coast(at.x, at.y) - 6.0 * sculpt::dry(at) > -0.08 + (mottle(at.x * 2.3, at.y * 2.3) - 0.5) * 0.24
+                && past_turf(at.x, at.y) - 6.0 * sculpt::dry(at) > super::frayed(at)
             // Between the planks of the quay.
             || farm::on_quay(at)
             || farm::pond::within(at) > -0.12
             || self.cleared.ponds.iter().any(|pond| at.distance(*pond) < POND_RIM)
             // Bare sand on a dug shore and on a new beach.
             || sculpt::wet_share(at) > 0.12
-            || (past_coast(at.x, at.y) > -0.6 && sculpt::beach(at) > 0.45)
+            || (past_turf(at.x, at.y) > -0.6 && sculpt::beach(at) > 0.45)
             || (!turf && self.ground.apron_at(at))
             || relief::steep(at)
             || relief::on_bridge(at)
@@ -262,7 +262,7 @@ impl<'a> Field<'a> {
         } else {
             0.0
         };
-        let shore = past_coast(at.x, at.y) > -1.55;
+        let shore = past_turf(at.x, at.y) > -1.55;
         let rock = self
             .rocks
             .iter()
@@ -381,9 +381,16 @@ impl Tuft {
         // The root takes the ground's own colour, so the field has no visible edge.
         // On the turf over the bank that is the meadow's, not the shore's beneath it.
         let turf = bank::turf(at);
-        let from = turf.map_or(at.x, |_| farm::coast(at.y) - 0.6);
+        let from = turf.map_or(at.x, |_| farm::turf_line(at.y) - 0.6);
         let soil = super::earth(from, at.y, worn, 0.0);
-        Self::on(soil, turf.unwrap_or_else(|| height(at.x, at.y)), at, tall, fullness, random)
+        Self::on(
+            soil,
+            turf.unwrap_or_else(|| height(at.x, at.y)),
+            at,
+            tall,
+            fullness,
+            random,
+        )
     }
 
     /// One on ground of this colour and height.
@@ -459,7 +466,11 @@ impl Blades {
 
     /// How high the ground lies at `at`.
     fn ground(&self, at: Vec2) -> f32 {
-        if self.level { 0.0 } else { bank::turf(at).unwrap_or_else(|| height(at.x, at.y)) }
+        if self.level {
+            0.0
+        } else {
+            bank::turf(at).unwrap_or_else(|| height(at.x, at.y))
+        }
     }
 
     fn point(&mut self, at: Vec3, color: [f32; 4], give: f32, phase: f32) -> u32 {

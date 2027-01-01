@@ -413,15 +413,17 @@ fn beach(art: &mut Visuals, commands: &mut Commands, assets: &AssetServer) {
             continue;
         }
         let edge = coast(z);
-        // Stones washing in and out of the waterline.
-        model(
-            commands,
-            flora(if i % 5 == 0 { "flat-rock" } else { "pebbles" }),
-            Vec3::new(edge + 0.02, WATER_LEVEL - 0.03, z),
-            0.9 + 0.5 * (k * 1.3).sin().abs(),
-            k * 2.4,
-        );
-        // Grass and flowers leaning over the bank.
+        // Stones washing in and out of the waterline, few on open sand.
+        if i % 4 == 0 || shore::sandy(z) < 0.5 {
+            model(
+                commands,
+                flora(if i % 5 == 0 { "flat-rock" } else { "pebbles" }),
+                Vec3::new(edge + 0.02, WATER_LEVEL - 0.03, z),
+                0.9 + 0.5 * (k * 1.3).sin().abs(),
+                k * 2.4,
+            );
+        }
+        // Grass and flowers along the edge of the meadow.
         let plant = [
             "tuft",
             "seed-grass",
@@ -433,14 +435,17 @@ fn beach(art: &mut Visuals, commands: &mut Commands, assets: &AssetServer) {
         model(
             commands,
             flora(plant),
-            ashore(edge - 0.6 - 0.25 * (k * 3.7).sin().abs(), z + 0.35),
+            ashore(
+                shore::turf_line(z) - 0.6 - 0.25 * (k * 3.7).sin().abs(),
+                z + 0.35,
+            ),
             0.85 + 0.35 * (k * 2.3).sin().abs(),
             k,
         );
         if i % 3 == 1 {
             for j in 0..4 {
                 let k = k + j as f32 * 1.9;
-                let x = edge - 0.32 - 0.12 * k.sin();
+                let x = edge - 0.32 - 0.9 * shore::sandy(z) - 0.12 * k.sin();
                 let z = z - 0.3 + 0.19 * j as f32;
                 let piece = Piece::new(
                     Shape::Round,
@@ -479,7 +484,7 @@ fn beach(art: &mut Visuals, commands: &mut Commands, assets: &AssetServer) {
         model(
             commands,
             format!("farm/world/{name}.glb#Scene0"),
-            ashore(coast(z) - 0.45, z),
+            ashore(coast(z) - 0.45 - 1.3 * shore::sandy(z), z),
             size,
             z * 1.7,
         );

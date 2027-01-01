@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Beach and new water</title>
+<meta name="claude:search" content="Before and after report on a cozy farming game's shore: real game screenshots with a comparison slider, the new sandy beach at noon, sunset and night, what changed, and measured running cost.">
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@600;700&family=Karla:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffdf6,#0d2226);--ink:light-dark(#17312f,#eef3e6);--sea:#0f6f70;--foam:#f3fbf4;--sand:light-dark(#f0dcae,#3a3424);--red:light-dark(#b23a26,#f08a70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Karla,sans-serif;overflow-x:clip}
+h1,h2{font-family:Bitter,serif;line-height:1.1;margin:0 0 12px}h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.5vw,36px)}h3{margin:0 0 4px;font-size:19px}
+p{margin:0 0 14px;max-width:68ch}.in{max-width:1240px;margin:auto;padding:36px 20px}
+.top{background:var(--sea);color:var(--foam)}.sand{background:var(--sand)}
+.cmp{position:relative;aspect-ratio:16/9;overflow:hidden;--x:50%;background:#123}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
+.cmp img+img{clip-path:inset(0 0 0 var(--x))}
+.cmp i{position:absolute;top:0;bottom:0;left:var(--x);width:4px;margin-left:-2px;background:#fff;pointer-events:none}
+.cmp i::after{content:"";position:absolute;top:50%;left:50%;width:28px;height:28px;margin:-14px;border-radius:50%;background:#fff;border:7px solid #b23a26}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.cmp:focus-within{outline:3px solid #f08a70;outline-offset:3px}
+.cmp span{position:absolute;bottom:12%;background:#17312f;color:#fff;padding:2px 10px;font-weight:700;pointer-events:none}.cmp .l{left:12px}.cmp .r{right:12px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:24px}
+ol{list-style:none;margin:20px 0 0;padding:0}li.s{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr) minmax(0,1.1fr);gap:8px 28px;padding:18px 0;border-top:2px solid var(--ink)}li.s p{margin:0}
+@media(max-width:760px){li.s{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block}svg text{font:600 17px Karla,sans-serif;fill:#17312f}figure{margin:0}figcaption{margin-top:8px}b.k{color:var(--red)}ul{padding-left:20px;margin:0}ul li{margin-bottom:8px}img.w{width:100%;display:block}
+.pic img{width:100%;display:block}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:10px 12px 10px 0;border-top:2px solid var(--ink)}</style></head><body>
+<div class="top"><div class="in"><h1>The valley has a beach now</h1><p>Drag to compare. Both sides are the running game at noon, from the same spot.</p>
+<div class="c" data-a="wide-before.jpg" data-b="wide-after.jpg" data-t="Shore from above"></div></div></div>
+<div class="in"><h2>Down on the sand</h2><div class="two"><figure class="pic"><img src="beach-before.jpg" alt="Before: grass ending at a stone kerb over murky water"><figcaption>Before: grass, a stone kerb, then deep water.</figcaption></figure><figure class="pic"><img src="beach-after.jpg" alt="After: the farmer standing on a sandy beach as a wave washes up"><figcaption>After: you can walk down to where the waves run up.</figcaption></figure></div></div>
+<div class="sand"><div class="in"><h2>What changed</h2><div class="two"><ul>
+<li><b>A sloping beach, about 3 to 4 m wide,</b> runs along the whole coast. The stone bank stays only at the harbour.</li>
+<li><b>Grass thins out in tongues</b> onto dry sand, which darkens toward the water.</li>
+<li><b>Waves wash up and drain back,</b> leaving foam and wet sand behind them.</li>
+<li><b>Seaside finds</b> replace the cattails and lily pads: dune grass, driftwood, shells, starfish, crabs and seaweed.</li></ul><ul>
+<li><b>Water runs from sandy to turquoise to deep blue,</b> with three sets of surf and light patterns on the bed.</li>
+<li><b>Foam now reaches the end of the pier,</b> and the shallows take on the sunset.</li>
+<li><b>Boats stop short of the sand.</b> The piers cross over the beach.</li>
+<li><b>The valley map and the Town Editor ground</b> show the beach too.</li></ul></div></div></div>
+<div class="in"><h2>Through the day</h2><div class="two"><figure class="pic"><img src="sunset.jpg" alt="The beach and marina at sunset"><figcaption>Sunset, looking over the marina.</figcaption></figure><figure class="pic"><img src="night.jpg" alt="The beach at night under lanterns"><figcaption>Night.</figcaption></figure></div></div>
+<div class="sand"><div class="in"><h2>What it costs to run</h2><p>No measurable slowdown. Typical frame in milliseconds, 1920 × 1080 in Chrome, RTX 3060 Ti. Each figure is one run; the last is the finished version.</p>
+<table class="stack"><thead><tr><th>View</th><th>Before</th><th>After</th></tr></thead><tbody>
+<tr><td>Close</td><td>22.7, 19.9, 21.6, 18.9</td><td>20.7, 20.6, 20.3, 18.8</td></tr><tr><td>From above</td><td>29.0, 25.7, 25.8, 25.6</td><td>25.6, 28.1, 27.6, 24.7</td></tr><tr><td>Triangles drawn, from above</td><td>9.73 million</td><td>9.66 million</td></tr></tbody></table>
+<p style="margin-top:16px">The sea is now cut into strips, so parts out of view are skipped. The new shore lets you walk further out, so the two views are close but not identical.</p></div></div>
+<div class="in"><h2>Still open</h2><ul><li>Rain on the new beach has not been looked at.</li><li>Weaker graphics chips and phones are untested.</li><li>Decorations can't be placed on the sloping sand yet.</li><li>No footprints, gulls or moving crabs.</li></ul></div>
+<script>{
+document.querySelectorAll('.c').forEach(e=>{const{a,b,t}=e.dataset;e.className='cmp';e.innerHTML=`<img src="${a}" alt="${t}, before"><img src="${b}" alt="${t}, after"><i></i><span class="l">Before</span><span class="r">After</span><input type="range" min="0" max="100" value="50" aria-label="Compare: ${t}">`;const r=e.querySelector('input');r.oninput=()=>e.style.setProperty('--x',r.value+'%')});
+}</script></body></html>

@@ -570,8 +570,15 @@ pub(crate) fn move_player(
             player.storey = farm
                 .as_deref()
                 .map_or(0.0, |farm| farm.houses().height(at, player.storey, dt));
-            transform.translation.y =
+            let y =
                 crate::world::relief::footing(at) + player.storey + player.seat * player.rested();
+            // Eased over a small step, as from the beach up onto a pier.
+            let step = y - old_position.y;
+            transform.translation.y = if step.abs() > 0.6 {
+                y
+            } else {
+                old_position.y + step.clamp(-5.0 * dt, 5.0 * dt)
+            };
         } else if let Some(floor) = farm
             .as_deref()
             .and_then(|farm| farm.indoor_floor(transform.translation.xz()))

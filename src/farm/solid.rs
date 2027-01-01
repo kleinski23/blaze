@@ -126,6 +126,9 @@ pub(super) fn hull_stops(from: Vec2, to: Vec2, vacant: Option<usize>) -> bool {
     if face.gap(to) < 0.0 && face.gap(to) < face.gap(from) {
         return true;
     }
+    if super::shore::aground(to) && to.x < from.x {
+        return true;
+    }
     let ahead = (to - from).normalize_or_zero();
     [0.0, 1.1, -0.9].into_iter().any(|along| {
         let (a, b) = (from + ahead * along, to + ahead * along);
@@ -138,7 +141,9 @@ pub(super) fn hull_stops(from: Vec2, to: Vec2, vacant: Option<usize>) -> bool {
 
 /// Whether the middle of a hull cannot be at `at`.
 pub(super) fn blocks_hull(at: Vec2) -> bool {
-    quay(-0.54, 0.0, 0.9, 6.0).grown(BEAM).gap(at) < 0.0 || SEA.covers(at)
+    quay(-0.54, 0.0, 0.9, 6.0).grown(BEAM).gap(at) < 0.0
+        || SEA.covers(at)
+        || super::shore::aground(at)
 }
 
 /// A slab on the harbour, placed as the pier model has it: from the walkway at `dock_at()`.

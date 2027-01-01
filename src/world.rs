@@ -27,6 +27,7 @@ pub(crate) mod town;
 
 use crate::farm::{Movable, Painted, Site, Sites};
 pub(crate) use fire::Fire;
+pub(crate) use fire::flicker;
 pub(crate) use flora::{belt_tree, seasons};
 pub(crate) use grass::{
     Meadow, SnowCover, Snowpack, Sown, kick_up, refine, snow, soak, stir, tend, verge, wear_off,
@@ -36,7 +37,6 @@ pub(crate) use light::{
     Daylight, FirePit, GRILL_AT, Glow, POT_AT, StreetLamp, camp_covers, camp_depth, campfire_at,
     fill, fire_pits, hour, in_camp, lantern, minutes, small_lantern, street_lamps,
 };
-pub(crate) use fire::flicker;
 pub(crate) use light::{Embers, halo, hearth_fire};
 pub(crate) use strings::string_lights;
 
@@ -424,9 +424,38 @@ pub(crate) fn mottle(x: f32, z: f32) -> f32 {
     near.lerp(speck(ix, iz + 1.0).lerp(speck(ix + 1.0, iz + 1.0), u), v)
 }
 
-/// How far `x` lies past the coast.
+/// How far `x` lies past the waterline.
 fn past_coast(x: f32, z: f32) -> f32 {
     x - crate::farm::coast(z)
+}
+
+/// How far `x` lies past the edge of the meadow, where the beach begins.
+fn past_turf(x: f32, z: f32) -> f32 {
+    x - crate::farm::turf_line(z)
+}
+
+/// How far past the edge of the meadow grass still stands at `at`: tongues of it run down
+/// onto an open beach.
+fn frayed(at: Vec2) -> f32 {
+    let fine = mottle(at.x * 2.3, at.y * 2.3) - 0.5;
+    let tongue = mottle(at.x * 0.55 + 4.0, at.y * 0.8) - 0.42;
+    -0.08 + fine * 0.24 + crate::farm::sandy(at.y) * (fine * 0.9 + tongue * 2.6)
+}
+
+/// How far a beach has fallen below the meadow at `x`, down to the bed of the sea.
+fn beach_fall(x: f32, z: f32) -> f32 {
+    let wide = crate::farm::sands(z).max(0.01);
+    let out = past_turf(x, z).max(0.0);
+    let t = (out / wide).min(1.0);
+    0.481 * (0.55 * t + 0.45 * t * t * (3.0 - 2.0 * t)) + (0.20 * (out - wide).max(0.0)).min(1.0)
+}
+
+/// The fall of the beach underfoot; nothing in the sea, where nobody stands on the bottom.
+fn beach_lift(x: f32, z: f32) -> f32 {
+    if past_turf(x, z) <= 0.0 || past_coast(x, z) > 0.3 {
+        return 0.0;
+    }
+    -crate::farm::sandy(z) * beach_fall(x, z)
 }
 
 /// The broad and fine ripples the ground's height and colour are drawn from.
@@ -438,21 +467,27 @@ fn ripples(x: f32, z: f32) -> (f32, f32) {
 }
 
 /// The ground's height. Past the coast it falls away under the water.
-fn height(x: f32, z: f32) -> f32 {
+pub(crate) fn height(x: f32, z: f32) -> f32 {
     sculpt::blend(Vec2::new(x, z), natural_height(x, z))
 }
 
 fn natural_height(x: f32, z: f32) -> f32 {
     let out = past_coast(x, z);
+    let sandy = crate::farm::sandy(z);
     let bank = ((out + 0.24) / 0.52).clamp(0.0, 1.0);
     let pond =
         (crate::farm::pond::within(Vec2::new(x, z)) + ripples(x, z).0 * 0.14).clamp(0.0, 0.85);
     -0.019 - pond * 0.64 - 0.30 * (pond / 0.28).min(1.0) + ripples(x, z).0 * 0.009
-        - 0.94 * bank * bank * (3.0 - 2.0 * bank)
-        - 0.55 * ((out - 0.4) / 3.0).clamp(0.0, 1.0)
+        - (0.94 * bank * bank * (3.0 - 2.0 * bank) + 0.55 * ((out - 0.4) / 3.0).clamp(0.0, 1.0))
+            * (1.0 - sandy)
+        - beach_fall(x, z) * sandy
         // Lanes lie a little below the meadow they are worn into.
         - 0.024 * ((0.6 - paths::distance(Vec2::new(x, z))) / 0.3).clamp(0.0, 1.0)
-        + relief::natural_lift(x, z)
+        + if past_turf(x, z) > 0.0 {
+            0.0
+        } else {
+            relief::natural_lift(x, z)
+        }
 }
 
 /// The ground's colour where it is `worn` from grass (0) to swept earth (1).
@@ -460,13 +495,17 @@ fn earth(x: f32, z: f32, worn: f32, tone: f32) -> [f32; 4] {
     const BED: [f32; 3] = [0.20, 0.36, 0.33];
     const GRASS: [f32; 3] = [0.33, 0.48, 0.23];
     const SAND: [f32; 3] = [0.66, 0.53, 0.355];
+    const BEACH: [f32; 3] = [0.80, 0.69, 0.49];
     /// How meadow colour swings between lush and dry.
     const MEADOW: [f32; 3] = [0.20, 0.10, -0.03];
     let (patches, fine) = ripples(x, z);
     let shade = patches * 0.030 + fine * 0.014 + tone * 0.09;
-    // Past the coast the ground turns to beach, whatever grew there.
+    // Past the meadow the ground turns to beach, whatever grew there.
     // Raised land is land, however far out.
-    let out = past_coast(x, z) - 6.0 * sculpt::dry(Vec2::new(x, z));
+    let raised = 6.0 * sculpt::dry(Vec2::new(x, z));
+    let out = past_coast(x, z) - raised;
+    let sandy = crate::farm::sandy(z);
+    let edge = past_turf(x, z) - raised - sandy * (frayed(Vec2::new(x, z)) + 0.5).max(0.0);
     let bank = (1.0
         - (crate::farm::pond::within(Vec2::new(x, z)) - 0.2 + mottle(x * 1.4, z * 1.4) * 0.3
             - 0.15)
@@ -484,7 +523,7 @@ fn earth(x: f32, z: f32, worn: f32, tone: f32) -> [f32; 4] {
     } else {
         0.0
     };
-    let beach = if past_coast(x, z) > -0.6 {
+    let beach = if past_turf(x, z) > -0.6 {
         (sculpt::beach(Vec2::new(x, z)) * 1.6 + ragged).clamp(0.0, 1.0)
     } else {
         0.0
@@ -493,12 +532,20 @@ fn earth(x: f32, z: f32, worn: f32, tone: f32) -> [f32; 4] {
         .max(bank)
         .max(shore)
         .max(beach)
-        .max(((out + 0.62 + patches * 0.10) * 1.55).clamp(0.0, 1.0));
-    let damp = (1.0 - 0.14 * ((out + 0.16) * 5.0).clamp(0.0, 1.0))
+        .max(((edge + 0.62 + patches * 0.10) * 1.55).clamp(0.0, 1.0));
+    // Beach sand is paler than a lane, and dark where the last waves reached.
+    let open = sandy * (edge * 0.9).clamp(0.0, 1.0);
+    let soaked =
+        open * ((out + 1.25 + (mottle(x * 0.7, z * 0.7) - 0.5) * 0.8) * 1.5).clamp(0.0, 1.0);
+    let combed = ((past_turf(x, z) + patches * 0.25) * 11.0).sin() * 0.012 * open;
+    let damp = (1.0 - 0.14 * ((out + 0.16) * 5.0).clamp(0.0, 1.0) * (1.0 - open))
+        * (1.0 - 0.20 * soaked)
         * (1.0 - 0.22 * ((wet - 0.14) * 7.0).clamp(0.0, 1.0));
     // The shaded lip where the turf has been cut back.
     let lip = 1.0 - 0.08 * (worn * (1.0 - worn) * 4.0).clamp(0.0, 1.0);
-    let sunk = ((out - 0.25) / 2.2).max((wet - 0.5) * 2.0).clamp(0.0, 1.0);
+    let sunk = ((out - 0.25 - open) / (2.2 + 1.5 * open))
+        .max((wet - 0.5) * 2.0)
+        .clamp(0.0, 1.0);
     // Drifts of lush and dry meadow, and worn specks in the sand.
     let drift = mottle(x * 0.9, z * 0.9) - 0.5;
     let speck = mottle(x * 3.7 + 11.0, z * 3.7) - 0.5;
@@ -509,7 +556,15 @@ fn earth(x: f32, z: f32, worn: f32, tone: f32) -> [f32; 4] {
         let meadow = GRASS[i] + drift * MEADOW[i] + speck * 0.07;
         // Darker and damper in patches underfoot, pale where it has baked.
         let trod = (mottle(x * 1.9 + 3.0, z * 1.9) - 0.5) * worn * [0.17, 0.13, 0.08][i];
-        let ground = (meadow * (1.0 - sand) + (SAND[i] + speck * 0.09 + trod) * sand) * damp * lip;
+        let ground = (meadow * (1.0 - sand)
+            + (SAND[i]
+                + (BEACH[i] - SAND[i]) * open
+                + combed
+                + speck * (0.09 - 0.05 * open)
+                + trod)
+                * sand)
+            * damp
+            * lip;
         (ground * (1.0 - sunk) + BED[i] * sunk + shade + leaf_litter * [0.055, 0.038, 0.018][i])
             .clamp(0.0, 1.0)
     });
@@ -521,9 +576,13 @@ fn earth(x: f32, z: f32, worn: f32, tone: f32) -> [f32; 4] {
     )
     .length()
         / 0.3;
-    let stone = ((grade - 0.55) * 1.6)
-        .clamp(0.0, 1.0)
-        .max((-up - 0.8).clamp(0.0, 1.0));
+    let stone = if past_turf(x, z) > 0.0 && raised == 0.0 {
+        0.0
+    } else {
+        ((grade - 0.55) * 1.6)
+            .clamp(0.0, 1.0)
+            .max((-up - 0.8).clamp(0.0, 1.0))
+    };
     let dry = (up * 0.12).clamp(0.0, 0.16);
     let deep = 1.0 - 0.3 * (-up - 0.4).clamp(0.0, 1.0);
     const ROCK: [f32; 3] = [0.50, 0.44, 0.36];
@@ -1130,10 +1189,30 @@ mod tests {
     }
 
     #[test]
+    fn the_beach_is_walked_down_to_the_sea_and_the_harbour_has_none() {
+        let dock = crate::farm::dock_at().y;
+        assert_eq!(crate::farm::coast(dock), crate::farm::turf_line(dock));
+        for z in [-5.0f32, 7.0, 22.0, 40.0] {
+            let (turf, sea) = (crate::farm::turf_line(z), crate::farm::coast(z));
+            assert!(sea - turf > 2.8, "{z}");
+            for step in 0..=20 {
+                let at = Vec2::new(turf + (sea - turf) * step as f32 / 20.0, z);
+                let (foot, sand) = (relief::footing(at), height(at.x, at.y));
+                assert!((foot - sand).abs() < 0.04, "{at}: {foot} over {sand}");
+                assert!(!relief::steep(at), "{at}");
+            }
+            assert!((height(sea, z) - crate::farm::SEA_LEVEL).abs() < 0.03);
+        }
+        // Level with the meadow out on the boards.
+        assert_eq!(relief::footing(Vec2::new(16.0, 2.5)), 0.0);
+    }
+
+    #[test]
     fn paths_and_the_town_stay_on_level_ground() {
         for path in paths::fixed() {
             for at in ground::walk(path) {
-                assert!(!relief::rugged(at), "{at}");
+                // The ways to the piers end over the sand.
+                assert!(crate::farm::on_pier(at) || !relief::rugged(at), "{at}");
             }
         }
         for building in town::buildings() {

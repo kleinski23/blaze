@@ -112,12 +112,12 @@ pub(crate) use scenery::{Rider, sync_soil};
 pub(crate) use smoke::{
     attach_chimneys, chimney_smoke, exhale, fill_chambers, prepare_smoke, waft,
 };
+mod aquarium;
+mod lamps;
 mod lounge;
 mod shop;
 mod sites;
 mod smoke;
-mod aquarium;
-mod lamps;
 mod yard_water;
 pub(crate) use bikes::{identify_enamel, paint_bike, show_bike};
 pub(crate) use boats::{decorate_boat, identify_finishes, paint_boat};
@@ -142,6 +142,7 @@ mod work;
 mod yard;
 #[cfg(target_arch = "wasm32")]
 pub(crate) use angler::angler_hud;
+pub(crate) use aquarium::{Tank, stock as stock_tanks};
 pub(crate) use effects::{
     Burst, Felled, Shake, ambient, bow_spray, burst, collect, contact_material, contact_shadow,
     drift, equip_tools, pop, prepare, ripen, show_tools, splash, stream, topple,
@@ -150,6 +151,8 @@ pub(crate) use gather::{numbers as damage_numbers, rim, shudder, strike};
 pub(crate) use habitat::{Wildlife, covers};
 pub(crate) use home::{choose, furnish};
 pub(crate) use house::{Houses, WindowShaft, mark_windows, show as show_houses};
+pub(crate) use lamps::glimmer;
+pub(crate) use pit::cut_floor;
 pub(crate) use planting::grow;
 use pointer::{Pick, Place};
 pub(crate) use pointer::{point, spawn_markers};
@@ -161,7 +164,7 @@ use route::{THICKET, built};
 pub(crate) use save::town_file;
 pub(crate) use save::{FarmSave, autosave, cheat, load, outfit_json};
 pub(crate) use scenery::{beckon, present, ride_deck, select_bed, select_boat, spawn, sprinklers};
-pub(crate) use shore::{WATER_LEVEL as SEA_LEVEL, Water, coast, float};
+pub(crate) use shore::{WATER_LEVEL as SEA_LEVEL, Water, coast, float, sands, sandy, turf_line};
 pub(crate) use undersea::Undersea;
 #[cfg(target_arch = "wasm32")]
 pub(crate) use wild::wild_hud;
@@ -170,9 +173,6 @@ pub(crate) use work::Acting;
 pub(crate) use yard::catalog_model;
 pub(crate) use yard::show as show_yard;
 pub(crate) use yard::{Pole, Strand};
-pub(crate) use aquarium::{Tank, stock as stock_tanks};
-pub(crate) use lamps::glimmer;
-pub(crate) use pit::cut_floor;
 pub(crate) use yard_water::{YardWater, animate as animate_decor, pour as pour_water};
 
 /// Moving scenery, which a grain fixed in the world would slide across.
@@ -292,6 +292,11 @@ fn bank_at() -> Vec2 {
 /// Matches the outboard extension in model-buildings.py.
 pub(crate) fn dock_at() -> Vec2 {
     crate::world::town::structure("dock")
+}
+
+/// On the long pier or the marina, whose decks lie level with the meadow.
+pub(crate) fn on_pier(at: Vec2) -> bool {
+    port::on_deck(at) || marina::on_deck(at)
 }
 
 pub(crate) fn on_quay(at: Vec2) -> bool {

@@ -111,7 +111,7 @@ pub(crate) fn ripple(
     mut images: ResMut<Assets<Image>>,
     mut map: Local<Option<Handle<Image>>>,
 ) {
-    let (Ok((at, player)), Ok(sea)) = (players.single(), seas.single()) else {
+    let (Ok((at, player)), Some(sea)) = (players.single(), seas.iter().next()) else {
         return;
     };
     if farm.is_diving() {

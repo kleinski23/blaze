@@ -264,7 +264,11 @@ fn built(ground: &Ground, at: Vec2) -> bool {
 fn taken(ground: &Ground, at: Vec2) -> bool {
     let yard = ((at.x + 0.3) / 2.7).powi(2) + ((at.y + 0.9) / 1.5).powi(2);
     let beds = (-3.3..1.0).contains(&at.x) && (0.0..3.2).contains(&at.y);
-    farm::in_field(at) || yard < 1.2 || built(ground, at) || beds || at.x > farm::coast(at.y) - 0.8
+    farm::in_field(at)
+        || yard < 1.2
+        || built(ground, at)
+        || beds
+        || at.x > farm::turf_line(at.y) - 0.8
 }
 
 /// The borders that have room to be planted: index, model, place and size.

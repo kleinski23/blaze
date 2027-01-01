@@ -39,6 +39,7 @@ const commands = [
   ['Town Editor', 'town buildings shops decor boats move place', () => go('town', () => focus('#town-filter'))],
   ['Module Lab', 'layouts terrain map seed', () => go('lab', () => focus('#lab-layout'))],
   ['Game Design Document', 'bible story quest npc', () => go('bible')],
+  ['Upgrades', 'history before after changes log sea beach', () => go('upgrades-log')],
   ['Agents', 'codex claude cli terminal', () => {
     const agents = document.querySelector('#agents-toggle');
     if (agents.getAttribute('aria-expanded') !== 'true') agents.click();
