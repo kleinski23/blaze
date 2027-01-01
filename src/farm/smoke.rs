@@ -150,6 +150,7 @@ pub(crate) fn attach_chimneys(commands: &mut Commands, root: Entity, model: &str
         "florist" => &[(-1.49, 4.07, -0.54)],
         "pub" => &[(-0.18, 4.59, -0.54)],
         "goods" => &[(1.38, 4.32, -0.54)],
+        "club-foundry" => &[(1.42, 5.12, -1.0)],
         _ => SHOPS.get(model).map_or(&[], Vec::as_slice),
     };
     for &(x, y, z) in outlets {

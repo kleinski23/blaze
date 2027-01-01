@@ -143,7 +143,7 @@ const fn tier(key: &'static str, model: &'static str, name: &'static str, scale:
 }
 
 #[rustfmt::skip]
-pub(super) const CATALOG: [Entry; 220] = [
+pub(super) const CATALOG: [Entry; 225] = [
     e("apple-tree", "apple-tree", "Apple tree", 1.17, 1, 1, 3.4),
     e("pear-tree", "pear-tree", "Pear tree", 1.17, 1, 1, 3.4),
     e("fruit-apple", "apple-tree", "Fruiting apple", 1.3, 1, 1, 3.4),
@@ -239,6 +239,11 @@ pub(super) const CATALOG: [Entry; 220] = [
     e("boathouse", "town/boathouse", "Boathouse", 1.0, 5, 5, 3.9),
     e("cabin", "town/cabin", "Cabin", 1.0, 5, 5, 3.6),
     e("church", "town/church", "Church", 1.0, 5, 5, 6.0),
+    e("club-blaze", "town/club-blaze", "Blaze clubhouse", 1.0, 5, 5, 4.9),
+    e("club-foundry", "town/club-foundry", "Foundry clubhouse", 1.0, 5, 5, 5.1),
+    e("club-harbour", "town/club-harbour", "Harbour clubhouse", 1.0, 5, 5, 4.2),
+    e("club-summit", "town/club-summit", "Summit clubhouse", 1.0, 5, 5, 5.3),
+    e("club-town", "town/club-town", "Town clubhouse", 1.0, 5, 5, 5.0),
     e("cottage", "town/cottage", "Cottage", 1.0, 5, 5, 3.7),
     e("florist", "town/florist", "Florist", 1.0, 5, 5, 4.1),
     e("general-store", "town/general-store", "General store", 1.0, 5, 5, 4.1),
@@ -2202,6 +2207,12 @@ fn ground_point(ray: Ray3d) -> Option<Vec2> {
 /// A decoration model standing on the farm, with the piece and fence rails it shows.
 #[derive(Component)]
 pub(crate) struct YardProp(pub(super) Piece, u16);
+
+impl YardProp {
+    pub(super) fn is(&self, key: &str) -> bool {
+        self.0.item.entry().key == key
+    }
+}
 
 /// A light carried by a decoration, kept with its model.
 #[derive(Component)]

@@ -1416,6 +1416,7 @@ fn offers(farm: &Farm, position: Vec2) -> Offers {
             || ashore && farm.wild_near(position).is_some()
             || farm.by_captain(position)
             || farm.order_ready()
+            || farm.player_here().is_some()
             // Fishing has no button: F casts.
             || ashore && (gather || tree && water_at(position, false).is_none()),
         // The stand, greenhouse and tower prompts already say where the farmer is.

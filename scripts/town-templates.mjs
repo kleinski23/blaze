@@ -667,7 +667,7 @@ function newYard(seed, structures, { kind, lanes, lamps, south, plant }) {
 function hands(t) {
   const { people, structures } = t.town;
   const doors = Object.fromEntries(plots(structures).map(({ key, door }) => [key, door]));
-  const posts = { Marisol: 'farmhouse', Bram: 'dock', Sol: 'shed', Juniper: 'nursery', Kenji: 'terrace', Dusty: 'coop', Luna: 'lighthouse', Clover: 'greenhouse' };
+  const posts = { Marisol: 'farmhouse', Bram: 'dock', Sol: 'shed', Juniper: 'nursery', Kenji: 'terrace', Dusty: 'coop', Luna: 'lighthouse', Clover: 'greenhouse', Silas: 'dock', Barnaby: 'lighthouse', Hazel: 'coop' };
   for (const [name, key] of Object.entries(posts)) {
     const [x, z] = doors[key] ?? [structures.dock[0] - 4.4, structures.dock[1]];
     const spots = [[1.6, 0.9], [-1.6, 0.9], [1.3, 1.5], [-1.3, 1.5], [2.2, 0.8], [-2.2, 0.8], [0, 1.6], [0.4, 2.2], [2.6, 1.6], [-2.6, 1.6], [0, 3], [3, 2.4], [-3, 2.4]].map(([dx, dz]) => [round(x + dx), round(z + dz)]);

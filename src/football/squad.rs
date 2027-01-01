@@ -4,7 +4,7 @@
 use bevy::{gltf::Gltf, prelude::*};
 
 use super::{
-    Kickabout,
+    Kickabout, Teams,
     play::{self, ALL, Act, Body, Mime, Phase, Power, keeps},
 };
 use crate::{
@@ -119,12 +119,25 @@ pub(crate) struct Footballer {
 /// How much taller a keeper with the wall stands.
 const GIANT: f32 = 0.3;
 
-pub(crate) fn enter(mut commands: Commands, assets: Res<AssetServer>, game: Res<Kickabout>) {
+/// Brings on both sides, in place of any that were there.
+pub(crate) fn change(
+    mut commands: Commands,
+    assets: Res<AssetServer>,
+    game: Res<Kickabout>,
+    teams: Res<Teams>,
+    gone: Query<Entity, With<Footballer>>,
+) {
+    for player in &gone {
+        commands.entity(player).despawn();
+    }
     for who in 0..ALL {
         // The player's own is the farmer they made.
         let made = (who == 0).then(look::head).flatten();
         let shape = made.as_ref().map(|head| Shape(head.bones.clone()));
-        let costume = Costume::footballer(who);
+        let costume = {
+            let player = &teams.sides[who];
+            Costume::footballer(&player.id, player.club, &player.number)
+        };
         let mut player = commands.spawn((
             Footballer {
                 who,

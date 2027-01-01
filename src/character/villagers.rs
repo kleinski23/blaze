@@ -46,6 +46,9 @@ const NOTICE: f32 = 3.0;
 /// How near the farmer is when heads turn after them, and how near another villager.
 const WATCH: f32 = 7.0;
 const GLANCE: f32 = 2.6;
+/// How far from the farmer they stop moving, and how near they start again.
+const AFAR: f32 = 36.0;
+const NEARBY: f32 = 33.0;
 /// How far round and how far up or down a head turns.
 const TURN: f32 = 1.05;
 const TIP: f32 = 0.35;
@@ -61,13 +64,33 @@ struct Cast {
     builds: HashMap<String, Build>,
     player: Outfit,
     villagers: Vec<Look>,
-    /// Who plays football: the farmer in a shirt, their teammate and the keeper.
+    clubs: HashMap<String, Club>,
+    /// Who plays football and is not about the valley, or not in a strip.
     footballers: Vec<Look>,
+    /// Everybody who plays, without the strip.
+    #[serde(skip)]
+    players: HashMap<String, Look>,
 }
 
 #[derive(Deserialize)]
 struct Outfit {
     parts: Vec<String>,
+}
+
+/// A football club's strip: a shirt with its crest, and what a keeper wears in its place.
+#[derive(Deserialize)]
+struct Club {
+    name: String,
+    /// As it is called in passing, and in three letters.
+    short: String,
+    tag: String,
+    /// What the match paints its captions with.
+    color: String,
+    parts: Vec<String>,
+    colors: HashMap<String, String>,
+    keeper: HashMap<String, String>,
+    /// Everybody who may wear it, those who start first.
+    squad: Vec<String>,
 }
 
 /// How tall and how wide someone is.
@@ -116,11 +139,46 @@ struct Look {
     /// Whether to ask them for a game of football.
     #[serde(default)]
     captain: bool,
+    /// The football club whose strip they wear, and their number in it. The keeper is number 1.
+    #[serde(default)]
+    club: Option<String>,
+    #[serde(default)]
+    number: String,
+    /// What they are better at than others, by the name of a `Gift` of the match.
+    #[serde(default)]
+    gift: String,
+    /// What they say once they would join Blaze, and after they have.
+    #[serde(default)]
+    offer: String,
+    #[serde(default)]
+    blaze: Vec<String>,
 }
 
 impl Look {
     fn wears(&self, part: &str) -> bool {
         BODY.contains(&part) || self.parts.iter().any(|worn| worn == part)
+    }
+
+    /// Puts them in the strip of their club; boots and hair stay their own. `kitted` in
+    /// `scripts/model-people.py` does the same.
+    fn kitted(&mut self, clubs: &HashMap<String, Club>) {
+        let Some(club) = &self.club else {
+            return;
+        };
+        let club = &clubs[club];
+        let mut colors = club.colors.clone();
+        if self.number == "1" {
+            colors.extend(club.keeper.clone());
+            self.parts
+                .extend(["top.keeper", "extra.keepers"].map(String::from));
+        } else {
+            self.parts.extend(club.parts.iter().cloned());
+            self.parts.push(format!("number.{}", self.number));
+        }
+        self.parts
+            .extend(["bottom.kit", "shoes.cleats"].map(String::from));
+        colors.extend(self.colors.drain());
+        self.colors = colors;
     }
 
     fn moves(&self) -> &[String] {
@@ -135,12 +193,80 @@ impl Look {
 static CAST: LazyLock<Cast> = LazyLock::new(|| {
     let mut cast: Cast = serde_json::from_str(include_str!("../../assets/farm/people/cast.json"))
         .expect("assets/farm/people/cast.json");
+    let all = cast.villagers.iter().filter(|look| look.club.is_some());
+    cast.players = all
+        .chain(&cast.footballers)
+        .map(|look| (look.id.clone(), look.clone()))
+        .collect();
+    for look in &mut cast.villagers {
+        look.kitted(&cast.clubs);
+    }
     // The town being played may have moved them. The captain stays by the pitch.
     for look in cast.villagers.iter_mut().filter(|look| !look.captain) {
         (look.at, look.face) = crate::world::town::home(&look.name, look.at, look.face);
     }
     cast
 });
+
+/// The farmer's own club, and that of whoever has none.
+pub(crate) const BLAZE: &str = "blaze";
+pub(crate) const FREE: &str = "free";
+
+/// The club a villager plays for to begin with, if they play.
+pub(crate) fn club_of(id: &str) -> Option<&'static str> {
+    CAST.players.get(id)?.club.as_deref()
+}
+
+pub(crate) fn club_squad(club: &str) -> &'static [String] {
+    &CAST.clubs[club].squad
+}
+
+/// The club's name in full, as it is called in passing, and in three letters.
+pub(crate) fn club_names(club: &str) -> [&'static str; 3] {
+    let club = &CAST.clubs[club];
+    [&club.name, &club.short, &club.tag]
+}
+
+/// What the match paints a club's captions with.
+pub(crate) fn club_color(club: &str) -> &'static str {
+    &CAST.clubs[club].color
+}
+
+/// Of a player: their name, number, gift, and whether they play in goal.
+pub(crate) fn name(id: &str) -> &'static str {
+    &CAST.players[id].name
+}
+
+pub(crate) fn number(id: &str) -> &'static str {
+    &CAST.players[id].number
+}
+
+pub(crate) fn gift(id: &str) -> &'static str {
+    &CAST.players[id].gift
+}
+
+pub(crate) fn keeps_goal(id: &str) -> bool {
+    CAST.players.get(id).is_some_and(|look| look.number == "1")
+}
+
+/// What a player says who would join Blaze, and the first thing once they have.
+pub(crate) fn offer(id: &str) -> &'static str {
+    &CAST.players[id].offer
+}
+
+pub(crate) fn thanks(id: &str) -> &'static str {
+    CAST.players[id].blaze.first().map_or("", String::as_str)
+}
+
+/// Where the picture of a player in a club's strip comes on the sheet. `squads` in
+/// `scripts/model-people.py` counts them the same way.
+pub(crate) fn portrait(club: &str, id: &str) -> usize {
+    std::iter::once(BLAZE)
+        .chain(crate::football::RIVALS)
+        .flat_map(|name| CAST.clubs[name].squad.iter().map(move |who| (name, who)))
+        .position(|(name, who)| name == club && who == id)
+        .expect("everybody who plays has a picture")
+}
 
 /// What the farmer wears, which is all their model holds.
 pub(crate) fn farmer() -> &'static [String] {
@@ -164,6 +290,11 @@ pub(crate) fn captain() -> Vec2 {
 #[derive(Component)]
 pub(crate) struct Villager {
     who: usize,
+    /// Where they stand when they have nowhere else to be, and which way they look there.
+    home: Vec2,
+    face: f32,
+    /// Whether they have joined Blaze.
+    joined: bool,
     greeted: bool,
     hailed: bool,
     /// What they are about to do, one after the other.
@@ -187,8 +318,12 @@ pub(crate) struct Villager {
 
 impl Villager {
     pub(super) fn new(who: usize) -> Self {
+        let look = &CAST.villagers[who];
         let mut villager = Self {
             who,
+            home: look.at.into(),
+            face: look.face,
+            joined: false,
             greeted: false,
             hailed: false,
             cues: Vec::new(),
@@ -230,6 +365,8 @@ impl Villager {
 pub(crate) struct Stance {
     villager: Entity,
     clips: Arc<HashMap<String, AnimationNodeIndex>>,
+    /// What plays the clips, kept for when [`doze`] takes it off the rig.
+    graph: Handle<AnimationGraph>,
     /// How they stand for now, and what they are doing on top of that.
     rest: AnimationNodeIndex,
     doing: Option<AnimationNodeIndex>,
@@ -244,19 +381,31 @@ pub(crate) struct Stance {
 pub(crate) struct Costume(Cow<'static, Look>);
 
 impl Costume {
-    /// The farmer in a shirt first, by the numbers the match knows everyone by.
-    pub(crate) fn footballer(who: usize) -> Self {
-        Self(Cow::Borrowed(&CAST.footballers[who]))
+    /// A player in the strip of `club`, with their hands free.
+    pub(crate) fn footballer(id: &str, club: &str, number: &str) -> Self {
+        let mut look = CAST.players[id].clone();
+        look.club = Some(club.into());
+        look.number = number.into();
+        look.parts
+            .retain(|part| !matches!(&**part, "extra.football" | "extra.medal"));
+        look.kitted(&CAST.clubs);
+        Self(Cow::Owned(look))
     }
 
-    /// What they are called.
-    pub(crate) fn name(&self) -> &str {
-        &self.0.name
+    /// A villager as they go about, in orange if they have joined Blaze.
+    fn about(look: &'static Look, joined: bool) -> Self {
+        if !joined {
+            return Self(Cow::Borrowed(look));
+        }
+        let mut player = CAST.players[&look.id].clone();
+        player.club = Some(BLAZE.into());
+        player.kitted(&CAST.clubs);
+        Self(Cow::Owned(player))
     }
 
     /// The same shirt under another head.
     pub(crate) fn with_head(self, head: Head) -> Self {
-        const SHIRT: [&str; 3] = ["top.", "bottom.", "shoes."];
+        const SHIRT: [&str; 5] = ["top.", "bottom.", "shoes.", "number.", "crest."];
         let mut look = self.0.into_owned();
         look.parts
             .retain(|part| SHIRT.iter().any(|slot| part.starts_with(slot)));
@@ -276,27 +425,113 @@ pub(crate) fn spawn(
     farm: Option<Res<crate::farm::Farm>>,
     assets: Option<Res<AssetServer>>,
 ) {
-    let (Some(_), Some(assets)) = (farm, assets) else {
+    let (Some(farm), Some(assets)) = (farm, assets) else {
         return;
     };
-    for (who, look) in CAST.villagers.iter().enumerate() {
-        let at = Vec2::from(look.at);
-        let build = &CAST.builds[&look.build];
-        commands.spawn((
-            Name::new(look.name.clone()),
-            Villager::new(who),
-            Costume(Cow::Borrowed(look)),
-            Transform::from_xyz(at.x, crate::world::relief::footing(at) + build.lift(), at.y)
-                .with_rotation(Quat::from_rotation_y(look.face.to_radians()))
-                .with_scale(Vec3::splat(super::SIZE * build.size)),
-            Visibility::Inherited,
-            WorldAssetRoot(
-                assets
-                    .load_builder()
-                    .with_settings(off_the_gpu)
-                    .load(GltfAssetLabel::Scene(0).from_asset(WARDROBE)),
-            ),
-        ));
+    for who in 0..CAST.villagers.len() {
+        let villager = settled(who, &farm);
+        let (at, face) = (villager.home, villager.face.to_radians());
+        commands.spawn(standing(villager, at, Quat::from_rotation_y(face), &assets));
+    }
+}
+
+/// A villager at home, which for those who have joined Blaze is before the clubhouse.
+fn settled(who: usize, farm: &crate::farm::Farm) -> Villager {
+    let mut villager = Villager::new(who);
+    let place = farm.league.place_of(&CAST.villagers[who].id);
+    villager.joined = place.is_some();
+    if let Some((at, face)) = place.and_then(|place| beside_the_clubhouse(farm, place)) {
+        (villager.home, villager.face) = (at, face);
+    }
+    villager
+}
+
+/// Where the one who joined as number `place` stands, or nothing in a town without a clubhouse.
+fn beside_the_clubhouse(farm: &crate::farm::Farm, place: usize) -> Option<(Vec2, f32)> {
+    let house = crate::world::town::buildings()
+        .iter()
+        .find(|building| building.model == "club-blaze")?;
+    let door = house.doorstep();
+    let out = (door - house.at).normalize_or(Vec2::Y);
+    let along = out.perp();
+    // In rows on both sides of the way to the door, as far as there is room.
+    let spots = (0..6).flat_map(|row| {
+        [-1.3, 1.3, -2.5, 2.5, -3.7, 3.7]
+            .map(|aside| door + out * (0.5 + row as f32 * 1.1) + along * aside)
+    });
+    let at = spots
+        .filter(|&at| {
+            farm.walkable(at)
+                && at.x < crate::farm::coast(at.y) - 0.6
+                && (0..8)
+                    .filter(|turn| {
+                        farm.walkable(at + Vec2::from_angle(*turn as f32 * TAU / 8.0) * 0.7)
+                    })
+                    .count()
+                    >= 6
+        })
+        .nth(place)?;
+    Some((at, out.x.atan2(out.y).to_degrees()))
+}
+
+fn standing(villager: Villager, at: Vec2, turn: Quat, assets: &AssetServer) -> impl Bundle {
+    let look = &CAST.villagers[villager.who];
+    let build = &CAST.builds[&look.build];
+    (
+        Name::new(look.name.clone()),
+        Costume::about(look, villager.joined),
+        villager,
+        Transform::from_xyz(at.x, crate::world::relief::footing(at) + build.lift(), at.y)
+            .with_rotation(turn)
+            .with_scale(Vec3::splat(super::SIZE * build.size)),
+        Visibility::Inherited,
+        WorldAssetRoot(
+            assets
+                .load_builder()
+                .with_settings(off_the_gpu)
+                .load(GltfAssetLabel::Scene(0).from_asset(WARDROBE)),
+        ),
+    )
+}
+
+/// Puts whoever joins Blaze in orange on the spot, and has them over at the clubhouse the next
+/// time the farmer is out of sight.
+pub(crate) fn transfer(
+    mut commands: Commands,
+    farm: Option<Res<crate::farm::Farm>>,
+    assets: Res<AssetServer>,
+    farmers: Query<&Transform, (With<Player>, Without<Villager>)>,
+    mut villagers: Query<(Entity, &mut Villager, &mut Transform)>,
+) {
+    let (Some(farm), Ok(farmer)) = (farm, farmers.single()) else {
+        return;
+    };
+    for (entity, mut villager, mut pose) in &mut villagers {
+        let look = &CAST.villagers[villager.who];
+        if look.club.is_none() {
+            continue;
+        }
+        let at = pose.translation.xz();
+        if villager.joined != farm.league.has(&look.id) {
+            let mut changed = settled(villager.who, &farm);
+            // They have just been spoken to.
+            (changed.greeted, changed.hailed) = (true, true);
+            changed.line = 1;
+            changed.cues = vec!["hop"];
+            commands.entity(entity).despawn();
+            commands.spawn(standing(changed, at, pose.rotation, &assets));
+        } else if villager.joined
+            && at.distance(villager.home) > ROAM * 2.0
+            && [at, villager.home]
+                .iter()
+                .all(|spot| spot.distance(farmer.translation.xz()) > WATCH * 2.0)
+        {
+            villager.goal = None;
+            let lift = CAST.builds[&look.build].lift();
+            let home = villager.home;
+            pose.translation =
+                Vec3::new(home.x, crate::world::relief::footing(home) + lift, home.y);
+        }
     }
 }
 
@@ -436,7 +671,10 @@ pub(crate) fn idle(
     parents: Query<&ChildOf>,
     children: Query<&Children>,
     names: Query<&Name>,
-    mut rigs: Query<(Entity, &mut AnimationPlayer), Without<AnimationGraphHandle>>,
+    mut rigs: Query<
+        (Entity, &mut AnimationPlayer),
+        (Without<AnimationGraphHandle>, Without<Stance>),
+    >,
 ) {
     if villagers.is_empty() {
         return;
@@ -498,6 +736,7 @@ pub(crate) fn idle(
             Stance {
                 villager,
                 clips: nodes.clone(),
+                graph: graph.clone(),
                 rest,
                 doing: None,
                 neck,
@@ -549,7 +788,7 @@ pub(crate) fn stroll(
             .and_then(|guests| guests.iter().position(|id| *id == look.id));
         if villager.visiting && seat.is_none() {
             // Morning finds them at home again.
-            let home = Vec2::from(look.at);
+            let home = villager.home;
             let lift = CAST.builds[&look.build].lift();
             pose.translation =
                 Vec3::new(home.x, crate::world::relief::footing(home) + lift, home.y);
@@ -622,7 +861,7 @@ pub(crate) fn stroll(
             }
             continue;
         }
-        let home = Vec2::from(look.at);
+        let home = villager.home;
         let goal = if at.distance(home) > OUTING && villager.whim(2) < 0.5 {
             home
         } else {
@@ -747,7 +986,7 @@ pub(crate) fn gaze(
     farmers: Query<&Transform, (With<Player>, Without<Villager>)>,
     villagers: Query<(&Villager, &Transform)>,
     parents: Query<&ChildOf>,
-    mut rigs: Query<&mut Stance, With<AnimationPlayer>>,
+    mut rigs: Query<&mut Stance, (With<AnimationPlayer>, With<AnimationGraphHandle>)>,
     mut bones: Query<&mut Transform, (Without<Player>, Without<Villager>)>,
 ) {
     let eyes = |pose: &Transform| pose.translation + Vec3::Y * 1.6 * pose.scale.y;
@@ -798,6 +1037,32 @@ pub(crate) fn gaze(
     }
 }
 
+/// Leaves whoever is far from the farmer standing as they are. Every bone that moves is worked out
+/// again each frame, in view or not, and without a graph none of them are.
+pub(crate) fn doze(
+    mut commands: Commands,
+    farmers: Query<&Transform, (With<Player>, Without<Villager>)>,
+    villagers: Query<&Transform, With<Villager>>,
+    rigs: Query<(Entity, &Stance, Has<AnimationGraphHandle>), With<AnimationPlayer>>,
+) {
+    let Ok(farmer) = farmers.single() else {
+        return;
+    };
+    for (rig, stance, awake) in &rigs {
+        let Ok(pose) = villagers.get(stance.villager) else {
+            continue;
+        };
+        let away = pose.translation.xz().distance(farmer.translation.xz());
+        if awake && away > AFAR {
+            commands.entity(rig).remove::<AnimationGraphHandle>();
+        } else if !awake && away < NEARBY {
+            commands
+                .entity(rig)
+                .insert(AnimationGraphHandle(stance.graph.clone()));
+        }
+    }
+}
+
 /// Low graphics leaves the villagers standing as they are once they have found their pose. Every
 /// bone that breathes is worked out again each frame, in view or not.
 pub(crate) fn settle(
@@ -841,8 +1106,8 @@ pub(crate) fn greet(
         } else if villager.visiting {
             let fire = crate::world::campfire_at() - transform.translation.xz();
             fire.x.atan2(fire.y)
-        } else if transform.translation.xz().distance(look.at.into()) < 0.1 {
-            look.face.to_radians()
+        } else if transform.translation.xz().distance(villager.home) < 0.1 {
+            villager.face.to_radians()
         } else {
             continue;
         };
@@ -871,9 +1136,14 @@ pub(crate) fn greet(
             let asked = farm
                 .as_ref()
                 .and_then(|farm| farm.asks(&look.id, villager.visiting));
+            let lines = if villager.joined {
+                &look.blaze
+            } else {
+                &look.lines
+            };
             let line = asked.unwrap_or_else(|| {
                 villager.line += 1;
-                look.lines[(villager.line - 1) % look.lines.len()].clone()
+                lines[(villager.line - 1) % lines.len()].clone()
             });
             crate::farm::say(&format!("{}: {line}", look.name));
         } else if near > NOTICE && villager.greeted {
@@ -899,6 +1169,41 @@ mod tests {
             .iter()
             .filter_map(|item| item["name"].as_str().map(str::to_owned))
             .collect()
+    }
+
+    #[test]
+    fn a_player_who_changes_clubs_changes_shirts_and_keeps_their_number_and_boots() {
+        let mut look = CAST.players["striker"].clone();
+        look.parts = vec!["hair.buzz".into()];
+        look.colors = HashMap::from([("shoes".into(), "#123456".into())]);
+        for (club, number, shirt) in [
+            ("harbour", "9", "top.clubhoops"),
+            ("blaze", "9", "top.clubchevron"),
+            ("blaze", "1", "top.keeper"),
+        ] {
+            let mut player = look.clone();
+            player.club = Some(club.into());
+            player.number = number.into();
+            player.kitted(&CAST.clubs);
+            assert!(player.wears(shirt), "{club} {number}");
+            assert!(player.wears("hair.buzz") && player.wears("shoes.cleats"));
+            let tops = player.parts.iter().filter(|part| part.starts_with("top."));
+            assert_eq!(tops.count(), 1);
+            assert_eq!(player.wears(&format!("number.{number}")), number != "1");
+            assert_eq!(player.colors["shoes"], "#123456");
+        }
+    }
+
+    #[test]
+    fn every_club_has_a_shirt_of_its_own_and_players_with_numbers_of_their_own() {
+        let shirts: std::collections::HashSet<_> =
+            CAST.clubs.values().map(|club| &club.parts[0]).collect();
+        assert_eq!(shirts.len(), CAST.clubs.len());
+        let players = || CAST.villagers.iter().filter(|look| look.club.is_some());
+        assert!(players().count() >= 10);
+        let worn: std::collections::HashSet<_> =
+            players().map(|look| (&look.club, &look.number)).collect();
+        assert_eq!(worn.len(), players().count());
     }
 
     #[test]
@@ -974,9 +1279,11 @@ mod tests {
         let rig = world
             .spawn((
                 AnimationPlayer::default(),
+                AnimationGraphHandle::default(),
                 Stance {
                     villager,
                     clips: Arc::default(),
+                    graph: Handle::default(),
                     rest,
                     doing: None,
                     neck,
@@ -1000,6 +1307,44 @@ mod tests {
         let toward = world.get::<Transform>(farmer).unwrap().translation;
         assert!(looks.xz().angle_to(toward.xz()).abs() < 0.05, "{looks}");
         assert!(world.get::<Stance>(rig).unwrap().gaze.x > 0.3);
+    }
+
+    #[test]
+    fn a_villager_far_from_the_farmer_holds_still_until_they_come_back() {
+        let mut app = App::new();
+        app.add_systems(Update, doze);
+        let world = app.world_mut();
+        let farmer = world.spawn((Player::default(), Transform::IDENTITY)).id();
+        let villager = world.spawn((Villager::new(0), Transform::IDENTITY)).id();
+        let nobody = Entity::PLACEHOLDER;
+        let rig = world
+            .spawn((
+                AnimationPlayer::default(),
+                AnimationGraphHandle::default(),
+                Stance {
+                    villager,
+                    clips: Arc::default(),
+                    graph: Handle::default(),
+                    rest: AnimationNodeIndex::new(0),
+                    doing: None,
+                    neck: nobody,
+                    head: nobody,
+                    gaze: Vec2::ZERO,
+                },
+            ))
+            .id();
+        for (away, moves) in [
+            (0.0, true),
+            (34.0, true),
+            (40.0, false),
+            (34.0, false),
+            (10.0, true),
+        ] {
+            world_pose(&mut app, farmer, Transform::from_xyz(away, 0.0, 0.0));
+            app.update();
+            let awake = app.world().get::<AnimationGraphHandle>(rig).is_some();
+            assert_eq!(awake, moves, "{away} m away");
+        }
     }
 
     fn world_pose(app: &mut App, bone: Entity, pose: Transform) {
@@ -1030,9 +1375,16 @@ mod tests {
     fn the_kit_bag_holds_every_part_and_clip_a_football_match_asks_for() {
         let bag = glb("assets/farm/people/football.glb");
         let (nodes, materials) = (names(&bag, "nodes"), names(&bag, "materials"));
-        assert_eq!(CAST.footballers.len(), crate::football::ALL);
-        for look in &CAST.footballers {
-            holds(look, &nodes, &materials);
+        for club in std::iter::once(BLAZE).chain(crate::football::RIVALS) {
+            for id in &CAST.clubs[club].squad {
+                // Any number may have to be worn, where two bring the same one.
+                for number in 2..=11 {
+                    let keeps = keeps_goal(id);
+                    let number = if keeps { 1 } else { number };
+                    let dressed = Costume::footballer(id, club, &number.to_string());
+                    holds(&dressed.0, &nodes, &materials);
+                }
+            }
         }
         let clips = names(&bag, "animations");
         for clip in crate::football::CLIPS {

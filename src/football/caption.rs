@@ -4,15 +4,18 @@
 use bevy::{prelude::*, ui::RelativeCursorPosition};
 
 use super::{
-    Asked,
-    hud::{Board, HIDDEN, TEXT},
+    Asked, RIVALS,
+    hud::{Board, CLUBS, FACES, HIDDEN, LINE_UP, SHEET, TABLE, TEXT},
 };
-use crate::{startup::Session, world::YardCamera};
+use crate::{
+    character::villagers::{BLAZE, club_names},
+    startup::Session,
+    world::YardCamera,
+};
 
 const INK: Color = Color::srgb(0.122, 0.141, 0.188);
 const PAPER: Color = Color::srgb(0.969, 0.945, 0.882);
 const OURS: Color = Color::srgb(0.824, 0.333, 0.122);
-const THEIRS: Color = Color::srgb(0.184, 0.435, 0.682);
 const GOLD: Color = Color::srgb(1., 0.788, 0.235);
 const RED: Color = Color::srgb(0.784, 0.216, 0.176);
 const RUST: Color = Color::srgb(0.722, 0.275, 0.102);
@@ -113,6 +116,23 @@ impl Board {
         self.says("football-ui", "data-doing")
     }
 
+    /// The colour and the crest of the other side.
+    fn theirs(&self) -> Color {
+        let style = self.says("football-ui", "style");
+        let code = style.strip_prefix("--theirs:").unwrap_or_default();
+        Srgba::hex(code).map_or(INK, Color::from)
+    }
+
+    fn rival(&self) -> &str {
+        self.says("football-ui", "data-club")
+    }
+
+    /// Where on the sheet of portraits the one in `id` is.
+    fn face(&self, id: &'static str) -> (usize, usize) {
+        let at = |name| self.number(id, name) as usize;
+        (at("--who"), at("--row"))
+    }
+
     /// A number the page is given in a style, such as `--left:0.60`.
     fn number(&self, id: &'static str, name: &str) -> f32 {
         self.says(id, "style")
@@ -189,12 +209,26 @@ impl Part {
                     + board.says("fb-banner-face", "style")
             }),
             Self::Skip => (!card && board.up("fb-skip")).then(String::new),
+            Self::Card if board.up("fb-table") => card.then(|| {
+                let lines = TABLE.iter().map(|line| {
+                    let club = board.says(line.row, "data-club");
+                    format!("{club}{}{}", board.up(line.cup), text(&line.numbers))
+                });
+                lines.collect::<Vec<_>>().join("|")
+            }),
             Self::Card => card.then(|| {
                 let levels: Vec<_> = LEVELS
                     .iter()
                     .map(|(id, ..)| board.says(id, "aria-checked"))
                     .collect();
+                let clubs = CLUBS.iter().flat_map(|id| {
+                    ["aria-checked", "aria-disabled", "data-beaten"]
+                        .map(|name| board.says(id, name))
+                });
+                let faces = FACES.iter().map(|id| board.says(id, "style"));
+                let teams: Vec<_> = clubs.chain(faces).collect();
                 text(&[
+                    "fb-news",
                     "fb-card-title",
                     "fb-go-words",
                     "fb-card-ours",
@@ -202,6 +236,8 @@ impl Part {
                     "fb-ours-by",
                     "fb-theirs-by",
                 ]) + &levels.concat()
+                    + &teams.join("|")
+                    + board.says("fb-line-up", HIDDEN)
                     + board.says("fb-card", "data-card")
             }),
         }
@@ -338,25 +374,26 @@ impl Pen<'_, '_, '_> {
         }
     }
 
-    fn crest(&mut self, parent: Entity, ours: bool, height: f32) {
-        let name = if ours { "ours" } else { "theirs" };
-        let image = self.assets.load(format!("farm/football/crest-{name}.png"));
-        self.cmd.spawn((
+    fn crest(&mut self, parent: Entity, club: &str, height: f32) -> Entity {
+        let image = self.assets.load(format!("farm/football/crest-{club}.png"));
+        let crest = (
             ChildOf(parent),
             sized(height * 32. / 36., height),
             ImageNode::new(image),
-        ));
+        );
+        self.cmd.spawn(crest).id()
     }
 
     /// A player as `scripts/render-football-portraits.py` took them.
-    fn face(&mut self, parent: Entity, node: Node, who: usize, row: usize) {
-        let at = Vec2::new(who as f32, row as f32) * 300.;
+    fn face(&mut self, parent: Entity, node: Node, (who, row): (usize, usize)) {
+        debug_assert!(who < SHEET);
+        let at = Vec2::new(who as f32, row as f32) * 240.;
         self.cmd.spawn((
             ChildOf(parent),
             node,
             ImageNode {
                 image: self.assets.load("farm/football/portraits.webp"),
-                rect: Some(Rect::from_corners(at, at + Vec2::splat(300.))),
+                rect: Some(Rect::from_corners(at, at + Vec2::splat(240.))),
                 image_mode: NodeImageMode::Stretch,
                 ..default()
             },
@@ -412,10 +449,10 @@ impl Pen<'_, '_, '_> {
                 UiRect::right(px(5.))
             };
             let side = self.lay(bug, node, PAPER);
-            let edge = if ours { OURS } else { THEIRS };
+            let edge = if ours { OURS } else { board.theirs() };
             self.cmd.entity(side).insert(BorderColor::all(edge));
             if ours {
-                self.crest(side, true, 26.);
+                self.crest(side, BLAZE, 26.);
                 self.write(side, "BLZ", 24., INK);
                 self.write(side, board.text("fb-ours"), 28., INK);
                 let urgent = board.says("fb-clock", "data-urgent") == "true";
@@ -426,11 +463,11 @@ impl Pen<'_, '_, '_> {
                 self.write(clock, board.text("fb-clock"), 21., PAPER);
             } else {
                 self.write(side, board.text("fb-theirs"), 28., INK);
-                self.write(side, "TWN", 24., INK);
-                self.crest(side, false, 26.);
+                self.write(side, board.text("fb-tag-score"), 24., INK);
+                self.crest(side, board.rival(), 26.);
             }
         }
-        for (powers, team) in [(&POWERS[..4], OURS), (&POWERS[4..], THEIRS)] {
+        for (powers, team) in [(&POWERS[..4], OURS), (&POWERS[4..], board.theirs())] {
             if !powers.iter().any(|(id, _)| board.up(id)) {
                 continue;
             }
@@ -482,7 +519,7 @@ impl Pen<'_, '_, '_> {
             .entity(id)
             .insert(BorderColor::all(match board.says("fb-call", "data-call") {
                 "ours" => OURS,
-                "against" => THEIRS,
+                "against" => board.theirs(),
                 _ => GOLD,
             }));
         let size = clamped(22., self.size.x * 0.026, 34.);
@@ -740,9 +777,9 @@ impl Pen<'_, '_, '_> {
     fn banner(&mut self, root: Entity, board: &Board) {
         let tall = clamped(76., self.size.x * 0.096, 132.);
         let ours = board.says("fb-banner", "data-side") == "ours";
-        let who = board.number("fb-banner-face", "--who") as usize;
+        let (who, row) = board.face("fb-banner-face");
         // A farmer the player made looks like nobody in the pictures.
-        let own = ours && who == 0 && board.says("football-ui", "data-own") == "yes";
+        let own = board.says("fb-banner", "data-own") == "yes";
         let inset = if own {
             self.gap
         } else {
@@ -755,7 +792,7 @@ impl Pen<'_, '_, '_> {
         let banner = self.lay(root, node, Color::NONE);
         let mut node = column();
         node.min_width = px(inset + tall * 1.9);
-        let shout = self.lay(banner, node, if ours { OURS } else { THEIRS });
+        let shout = self.lay(banner, node, if ours { OURS } else { board.theirs() });
         self.checks(shout);
         let mut node = flex(0.);
         node.flex_grow = 1.;
@@ -773,7 +810,7 @@ impl Pen<'_, '_, '_> {
         let size = tall * 0.27;
         for (ours, name, id) in [
             (true, "BLZ", "fb-banner-ours"),
-            (false, "TWN", "fb-banner-theirs"),
+            (false, board.text("fb-tag-banner"), "fb-banner-theirs"),
         ] {
             let mut node = flex(size * 0.45);
             node.flex_grow = 1.;
@@ -786,7 +823,7 @@ impl Pen<'_, '_, '_> {
             self.cmd
                 .entity(row)
                 .insert(BorderColor::all(Color::srgb(0.839, 0.804, 0.714)));
-            self.crest(row, ours, size * 1.35);
+            self.crest(row, if ours { BLAZE } else { board.rival() }, size * 1.35);
             self.write(row, name, size, INK);
             self.write(row, board.text(id), size * 1.35, INK);
         }
@@ -795,7 +832,7 @@ impl Pen<'_, '_, '_> {
             let mut node = sized(side, side);
             node.position_type = PositionType::Absolute;
             (node.left, node.bottom) = (px(self.gap * 0.4), px(0.));
-            self.face(banner, node, who, if ours { 1 } else { 3 });
+            self.face(banner, node, (who, row + 1));
         }
     }
 
@@ -839,41 +876,54 @@ impl Pen<'_, '_, '_> {
             px(32.),
         ));
 
+        if board.up("fb-table") {
+            self.table(card, board);
+            return;
+        }
+
         let mut node = sized(WIDE, FACE * 0.94);
         node.overflow = Overflow::clip();
-        let art = self.lay(card, node, if kind == "lost" { THEIRS } else { OURS });
-        // Who stands where: how far along, who, and the row of their picture.
-        let mut faces: Vec<(f32, usize, usize)> = Vec::new();
+        let art = self.lay(
+            card,
+            node,
+            if kind == "lost" { board.theirs() } else { OURS },
+        );
+        // Who stands where: how far along, and who.
+        let mut faces: Vec<(f32, usize)> = Vec::new();
         if matches!(kind, "won" | "lost") {
-            let row = if kind == "won" { 1 } else { 3 };
+            let side = if kind == "won" { 0 } else { 5 };
             for (i, who) in [3, 1, 0, 2, 4].into_iter().enumerate() {
                 if kind == "won" && who == 0 && own {
                     continue;
                 }
-                faces.push((WIDE / 2. + (i as f32 - 2.) * FACE * 0.6, who, row));
+                faces.push((WIDE / 2. + (i as f32 - 2.) * FACE * 0.6, side + who));
             }
         } else {
-            let image = self.assets.load("farm/football/split.png");
-            self.cmd.spawn((
-                ChildOf(art),
-                Node {
-                    position_type: PositionType::Absolute,
-                    ..sized(WIDE, FACE * 0.94)
-                },
-                ImageNode::new(image),
-            ));
-            for (middle, row) in [(WIDE * 0.25, 0), (WIDE * 0.75, 2)] {
+            let (half, edge) = (50., 0.7);
+            let split = LinearGradient::new(
+                102_f32.to_radians(),
+                vec![
+                    ColorStop::percent(OURS, half - edge),
+                    ColorStop::percent(PAPER, half - edge + 0.2),
+                    ColorStop::percent(PAPER, half + edge - 0.2),
+                    ColorStop::percent(board.theirs(), half + edge),
+                ],
+            );
+            self.cmd
+                .entity(art)
+                .insert(BackgroundGradient(vec![Gradient::Linear(split)]));
+            for (middle, side) in [(WIDE * 0.25, 0), (WIDE * 0.75, 5)] {
                 for (along, who) in [(-1., 1), (1., 2), (0., 0)] {
-                    if row == 0 && who == 0 && own {
+                    if side + who == 0 && own {
                         continue;
                     }
-                    faces.push((middle + along * FACE * 0.42, who, row));
+                    faces.push((middle + along * FACE * 0.42, side + who));
                 }
             }
         }
         self.checks(art);
-        for (middle, who, row) in faces {
-            let side = if matches!(kind, "won" | "lost") || who == 0 {
+        for (middle, who) in faces {
+            let side = if matches!(kind, "won" | "lost") || who % 5 == 0 {
                 FACE
             } else {
                 FACE * 0.92
@@ -881,7 +931,9 @@ impl Pen<'_, '_, '_> {
             let mut node = sized(side, side);
             node.position_type = PositionType::Absolute;
             (node.left, node.bottom) = (px(middle - side / 2.), px(0.));
-            self.face(art, node, who, row);
+            let (at, row) = board.face(FACES[who]);
+            let cheers = usize::from(matches!(kind, "won" | "lost"));
+            self.face(art, node, (at, row + cheers));
         }
 
         let mut node = flex(0.);
@@ -894,7 +946,7 @@ impl Pen<'_, '_, '_> {
             let mut node = flex(12.);
             node.padding = UiRect::new(px(22.), px(22.), px(9.), px(0.));
             let line = self.lay(card, node, Color::NONE);
-            self.crest(line, true, 38.);
+            self.crest(line, BLAZE, 38.);
             let grow = |end: bool| Node {
                 flex_grow: 1.,
                 flex_basis: px(0.),
@@ -917,8 +969,8 @@ impl Pen<'_, '_, '_> {
                 self.write(square, board.text(id), 35., PAPER);
             }
             let side = self.lay(line, grow(true), Color::NONE);
-            self.write(side, "Town", 26., INK);
-            self.crest(line, false, 38.);
+            self.write(side, board.text("fb-card-club"), 26., INK);
+            self.crest(line, board.rival(), 38.);
         }
         if board.up("fb-card-by") {
             let mut node = flex(20.);
@@ -936,10 +988,25 @@ impl Pen<'_, '_, '_> {
             }
         }
 
+        if board.up("fb-news") {
+            let mut node = flex(0.);
+            node.padding = UiRect::new(px(22.), px(22.), px(9.), px(0.));
+            let line = self.lay(card, node, Color::NONE);
+            let id = self.write(line, board.text("fb-news"), 18., INK);
+            self.cmd.entity(id).insert(TextLayout::default());
+        }
+
+        if board.up("fb-line-up") {
+            self.line_up(card, board);
+        }
+
         let mut node = column();
         node.row_gap = px(6.);
         node.padding = UiRect::new(px(22.), px(22.), px(16.), px(0.));
         let sheet = self.lay(card, node, Color::NONE);
+        if board.up("fb-clubs") {
+            self.clubs(sheet, board);
+        }
         let mut node = sized(0., 48.);
         node.width = percent(100.);
         node.border = UiRect::all(px(2.));
@@ -971,11 +1038,149 @@ impl Pen<'_, '_, '_> {
         self.press(go, "go");
         self.write(go, board.text("fb-go-words"), 27., Color::WHITE);
         self.key(go, "Enter", PAPER);
-        let mut node = middle;
-        node.flex_basis = px(44.);
-        let leave = self.lay(sheet, node, Color::NONE);
-        self.press(leave, "leave");
-        self.write(leave, "Leave the pitch", 18., INK);
+        let more = self.lay(sheet, flex(0.), Color::NONE);
+        for (asks, words) in [("table", "Table"), ("leave", "Leave the pitch")] {
+            let mut node = middle.clone();
+            node.height = px(44.);
+            let button = self.lay(more, node, Color::NONE);
+            self.press(button, asks);
+            self.write(button, words, 18., INK);
+        }
+    }
+}
+
+impl Pen<'_, '_, '_> {
+    /// The card turned over to the league's table.
+    fn table(&mut self, card: Entity, board: &Board) {
+        let grey = Color::srgb(0.388, 0.4, 0.427);
+        let rule = Color::srgb(0.839, 0.804, 0.714);
+        let cell = |width: f32| Node {
+            justify_content: JustifyContent::Center,
+            ..sized(width, 24.)
+        };
+        let mut node = flex(0.);
+        node.justify_content = JustifyContent::Center;
+        node.padding = UiRect::new(px(22.), px(22.), px(9.), px(7.));
+        let title = self.lay(card, node, INK);
+        self.write(title, "Valley League", 42., PAPER);
+        let mut node = flex(0.);
+        node.justify_content = JustifyContent::FlexEnd;
+        node.padding = UiRect::new(px(14.), px(14.), px(8.), px(0.));
+        let head = self.lay(card, node, Color::NONE);
+        for name in ["P", "W", "D", "L", "+/\u{2013}", "Pts"] {
+            let at = self.lay(head, cell(42.), Color::NONE);
+            self.write(at, name, 16., grey);
+        }
+        for line in &TABLE {
+            let club = board.says(line.row, "data-club");
+            let mut node = flex(0.);
+            node.height = px(42.);
+            node.margin = UiRect::horizontal(px(14.));
+            node.padding = UiRect::left(px(8.));
+            node.border = UiRect::top(px(1.));
+            let ours = Color::srgb(0.953, 0.863, 0.753);
+            let row = self.lay(card, node, if club == BLAZE { ours } else { Color::NONE });
+            self.cmd.entity(row).insert(BorderColor::all(rule));
+            self.crest(row, club, 28.);
+            let mut node = flex(7.);
+            node.flex_grow = 1.;
+            node.padding = UiRect::left(px(9.));
+            let name = self.lay(row, node, Color::NONE);
+            self.write(name, board.text(line.name), 20., INK);
+            if board.up(line.cup) {
+                let image = self.assets.load("farm/football/cup.png");
+                self.cmd
+                    .spawn((ChildOf(name), sized(22., 22.), ImageNode::new(image)));
+            }
+            for id in line.numbers {
+                let at = self.lay(row, cell(42.), Color::NONE);
+                let size = if id.ends_with("points") { 23. } else { 20. };
+                self.write(at, board.text(id), size, INK);
+            }
+        }
+        let mut node = sized(0., 44.);
+        node.width = percent(100.);
+        node.margin = UiRect::top(px(6.));
+        node.justify_content = JustifyContent::Center;
+        node.align_items = AlignItems::Center;
+        let back = self.lay(card, node, Color::NONE);
+        self.press(back, "table");
+        self.write(back, "Back", 19., INK);
+    }
+
+    /// Whom to play: a tick on those beaten, and a pale crest for whoever will not play yet.
+    fn clubs(&mut self, sheet: Entity, board: &Board) {
+        let mut node = flex(0.);
+        node.margin = UiRect::bottom(px(6.));
+        let row = self.lay(sheet, node, Color::NONE);
+        for (club, id) in RIVALS.into_iter().zip(CLUBS) {
+            let is = |name| board.says(id, name) == "true";
+            let mut node = column();
+            node.flex_grow = 1.;
+            node.flex_basis = px(0.);
+            node.height = px(76.);
+            node.row_gap = px(3.);
+            node.align_items = AlignItems::Center;
+            node.padding = UiRect::top(px(7.));
+            node.border = UiRect::bottom(px(4.));
+            let button = self.lay(row, node, Color::NONE);
+            if is("aria-checked") {
+                let edge = BorderColor::all(board.theirs());
+                self.cmd.entity(button).insert(edge);
+            }
+            let locked = is("aria-disabled");
+            let crest = self.crest(button, club, 40.);
+            if locked {
+                let image = self.assets.load(format!("farm/football/crest-{club}.png"));
+                self.cmd.entity(crest).insert(ImageNode {
+                    color: Color::WHITE.with_alpha(0.38),
+                    ..ImageNode::new(image)
+                });
+            } else {
+                self.press(button, club);
+            }
+            let grey = Color::srgb(0.388, 0.4, 0.427);
+            let [_, short, _] = club_names(club);
+            self.write(button, short, 17., if locked { grey } else { INK });
+            if locked || is("data-beaten") {
+                let mut node = sized(22., 22.);
+                node.position_type = PositionType::Absolute;
+                (node.left, node.top) = (percent(50.), px(28.));
+                node.margin = UiRect::left(px(6.));
+                let name = if locked { "lock" } else { "tick" };
+                let image = self.assets.load(format!("farm/football/{name}.png"));
+                self.cmd
+                    .spawn((ChildOf(button), node, ImageNode::new(image)));
+            }
+        }
+    }
+
+    /// Who starts beside the farmer. A click brings the next one on.
+    fn line_up(&mut self, card: Entity, board: &Board) {
+        let mut node = flex(6.);
+        node.padding = UiRect::new(px(22.), px(22.), px(12.), px(0.));
+        let row = self.lay(card, node, Color::NONE);
+        for (place, [id, face, name, gift]) in LINE_UP.into_iter().enumerate() {
+            let spare = board.says(id, "aria-disabled") != "true";
+            let mut node = column();
+            node.flex_grow = 1.;
+            node.flex_basis = px(0.);
+            node.height = px(108.);
+            node.align_items = AlignItems::Center;
+            if spare {
+                node.border = UiRect::bottom(px(3.));
+            }
+            let shade = Color::srgb(0.902, 0.863, 0.765);
+            let button = self.lay(row, node, if spare { shade } else { Color::NONE });
+            if spare {
+                self.cmd.entity(button).insert(BorderColor::all(OURS));
+                self.press(button, ["place-0", "place-1", "place-2", "place-3"][place]);
+            }
+            self.face(button, sized(62., 62.), board.face(face));
+            self.write(button, board.text(name), 17., INK);
+            let brown = Color::srgb(0.388, 0.314, 0.227);
+            self.write(button, board.text(gift), 14., brown);
+        }
     }
 }
 
@@ -1265,7 +1470,7 @@ mod tests {
 
     #[test]
     fn everything_there_is_to_press_is_understood() {
-        let buttons = ["pause", "skip", "go", "leave"].into_iter();
+        let buttons = ["pause", "skip", "go", "leave", "table"].into_iter();
         for name in buttons.chain(LEVELS.map(|(_, asks, _)| asks)) {
             assert!(Asked::named(name).is_some(), "{name}");
         }

@@ -688,6 +688,46 @@
   "d": 5
  },
  {
+  "id": "club-blaze",
+  "model": "town/club-blaze",
+  "name": "Blaze clubhouse",
+  "scale": 1,
+  "w": 5,
+  "d": 5
+ },
+ {
+  "id": "club-foundry",
+  "model": "town/club-foundry",
+  "name": "Foundry clubhouse",
+  "scale": 1,
+  "w": 5,
+  "d": 5
+ },
+ {
+  "id": "club-harbour",
+  "model": "town/club-harbour",
+  "name": "Harbour clubhouse",
+  "scale": 1,
+  "w": 5,
+  "d": 5
+ },
+ {
+  "id": "club-summit",
+  "model": "town/club-summit",
+  "name": "Summit clubhouse",
+  "scale": 1,
+  "w": 5,
+  "d": 5
+ },
+ {
+  "id": "club-town",
+  "model": "town/club-town",
+  "name": "Town clubhouse",
+  "scale": 1,
+  "w": 5,
+  "d": 5
+ },
+ {
   "id": "cottage",
   "model": "town/cottage",
   "name": "Cottage",

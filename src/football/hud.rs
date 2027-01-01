@@ -6,12 +6,13 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 
 use super::{
-    Asked, Card, Kickabout,
+    Asked, Card, Kickabout, RIVALS, Teams,
     controls::{Controls, Hands, Touch},
+    league::{self, PLACES},
     play::{self, AWAY, Event, HOME, Holder, Level, Phase, Power, Style, Timing, Trick},
 };
 use crate::{
-    character::{look, villagers::Costume},
+    character::{look, villagers},
     world::YardCamera,
 };
 
@@ -33,29 +34,33 @@ enum Call {
     Blocked,
     Won,
     Trick(Style),
-    /// Somebody of the town went the wrong way.
+    /// Somebody of the other side went the wrong way.
     Beaten,
     Saved,
     Held,
     Post,
     ShowOff,
     Caught,
-    /// The town got away with it.
+    /// The other side got away with it.
     Cheek,
     Revenge,
 }
 
 impl Call {
-    fn words(self) -> &'static str {
-        match self {
+    /// `rival` is what the other side is called.
+    fn words(self, rival: &str) -> String {
+        let words = match self {
+            Self::Against => "% SCORE",
+            Self::Got(Power::Frost) => "% FROZEN!",
+            Self::Given(Power::Fire) => "%: FIRE SHOT",
+            Self::Given(Power::Boots) => "%: QUICK BOOTS",
+            Self::Given(Power::Wall) => "%: GIANT KEEPER",
             Self::Goal => "GOAL!",
-            Self::Against => "TOWN SCORE",
             Self::Over => "FULL TIME",
-            Self::Got(power) => name(power),
-            Self::Given(Power::Fire) => "TOWN: FIRE SHOT",
-            Self::Given(Power::Boots) => "TOWN: QUICK BOOTS",
+            Self::Got(Power::Fire) => "FIRE SHOT!",
+            Self::Got(Power::Boots) => "QUICK BOOTS!",
+            Self::Got(Power::Wall) => "GIANT KEEPER!",
             Self::Given(Power::Frost) => "YOU'RE FROZEN!",
-            Self::Given(Power::Wall) => "TOWN: GIANT KEEPER",
             Self::Blocked => "BLOCKED!",
             Self::Won => "BALL WON!",
             Self::Trick(Style::Bicycle) => "BICYCLE KICK!",
@@ -71,7 +76,8 @@ impl Call {
             Self::Caught => "SERVES YOU RIGHT!",
             Self::Cheek => "THE CHEEK!",
             Self::Revenge => "NOT SO FUNNY NOW!",
-        }
+        };
+        words.replace('%', &rival.to_uppercase())
     }
 
     /// Which of two calls at once is made.
@@ -108,15 +114,6 @@ impl Call {
     }
 }
 
-fn name(power: Power) -> &'static str {
-    match power {
-        Power::Fire => "FIRE SHOT!",
-        Power::Boots => "QUICK BOOTS!",
-        Power::Frost => "TOWN FROZEN!",
-        Power::Wall => "GIANT KEEPER!",
-    }
-}
-
 fn word(timing: Timing) -> &'static str {
     match timing {
         Timing::Early => "Too early",
@@ -146,6 +143,8 @@ pub(crate) struct Board {
     fill: f32,
     /// Who scored so far, and how many seconds in.
     goals: Vec<(usize, u32)>,
+    /// Whether the card shows the table.
+    pub(super) table: bool,
     /// Whether a match has been played to its end before, and the keys need no telling.
     knows: bool,
     /// What each part of the page was last told, so nothing is told twice.
@@ -229,6 +228,7 @@ pub(super) const TEXT: &str = "text";
 
 pub(crate) fn show(
     game: Res<Kickabout>,
+    teams: Res<Teams>,
     controls: Res<Controls>,
     time: Res<Time>,
     cameras: Query<(&Camera, &Transform), With<YardCamera>>,
@@ -281,7 +281,8 @@ pub(crate) fn show(
             board.tell(id, "style", format!("--left:{:.2}", share));
         }
     }
-    show_card(&mut board, &game);
+    show_teams(&mut board, &teams);
+    show_card(&mut board, &game, &teams);
 
     let hands = match controls.hands {
         Hands::Arrows => "arrows",
@@ -392,7 +393,7 @@ pub(crate) fn show(
             });
         board.hide_unless(id, named.is_some());
         if let Some((who, (across, down))) = named {
-            board.tell(id, TEXT, Costume::footballer(who).name().into());
+            board.tell(id, TEXT, teams.name(who).into());
             board.tell(id, "style", format!("left:{across:.2}%;top:{down:.2}%"));
         }
     }
@@ -432,7 +433,7 @@ pub(crate) fn show(
         let words = if said { word(timing) } else { "" };
         board.tell("fb-word", TEXT, words.into());
     }
-    show_goal(&mut board, &game);
+    show_goal(&mut board, &game, &teams);
 
     // Goals have a banner of their own, and nothing is called out while one is shown again.
     let call = board
@@ -440,7 +441,8 @@ pub(crate) fn show(
         .filter(|(call, _)| live && !matches!(call, Call::Goal | Call::Against));
     board.hide_unless("fb-call", call.is_some());
     if let Some((call, _)) = call {
-        board.tell("fb-call", TEXT, call.words().into());
+        let [_, rival, _] = villagers::club_names(teams.club);
+        board.tell("fb-call", TEXT, call.words(rival));
         let kind = match call {
             Call::Given(_) | Call::Caught | Call::Cheek => "against",
             Call::Trick(_) | Call::Beaten | Call::Got(_) | Call::ShowOff | Call::Revenge => "ours",
@@ -455,14 +457,14 @@ fn minutes(seconds: u32) -> String {
 }
 
 /// Who scored for a side and when, everybody once, as a match report has it.
-fn report(goals: &[(usize, u32)], side: usize) -> String {
+fn report(goals: &[(usize, u32)], side: usize, teams: &Teams) -> String {
     let mut lines: Vec<(usize, String)> = Vec::new();
     for &(who, second) in goals.iter().filter(|(who, _)| play::side(*who) == side) {
         let at = minutes(second);
         if let Some((_, line)) = lines.iter_mut().find(|(known, _)| *known == who) {
             *line += &format!(", {at}");
         } else {
-            lines.push((who, format!("{} {at}", Costume::footballer(who).name())));
+            lines.push((who, format!("{} {at}", teams.name(who))));
         }
     }
     let lines: Vec<_> = lines.into_iter().map(|(_, line)| line).collect();
@@ -470,7 +472,7 @@ fn report(goals: &[(usize, u32)], side: usize) -> String {
 }
 
 /// The banner a goal is given, and the camera it is seen on again.
-fn show_goal(board: &mut Board, game: &Kickabout) {
+fn show_goal(board: &mut Board, game: &Kickabout, teams: &Teams) {
     let score = game.now.goals.map(|goals| goals.to_string());
     let scored = match game.now.phase {
         Phase::Goal(who, since) if game.replay.is_none() && BANNER.contains(&since) => {
@@ -483,9 +485,11 @@ fn show_goal(board: &mut Board, game: &Kickabout) {
         let name = if side == HOME { "ours" } else { "theirs" };
         board.tell("fb-banner", "data-side", name.into());
         if let Some(&(who, second)) = board.goals.last() {
-            board.tell("fb-banner-face", "style", format!("--who:{}", who % 5));
-            let name = Costume::footballer(who).name().into();
-            board.tell("fb-banner-who", TEXT, name);
+            board.tell("fb-banner-face", "style", face(teams, who));
+            // The portrait is of the first farmer, not of one the player made.
+            let own = who == 0 && look::head().is_some();
+            board.tell("fb-banner", "data-own", if own { "yes" } else { "" }.into());
+            board.tell("fb-banner-who", TEXT, teams.name(who).into());
             board.tell("fb-banner-when", TEXT, minutes(second));
         }
         let [ours, theirs] = score;
@@ -511,37 +515,220 @@ fn show_goal(board: &mut Board, game: &Kickabout) {
     let time = format!("{}:{:04.1}", time as u32 / 60, time % 60.0);
     board.tell("fb-cam-time", TEXT, time);
     if let Some(&(who, second)) = board.goals.last() {
-        let name = Costume::footballer(who).name().into();
-        board.tell("fb-cam-who", TEXT, name);
+        board.tell("fb-cam-who", TEXT, teams.name(who).into());
         board.tell("fb-cam-when", TEXT, minutes(second));
     }
     let shown = format!("--shown:{:.3}", replay.share());
     board.tell("fb-cam-bar", "style", shown);
 }
 
+/// Where on the sheet of portraits somebody's is. The row after it has them cheering.
+fn face(teams: &Teams, who: usize) -> String {
+    let at = teams.sides[who].portrait();
+    format!("--who:{};--row:{}", at % SHEET, at / SHEET * 2)
+}
+
+/// How many portraits lie side by side.
+pub(super) const SHEET: usize = 10;
+
+/// The faces of the ten on the card, by the numbers the match knows them by.
+pub(super) const FACES: [&str; play::ALL] = [
+    "fb-face-0",
+    "fb-face-1",
+    "fb-face-2",
+    "fb-face-3",
+    "fb-face-4",
+    "fb-face-5",
+    "fb-face-6",
+    "fb-face-7",
+    "fb-face-8",
+    "fb-face-9",
+];
+
+/// What the card has for each club there is to play, in the order of [`RIVALS`].
+pub(super) const CLUBS: [&str; RIVALS.len()] = [
+    "fb-club-town",
+    "fb-club-harbour",
+    "fb-club-foundry",
+    "fb-club-summit",
+];
+
+/// The button, face, name and gift of each place in the line-up.
+pub(super) const LINE_UP: [[&str; 4]; PLACES] = [
+    [
+        "fb-place-0",
+        "fb-place-0-face",
+        "fb-place-0-name",
+        "fb-place-0-gift",
+    ],
+    [
+        "fb-place-1",
+        "fb-place-1-face",
+        "fb-place-1-name",
+        "fb-place-1-gift",
+    ],
+    [
+        "fb-place-2",
+        "fb-place-2-face",
+        "fb-place-2-name",
+        "fb-place-2-gift",
+    ],
+    [
+        "fb-place-3",
+        "fb-place-3-face",
+        "fb-place-3-name",
+        "fb-place-3-gift",
+    ],
+];
+
+/// What a line of the table has: itself, the crest, the cup, the name, and then its numbers.
+pub(super) struct Line {
+    pub(super) row: &'static str,
+    crest: &'static str,
+    pub(super) cup: &'static str,
+    pub(super) name: &'static str,
+    pub(super) numbers: [&'static str; 6],
+}
+
+macro_rules! line {
+    ($at:literal) => {
+        Line {
+            row: concat!("fb-row-", $at),
+            crest: concat!("fb-row-", $at, "-crest"),
+            cup: concat!("fb-row-", $at, "-cup"),
+            name: concat!("fb-row-", $at, "-name"),
+            numbers: [
+                concat!("fb-row-", $at, "-played"),
+                concat!("fb-row-", $at, "-won"),
+                concat!("fb-row-", $at, "-drawn"),
+                concat!("fb-row-", $at, "-lost"),
+                concat!("fb-row-", $at, "-goals"),
+                concat!("fb-row-", $at, "-points"),
+            ],
+        }
+    };
+}
+pub(super) const TABLE: [Line; RIVALS.len() + 1] =
+    [line!(0), line!(1), line!(2), line!(3), line!(4)];
+
+/// The table, the first at the top.
+fn show_table(board: &mut Board, teams: &Teams) {
+    for (row, line) in teams.league.table().iter().zip(&TABLE) {
+        let [_, short, _] = villagers::club_names(row.club);
+        board.tell(line.row, "data-club", row.club.into());
+        board.tell(line.crest, "href", format!("#fb-crest-{}", row.club));
+        board.hide_unless(line.cup, row.cup);
+        board.tell(line.name, TEXT, short.into());
+        let goals = match row.difference() {
+            0 => "0".into(),
+            more => format!("{more:+}").replace('-', "\u{2013}"),
+        };
+        let numbers = [
+            row.played().to_string(),
+            row.won.to_string(),
+            row.drawn.to_string(),
+            row.lost.to_string(),
+            goals,
+            row.points().to_string(),
+        ];
+        for (id, number) in line.numbers.into_iter().zip(numbers) {
+            board.tell(id, TEXT, number);
+        }
+    }
+}
+
+/// Who plays, and in which colours.
+fn show_teams(board: &mut Board, teams: &Teams) {
+    let [name, short, tag] = villagers::club_names(teams.club);
+    let color = villagers::club_color(teams.club);
+    board.tell("football-ui", "style", format!("--theirs:{color}"));
+    board.tell("football-ui", "data-club", teams.club.into());
+    for id in ["fb-crest-score", "fb-crest-banner", "fb-crest-card"] {
+        board.tell(id, "href", format!("#fb-crest-{}", teams.club));
+    }
+    for id in ["fb-tag-score", "fb-tag-banner"] {
+        board.tell(id, TEXT, tag.into());
+        board.tell(id, "title", name.into());
+    }
+    board.tell("fb-their-powers", "aria-label", format!("{name} power-ups"));
+    board.tell("fb-card-club", TEXT, short.into());
+    for (who, id) in FACES.into_iter().enumerate() {
+        board.tell(id, "style", face(teams, who));
+    }
+    for (club, id) in RIVALS.into_iter().zip(CLUBS) {
+        let yes = |is: bool| is.to_string();
+        board.tell(id, "aria-checked", yes(club == teams.club));
+        board.tell(id, "aria-disabled", yes(!teams.league.meets(club)));
+        board.tell(id, "data-beaten", yes(teams.league.has_beaten(club)));
+    }
+    for (place, [button, portrait, name, gift]) in LINE_UP.into_iter().enumerate() {
+        let who = place + 1;
+        let spare = teams.league.has_spare(place);
+        board.tell(button, "aria-disabled", (!spare).to_string());
+        board.tell(portrait, "style", face(teams, who));
+        board.tell(name, TEXT, teams.name(who).into());
+        let good = teams.sides[who].gift().map_or("", play::Gift::name);
+        board.tell(gift, TEXT, good.into());
+    }
+}
+
+/// What a first win over a club changes.
+fn news(teams: &Teams) -> String {
+    let all = league::list(&league::recruits(teams.club));
+    let more = if teams.league.is_champion() {
+        "\nThe cup stands at your clubhouse."
+    } else if teams.league.next() == RIVALS[RIVALS.len() - 1] {
+        "\nSummit United will play you now."
+    } else {
+        ""
+    };
+    format!("{all} would join Blaze. Go and ask them.{more}")
+}
+
 /// The card a match starts, waits and ends on, with how hard the other side plays.
-fn show_card(board: &mut Board, game: &Kickabout) {
+fn show_card(board: &mut Board, game: &Kickabout, teams: &Teams) {
     board.hide_unless("fb-card", game.card.is_some());
     let Some(card) = game.card else { return };
+    board.hide_unless("fb-table", board.table);
+    board.tell(
+        "fb-card",
+        "data-table",
+        if board.table { "yes" } else { "" }.into(),
+    );
+    show_table(board, teams);
     let [ours, theirs] = game.now.goals;
+    let [_, rival, _] = villagers::club_names(teams.club);
     let (title, go) = match card {
-        Card::Start => ("Blaze v Town", "Kick off"),
-        Card::Paused => ("Paused", "Play on"),
-        Card::Over if ours > theirs => ("BLAZE WIN!", "Rematch"),
-        Card::Over if ours < theirs => ("TOWN WIN!", "Rematch"),
-        Card::Over => ("A DRAW!", "Rematch"),
+        Card::Start => (format!("Blaze v {rival}"), "Kick off"),
+        Card::Paused => ("Paused".into(), "Play on"),
+        Card::Over if ours > theirs && teams.news && teams.league.is_champion() => {
+            ("CHAMPIONS!".into(), "Rematch")
+        }
+        Card::Over if ours > theirs => ("BLAZE WIN!".into(), "Rematch"),
+        Card::Over if ours < theirs => (format!("{} WIN!", rival.to_uppercase()), "Rematch"),
+        Card::Over => ("A DRAW!".into(), "Rematch"),
     };
-    board.tell("fb-card-title", TEXT, title.into());
+    board.tell("fb-card-title", TEXT, title);
     board.tell("fb-go-words", TEXT, go.into());
     board.hide_unless("fb-card-score", card != Card::Start);
     board.tell("fb-card-ours", TEXT, ours.to_string());
     board.tell("fb-card-theirs", TEXT, theirs.to_string());
     for (id, side) in [("fb-ours-by", HOME), ("fb-theirs-by", AWAY)] {
-        let report = report(&board.goals, side);
+        let report = report(&board.goals, side, teams);
         board.tell(id, TEXT, report);
     }
     board.hide_unless("fb-card-by", !board.goals.is_empty());
-    // The portrait is of the first farmer, not of one the player made.
+    let told = card == Card::Over && teams.news;
+    board.hide_unless("fb-news", told);
+    board.tell(
+        "fb-news",
+        TEXT,
+        if told { news(teams) } else { String::new() },
+    );
+    board.hide_unless("fb-clubs", card != Card::Paused);
+    // With nobody on the bench there is nothing to choose.
+    let bench = (0..PLACES).any(|place| teams.league.has_spare(place));
+    board.hide_unless("fb-line-up", card == Card::Start && bench);
     let own = if look::head().is_some() { "yes" } else { "" };
     board.tell("football-ui", "data-own", own.into());
     let kind = match card {
@@ -693,10 +880,34 @@ mod tests {
 
     #[test]
     fn a_report_names_everybody_once() {
+        let teams = Teams::new(default(), "town");
         let goals = [(0, 7), (5, 20), (1, 31), (0, 65)];
-        assert_eq!(report(&goals, HOME), "Farmer 0:07, 1:05\nKaia 0:31");
-        assert_eq!(report(&goals, AWAY), "Rafi 0:20");
-        assert_eq!(report(&[], HOME), "");
+        assert_eq!(report(&goals, HOME, &teams), "Farmer 0:07, 1:05\nKaia 0:31");
+        assert_eq!(report(&goals, AWAY, &teams), "Rafi 0:20");
+        assert_eq!(report(&[], HOME, &teams), "");
+    }
+
+    #[test]
+    fn the_other_side_is_called_by_its_name() {
+        assert_eq!(Call::Against.words("Rovers"), "ROVERS SCORE");
+        assert_eq!(Call::Got(Power::Frost).words("Town"), "TOWN FROZEN!");
+        assert_eq!(Call::Goal.words("Town"), "GOAL!");
+    }
+
+    #[test]
+    fn a_first_win_names_who_may_be_asked_to_join() {
+        let mut teams = Teams::new(default(), "harbour");
+        teams.league.beat("harbour");
+        assert_eq!(
+            news(&teams),
+            "Marina, Finn and Boone would join Blaze. Go and ask them."
+        );
+        for club in ["town", "foundry"] {
+            teams.league.beat(club);
+        }
+        assert!(news(&teams).ends_with("Summit United will play you now."));
+        teams.league.beat("summit");
+        assert!(news(&teams).ends_with("The cup stands at your clubhouse."));
     }
 
     #[test]

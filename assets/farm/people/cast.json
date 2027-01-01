@@ -19,56 +19,169 @@
     "parts": ["head.soft", "hair.swept", "eyes.round", "nose.button", "brows.bold", "mouth.smile", "cheeks.blush", "top.shirt", "top.vest", "bottom.trousers", "shoes.boots", "extra.satchel"],
     "colors": { "hair": "#a6644c", "top": "#f3ead6", "accent": "#4f7a4a", "bottom": "#4569a8", "shoes": "#7d4a2d", "trim": "#7d4a2d" }
   },
+  "clubs": {
+    "blaze": {
+      "name": "Blaze", "short": "Blaze", "tag": "BLZ", "color": "#d2551f", "parts": ["top.clubchevron", "crest.flame"],
+      "colors": { "top": "#df6b2d", "accent": "#28555c", "trim": "#f8efdb", "bottom": "#28555c", "sole": "#df6b2d" },
+      "keeper": { "top": "#7656a8", "trim": "#f0dcf5", "bottom": "#40305f", "accent": "#f4ecda", "band": "#e8b542" },
+      "squad": ["striker", "left-wing", "right-wing", "back", "keeper", "nico", "tove", "jonah", "elise", "finn", "marina", "boone", "petra", "rocco", "ingrid", "magnus", "cassius"]
+    },
+    "town": {
+      "name": "Town", "short": "Town", "tag": "TWN", "color": "#2f6fae", "parts": ["top.clubstripes", "crest.tower"],
+      "colors": { "top": "#35629c", "accent": "#efe4c8", "trim": "#f6ecd2", "bottom": "#efe4c8", "sole": "#35629c" },
+      "keeper": { "top": "#e0a92f", "trim": "#4b3a22", "bottom": "#4b3a22", "accent": "#f4ecda", "band": "#35629c" },
+      "squad": ["rival-striker", "jonah", "elise", "rival-back", "rival-left-wing", "rival-right-wing", "rival-keeper"]
+    },
+    "harbour": {
+      "name": "Harbour Rovers", "short": "Rovers", "tag": "HBR", "color": "#1b7565", "parts": ["top.clubhoops", "crest.anchor"],
+      "colors": { "top": "#1f7f70", "accent": "#f1ead8", "trim": "#f1ead8", "bottom": "#f1ead8", "sole": "#1f7f70" },
+      "keeper": { "top": "#c8483a", "trim": "#f1ead8", "bottom": "#2b3345", "accent": "#f4ecda", "band": "#2b3345" },
+      "squad": ["marina", "finn", "isla", "callum", "skye", "dougal", "boone", "wade"]
+    },
+    "foundry": {
+      "name": "Foundry Athletic", "short": "Foundry", "tag": "FDY", "color": "#a3670d", "parts": ["top.clubhalves", "crest.cog"],
+      "colors": { "top": "#33313a", "accent": "#e6a62e", "trim": "#f3e3bd", "bottom": "#33313a", "sole": "#e6a62e" },
+      "keeper": { "top": "#7f8f96", "trim": "#33313a", "bottom": "#33313a", "accent": "#e6a62e", "band": "#33313a" },
+      "squad": ["brandt", "petra", "tessa", "rocco", "nell", "viktor", "agnes"]
+    },
+    "summit": {
+      "name": "Summit United", "short": "Summit", "tag": "SMT", "color": "#7c2440", "parts": ["top.clubsash", "crest.peak"],
+      "colors": { "top": "#7c2440", "accent": "#dcae4c", "trim": "#f7ecd0", "bottom": "#f7ecd0", "sole": "#dcae4c" },
+      "keeper": { "top": "#2f3b46", "trim": "#dcae4c", "bottom": "#2f3b46", "accent": "#f7ecd0", "band": "#7c2440" },
+      "squad": ["magnus", "sabine", "leopold", "ingrid", "vivienne", "anders", "cassius", "hugo"]
+    },
+    "free": {
+      "name": "No club", "short": "No club", "tag": "", "color": "#6c6a66", "parts": ["top.clubplain"],
+      "colors": { "top": "#d9d3c2", "accent": "#d9d3c2", "trim": "#6f6a62", "bottom": "#5d6470", "sole": "#d9d3c2" },
+      "keeper": { "top": "#8d9a6b", "trim": "#f1ead8", "bottom": "#5d6470", "accent": "#f4ecda", "band": "#5d6470" },
+      "squad": []
+    }
+  },
   "footballers": [
     {
-      "id": "striker", "name": "Farmer",
-      "parts": ["head.soft", "hair.swept", "eyes.round", "nose.button", "brows.bold", "mouth.smile", "cheeks.blush", "top.kit10", "bottom.kit", "shoes.cleats"],
-      "colors": { "hair": "#a6644c", "top": "#df6b2d", "trim": "#f8efdb", "bottom": "#28555c", "shoes": "#f4ecda", "sole": "#df6b2d" }
+      "id": "striker", "name": "Farmer", "number": "10",
+      "parts": ["head.soft", "hair.swept", "eyes.round", "nose.button", "brows.bold", "mouth.smile", "cheeks.blush"],
+      "colors": { "hair": "#a6644c", "shoes": "#f4ecda" }
     },
     {
-      "id": "left-wing", "name": "Kaia",
-      "parts": ["head.soft", "hair.hightail", "eyes.lash", "nose.button", "brows.bold", "mouth.grin", "cheeks.scar", "top.kit7", "bottom.kit", "shoes.cleats"],
-      "colors": { "skin": "#a9683f", "hair": "#2f2a35", "band": "#f8efdb", "top": "#df6b2d", "trim": "#f8efdb", "bottom": "#28555c", "shoes": "#e8b542", "sole": "#28555c" }
+      "id": "left-wing", "name": "Kaia", "number": "7",
+      "parts": ["head.soft", "hair.hightail", "eyes.lash", "nose.button", "brows.bold", "mouth.grin", "cheeks.scar"],
+      "colors": { "skin": "#a9683f", "hair": "#2f2a35", "band": "#f8efdb", "shoes": "#e8b542" }
     },
     {
-      "id": "right-wing", "name": "Juna",
-      "parts": ["head.soft", "hair.braids", "eyes.round", "nose.broad", "brows.bold", "mouth.grin", "cheeks.blush", "top.kit5", "bottom.kit", "shoes.cleats"],
-      "colors": { "skin": "#c98a62", "hair": "#54393a", "band": "#f8efdb", "top": "#df6b2d", "trim": "#f8efdb", "bottom": "#28555c", "shoes": "#f4ecda", "sole": "#28555c" }
+      "id": "right-wing", "name": "Juna", "number": "5",
+      "parts": ["head.soft", "hair.braids", "eyes.round", "nose.broad", "brows.bold", "mouth.grin", "cheeks.blush"],
+      "colors": { "skin": "#c98a62", "hair": "#54393a", "band": "#f8efdb", "shoes": "#f4ecda" }
     },
     {
-      "id": "back", "name": "Otis",
-      "parts": ["head.round", "hair.cropped", "eyes.happy", "nose.round", "brows.flat", "mouth.laugh", "top.kit4", "bottom.kit", "shoes.cleats"],
-      "colors": { "skin": "#7d4e36", "hair": "#2f2628", "top": "#df6b2d", "trim": "#f8efdb", "bottom": "#28555c", "shoes": "#2f2a35", "sole": "#df6b2d" }
+      "id": "back", "name": "Otis", "number": "4",
+      "parts": ["head.round", "hair.cropped", "eyes.happy", "nose.round", "brows.flat", "mouth.laugh"],
+      "colors": { "skin": "#7d4e36", "hair": "#2f2628", "shoes": "#2f2a35" }
     },
     {
-      "id": "keeper", "name": "Theo",
-      "parts": ["head.round", "hair.cropped", "eyes.round", "nose.small", "brows.bold", "mouth.laugh", "cheeks.freckles", "top.keeper", "extra.keepers", "bottom.kit", "shoes.cleats"],
-      "colors": { "skin": "#f2c6a0", "hair": "#c9763a", "top": "#7656a8", "trim": "#f0dcf5", "bottom": "#40305f", "accent": "#f4ecda", "band": "#e8b542", "shoes": "#2f2a35", "sole": "#f0dcf5" }
+      "id": "keeper", "name": "Theo", "number": "1",
+      "parts": ["head.round", "hair.cropped", "eyes.round", "nose.small", "brows.bold", "mouth.laugh", "cheeks.freckles"],
+      "colors": { "skin": "#f2c6a0", "hair": "#c9763a", "shoes": "#2f2a35" }
     },
     {
-      "id": "rival-striker", "name": "Rafi",
-      "parts": ["head.soft", "hair.tucked", "eyes.round", "nose.pointed", "brows.bold", "mouth.grin", "top.kit10", "bottom.kit", "shoes.cleats"],
-      "colors": { "skin": "#b87a50", "hair": "#33272a", "top": "#35629c", "trim": "#f6ecd2", "bottom": "#efe4c8", "shoes": "#f4ecda", "sole": "#35629c" }
+      "id": "rival-striker", "name": "Rafi", "number": "8",
+      "parts": ["head.soft", "hair.tucked", "eyes.round", "nose.pointed", "brows.bold", "mouth.grin"],
+      "colors": { "skin": "#b87a50", "hair": "#33272a", "shoes": "#f4ecda" }
     },
     {
-      "id": "rival-left-wing", "name": "Maeve",
-      "parts": ["head.round", "hair.braids", "eyes.round", "nose.small", "brows.bold", "mouth.smile", "cheeks.freckles", "top.kit7", "bottom.kit", "shoes.cleats"],
-      "colors": { "skin": "#f4cfae", "hair": "#c4612f", "band": "#f6ecd2", "top": "#35629c", "trim": "#f6ecd2", "bottom": "#efe4c8", "shoes": "#e8b542", "sole": "#35629c" }
+      "id": "rival-left-wing", "name": "Maeve", "number": "11",
+      "parts": ["head.round", "hair.braids", "eyes.round", "nose.small", "brows.bold", "mouth.smile", "cheeks.freckles"],
+      "colors": { "skin": "#f4cfae", "hair": "#c4612f", "band": "#f6ecd2", "shoes": "#e8b542" }
     },
     {
-      "id": "rival-right-wing", "name": "Kenji",
-      "parts": ["head.soft", "hair.tucked", "eyes.lash", "nose.pointed", "brows.flat", "mouth.smile", "top.kit5", "bottom.kit", "shoes.cleats"],
-      "colors": { "skin": "#ecbf96", "hair": "#d8d3cc", "top": "#35629c", "trim": "#f6ecd2", "bottom": "#efe4c8", "shoes": "#2f2a35", "sole": "#f6ecd2" }
+      "id": "rival-right-wing", "name": "Kenji", "number": "5",
+      "parts": ["head.soft", "hair.tucked", "eyes.lash", "nose.pointed", "brows.flat", "mouth.smile"],
+      "colors": { "skin": "#ecbf96", "hair": "#d8d3cc", "shoes": "#2f2a35" }
     },
     {
-      "id": "rival-back", "name": "Bram",
-      "parts": ["head.round", "hair.cropped", "eyes.round", "nose.round", "brows.bold", "mouth.grin", "face.beard", "top.kit4", "bottom.kit", "shoes.cleats"],
-      "colors": { "skin": "#e2a47e", "hair": "#f4efe6", "top": "#35629c", "trim": "#f6ecd2", "bottom": "#efe4c8", "shoes": "#2f2a35", "sole": "#35629c" }
+      "id": "rival-back", "name": "Bram", "number": "4",
+      "parts": ["head.round", "hair.cropped", "eyes.round", "nose.round", "brows.bold", "mouth.grin", "face.beard"],
+      "colors": { "skin": "#e2a47e", "hair": "#f4efe6", "shoes": "#2f2a35" }
     },
     {
-      "id": "rival-keeper", "name": "Clover",
-      "parts": ["head.soft", "hair.hightail", "eyes.lash", "nose.small", "brows.flat", "mouth.smile", "cheeks.freckles", "top.keeper", "extra.keepers", "bottom.kit", "shoes.cleats"],
-      "colors": { "skin": "#eebd96", "hair": "#6b8f5a", "top": "#e0a92f", "trim": "#4b3a22", "bottom": "#4b3a22", "accent": "#f4ecda", "band": "#35629c", "shoes": "#2f2a35", "sole": "#e0a92f" }
+      "id": "rival-keeper", "name": "Clover", "number": "1",
+      "parts": ["head.soft", "hair.hightail", "eyes.lash", "nose.small", "brows.flat", "mouth.smile", "cheeks.freckles"],
+      "colors": { "skin": "#eebd96", "hair": "#6b8f5a", "shoes": "#2f2a35" }
+    },
+    {
+      "id": "isla", "name": "Isla", "number": "7",
+      "parts": ["head.heart", "hair.sidebraid", "eyes.lash", "nose.small", "brows.soft", "mouth.smile"],
+      "colors": { "skin": "#f0bf9a", "hair": "#e0bd78", "band": "#1f7f70", "shoes": "#c8483a" }
+    },
+    {
+      "id": "callum", "name": "Callum", "number": "4",
+      "parts": ["head.square", "hair.cropped", "eyes.narrow", "nose.broad", "brows.bushy", "mouth.flat", "face.beard"],
+      "colors": { "skin": "#e2a47e", "hair": "#8a4a2a", "shoes": "#33302f" }
+    },
+    {
+      "id": "skye", "name": "Skye", "number": "11",
+      "parts": ["head.soft", "hair.pixie", "eyes.lash", "nose.button", "brows.flat", "mouth.grin"],
+      "colors": { "skin": "#fbd3b4", "hair": "#3b4a66", "shoes": "#f1ead8" }
+    },
+    {
+      "id": "dougal", "name": "Dougal", "number": "6",
+      "parts": ["head.round", "hair.buzz", "eyes.happy", "nose.round", "brows.short", "mouth.laugh"],
+      "colors": { "skin": "#9a6042", "hair": "#2b2022", "shoes": "#e6a62e" }
+    },
+    {
+      "id": "wade", "name": "Wade", "number": "1",
+      "parts": ["head.sharp", "hair.curtain", "eyes.sleepy", "nose.long", "brows.flat", "mouth.smirk"],
+      "colors": { "skin": "#f0bf9a", "hair": "#5a4636", "shoes": "#33302f" }
+    },
+    {
+      "id": "brandt", "name": "Brandt", "number": "10",
+      "parts": ["head.square", "hair.sidepart", "eyes.keen", "nose.pointed", "brows.stern", "mouth.flat", "cheeks.scar"],
+      "colors": { "skin": "#f0bf9a", "hair": "#6a4a30", "shoes": "#e6a62e" }
+    },
+    {
+      "id": "tessa", "name": "Tessa", "number": "9",
+      "parts": ["head.round", "hair.hightail", "eyes.cat", "nose.small", "brows.bold", "mouth.smirk"],
+      "colors": { "skin": "#7d4e36", "hair": "#2b2022", "band": "#e6a62e", "shoes": "#f1ead8" }
+    },
+    {
+      "id": "nell", "name": "Nell", "number": "7",
+      "parts": ["head.soft", "hair.bob", "eyes.round", "nose.button", "brows.soft", "mouth.smile", "cheeks.freckles"],
+      "colors": { "skin": "#fbd3b4", "hair": "#a8502c", "shoes": "#c8483a" }
+    },
+    {
+      "id": "viktor", "name": "Viktor", "number": "4",
+      "parts": ["head.square", "hair.slick", "eyes.narrow", "nose.broad", "brows.bushy", "mouth.flat", "face.beard"],
+      "colors": { "skin": "#d39a72", "hair": "#2f2a2c", "shoes": "#2a2830" }
+    },
+    {
+      "id": "agnes", "name": "Agnes", "number": "1",
+      "parts": ["head.heart", "hair.bun", "eyes.gentle", "nose.long", "brows.thin", "mouth.flat"],
+      "colors": { "skin": "#e2a47e", "hair": "#8d8580", "shoes": "#2a2830" }
+    },
+    {
+      "id": "sabine", "name": "Sabine", "number": "9", "gift": "pace",
+      "parts": ["head.heart", "hair.hightail", "eyes.cat", "nose.pointed", "brows.thin", "mouth.smirk"],
+      "colors": { "skin": "#f7c9a3", "hair": "#2b2022", "band": "#dcae4c", "shoes": "#dcae4c" }
+    },
+    {
+      "id": "leopold", "name": "Leopold", "number": "7", "gift": "pace",
+      "parts": ["head.sharp", "hair.sidepart", "eyes.sleepy", "nose.long", "brows.flat", "mouth.smirk"],
+      "colors": { "skin": "#fbd3b4", "hair": "#b5813f", "shoes": "#f7ecd0" }
+    },
+    {
+      "id": "vivienne", "name": "Vivienne", "number": "11", "gift": "shot",
+      "parts": ["head.soft", "hair.bob", "eyes.lash", "nose.small", "brows.thin", "mouth.flat"],
+      "colors": { "skin": "#6f4230", "hair": "#2b2022", "shoes": "#dcae4c" }
+    },
+    {
+      "id": "anders", "name": "Anders", "number": "5", "gift": "tackle",
+      "parts": ["head.square", "hair.quiff", "eyes.keen", "nose.broad", "brows.stern", "mouth.flat"],
+      "colors": { "skin": "#f7c9a3", "hair": "#e2c27e", "shoes": "#f7ecd0" }
+    },
+    {
+      "id": "hugo", "name": "Hugo", "number": "1", "gift": "gloves",
+      "parts": ["head.round", "hair.cropped", "eyes.narrow", "nose.round", "brows.bushy", "mouth.frown"],
+      "colors": { "skin": "#d39a72", "hair": "#4a3628", "shoes": "#dcae4c" }
     }
   ],
   "villagers": [
@@ -302,6 +415,212 @@
       "colors": { "skin": "#7a4a32", "hair": "#2b2022", "top": "#efb23a", "trim": "#b8352c", "bottom": "#3a5a48", "shoes": "#f3ead6", "band": "#b8352c", "accent": "#2f7a45" },
       "at": [-26.0, 48.4], "face": 60,
       "lines": ["Desmond says I rush. I say he drags!", "One drop, one drop, one drop... I nearly have it."]
+    },
+    {
+      "id": "silas", "name": "Silas", "build": "old", "stance": "right_hip", "moves": ["scratch", "shade"], "role": "Angler",
+      "parts": ["head.square", "hair.cropped", "eyes.narrow", "nose.round", "brows.bushy", "face.longbeard", "face.walrus", "hat.souwester", "top.raincoat", "bottom.trousers", "shoes.wellies", "extra.rod"],
+      "colors": { "skin": "#dc9a74", "hair": "#e9e3d8", "hat": "#c2492f", "band": "#7d2f26", "accent": "#c2492f", "trim": "#7d2f26", "bottom": "#3f4a5a", "shoes": "#3b4038" },
+      "at": [10.0, -18.2], "face": 60,
+      "lines": ["Forty years I've been after the same fish. He sends his regards.", "Red float dips twice, that's a nibble. Three times, that's a story."]
+    },
+    {
+      "id": "greta", "name": "Greta", "build": "broad", "stance": "right_hip", "moves": ["scratch", "shade"], "role": "Net fisher",
+      "parts": ["head.round", "hair.tucked", "eyes.keen", "nose.button", "brows.bold", "mouth.grin", "cheeks.freckles", "hat.bandana", "top.flannel", "bottom.overalls", "shoes.wellies", "extra.net", "extra.catch"],
+      "colors": { "skin": "#f0b78e", "hair": "#c8642f", "hat": "#2f6f8a", "band": "#2f6f8a", "top": "#e6d6b0", "trim": "#2f6f8a", "bottom": "#4a5a3c", "accent": "#d98a3a", "shoes": "#d9a62f" },
+      "at": [9.0, 10.2], "face": -90,
+      "lines": ["Three before breakfast. The fourth one had a better lawyer.", "Mend the net on Sunday or mend your supper on Monday."]
+    },
+    {
+      "id": "barnaby", "name": "Barnaby", "build": "stout", "stance": "thumbs", "moves": ["laugh", "shade"], "role": "Retired skipper",
+      "parts": ["head.round", "hair.cropped", "eyes.gentle", "nose.broad", "brows.bushy", "mouth.smirk", "cheeks.rosy", "face.chops", "face.pipe", "hat.skipper", "top.peacoat", "bottom.trousers", "shoes.boots"],
+      "colors": { "skin": "#e0a07c", "hair": "#dfe0dc", "hat": "#f7f2e6", "band": "#26334a", "accent": "#2c3b58", "trim": "#d8a748", "bottom": "#d9cfb8", "shoes": "#33302f", "top": "#f1eadc" },
+      "at": [-7.4, -23.6], "face": 90,
+      "lines": ["Sailed round the world twice. Got lost once, so call it three times.", "The pipe's empty. It's for pointing at weather."]
+    },
+    {
+      "id": "coral", "name": "Coral", "build": "young", "stance": "left_hip", "role": "Shell diver",
+      "parts": ["head.heart", "hair.ponytail", "eyes.wide", "nose.small", "brows.soft", "mouth.laugh", "cheeks.freckles", "hat.mask", "top.tank", "bottom.leggings", "shoes.flipflops", "extra.airtank"],
+      "colors": { "skin": "#b97850", "hair": "#e08a5a", "top": "#2f8a86", "trim": "#f2d9a0", "bottom": "#28505e", "band": "#e2604a", "accent": "#e2604a", "shoes": "#efb23a" },
+      "at": [11.2, 13.9], "face": 90,
+      "lines": ["There's a teapot down by the reef. A crab lives in it. We've met.", "Hold your breath and count. The sea always gives you one more."]
+    },
+    {
+      "id": "auguste", "name": "Auguste", "build": "lanky", "stance": "carry", "moves": ["scratch", "shade"], "role": "Head chef",
+      "parts": ["head.sharp", "hair.cropped", "eyes.sleepy", "nose.long", "brows.stern", "mouth.flat", "face.pencil", "hat.toque", "top.chef", "bottom.trousers", "shoes.loafers", "extra.ladle"],
+      "colors": { "skin": "#8a563c", "hair": "#241d20", "top": "#3a3a44", "trim": "#d8a748", "hat": "#f7f2e6", "band": "#7d3f58", "bottom": "#2c2a33", "shoes": "#26232a" },
+      "at": [-12.9, 33.7], "face": 10,
+      "lines": ["Pascal cooks. I compose. Please do not tell him I ate two bowls.", "It needs salt. Everything needs salt. You also need salt."]
+    },
+    {
+      "id": "dot", "name": "Dot", "build": "stout", "stance": "carry", "moves": ["scratch", "shade"], "role": "Diner cook",
+      "parts": ["head.round", "hair.lowbun", "eyes.happy", "nose.button", "brows.thin", "mouth.smile", "cheeks.rosy", "hat.diner", "top.dress", "extra.apron", "extra.pan", "shoes.sneakers"],
+      "colors": { "skin": "#f3c8a6", "hair": "#d98a8a", "band": "#d9573f", "top": "#58a6a0", "accent": "#fbf5ec", "trim": "#d9573f", "shoes": "#fbf5ec" },
+      "at": [-29.2, 35.7], "face": 0,
+      "lines": ["Eggs any way you like, hon, so long as it's fried.", "Coffee's bottomless. So's the gossip. Sit at the counter."]
+    },
+    {
+      "id": "tomasz", "name": "Tomasz", "build": "round", "stance": "hips", "moves": ["laugh", "shade"], "role": "Butcher",
+      "parts": ["head.square", "hair.buzz", "eyes.dot", "nose.broad", "brows.bushy", "mouth.smile", "cheeks.rosy", "face.walrus", "top.shirt", "extra.butcher", "extra.sausages", "bottom.trousers", "shoes.boots"],
+      "colors": { "skin": "#eeb592", "hair": "#4a3028", "top": "#f4eee0", "accent": "#a8403a", "bottom": "#3f4654", "shoes": "#4a2f22", "trim": "#7d4a2d" },
+      "at": [-26.0, 35.7], "face": 0,
+      "lines": ["It's not a scarf. Well. It's not only a scarf.", "My grandmother's recipe. She said tell nobody, so: paprika."]
+    },
+    {
+      "id": "gino", "name": "Gino", "build": "tall", "stance": "carry", "moves": ["scratch", "shade"], "role": "Ice cream seller",
+      "parts": ["head.soft", "hair.cropped", "eyes.wide", "nose.pointed", "brows.bold", "mouth.grin", "face.handlebar", "hat.boater", "top.striped", "bottom.trousers", "shoes.loafers", "extra.gelato"],
+      "colors": { "skin": "#dba47a", "hair": "#2f2422", "hat": "#ecd08c", "band": "#d9607a", "trim": "#d9607a", "top": "#fbf5ec", "bottom": "#f1eadc", "shoes": "#8a4f2e", "accent": "#58a6bd" },
+      "at": [2.6, 41.0], "face": 40,
+      "lines": ["Three scoops is the small. We do not discuss the large.", "Strawberry, cream, and one flavour from the garden. Guess slowly."]
+    },
+    {
+      "id": "hazel", "name": "Hazel", "build": "plain", "stance": "easy", "role": "Vet",
+      "parts": ["head.soft", "hair.wolf", "eyes.gentle", "nose.small", "brows.worried", "mouth.smile", "cheeks.mole", "face.glasses", "top.shirt", "top.vest", "bottom.jeans", "shoes.boots", "extra.stethoscope"],
+      "colors": { "skin": "#c98a62", "hair": "#4a3230", "top": "#a9d0c4", "accent": "#3f7f7a", "bottom": "#4a5f86", "shoes": "#6b4a30", "trim": "#e2c48a" },
+      "at": [-1.2, -16.4], "face": 0,
+      "lines": ["Your hens are in fine health. One of them has opinions about me.", "Cold nose, bright eyes, eats like a horse. That was the horse."]
+    },
+    {
+      "id": "ozzy", "name": "Ozzy", "build": "broad", "stance": "right_hip", "moves": ["scratch", "shade"], "role": "Mechanic",
+      "parts": ["head.square", "hair.cropped", "eyes.round", "nose.round", "brows.flat", "mouth.grin", "cheeks.scar", "face.goatee", "hat.cap", "top.tank", "bottom.overalls", "shoes.boots", "extra.wrench"],
+      "colors": { "skin": "#6f4230", "hair": "#241c1e", "hat": "#d9773c", "band": "#f2ead8", "top": "#f1eadc", "trim": "#d9773c", "bottom": "#3f5f94", "shoes": "#4a3a30", "accent": "#5f8c6e" },
+      "at": [-39.6, 44.6], "face": 0,
+      "lines": ["If it rattles, it's talking. If it stops rattling, call me.", "I fixed the pump with a spoon. Don't ask Dot where her spoon went."]
+    },
+    {
+      "id": "edith", "name": "Edith", "build": "old", "stance": "right_hip", "moves": ["scratch", "shade"], "role": "Librarian",
+      "parts": ["head.heart", "hair.bun", "eyes.rest", "nose.pointed", "brows.thin", "mouth.smirk", "cheeks.rosy", "face.readers", "top.sweater", "bottom.skirt", "shoes.maryjanes", "extra.books"],
+      "colors": { "skin": "#f1cdb4", "hair": "#b7b4c4", "top": "#c9962f", "trim": "#7d3f34", "bottom": "#6b3f4a", "shoes": "#4a2f2a", "band": "#a8403a", "accent": "#3f6b5a" },
+      "at": [-46.6, 35.7], "face": 0,
+      "lines": ["That one was due in 1974. I'm not cross. I'm just counting.", "Whisper if you like. The books have heard worse."]
+    },
+    {
+      "id": "roxy", "name": "Roxy", "build": "child", "stance": "folded", "moves": ["shrug", "scratch"], "role": "Skateboarder",
+      "parts": ["head.sharp", "hair.tucked", "eyes.cat", "nose.button", "brows.short", "mouth.pout", "hat.beanie", "top.hoodie", "bottom.wide", "shoes.sneakers", "extra.skateboard"],
+      "colors": { "skin": "#edc09a", "hair": "#58a6bd", "hat": "#2c2a33", "band": "#d9573f", "top": "#7a568f", "trim": "#f2ead8", "accent": "#7a568f", "bottom": "#6b6a5a", "shoes": "#33302f" },
+      "at": [-6.2, 43.4], "face": 20,
+      "lines": ["I can ollie over a hen. The hen was fine. The hen was impressed.", "Only smooth pavement in the valley, and Ines put a fountain on it."]
+    },
+    {
+      "id": "walter", "name": "Walter", "build": "lanky", "stance": "hips", "moves": ["shade", "scratch", "shrug"], "role": "Birdwatcher",
+      "parts": ["head.soft", "hair.tucked", "eyes.wide", "nose.long", "brows.worried", "mouth.oh", "cheeks.blush", "face.readers", "hat.bucket", "top.shirt", "top.vest", "bottom.shorts", "shoes.hikers", "extra.binoculars"],
+      "colors": { "skin": "#f5cdb0", "hair": "#a8703f", "hat": "#8a8a5a", "band": "#4f5a3c", "top": "#e6dcc0", "accent": "#6f7a4a", "trim": "#4f3a28", "bottom": "#a08a5c", "shoes": "#6b4a30" },
+      "at": [-22.4, -17.6], "face": 0,
+      "lines": ["Shh. Lesser spotted... no. No, that's a sock on a fence.", "Four hundred and eleven species. The gull counts every time."]
+    },
+    {
+      "id": "vera", "name": "Vera", "build": "tall", "stance": "carry", "moves": ["scratch", "shade"], "role": "Painter",
+      "parts": ["head.sharp", "hair.tucked", "eyes.cat", "nose.pointed", "brows.thin", "mouth.pout", "cheeks.mole", "hat.beret", "top.smock", "bottom.leggings", "shoes.clogs", "extra.palette"],
+      "colors": { "skin": "#f3d2bc", "hair": "#26222c", "hat": "#a8303a", "band": "#7d2f36", "top": "#7f95a8", "accent": "#7f95a8", "trim": "#f2ead8", "bottom": "#2c2a33", "shoes": "#8a4f2e" },
+      "at": [6.6, 4.4], "face": 90,
+      "lines": ["The sea will not hold still. I have written to it.", "It's not finished. It's never finished. That's four hundred, please."]
+    },
+    {
+      "id": "finn", "name": "Finn", "club": "harbour", "number": "8", "gift": "tackle", "build": "lanky", "stance": "left_hip", "role": "Rovers captain",
+      "parts": ["head.sharp", "hair.curtain", "eyes.keen", "nose.long", "brows.bold", "mouth.smirk", "cheeks.freckles", "extra.armband"],
+      "colors": { "skin": "#f0c09a", "hair": "#c98a3c", "eyes": "#4f7f5a", "band": "#c8483a", "shoes": "#c8483a" },
+      "at": [5.2, 11.6], "face": 20,
+      "lines": ["We train on the pier. Lose the ball and you swim for it.", "I'd leave Rovers for one thing. Beating Summit."],
+      "offer": "You beat us fair. Got room for a captain who takes orders?",
+      "blaze": ["Blaze it is. Just keep me off the lookout ladder.", "Same legs, louder shirt. Now let's go get Summit."]
+    },
+    {
+      "id": "marina", "name": "Marina", "club": "harbour", "number": "9", "gift": "shot", "build": "plain", "stance": "hips", "role": "Rovers striker",
+      "parts": ["head.heart", "hair.hightail", "eyes.cat", "nose.small", "brows.bold", "mouth.grin", "hat.sweatband"],
+      "colors": { "skin": "#9a5f3f", "hair": "#2a2530", "band": "#c8483a", "shoes": "#f1ead8" },
+      "at": [5.4, 14.8], "face": -10,
+      "lines": ["Twelve goals last season. Eleven were on purpose.", "Give me a ball at my feet and a keeper who blinks."],
+      "offer": "Nobody's sunk us like that in years. I want in.",
+      "blaze": ["Orange? Fine. Goals look good in anything.", "Give me the ball and look away. It'll be in."]
+    },
+    {
+      "id": "boone", "name": "Boone", "club": "harbour", "number": "1", "gift": "gloves", "build": "broad", "stance": "folded", "role": "Rovers keeper",
+      "parts": ["head.square", "hair.cropped", "eyes.gentle", "nose.broad", "brows.bushy", "mouth.flat", "face.beard", "hat.beanie"],
+      "colors": { "skin": "#7a4a33", "hair": "#2b2224", "hat": "#2b3345", "shoes": "#33302f" },
+      "at": [5.2, 18.6], "face": -30,
+      "lines": ["I haul nets all morning. A ball weighs nothing.", "Nobody's scored past me at low tide. Ask anyone."],
+      "offer": "You got one past me at low tide. I should study that up close.",
+      "blaze": ["I'll mind your net. It's lighter than mine.", "Nothing came in all morning. Good."]
+    },
+    {
+      "id": "rocco", "name": "Rocco", "club": "foundry", "number": "5", "gift": "tackle", "build": "broad", "stance": "behind", "role": "Foundry captain",
+      "parts": ["head.square", "hair.buzz", "eyes.narrow", "nose.broad", "brows.stern", "mouth.flat", "cheeks.scar", "face.goatee", "extra.armband"],
+      "colors": { "skin": "#e0a27a", "hair": "#3a2c28", "band": "#c8483a", "shoes": "#2a2830" },
+      "at": [-22.2, 16.4], "face": 90,
+      "lines": ["You can go round me. It takes about a week.", "We play like we pour iron. Hot, and no splashing."],
+      "offer": "You went round me. Nobody goes round me. Sign me up.",
+      "blaze": ["I am the wall now. Your wall.", "Tell them to come through the middle. Please."]
+    },
+    {
+      "id": "petra", "name": "Petra", "club": "foundry", "number": "6", "gift": "pace", "build": "tall", "stance": "hips", "role": "Foundry midfielder",
+      "parts": ["head.sharp", "hair.pixie", "eyes.keen", "nose.pointed", "brows.flat", "mouth.smirk", "face.earrings", "extra.wristbands"],
+      "colors": { "skin": "#f3cdb2", "hair": "#b8402f", "eyes": "#6f8794", "band": "#e6a62e", "shoes": "#e6a62e" },
+      "at": [-22.2, 12.4], "face": 90,
+      "lines": ["I see the pass before the ball does.", "Summit called me too small. I framed the letter."],
+      "offer": "You play quick. I like quick. Is there a shirt in my size?",
+      "blaze": ["First pass is mine. The rest you can share.", "Summit will get a letter back. From me, in goals."]
+    },
+    {
+      "id": "elise", "name": "Elise", "club": "town", "number": "10", "gift": "shot", "build": "plain", "stance": "carry", "moves": ["scratch", "shade"], "role": "Town playmaker",
+      "parts": ["head.soft", "hair.bun", "eyes.lash", "nose.button", "brows.soft", "mouth.smile", "cheeks.blush", "hat.sweatband", "extra.football"],
+      "colors": { "skin": "#c98a62", "hair": "#4a2f2a", "band": "#efe4c8", "shoes": "#e8b542" },
+      "at": [-9.4, 28.6], "face": 0,
+      "lines": ["Forty-one, forty-two. Don't make me start over.", "Rafi shouts, I pass. That's the whole system."],
+      "offer": "You read my pass. That never happens. Need a playmaker?",
+      "blaze": ["Ninety-nine, one hundred. New club, new record.", "I'll find you. You just keep running."]
+    },
+    {
+      "id": "jonah", "name": "Jonah", "club": "town", "number": "7", "gift": "pace", "build": "young", "stance": "bounce", "role": "Town winger",
+      "parts": ["head.round", "hair.manbun", "eyes.happy", "nose.round", "brows.short", "mouth.laugh"],
+      "colors": { "skin": "#5f3a2a", "hair": "#231c1e", "shoes": "#d9573f" },
+      "at": [-16.6, 28.4], "face": 0,
+      "lines": ["Fastest in the valley. The goat got a head start.", "Kick it long and I'll meet it there."],
+      "offer": "You're slower than me and you still won. Teach me that?",
+      "blaze": ["Race you to the corner flag. I already left.", "The goat heard I signed. He's worried."]
+    },
+    {
+      "id": "magnus", "name": "Magnus", "club": "summit", "number": "10", "gift": "shot", "build": "tall", "stance": "right_hip", "moves": ["shrug", "laugh"], "role": "Champions' captain",
+      "parts": ["head.sharp", "hair.slick", "eyes.sleepy", "nose.pointed", "brows.stern", "mouth.smirk", "extra.armband", "extra.medal"],
+      "colors": { "skin": "#f2c8a4", "hair": "#e2bf72", "eyes": "#4a78a8", "band": "#dcae4c", "shoes": "#dcae4c" },
+      "at": [-9.6, 31.4], "face": 0,
+      "lines": ["Four cups in a row. We ran out of shelf.", "Champions play last. Beat the other three, then knock."],
+      "offer": "So that is what losing feels like. I'd rather be on your side of it.",
+      "blaze": ["Ten is taken? I'll earn it, then.", "One cup with Blaze is worth the four on my shelf."]
+    },
+    {
+      "id": "ingrid", "name": "Ingrid", "club": "summit", "number": "4", "gift": "tackle", "build": "broad", "stance": "behind", "role": "Champions' defender",
+      "parts": ["head.square", "hair.braids", "eyes.narrow", "nose.small", "brows.flat", "mouth.flat", "extra.medal"],
+      "colors": { "skin": "#f4cfb4", "hair": "#efe0b0", "eyes": "#7a9fb8", "band": "#7c2440", "shoes": "#f7ecd0" },
+      "at": [-14.4, 31.2], "face": 0,
+      "lines": ["Nothing gets past me. Not balls, not jokes.", "Magnus lifts the cup. I carry the team."],
+      "offer": "You got past me. Once. I'd like us to be even.",
+      "blaze": ["Magnus can carry his own cup now.", "Nothing gets past us. Jokes, sometimes."]
+    },
+    {
+      "id": "cassius", "name": "Cassius", "club": "summit", "number": "1", "gift": "gloves", "build": "lanky", "stance": "chin", "role": "Champions' keeper",
+      "parts": ["head.heart", "hair.locsup", "eyes.cat", "nose.long", "brows.thin", "mouth.smirk", "face.pencil"],
+      "colors": { "skin": "#6b4230", "hair": "#2a2022", "shoes": "#dcae4c" },
+      "at": [-19.4, 30.6], "face": 0,
+      "lines": ["I had these gloves tailored. You may look.", "One goal conceded all year. I still dream about it."],
+      "offer": "Two goals conceded in one year. I need a change of scenery.",
+      "blaze": ["These gloves did not match orange. I had new ones made.", "You may all relax. I'm here."]
+    },
+    {
+      "id": "nico", "name": "Nico", "club": "free", "number": "11", "gift": "pace", "build": "young", "stance": "carry", "moves": ["scratch", "shade"], "role": "Street footballer",
+      "parts": ["head.soft", "hair.curly", "eyes.star", "nose.button", "brows.bold", "mouth.grin", "cheeks.scar", "extra.football", "extra.wristbands"],
+      "colors": { "skin": "#b8794f", "hair": "#33262a", "band": "#d9573f", "shoes": "#d9573f" },
+      "at": [2.0, 28.8], "face": 10,
+      "lines": ["No club, no boots deal, no problem. Got room for one more?", "I learned on cobbles. Grass feels like cheating."],
+      "offer": "No club, no boots deal, no problem. Got room for one more?",
+      "blaze": ["A real shirt! With a number! Don't wake me up.", "Cobbles, grass, sand. Just roll me the ball."]
+    },
+    {
+      "id": "tove", "name": "Tove", "club": "free", "number": "3", "gift": "shot", "build": "old", "stance": "left_hip", "role": "Retired champion",
+      "parts": ["head.round", "hair.lowbun", "eyes.gentle", "nose.round", "brows.thin", "mouth.smile", "cheeks.rosy", "hat.sweatband", "extra.medal"],
+      "colors": { "skin": "#e9b896", "hair": "#d6d2cc", "eyes": "#5a7a58", "band": "#7c2440", "shoes": "#33302f" },
+      "at": [5.2, 24.6], "face": -10,
+      "lines": ["I won it with Summit in '71. Then they forgot my name.", "Win a match, then come and see me. My left foot is listening."],
+      "offer": "You won one. I felt it in my left foot. Want it on your side?",
+      "blaze": ["Blaze. I like a club that starts from a shed.", "I know how Summit thinks. I taught half of them."]
     }
   ]
 }

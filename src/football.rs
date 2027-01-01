@@ -1,4 +1,4 @@
-//! Football on the village green: five a side against the town. It has its own state,
+//! Football on the village green: five a side against one of the clubs of the valley. It has its own state,
 //! opened by asking at the town's court (`court.rs`), and the farm waits out of sight meanwhile.
 //!
 //! The rules (`play.rs`, `ball.rs`, `field.rs`) know nothing of Bevy and step sixty times a
@@ -12,6 +12,7 @@ pub(crate) mod court;
 mod crowd;
 mod field;
 mod hud;
+mod league;
 mod marks;
 mod paint;
 mod pitch;
@@ -36,10 +37,13 @@ use crate::{
     still,
 };
 use controls::Controls;
+pub(crate) use league::{League, RIVALS, Terms};
+use league::{PLACES, Starter};
+use play::ALL;
 use play::{Act, BICYCLE_CONTACT, Body, Event, Input, Level, Phase, Play, STEP, Timing};
 use replay::{Reel, Replay};
 #[cfg(test)]
-pub(crate) use {play::ALL, squad::CLIPS};
+pub(crate) use squad::CLIPS;
 
 pub(crate) struct Football;
 
@@ -58,6 +62,37 @@ pub(crate) enum Card {
     Start,
     Paused,
     Over,
+}
+
+/// Who plays whom, and how the valley stands. The farm gets its league back with every change.
+#[derive(Resource, Clone)]
+pub(crate) struct Teams {
+    pub(crate) league: League,
+    /// Who it is against.
+    pub(crate) club: &'static str,
+    pub(crate) sides: [Starter; ALL],
+    /// Whether the last match was the first win over them.
+    pub(crate) news: bool,
+}
+
+impl Teams {
+    fn new(league: League, club: &'static str) -> Self {
+        Self {
+            sides: league.sides(club),
+            league,
+            club,
+            news: false,
+        }
+    }
+
+    /// Against somebody else, or with others.
+    fn change(&mut self, club: &'static str) {
+        *self = Self::new(self.league.clone(), club);
+    }
+
+    pub(crate) fn name(&self, who: usize) -> &'static str {
+        self.sides[who].name()
+    }
 }
 
 /// The kickabout as it stands, with the step before, to draw what lies between them.
@@ -285,7 +320,6 @@ impl Plugin for Football {
                 (
                     stage::set,
                     stage::hang,
-                    squad::enter,
                     marks::lay,
                     sparks::lay,
                     sound::load,
@@ -302,6 +336,8 @@ impl Plugin for Football {
                     #[cfg(not(target_arch = "wasm32"))]
                     caption::click.run_if(startup::playing),
                     choose.run_if(startup::playing),
+                    squad::change.run_if(resource_exists_and_changed::<Teams>),
+                    crowd::flag.run_if(resource_exists_and_changed::<Teams>),
                     run.run_if(startup::playing),
                     sound::play.run_if(startup::playing),
                     (
@@ -341,8 +377,15 @@ fn seed(time: &Time<Real>) -> u32 {
     (time.elapsed_secs() * 1000.0) as u32 ^ 0x5eed
 }
 
-fn kick_off(mut commands: Commands, time: Res<Time<Real>>) {
+fn kick_off(mut commands: Commands, time: Res<Time<Real>>, farm: Option<Res<crate::farm::Farm>>) {
+    let league = farm.as_ref().map(|farm| farm.league.clone());
+    let league = league.unwrap_or_default();
+    let club = farm.and_then(|farm| farm.rival);
+    let club = club.unwrap_or_else(|| league.next());
+    let teams = Teams::new(league, club);
     let mut game = Kickabout::new(seed(&time), hud::last_level());
+    game.now.gifts = league::gifts(&teams.sides);
+    commands.insert_resource(teams);
     game.card = Some(Card::Start);
     game.steady = hud::wants_less_motion();
     commands.insert_resource(game);
@@ -354,6 +397,8 @@ fn run(
     time: Res<Time>,
     mut controls: ResMut<Controls>,
     mut game: ResMut<Kickabout>,
+    mut teams: ResMut<Teams>,
+    mut farm: Option<ResMut<crate::farm::Farm>>,
     mut over: Local<f32>,
 ) {
     if game.card.is_some() {
@@ -369,6 +414,16 @@ fn run(
     };
     if *over > LINGER {
         game.card = Some(Card::Over);
+        let [ours, theirs] = game.now.goals;
+        // Nobody has to be drawn again for it.
+        let teams = teams.bypass_change_detection();
+        teams.news = teams.league.record(teams.club, [ours, theirs]);
+        if let Some(farm) = &mut farm {
+            farm.league = teams.league.clone();
+            if ours > theirs {
+                farm.won_match();
+            }
+        }
     }
     if game.play(time.delta_secs(), controls.input()) {
         controls.taken();
@@ -385,6 +440,12 @@ pub(crate) enum Asked {
     /// Get on with it, after a goal.
     Skip,
     Level(Level),
+    /// Play this one of [`RIVALS`] instead.
+    Meet(usize),
+    /// Put somebody else in this place beside the farmer.
+    Swap(usize),
+    /// Turn the card over to the table, or back.
+    Table,
 }
 
 impl Asked {
@@ -396,6 +457,15 @@ impl Asked {
             "pause" => Some(Self::Pause),
             "leave" => Some(Self::Leave),
             "skip" => Some(Self::Skip),
+            "table" => Some(Self::Table),
+            _ if RIVALS.contains(&name) => {
+                RIVALS.iter().position(|club| *club == name).map(Self::Meet)
+            }
+            _ if name.starts_with("place-") => name["place-".len()..]
+                .parse()
+                .ok()
+                .filter(|place| *place < PLACES)
+                .map(Self::Swap),
             _ => Level::ALL.into_iter().find(level).map(Self::Level),
         }
     }
@@ -445,6 +515,8 @@ impl Kickabout {
                     ..Self::new(seed, self.now.level)
                 };
             }
+            // Of the sides, and not of the match.
+            Asked::Meet(_) | Asked::Swap(_) | Asked::Table => {}
             Asked::Go => self.card = None,
             Asked::Level(level) => {
                 self.now.level = level;
@@ -460,20 +532,45 @@ fn choose(
     time: Res<Time<Real>>,
     farm: Option<Res<Aside>>,
     mut home: Option<ResMut<crate::farm::Farm>>,
+    mut teams: ResMut<Teams>,
     mut game: ResMut<Kickabout>,
     mut board: ResMut<hud::Board>,
     mut next: ResMut<NextState<Session>>,
 ) {
     let asked = hud::asked(&mut board).or_else(|| Asked::pressed(&keys, game.card, game.now.level));
     let Some(asked) = asked else { return };
-    let [ours, theirs] = game.now.goals;
-    if game.card == Some(Card::Over)
-        && ours > theirs
-        && let Some(home) = &mut home
-    {
-        home.won_match();
+    // With the table up, any key that would leave the card turns it back first.
+    if asked == Asked::Table || board.table {
+        board.table = !board.table && game.card.is_some();
+        return;
     }
-    if game.answer(asked, seed(&time)) {
+    // Only between matches.
+    if matches!(game.card, Some(Card::Start | Card::Over)) {
+        let other = match asked {
+            Asked::Meet(rival) if teams.league.meets(RIVALS[rival]) => Some(RIVALS[rival]),
+            Asked::Swap(place) if teams.league.has_spare(place) => {
+                teams.league.swap(place);
+                Some(teams.club)
+            }
+            _ => None,
+        };
+        if let Some(club) = other {
+            teams.change(club);
+            if let Some(home) = &mut home {
+                home.league = teams.league.clone();
+            }
+            // What was played is over and done with.
+            let steady = game.steady;
+            *game = Kickabout::new(seed(&time), game.now.level);
+            (game.card, game.steady) = (Some(Card::Start), steady);
+        }
+    }
+    let again = game.answer(asked, seed(&time));
+    let gifts = league::gifts(&teams.sides);
+    if game.now.gifts != gifts {
+        game.now.gifts = gifts;
+    }
+    if again {
         // Back to the court, unless the address led straight here.
         next.set(if farm.is_some() {
             Session::Yard
@@ -486,6 +583,7 @@ fn choose(
 fn pack_up(mut commands: Commands) {
     hud::hide();
     commands.remove_resource::<Kickabout>();
+    commands.remove_resource::<Teams>();
     commands.remove_resource::<sound::Sounds>();
     commands.remove_resource::<Controls>();
     commands.remove_resource::<hud::Board>();
@@ -567,6 +665,9 @@ mod tests {
         assert_eq!(pressed(Some(Card::Over)), Some(Asked::Leave));
         assert_eq!(Asked::named("legend"), Some(Asked::Level(Level::Legend)));
         assert_eq!(Asked::named("nothing"), None);
+        assert_eq!(Asked::named("summit"), Some(Asked::Meet(3)));
+        assert_eq!(Asked::named("place-3"), Some(Asked::Swap(3)));
+        assert_eq!(Asked::named("place-4"), None);
     }
 
     #[test]
