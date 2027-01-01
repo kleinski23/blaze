@@ -10,11 +10,15 @@ One body and one rig, dressed from a wardrobe of swappable parts: a cel-shaded c
 
 ![Every beard and moustache from the front, three quarters and the side](../design/characters-beards.png)
 
+![The 14 trades: fishers, cooks and keepers](../design/characters-trades.png)
+
+![The football players, and one of them in every club's strip](../design/characters-footballers.png)
+
 ![The villagers, from the exported file under plain lighting](../design/characters-cast.png)
 
 ## State
 
-- Done: the farmer, 27 villagers (ten of them in the hippie clothes), and the wardrobe below, exported to both GLBs. The new farmer is now the default; the old one is kept behind a switch.
+- Done: the farmer, 59 villagers (12 of them football players), and the wardrobe below, exported to both GLBs. The new farmer is now the default; the old one is kept behind a switch.
 - Checked: the exported files were loaded back into Blender, dressed from `cast.json`, and rendered in idle, walk, run, water, till, chop, fish, swim, crawl, music and joint poses with their tools. Every clip, bone, tool and part name the asset tests ask for is there.
 - Checked in the game (browser build, WebGL 2, 22 December 2026): the farmer standing and walking, Marisol and Sol up close with their speech, and others from further off. No errors from the game about them. On 23 December, at the new size: sitting on the garden and swing benches, climbing the water tower and coming down, and the hoe, watering can, seeds and trowel, axe, hand weeding and basket, sitting in a boat, and casting the rod from it. The farmer is lifted slightly on the ladder (`RUNG_LIFT` in `src/farm/scenery.rs`), because the rungs did not shrink. `cargo test`: 432 passed in the game and 6 in the library, 1 ignored.
 - **Not checked:** the other villagers up close in the game, the farmer's swim and crawl clips there, sitting on the camp and park benches, and the native game past its start screen. On the PC used (integrated AMD graphics, 512 MB) it runs out of graphics memory entering the farm, with the old characters too.
@@ -68,25 +72,37 @@ The first rebuilds the models, the second only renders the named characters, the
 | `cheeks` | `blush rosy freckles mole scar` |
 | `hair`, from the user's sheet | `swept` (short messy) `bob girlbob layers long ponytail bun pigtails sidebraid halfup curly wavy` |
 | `hair`, more | `short sidepart bowl quiff slick curtain buzz spiky wolf manbun pixie wavybob hime hightail braids lowbun buns`; `cropped tucked` for under hats |
-| `hat` | `straw cap beanie beret bow bucket bandana flowers cowboy witch tophat toque kasa headband slouch`; hippie `floppy sunhat newsboy crochethat daisychain beadband headwrap butterflies circlet`; hemp `leafcap leafbucket leafcrown`; winter `santa antlers earmuffs` |
-| `face` | `glasses readers shades earrings rounds monocle`; hippie `heartshades bigshades daisyshades hoops leafrings petals`; beards `beard longbeard shortbeard forkbeard braidbeard chops goatee vandyke`; moustaches `moustache handlebar walrus chevron pencil horseshoe` |
+| `hat` | `straw cap beanie beret bow bucket bandana flowers cowboy witch tophat toque kasa headband slouch`; trades `souwester skipper boater diner mask`; football `sweatband`; hippie `floppy sunhat newsboy crochethat daisychain beadband headwrap butterflies circlet`; hemp `leafcap leafbucket leafcrown`; winter `santa antlers earmuffs` |
+| `face` | `glasses readers shades earrings rounds monocle pipe`; hippie `heartshades bigshades daisyshades hoops leafrings petals`; beards `beard longbeard shortbeard forkbeard braidbeard chops goatee vandyke`; moustaches `moustache handlebar walrus chevron pencil horseshoe` |
 | `top` | `tee striped tank shirt blouse sailor sweater hoodie jacket dress vest coat flannel raincoat kimono poncho labcoat chef`; hemp `leaftee`; hippie `fringevest bellblouse peacetee flowerrobe smock afghan`; winter `holidayknit puffer santacoat auroracoat overcoat peacoat parka mackinaw` |
 | `top`, hippie dresses (no `bottom`) | `sunmaxi tiedye prairie peasant modmini patchwork crochet mandala kaftan wrapdress hempdress lace moondress pinafore` |
 | `bottom` | `trousers jeans shorts overalls leggings skirt longskirt cargo joggers bells wide`; hippie `patchbells sunskirt cutoffs harem fringeskirt stripeflares` |
 | `shoes` | `boots sneakers wellies loafers sandals flipflops slides gladiators geta clogs cowboy tallboots hikers maryjanes`; hippie boots `gogo fringeboots moccasins platforms grannyboots chelsea daisyboots patchboots slouchboots combats` |
-| `extra` | `apron scarf satchel backpack tie gloves toolbelt basket lantern can guitar`; hippie `lovebeads peacechain crystal garland choker bangles coinbelt fringebag shawl`; hemp `leafchain budjar planter tote`; winter `giftpack` |
+| `extra` | `apron scarf satchel backpack tie gloves toolbelt basket lantern can guitar`; hippie `lovebeads peacechain crystal garland choker bangles coinbelt fringebag shawl`; hemp `leafchain budjar planter tote`; winter `giftpack`; football `football armband wristbands medal` and, put on by a club, `keepers`; trades `rod catch net airtank ladle pan sausages gelato stethoscope wrench books skateboard binoculars palette butcher` |
 
 A character needs one each of `head`, `nose`, `eyes`, `brows`, `mouth` (a beard with `face.walrus` can stand in for the mouth), `hair`, `top` and `shoes`, and a `bottom` unless the top is `top.dress` or one of the hippie dresses. Any beard goes with any moustache, one of each at most. Use `hair.cropped` or `hair.tucked` under hats. `long`, `lowbun` and `braids` also fit under `floppy`, `sunhat` and `crochethat`. `bow flowers headband leafcrown daisychain beadband butterflies circlet` go with any hair; `headwrap` wants hair that lies flat, such as `bun`. Necklaces sit best on tops without a shirt collar. `top.blouse` is slim enough for under `top.coat`; `top.vest` goes over `top.shirt`.
+
+## Football clubs
+
+`clubs` in `cast.json` holds each club's strip: `parts` (a shirt and a crest), `colors`, and the `keeper`'s colours. A villager with a `club` and a `number` is put in it. **To move a player to another team, change `club`**; their number and boots stay theirs. Number 1 is the keeper and wears the keeper's shirt. `kitted` does this in the game (`villagers.rs`) and in the model script, so change both together.
+
+To give a club a new strip, choose one of the shirts `top.clubplain clubchevron clubstripes clubhoops clubhalves clubsash`, a crest `crest.flame tower anchor cog peak`, and the colours `top` (cloth), `accent` (pattern), `trim` (number, collar, cuffs), `bottom` and `sole`. Then rebuild with `--villagers`. Players' own `parts` leave out `top`, `bottom` and `shoes`. `number.1` to `number.11` all exist.
+
+A club's `squad` lists everybody who may play a match in its strip, those who start first and at least four plus a keeper. Those who are not villagers are under `footballers`. A player who can join Blaze has an `offer` (what they say when willing), `blaze` (what they say afterwards, the first line as thanks) and a `gift`, and has to be in Blaze's `squad`, for the portrait. `short`, `tag` and `color` are for the match's captions. After any change to a squad or a look rebuild with `--football` and run `scripts/render-football-portraits.py` in Blender and then in Python.
+
+`--only-preview FOLDER petra --club blaze` shows a player in any club's strip.
 
 ## Builds and stances
 
 Each villager in `cast.json` names a `build` and a `stance`. `builds`, at the top of the file, says how big each is and which bones are longer or thicker; a bone's children grow with it, so `Foot` and `Neck` undo what they should not take on. `grow` in `villagers.rs` applies it, and `Build::lift` keeps the feet on the ground. Stances are posed in `scripts/stances.py`. Each build also names a `walk` and the `moves` its people do now and then as they stand; a villager with full hands or a wide hat has `moves` of their own. All of them are clips in `scripts/stances.py` (`WALKS`, `MOVES`).
 
-Villagers wave as the farmer comes near, then talk with their hands as they speak. `gaze` turns their heads to a farmer within `WATCH`, or at times to a neighbour. In Low graphics they hold their stance still, and do none of this.
+Villagers wave as the farmer comes near, then talk with their hands as they speak. `gaze` turns their heads to a farmer within `WATCH`, or at times to a neighbour. In Low graphics they hold their stance still, and do none of this. Beyond `AFAR` from the farmer `doze` stops their bones, which is what most of a villager costs.
 
 Now and then each takes a short walk in a straight line, within `ROAM` of their spot in `cast.json`, and stops when the farmer comes near. The football captain stays by the pitch. `STRIDE` in `villagers.rs` must match `STEP` and `GROUNDED` in `stances.py`, or feet slide. How long a walk takes is read from its clip.
 
-`--only-preview` shows both.
+`--only-preview` shows both. Give it a full path: Blender may read a relative one from the root of the drive.
+
+What someone carries is fixed to the left hand, or to the chest or hips. `ladle gelato pan palette` are made for the `carry` stance: they stand up, or lie level, when the forearm is raised. Give their wearers, and anyone with `rod catch wrench books`, `moves` that leave the left hand alone: `scratch` and `shade`.
 
 ## The player's own farmer
 
@@ -120,7 +136,7 @@ To add a choice: put it in `creator.json`, run the model script with `--villager
 
 ## Limits
 
-- `villagers.glb` holds the clothes of all 33 villagers: 1.0 million triangles, counting shared parts once, in 33 MB, against 2.1 MB in the last commit. `player.glb` is 5.6 MB. `football.glb` is 10.7 MB, half of it the heads and hair a player can choose. Every visitor downloads every villager's clothes. The build to share sends them gzipped: 13.7 MB for `villagers.glb` and 2.5 MB for `player.glb`.
+- `villagers.glb` holds the clothes of all 59 villagers and every club: counting shared parts once, in 40.6 MB. `player.glb` is 5.6 MB. `football.glb` is 13.9 MB with every club's strip, half of it the heads and hair a player can choose. Every visitor downloads every villager's clothes. The build to share sends them gzipped: about 20 MB for `villagers.glb` and 2.5 MB for `player.glb`.
 - A bag strap crosses the print on `top.tee`.
 - Expressions are parts chosen in `cast.json`; nothing changes them during play yet, and nobody blinks.
 - The head is larger than the old farmer's. Check hats and hair against doorways, and big arm swings against the head.

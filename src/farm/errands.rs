@@ -7,6 +7,7 @@ use bevy::math::Vec2;
 use serde::{Deserialize, Serialize};
 
 use super::{Crop, Farm, Market, Package};
+use crate::{character::villagers, football::Terms};
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -385,6 +386,32 @@ impl Farm {
         }
     }
 
+    /// The player beside the farmer, if they would play them or join them.
+    pub(super) fn player_here(&self) -> Option<(&'static str, Terms)> {
+        let who = self.company?;
+        if self.sailing || self.is_diving() || self.is_indoors() {
+            return None;
+        }
+        let terms = self.league.terms(who)?;
+        matches!(terms, Terms::Play(_) | Terms::Willing).then_some((who, terms))
+    }
+
+    /// Goes to play their club, or takes them into Blaze.
+    pub(super) fn ask_player(&mut self) {
+        match self.player_here() {
+            Some((_, Terms::Play(club))) => {
+                self.rival = Some(club);
+                self.kickoff = true;
+            }
+            Some((who, _)) if self.league.join(who) => {
+                let (name, thanks) = (villagers::name(who), villagers::thanks(who));
+                super::reward::say(&format!("{name}: {thanks}"));
+                self.message = "A new player for Blaze. Line-ups are picked before a match.";
+            }
+            _ => {}
+        }
+    }
+
     /// The order the villager beside the farmer is waiting for, if the bag holds it.
     fn order_here(&self) -> Option<usize> {
         let who = self.company?;
@@ -401,9 +428,15 @@ impl Farm {
         self.order_here().is_some()
     }
 
+    /// What F does for the villager beside the farmer.
     pub(super) fn order_label(&self) -> Option<String> {
-        self.order_here()
-            .map(|at| format!("Give {}", self.errands.open[at].want.label()))
+        if let Some(at) = self.order_here() {
+            return Some(format!("Give {}", self.errands.open[at].want.label()));
+        }
+        Some(match self.player_here()? {
+            (_, Terms::Play(club)) => format!("Play {}", villagers::club_names(club)[0]),
+            (who, _) => format!("Recruit {}", villagers::name(who)),
+        })
     }
 
     /// Gives the villager beside the farmer what they asked for. They pay half as much again
@@ -434,6 +467,9 @@ impl Farm {
             } else {
                 format!("I could use {want}, whenever you have it.")
             });
+        }
+        if self.league.terms(who) == Some(Terms::Willing) {
+            return Some(villagers::offer(who).into());
         }
         by_the_fire.then(|| {
             let lines = [

@@ -24,7 +24,7 @@ pub(crate) const STEP: f32 = 1.0 / 60.0;
 /// The two sides. Everybody has a number: the player's side first, each with its keeper last.
 pub(crate) const HOME: usize = 0;
 pub(crate) const AWAY: usize = 1;
-const FIVE: usize = 5;
+pub(crate) const FIVE: usize = 5;
 pub(crate) const ALL: usize = FIVE * 2;
 
 pub(crate) fn side(who: usize) -> usize {
@@ -721,8 +721,48 @@ pub(crate) enum Phase {
     Over,
 }
 
+/// What one player does better than the others of their side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Gift {
+    /// Runs faster.
+    Pace,
+    /// Is harder to save from.
+    Shot,
+    /// Wins the ball more often.
+    Tackle,
+    /// Reaches more, in goal.
+    Gloves,
+}
+
+impl Gift {
+    pub(crate) fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "pace" => Self::Pace,
+            "shot" => Self::Shot,
+            "tackle" => Self::Tackle,
+            "gloves" => Self::Gloves,
+            _ => return None,
+        })
+    }
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Pace => "Pace",
+            Self::Shot => "Shot",
+            Self::Tackle => "Tackle",
+            Self::Gloves => "Gloves",
+        }
+    }
+}
+
+/// How much faster, sharper and keener a gift makes them.
+const SWIFT: f32 = 1.07;
+const KEEN: f32 = 1.5;
+const SHARP: f32 = 0.22;
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Play {
+    pub(crate) gifts: [Option<Gift>; ALL],
     pub(crate) ball: Ball,
     pub(crate) bodies: [Body; ALL],
     /// Which of the home side is being played.
@@ -791,6 +831,7 @@ pub(crate) struct Play {
 impl Play {
     pub(crate) fn new(seed: u32, level: Level) -> Self {
         let mut play = Self {
+            gifts: [None; ALL],
             ball: Ball::resting(Vec2::ZERO),
             bodies: [Body::standing(Vec2::ZERO, Vec2::X); ALL],
             lead: 0,
@@ -839,6 +880,10 @@ impl Play {
         };
         play.kick_off(HOME);
         play
+    }
+
+    fn is(&self, who: usize, gift: Gift) -> bool {
+        self.gifts[who] == Some(gift)
     }
 
     /// Everyone back to their places, the ball at the feet of the side that starts.
@@ -1592,6 +1637,8 @@ impl Play {
             Style::Bicycle => 0.10 * close - 0.03,
         } + if fire { 0.05 } else { 0.0 };
         let sharp = self.skill(guard).keeper + if guard == AWAY { self.sharp } else { 0.0 };
+        let sharp = sharp + SHARP * f32::from(self.is(keeper_of(guard), Gift::Gloves))
+            - SHARP * f32::from(self.is(who, Gift::Shot));
         let caught = (self.keeper().velocity.length() / SHUFFLE).min(1.0);
         self.read = Read {
             delay: REACTION + delay + shock + 0.12 * caught - 0.08 * sharp + self.stray() * 0.05,
@@ -1745,7 +1792,8 @@ impl Play {
     /// Moves someone whose side attacks +X.
     fn move_one(&mut self, who: usize, input: Input) {
         let mut body = self.bodies[who];
-        let haste = self.haste(side(who));
+        let swift = if self.is(who, Gift::Pace) { SWIFT } else { 1.0 };
+        let haste = self.haste(side(who)) * swift;
         if body.act != Act::Move && body.since >= body.act.lasts() {
             if matches!(body.act, Act::Mime(_)) {
                 self.taunted(who);
@@ -1972,6 +2020,11 @@ impl Play {
                 2.6
             } else {
                 self.skill(others).steal
+            };
+            let rate = if self.is(who, Gift::Tackle) {
+                rate * KEEN
+            } else {
+                rate
             };
             let rate = if self.has(1 - others, Power::Frost) {
                 rate * 0.4
@@ -3442,10 +3495,11 @@ mod tests {
     }
 
     /// The goals for and against over some whole matches, played like that or not at all.
-    fn matches(level: Level, played: bool) -> [u32; 2] {
+    fn matches(level: Level, played: bool, gifts: [Option<Gift>; ALL]) -> [u32; 2] {
         let mut goals = [0; 2];
         for seed in 1..=24 {
             let mut play = Play::new(seed * 101, level);
+            play.gifts = gifts;
             play.first_to = u32::MAX;
             let mut dice = Play::new(seed * 7, level);
             let mut steps = 0;
@@ -3466,8 +3520,8 @@ mod tests {
 
     #[test]
     fn the_harder_the_level_the_harder_the_match() {
-        let idle = Level::ALL.map(|level| matches(level, false)[AWAY]);
-        let played = Level::ALL.map(|level| matches(level, true));
+        let idle = Level::ALL.map(|level| matches(level, false, [None; ALL])[AWAY]);
+        let played = Level::ALL.map(|level| matches(level, true, [None; ALL]));
         println!("over 24 matches, left alone: {idle:?}, played: {played:?}");
         let harder = |ahead: [i32; 4]| ahead.windows(2).all(|pair| pair[0] > pair[1]);
         assert!(harder(
@@ -3481,6 +3535,29 @@ mod tests {
         for [ours, theirs] in played {
             assert!((24..=24 * 14).contains(&(ours + theirs)), "{played:?}");
         }
+    }
+
+    #[test]
+    fn gifts_help_the_side_that_has_them_without_settling_the_match() {
+        let squad = [
+            Gift::Shot,
+            Gift::Pace,
+            Gift::Pace,
+            Gift::Tackle,
+            Gift::Gloves,
+        ];
+        let of = |side: usize| {
+            std::array::from_fn(|who| (self::side(who) == side).then(|| squad[who % FIVE]))
+        };
+        let ahead = |gifts| {
+            let [ours, theirs] = matches(Level::Normal, true, gifts);
+            ours as i32 - theirs as i32
+        };
+        let (with, even, against) = (ahead(of(HOME)), ahead([None; ALL]), ahead(of(AWAY)));
+        println!("goals ahead over 24 matches: {with}, {even}, {against}");
+        assert!(with > even && even > against);
+        // No more than two goals a match either way.
+        assert!(with - even < 48 && even - against < 48);
     }
 
     /// With everybody in the way, too, most lobs that are waited for get struck in the air.

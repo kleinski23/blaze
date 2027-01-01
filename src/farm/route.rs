@@ -69,7 +69,7 @@ impl Farm {
         walls
     }
 
-    pub(super) fn walkable(&self, at: Vec2) -> bool {
+    pub(crate) fn walkable(&self, at: Vec2) -> bool {
         open(&self.walls_and_folk(), at)
     }
 

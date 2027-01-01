@@ -176,9 +176,11 @@ fn main() {
         (
             character::villagers::idle,
             character::villagers::settle.run_if(quality::low),
+            character::villagers::doze.run_if(not(quality::low)),
             (
                 character::villagers::stroll.run_if(not(quality::low)),
                 character::villagers::greet,
+                character::villagers::transfer,
                 character::villagers::step,
             )
                 .chain(),
@@ -205,6 +207,10 @@ fn main() {
     .add_systems(
         Update,
         farm::solar_lights.after(farm::show_yard).in_set(YardSystems),
+    )
+    .add_systems(
+        Update,
+        farm::show_cup.after(farm::show_yard).in_set(YardSystems),
     )
     .init_resource::<world::Daylight>()
     .add_systems(

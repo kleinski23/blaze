@@ -13,11 +13,12 @@ use bevy::{
 };
 
 use super::{
-    Card, Kickabout,
+    Card, Kickabout, Teams,
     ball::RADIUS,
     paint::{Finish, Paint},
     play::{self, AWAY, Act, Body, Event, HOME, Holder, Mime, Phase, Power, Style, Timing},
 };
+use crate::character::villagers::club_color;
 use crate::{quality, startup::Session, world::YardCamera};
 
 /// The most there are at once.
@@ -193,7 +194,7 @@ impl Sparks {
         }
     }
 
-    fn hear(&mut self, game: &Kickabout) {
+    fn hear(&mut self, game: &Kickabout, thrown: [Vec4; 3]) {
         let ball = game.now.ball.at;
         let play = &game.now;
         for &event in &game.happened {
@@ -246,7 +247,7 @@ impl Sparks {
                 // Shown again, the ball is to be seen.
                 Event::Goal(by) if game.replay.is_none() => {
                     let at = Vec3::new(ball.x, 1.2, 0.0);
-                    let colors = if by == HOME { OURS } else { THEIRS };
+                    let colors = if by == HOME { OURS } else { thrown };
                     let count = if by == HOME { 44 } else { 14 };
                     for color in colors {
                         let paper = Spark {
@@ -555,11 +556,11 @@ const OURS: [Vec4; 3] = [
     Vec4::new(0.93, 0.85, 0.68, 1.0),
     Vec4::new(1.0, 0.60, 0.08, 1.0),
 ];
-const THEIRS: [Vec4; 3] = [
-    Vec4::new(0.04, 0.12, 0.33, 1.0),
-    Vec4::new(0.93, 0.85, 0.68, 1.0),
-    Vec4::new(0.20, 0.40, 0.62, 1.0),
-];
+fn theirs(club: &str) -> [Vec4; 3] {
+    let color = Srgba::hex(club_color(club)).expect("the cast has hex colours");
+    let color = LinearRgba::from(color).to_vec4();
+    [color * 0.8, OURS[1], color.lerp(Vec4::ONE, 0.18)].map(|color| color.with_w(1.0))
+}
 
 const ROSE: Vec4 = Vec4::new(0.92, 0.16, 0.24, 1.0);
 const WATER: Vec4 = Vec4::new(0.24, 0.55, 0.92, 0.95);
@@ -747,6 +748,7 @@ fn drawn(which: u32, at: Vec2) -> f32 {
 
 pub(crate) fn show(
     game: Res<Kickabout>,
+    teams: Res<Teams>,
     time: Res<Time>,
     cameras: Query<&Transform, With<YardCamera>>,
     mut sparks: Query<(&mut Sparks, &Mesh3d)>,
@@ -763,7 +765,7 @@ pub(crate) fn show(
     } else {
         time.delta_secs().min(0.05) * game.pace()
     };
-    sparks.hear(&game);
+    sparks.hear(&game, theirs(teams.club));
     if game.card.is_none() && game.pace() > 0.0 {
         sparks.drift(&game, dt);
     }
@@ -882,7 +884,7 @@ mod tests {
             sparks.live.clear();
             game.now.shot.style = style;
             game.happened = vec![Event::Shot(Timing::Good)];
-            sparks.hear(&game);
+            sparks.hear(&game, theirs("town"));
             assert!(sparks.live.iter().any(|s| s.look == Look::Impact));
             assert_eq!(
                 sparks
@@ -894,12 +896,12 @@ mod tests {
         }
         sparks.live.clear();
         game.happened = vec![Event::Slide(0)];
-        sparks.hear(&game);
+        sparks.hear(&game, theirs("town"));
         let sweep = sparks.live.iter().find(|s| s.look == Look::Sweep).unwrap();
         assert!(sweep.velocity.x > 0.0 && sweep.at.y < 0.2);
         assert!(!sparks.live.iter().any(|s| s.look == Look::Impact));
         game.happened = vec![Event::SlideHit];
-        sparks.hear(&game);
+        sparks.hear(&game, theirs("town"));
         assert!(sparks.live.iter().any(|s| s.look == Look::Impact));
         sparks.fly(0.6);
         assert!(sparks.live.is_empty());
@@ -920,7 +922,7 @@ mod tests {
                 ..default()
             };
             game.play(STEP, input);
-            sparks.hear(&game);
+            sparks.hear(&game, theirs("town"));
             sparks.drift(&game, STEP);
             sparks.fly(STEP);
             most = most.max(sparks.live.len());

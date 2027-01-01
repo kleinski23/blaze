@@ -1745,6 +1745,36 @@
   "group": "Town buildings"
  },
  {
+  "id": "town/club-blaze",
+  "name": "Club blaze",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/club-cup",
+  "name": "Club cup",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/club-foundry",
+  "name": "Club foundry",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/club-harbour",
+  "name": "Club harbour",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/club-summit",
+  "name": "Club summit",
+  "group": "Town buildings"
+ },
+ {
+  "id": "town/club-town",
+  "name": "Club town",
+  "group": "Town buildings"
+ },
+ {
   "id": "town/cottage",
   "name": "Cottage",
   "group": "Town buildings"
